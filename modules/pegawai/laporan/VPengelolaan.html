@@ -7,6 +7,7 @@
     margin-bottom: 1.25rem;
     border: 1px solid rgba(0, 0, 0, 0.08);
   }
+
   .metric-card {
     background: #fff;
     border-radius: 0.5rem;
@@ -14,11 +15,13 @@
     padding: 1rem 1.25rem;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   }
+
   .metric-value {
     font-size: 1.75rem;
     font-weight: 700;
     line-height: 1.2;
   }
+
   .metric-label {
     font-size: 0.8rem;
     text-transform: uppercase;
@@ -35,8 +38,10 @@
   <div class="container-fluid p-0">
     <div class="report-page-header d-flex flex-wrap justify-content-between align-items-center gap-2">
       <div>
-        <h4 class="mb-1 text-dark fw-bold"><i class="fas fa-tasks text-primary me-2"></i>Laporan Pengelolaan Ketenagaan</h4>
-        <p class="text-muted small mb-0">Evaluasi masa kontrak, sertifikasi, kredensial klinis, dan pengembangan karir SDM</p>
+        <h4 class="mb-1 text-dark fw-bold"><i class="fas fa-tasks text-primary me-2"></i>Laporan Pengelolaan Ketenagaan
+        </h4>
+        <p class="text-muted small mb-0">Evaluasi masa kontrak, sertifikasi, kredensial klinis, dan pengembangan karir
+          SDM</p>
       </div>
       <div class="d-flex gap-2">
         <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">
@@ -60,77 +65,119 @@
         <div class="metric-card border-start border-4 border-danger">
           <div class="metric-label">STR / SIP Mendekati Kadaluarsa</div>
           <div class="metric-value text-danger mt-1">5</div>
-          <div class="small text-muted mt-1"><i class="fas fa-exclamation-triangle me-1"></i>Masa berlaku izin praktik &le; 60 hari</div>
+          <div class="small text-muted mt-1"><i class="fas fa-exclamation-triangle me-1"></i>Masa berlaku izin praktik
+            &le; 60 hari</div>
         </div>
       </div>
       <div class="col-md-4">
         <div class="metric-card border-start border-4 border-success">
           <div class="metric-label">Kredensial Selesai / Terverifikasi</div>
           <div class="metric-value text-success mt-1">94.2%</div>
-          <div class="small text-muted mt-1"><i class="fas fa-check-circle me-1"></i>Kepatuhan kredensial Komite Medis & Keperawatan</div>
+          <div class="small text-muted mt-1"><i class="fas fa-check-circle me-1"></i>Kepatuhan kredensial Komite Medis &
+            Keperawatan</div>
         </div>
       </div>
     </div>
 
+    <!-- Card Pemantauan Pengelolaan Masa Tugas Pegawai -->
     <div class="card shadow-sm border-0 mb-4">
-      <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-        <h6 class="mb-0 fw-bold text-dark"><i class="fas fa-user-check me-2"></i>Daftar Pemantauan Pengelolaan Masa Tugas Pegawai</h6>
-        <div class="d-flex gap-2">
-          <select class="form-select form-select-sm" style="width: 180px;">
+
+      <!-- Header Card & Filter Kategori -->
+      <div
+        class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <i class="fas fa-user-check text-dark"></i>
+          <h6 class="fw-bold text-dark mb-0">Daftar Pemantauan Pengelolaan Masa Tugas Pegawai</h6>
+        </div>
+
+        <div style="min-width: 180px;">
+          <select class="form-select form-select-sm bg-white" id="filter-kategori-masa-tugas">
             <option value="">Semua Kategori</option>
-            <option value="kontrak">Kontrak Berakhir</option>
-            <option value="str">Perpanjangan STR/SIP</option>
-            <option value="pensiun">Menjelang Pensiun</option>
+            <option value="kontrak">Kontrak PKWT</option>
+            <option value="sip">SIP Expired / Segera Habis</option>
+            <option value="pensiun">Persiapan MPP / Pensiun</option>
           </select>
         </div>
       </div>
-      <div class="table-responsive">
-        <table class="table table-hover table-striped align-middle mb-0" style="font-size: 0.85rem;">
-          <thead class="table-light">
-            <tr>
-              <th class="text-center" style="width: 50px;">No</th>
-              <th>NIP</th>
-              <th>Nama Pegawai</th>
-              <th>Jabatan & Unit</th>
-              <th>Status Kerja</th>
-              <th>Tgl. Berakhir Kontrak</th>
-              <th>Status STR / SIP</th>
-              <th>Tindakan Rekomendasi</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td class="text-center">1</td>
-              <td>199607142023012005</td>
-              <td><strong class="text-dark">Ahmad Farhan, A.Md.Kep</strong></td>
-              <td>Perawat Pelaksana - IGD</td>
-              <td><span class="badge bg-warning text-dark">Kontrak PKWT II</span></td>
-              <td><span class="text-danger fw-bold">30-04-2026</span> (20 hari lagi)</td>
-              <td><span class="badge bg-success">Aktif s/d 2028</span></td>
-              <td><button class="btn btn-outline-primary btn-xs py-0 px-2">Evaluasi Kinerja</button></td>
-            </tr>
-            <tr>
-              <td class="text-center">2</td>
-              <td>199103252018021004</td>
-              <td><strong class="text-dark">dr. Maya Safitri</strong></td>
-              <td>Dokter Umum - Rawat Inap</td>
-              <td><span class="badge bg-primary">Pegawai Tetap</span></td>
-              <td>-</td>
-              <td><span class="badge bg-danger">SIP Expired 15-05-2026</span></td>
-              <td><button class="btn btn-outline-danger btn-xs py-0 px-2">Pemberitahuan SIP</button></td>
-            </tr>
-            <tr>
-              <td class="text-center">3</td>
-              <td>196805121994031001</td>
-              <td><strong class="text-dark">H. Bambang Irawan, SKM</strong></td>
-              <td>Kepala Bagian Umum & RT</td>
-              <td><span class="badge bg-primary">PNS / Tetap</span></td>
-              <td>-</td>
-              <td>-</td>
-              <td><span class="badge bg-secondary">Persiapan MPP / Pensiun</span></td>
-            </tr>
-          </tbody>
-        </table>
+
+      <!-- Body Tabel -->
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0" id="table-pemantauan-masa-tugas">
+            <thead class="bg-light text-secondary small">
+              <tr>
+                <th class="ps-4 py-3 fw-semibold" style="width: 50px;">No</th>
+                <th class="py-3 fw-semibold">NIP</th>
+                <th class="py-3 fw-semibold">Nama Pegawai</th>
+                <th class="py-3 fw-semibold">Jabatan &amp; Unit</th>
+                <th class="py-3 fw-semibold">Status Kerja</th>
+                <th class="py-3 fw-semibold">Tgl. Berakhir Kontrak</th>
+                <th class="py-3 fw-semibold">Status STR / SIP</th>
+                <th class="pe-4 py-3 fw-semibold">Tindakan Rekomendasi</th>
+              </tr>
+            </thead>
+            <tbody class="small">
+
+              <!-- Baris 1 -->
+              <tr>
+                <td class="ps-4 text-muted">1</td>
+                <td class="text-muted">199607142023012005</td>
+                <td class="fw-bold text-dark">Ahmad Farhan, A.Md.Kep</td>
+                <td class="text-secondary">Perawat Pelaksana - IGD</td>
+                <td>
+                  <span class="badge bg-warning text-white px-2 py-1">Kontrak PKWT II</span>
+                </td>
+                <td>
+                  <span class="text-danger fw-bold">30-04-2026</span>
+                  <span class="text-muted">(20 hari lagi)</span>
+                </td>
+                <td>
+                  <span class="badge bg-success px-2 py-1">Aktif s/d 2028</span>
+                </td>
+                <td class="pe-4">
+                  <span class="badge border border-primary text-primary bg-primary-subtle px-2 py-1">Evaluasi
+                    Kinerja</span>
+                </td>
+              </tr>
+
+              <!-- Baris 2 -->
+              <tr>
+                <td class="ps-4 text-muted">2</td>
+                <td class="text-muted">199103252018021004</td>
+                <td class="fw-bold text-dark">dr. Maya Safitri</td>
+                <td class="text-secondary">Dokter Umum - Rawat Inap</td>
+                <td>
+                  <span class="badge bg-primary px-2 py-1">Pegawai Tetap</span>
+                </td>
+                <td class="text-muted">-</td>
+                <td>
+                  <span class="badge bg-danger px-2 py-1">SIP Expired 15-05-2026</span>
+                </td>
+                <td class="pe-4">
+                  <span class="badge border border-danger text-danger bg-danger-subtle px-2 py-1">Pemberitahuan
+                    SIP</span>
+                </td>
+              </tr>
+
+              <!-- Baris 3 -->
+              <tr>
+                <td class="ps-4 text-muted">3</td>
+                <td class="text-muted">196805121994031001</td>
+                <td class="fw-bold text-dark">H. Bambang Irawan, SKM</td>
+                <td class="text-secondary">Kepala Bagian Umum &amp; RT</td>
+                <td>
+                  <span class="badge bg-primary px-2 py-1">PNS / Tetap</span>
+                </td>
+                <td class="text-muted">-</td>
+                <td class="text-muted">-</td>
+                <td class="pe-4">
+                  <span class="badge bg-secondary px-2 py-1">Persiapan MPP / Pensiun</span>
+                </td>
+              </tr>
+
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>

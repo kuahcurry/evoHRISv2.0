@@ -80,8 +80,10 @@
     <!-- Filter & Table Card -->
     <div class="card shadow-sm border-0 mb-4">
       <div class="card-header bg-white py-3 border-bottom">
-        <div class="row g-2 align-items-center">
-          <div class="col-md-3">
+        <div class="row g-2 align-items-end">
+          
+          <!-- 1. Periode Tahun -->
+          <div class="col-lg-2 col-md-3 col-sm-6">
             <label class="form-label small fw-bold mb-1">Periode Tahun</label>
             <select class="form-select form-select-sm" id="filter-tahun">
               <option value="all">Semua Periode</option>
@@ -90,7 +92,9 @@
               <option value="2024">2024</option>
             </select>
           </div>
-          <div class="col-md-3">
+
+          <!-- 2. Status Perpindahan -->
+          <div class="col-lg-3 col-md-4 col-sm-6">
             <label class="form-label small fw-bold mb-1">Status Perpindahan</label>
             <select class="form-select form-select-sm" id="filter-status">
               <option value="">Semua (Masuk & Keluar)</option>
@@ -99,15 +103,20 @@
               <option value="MUTASI">Mutasi Internal</option>
             </select>
           </div>
-          <div class="col-md-4">
+
+          <!-- 3. Pencarian Unit / Pegawai (Mengisi sisa ruang secara proporsional) -->
+          <div class="col-lg col-md col-sm-8">
             <label class="form-label small fw-bold mb-1">Pencarian Unit / Pegawai</label>
             <input type="text" class="form-control form-control-sm" id="filter-search" placeholder="Cari NIP, nama, atau unit/bagian...">
           </div>
-          <div class="col-md-2 d-flex align-items-end">
-            <button class="btn btn-primary btn-sm w-100" id="btn-filter-inout">
+
+          <!-- 4. Tombol Terapkan (Ukuran pas & sejajar rata bawah dengan input) -->
+          <div class="col-lg-auto col-md-auto col-sm-4">
+            <button type="button" class="btn btn-primary btn-sm px-3 text-nowrap" id="btn-filter-inout">
               <i class="fas fa-filter me-1"></i> Terapkan
             </button>
           </div>
+
         </div>
       </div>
 
