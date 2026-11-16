@@ -535,6 +535,183 @@ class MPayroll extends Model
     }
 
     /**
+     * Rekap Potongan Gaji Pegawai (detail per hari)
+     * Sumber: t_perencanaan_harikerja + standarisasi + tb_potongan
+     * GET /api/absensi/gaji/rekap-potongan-gaji
+     */
+    public function getRekapPotonganGaji(array $filters = [])
+    {
+        $tglMulai  = !empty($filters['tgl_mulai']) ? trim((string)$filters['tgl_mulai']) : date('Y-m-01');
+        $tglSampai = !empty($filters['tgl_sampai']) ? trim((string)$filters['tgl_sampai']) : date('Y-m-t');
+        $kdBagian  = trim((string)($filters['kd_bagian'] ?? ''));
+        $idPegawai = trim((string)($filters['id_pegawai'] ?? ''));
+
+        if ($kdBagian === '-' || $kdBagian === 'all') {
+            $kdBagian = '';
+        }
+        if ($idPegawai === '-' || $idPegawai === 'all') {
+            $idPegawai = '';
+        }
+
+        // Aturan potongan: Jenis_potongan 1 = terlambat (in), 2 = pulang awal (out)
+        $rules = $this->db->table('tb_potongan')
+            ->orderBy('menit_awal', 'ASC')
+            ->get()->getResultArray();
+
+        $inRules  = array_values(array_filter($rules, function ($r) {
+            return (int)$r['Jenis_potongan'] === 1;
+        }));
+        $outRules = array_values(array_filter($rules, function ($r) {
+            return (int)$r['Jenis_potongan'] === 2;
+        }));
+
+        $builder = $this->db->table('t_perencanaan_harikerja tph')
+            ->select('tph.kd_jadwal, tph.tanggal_jadwal, tph.id_pegawai,
+                      p.NIP, p.NAMA, b.BAGIAN,
+                      s.STANDARISASI, s.PENDEK, s.JAM_MASUK, s.JAM_PULANG, s.TOLERANSI,
+                      tph.jam_datang, tph.jam_keluar')
+            ->join('pegawai p', 'tph.id_pegawai = p.ID_PEGAWAI', 'inner')
+            ->join('bagian b', 'tph.kd_bagian = b.KD_BAGIAN', 'left')
+            ->join('standarisasi s', 'tph.kd_standarisasi = s.KD_STANDARISASI', 'left')
+            ->where('tph.tanggal_jadwal >=', $tglMulai)
+            ->where('tph.tanggal_jadwal <=', $tglSampai)
+            ->where('tph.jam_datang IS NOT NULL', null, false)
+            ->where('tph.jam_datang >', '2000-01-01');
+
+        if ($kdBagian !== '') {
+            $builder->where('tph.kd_bagian', $kdBagian);
+        }
+        if ($idPegawai !== '') {
+            $builder->where('tph.id_pegawai', $idPegawai);
+        }
+
+        $records = $builder
+            ->orderBy('tph.tanggal_jadwal', 'ASC')
+            ->orderBy('p.NAMA', 'ASC')
+            ->get()->getResultArray();
+
+        $rows = [];
+        $summary = [
+            'total_pegawai'      => 0,
+            'total_potongan_in'  => 0,
+            'total_potongan_out' => 0,
+            'total_potongan'     => 0,
+        ];
+        $pegawaiUnik = [];
+
+        foreach ($records as $r) {
+            $tanggal = !empty($r['tanggal_jadwal']) ? date('Y-m-d', strtotime($r['tanggal_jadwal'])) : '';
+            $jamDatang = $r['jam_datang'];
+            $jamKeluar = (!empty($r['jam_keluar']) && $r['jam_keluar'] > '2000-01-01') ? $r['jam_keluar'] : null;
+
+            $jamMasukJadwal  = !empty($r['JAM_MASUK']) ? $r['JAM_MASUK'] : '00:00:00';
+            $jamPulangJadwal = !empty($r['JAM_PULANG']) ? $r['JAM_PULANG'] : '00:00:00';
+
+            $schedIn  = $tanggal . ' ' . $jamMasukJadwal;
+            $schedOut = $tanggal . ' ' . $jamPulangJadwal;
+            // Shift malam: jam pulang berada di hari berikutnya
+            if (strtotime($schedOut) !== false && strtotime($schedIn) !== false
+                && strtotime($schedOut) <= strtotime($schedIn)) {
+                $schedOut = date('Y-m-d H:i:s', strtotime($schedOut . ' +1 day'));
+            }
+
+            $tolerance    = $r['TOLERANSI'] ?? '00:00:00';
+            $toleranceSec = strtotime('1970-01-01 ' . $tolerance) - strtotime('1970-01-01 00:00:00');
+            if ($toleranceSec < 0) {
+                $toleranceSec = 0;
+            }
+
+            // Potongan In (terlambat)
+            $lateSec = (strtotime($jamDatang) !== false && strtotime($schedIn) !== false)
+                ? strtotime($jamDatang) - strtotime($schedIn)
+                : 0;
+            $lateMin = 0;
+            $potIn   = 0;
+            if ($jamMasukJadwal !== '00:00:00' && $lateSec > $toleranceSec) {
+                $lateMin = max(0, (int)round($lateSec / 60));
+                $potIn   = $this->matchPotonganRule($inRules, $lateMin);
+            }
+
+            // Potongan Out (pulang lebih awal)
+            $earlyMin = 0;
+            $potOut   = 0;
+            $durasiSec = 0;
+
+            if ($jamKeluar !== null) {
+                $durasiSec = strtotime($jamKeluar) !== false && strtotime($jamDatang) !== false
+                    ? max(0, strtotime($jamKeluar) - strtotime($jamDatang))
+                    : 0;
+                $earlySec  = (strtotime($schedOut) !== false) ? strtotime($schedOut) - strtotime($jamKeluar) : 0;
+                if ($jamPulangJadwal !== '00:00:00' && $earlySec > 0) {
+                    $earlyMin = max(0, (int)round($earlySec / 60));
+                    $potOut   = $this->matchPotonganRule($outRules, $earlyMin);
+                }
+            }
+
+            $totalPot = $potIn + $potOut;
+
+            $namaShift = !empty($r['STANDARISASI'])
+                ? $r['STANDARISASI']
+                : (!empty($r['PENDEK']) ? $r['PENDEK'] : '-');
+
+            $pegawaiUnik[$r['id_pegawai']] = true;
+            $summary['total_potongan_in']  += $potIn;
+            $summary['total_potongan_out'] += $potOut;
+            $summary['total_potongan']     += $totalPot;
+
+            $rows[] = [
+                'kd_jadwal'         => $r['kd_jadwal'],
+                'tanggal'           => $tanggal,
+                'id_pegawai'        => $r['id_pegawai'],
+                'nip'               => $r['NIP'] ?? '-',
+                'nama'              => $r['NAMA'] ?? '-',
+                'bagian'            => $r['BAGIAN'] ?? '-',
+                'shift'             => $namaShift,
+                'jadwal_masuk'      => $jamMasukJadwal,
+                'jadwal_pulang'     => $jamPulangJadwal,
+                'jam_masuk'         => !empty($jamDatang) ? date('H:i:s', strtotime($jamDatang)) : '-',
+                'jam_pulang'        => $jamKeluar !== null ? date('H:i:s', strtotime($jamKeluar)) : '-',
+                'durasi_detik'      => $durasiSec,
+                'jumlah_jam_absen'  => $jamKeluar !== null ? $this->formatDurasiAbsen($durasiSec) : '-',
+                'menit_terlambat'   => $lateMin,
+                'menit_pulang_awal' => $earlyMin,
+                'potongan_in'       => $potIn,
+                'potongan_out'      => $potOut,
+                'total_potongan'    => $totalPot,
+            ];
+        }
+
+        $summary['total_pegawai'] = count($pegawaiUnik);
+
+        return [
+            'periode' => ['start' => $tglMulai, 'end' => $tglSampai],
+            'rows'    => $rows,
+            'summary' => $summary,
+        ];
+    }
+
+    private function matchPotonganRule(array $rules, int $menit)
+    {
+        foreach ($rules as $rule) {
+            if ($menit >= (float)$rule['menit_awal'] && $menit <= (float)$rule['menit_akhir']) {
+                return (float)$rule['presentase_pot'];
+            }
+        }
+        return 0;
+    }
+
+    private function formatDurasiAbsen(int $detik)
+    {
+        if ($detik <= 0) {
+            return '00:00:00';
+        }
+        $jam   = (int) floor($detik / 3600);
+        $menit = (int) floor(($detik % 3600) / 60);
+        $sisa  = (int) ($detik % 60);
+        return sprintf('%02d:%02d:%02d', $jam, $menit, $sisa);
+    }
+
+    /**
      * 9. MASTER TARIF & KOMPONEN
      */
     public function getMasterTarif()

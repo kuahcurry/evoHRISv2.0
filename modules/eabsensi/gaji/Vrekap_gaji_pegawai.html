@@ -1,5 +1,4 @@
-<div class="container-fluid py-3">
-  <style>
+<style>
     #rekapGajiPegawaiPage .filter-label {
       font-size: 0.78rem;
       font-weight: 700;
@@ -50,6 +49,8 @@
     }
   </style>
 
+<template>
+<div class="container-fluid py-3">
   <div id="rekapGajiPegawaiPage">
     <!-- Filter Card -->
     <div class="card shadow-sm border mb-3">
@@ -64,13 +65,13 @@
       <div class="card-body py-3">
         <div class="row g-3 align-items-end">
           <div class="col-md-3">
-            <label class="form-label filter-label" for="list_bagian_rekap_gaji">BAGIAN :</label>
-            <div id="list_bagian_rekap_gaji" data-placeholder="--Pilih--"></div>
+            <label class="form-label filter-label" for="sel_bagian_rekap_gaji">BAGIAN :</label>
+            <select id="sel_bagian_rekap_gaji" data-field="kd_bagian" placeholder="-- Semua Bagian --"></select>
           </div>
 
           <div class="col-md-3">
-            <label class="form-label filter-label" for="list_pegawai_rekap_gaji">PEGAWAI :</label>
-            <div id="list_pegawai_rekap_gaji" data-placeholder="--Pilih--"></div>
+            <label class="form-label filter-label" for="sel_pegawai_rekap_gaji">PEGAWAI :</label>
+            <select id="sel_pegawai_rekap_gaji" data-field="id_pegawai" placeholder="-- Semua Pegawai --"></select>
           </div>
 
           <div class="col-md-2">
@@ -168,19 +169,34 @@
     </div>
   </div>
 </div>
+</template>
 
 <script type="module">
-  import { httpGet } from '/assets/js/core/http.js';
-  import { EvoSelector } from '/assets/js/components/EvoSelector.js';
-  import { loader, closeLoader } from '/assets/js/components/EvoLoader.js';
-  import { EvoPopup } from '/assets/js/components/EvoPopup.js';
+  import { httpGet } from './assets/js/core/http.js';
+  import EvoSelector from './components/EvoSelector.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoPopup from './components/EvoPopup.js';
 
   (function initRekapGajiPegawai() {
     const root = document.getElementById('rekapGajiPegawaiPage');
     if (!root) return;
 
-    const elBagian   = document.getElementById('list_bagian_rekap_gaji');
-    const elPegawai  = document.getElementById('list_pegawai_rekap_gaji');
+    const apiBase = (typeof config !== 'undefined' && config.api_url)
+      ? config.api_url
+      : `${window.location.origin}/api`;
+
+    const localLoader = new EvoLoader('rekapGajiLoader');
+    const localPopup = new EvoPopup('rekapGajiPopup');
+
+    const loader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader(label);
+      else localLoader.show({ label });
+    };
+    const closeLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
     const elTglMulai = document.getElementById('txttgl_rekap_gaji');
     const elTglSampai = document.getElementById('txttgl2_rekap_gaji');
     const btnCari    = document.getElementById('btn_cari_rekap_gaji');
@@ -206,28 +222,34 @@
     };
 
     const showNotice = (title, text, icon = 'warning') => {
-      if (EvoPopup && typeof EvoPopup.alert === 'function') {
-        EvoPopup.alert({ title, text, icon });
-      } else if (window.Swal) {
-        window.Swal.fire(title, text, icon);
-      } else {
-        alert(`${title}: ${text}`);
+      const type = icon === 'error' ? 'warning' : icon;
+      const label = `<span class="text-black">${escHtml(text)}</span>`;
+      if (typeof window.showDialog === 'function') {
+        const dialog = window.showDialog({
+          ui: 'interactive',
+          type,
+          title,
+          label,
+          buttons: [{ label: 'Ok', class: 'btn-primary', onClick: () => dialog.close() }]
+        });
+        return dialog;
       }
+      return localPopup.open({ type }, {
+        title,
+        content: label,
+        buttons: [{ label: 'Ok', class: 'btn-primary', onClick: () => localPopup.close() }]
+      });
     };
 
     // Initialize EvoSelectors
-    EvoSelector.init(elBagian, {
-      placeholder: '--Pilih--',
-      items: [{ value: 'all', label: '-- Semua Bagian --' }],
-      onSelect: async (item) => {
-        const kdBagian = item ? item.value : '';
-        await populatePegawaiByBagian(kdBagian);
-      }
-    });
+    const selBagian = new EvoSelector('sel_bagian_rekap_gaji');
+    const selPegawai = new EvoSelector('sel_pegawai_rekap_gaji');
 
-    EvoSelector.init(elPegawai, {
-      placeholder: '--Pilih--',
-      items: [{ value: 'all', label: '-- Semua Pegawai --' }]
+    selBagian.addOptions([{ text: '-- Semua Bagian --', value: '-' }]);
+    selPegawai.addOptions([{ text: '-- Semua Pegawai --', value: '-' }]);
+
+    selBagian.on('selected', async () => {
+      await populatePegawaiByBagian(selBagian.value);
     });
 
     async function populatePegawaiByBagian(kdBagian) {
@@ -236,7 +258,7 @@
         if (!kdBagian || kdBagian === 'all' || kdBagian === '-') {
           list = allPegawai;
         } else {
-          const res = await httpGet(`/absensi/gaji/pegawai-by-bagian?kd_bagian=${encodeURIComponent(kdBagian)}`);
+          const res = await httpGet(`${apiBase}/absensi/gaji/pegawai-by-bagian?kd_bagian=${encodeURIComponent(kdBagian)}`);
           if (res && res.code === 200 && Array.isArray(res.data)) {
             list = res.data;
           } else {
@@ -245,15 +267,16 @@
         }
 
         const items = [
-          { value: 'all', label: '-- Semua Pegawai --' },
+          { text: '-- Semua Pegawai --', value: '-' },
           ...list.map(p => ({
-            value: String(p.ID_PEGAWAI),
-            label: `${p.NAMA}${p.NIP ? ' (' + p.NIP + ')' : ''}`
+            text: `${p.NAMA}${p.NIP ? ' (' + p.NIP + ')' : ''}`,
+            value: String(p.ID_PEGAWAI)
           }))
         ];
 
-        EvoSelector.setItems(elPegawai, items);
-        EvoSelector.clear(elPegawai);
+        selPegawai.clearOptions();
+        selPegawai.addOptions(items);
+        selPegawai.value = '-';
       } catch (err) {
         console.error('Gagal memuat daftar pegawai per bagian:', err);
       }
@@ -261,28 +284,32 @@
 
     async function loadMasterFilter() {
       try {
-        const res = await httpGet('/payroll/master');
+        const res = await httpGet(`${apiBase}/payroll/master`);
         if (res && res.code === 200 && res.data) {
           const bagianList = res.data.bagian || [];
           allPegawai = res.data.pegawai || [];
 
           const bagianItems = [
-            { value: 'all', label: '-- Semua Bagian --' },
+            { text: '-- Semua Bagian --', value: '-' },
             ...bagianList.map(b => ({
-              value: String(b.KD_BAGIAN),
-              label: b.BAGIAN
+              text: b.BAGIAN,
+              value: String(b.KD_BAGIAN)
             }))
           ];
-          EvoSelector.setItems(elBagian, bagianItems);
+          selBagian.clearOptions();
+          selBagian.addOptions(bagianItems);
+          selBagian.value = '-';
 
           const pegawaiItems = [
-            { value: 'all', label: '-- Semua Pegawai --' },
+            { text: '-- Semua Pegawai --', value: '-' },
             ...allPegawai.map(p => ({
-              value: String(p.ID_PEGAWAI),
-              label: `${p.NAMA}${p.NIP ? ' (' + p.NIP + ')' : ''}`
+              text: `${p.NAMA}${p.NIP ? ' (' + p.NIP + ')' : ''}`,
+              value: String(p.ID_PEGAWAI)
             }))
           ];
-          EvoSelector.setItems(elPegawai, pegawaiItems);
+          selPegawai.clearOptions();
+          selPegawai.addOptions(pegawaiItems);
+          selPegawai.value = '-';
         }
       } catch (err) {
         console.error('Gagal memuat master filter:', err);
@@ -290,14 +317,14 @@
     }
 
     function getFilterParams() {
-      const bagianVal  = EvoSelector.getValue(elBagian)[0] || '';
-      const pegawaiVal = EvoSelector.getValue(elPegawai)[0] || '';
+      const bagianVal  = selBagian.value || '';
+      const pegawaiVal = selPegawai.value || '';
       const tglMulai   = (elTglMulai.value || '').trim();
       const tglSampai  = (elTglSampai.value || '').trim();
 
       return {
-        kd_bagian: bagianVal,
-        id_pegawai: pegawaiVal,
+        kd_bagian: bagianVal === '-' ? '' : bagianVal,
+        id_pegawai: pegawaiVal === '-' ? '' : pegawaiVal,
         tgl_mulai: tglMulai,
         tgl_sampai: tglSampai
       };
@@ -322,7 +349,7 @@
           tgl_sampai: params.tgl_sampai
         });
 
-        const res = await httpGet(`/absensi/gaji/rekap-gaji-pegawai?${qs.toString()}`);
+        const res = await httpGet(`${apiBase}/absensi/gaji/rekap-gaji-pegawai?${qs.toString()}`);
         if (res && res.code === 200 && res.data) {
           const rows = res.data.rows || [];
           const summary = res.data.summary || {};
@@ -414,11 +441,11 @@
           tgl_mulai: params.tgl_mulai,
           tgl_sampai: params.tgl_sampai
         });
-        const res = await httpGet(`/absensi/gaji/rekap-gaji-pegawai/cetak?${qs.toString()}`);
+        const res = await httpGet(`${apiBase}/absensi/gaji/rekap-gaji-pegawai/cetak?${qs.toString()}`);
         if (res && res.code === 200 && Array.isArray(res.data) && res.data[0]?.file) {
           window.open(res.data[0].file, '_blank');
         } else {
-          window.open(`/api/absensi/gaji/rekap-gaji-pegawai/cetak?direct=1&${qs.toString()}`, '_blank');
+          window.open(`${apiBase}/absensi/gaji/rekap-gaji-pegawai/cetak?direct=1&${qs.toString()}`, '_blank');
         }
       } catch (err) {
         console.error('Gagal mencetak rekap gaji:', err);
@@ -464,10 +491,22 @@
       URL.revokeObjectURL(url);
     });
 
+    // Module entrypoint (called by sidebar after injection)
+    let initPromise = null;
+    async function loadData() {
+      if (initPromise === null) {
+        initPromise = (async () => {
+          await loadMasterFilter();
+          await fetchRekapGaji(false);
+        })();
+      }
+      return initPromise;
+    }
+
+    document.rekap_gaji_pegawai = { id: 'rekap_gaji_pegawai', loadData };
+    window.rekap_gaji_pegawai = { loadData };
+
     // Initial Load
-    (async () => {
-      await loadMasterFilter();
-      await fetchRekapGaji(false);
-    })();
+    loadData();
   })();
 </script>

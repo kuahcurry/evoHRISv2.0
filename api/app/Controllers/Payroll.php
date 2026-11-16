@@ -181,6 +181,24 @@ class Payroll extends BaseController
     }
 
     /**
+     * Rekap Potongan Gaji Pegawai (detail per hari)
+     * GET /api/absensi/gaji/rekap-potongan-gaji
+     * GET /api/payroll/rekap-potongan-gaji
+     */
+    public function rekapPotonganGaji()
+    {
+        $filters = [
+            'kd_bagian'  => $this->request->getGet('kd_bagian') ?? $this->request->getGet('bagian'),
+            'id_pegawai' => $this->request->getGet('id_pegawai') ?? $this->request->getGet('pegawai'),
+            'tgl_mulai'  => $this->request->getGet('tgl_mulai'),
+            'tgl_sampai' => $this->request->getGet('tgl_sampai'),
+        ];
+
+        $result = $this->mPayroll->getRekapPotonganGaji($filters);
+        return sendResponse(200, $result);
+    }
+
+    /**
      * Master Tarif & Komponen
      * GET /api/payroll/master-tarif
      */

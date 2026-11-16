@@ -1,0 +1,468 @@
+<style>
+    #rekapPotonganGajiPage .filter-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #344050;
+      letter-spacing: 0.02em;
+      margin-bottom: 0.35rem;
+      text-transform: uppercase;
+    }
+    #rekapPotonganGajiPage .table-rekap-potongan {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8125rem;
+      color: #232e3c;
+    }
+    #rekapPotonganGajiPage .table-rekap-potongan th,
+    #rekapPotonganGajiPage .table-rekap-potongan td {
+      border: 1px solid #cbd5e1 !important;
+      padding: 0.45rem 0.55rem;
+      vertical-align: middle;
+    }
+    #rekapPotonganGajiPage .table-rekap-potongan thead th {
+      background-color: #f8fafc;
+      color: #1e293b;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    #rekapPotonganGajiPage .table-rekap-potongan tbody tr:hover {
+      background-color: #f8fafc;
+    }
+    #rekapPotonganGajiPage .table-rekap-potongan tfoot th,
+    #rekapPotonganGajiPage .table-rekap-potongan tfoot td {
+      background-color: #f1f5f9;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    #rekapPotonganGajiPage .num-col {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    #rekapPotonganGajiPage .time-col {
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    #rekapPotonganGajiPage .text-pot-in {
+      color: #b91c1c;
+    }
+    #rekapPotonganGajiPage .text-pot-out {
+      color: #c2410c;
+    }
+  </style>
+
+<template>
+<div class="container-fluid py-3">
+  <div id="rekapPotonganGajiPage">
+    <!-- Filter Card -->
+    <div class="card shadow-sm border mb-3">
+      <div class="card-header bg-light border-bottom py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <i class="fas fa-scissors text-secondary"></i>
+          <h6 class="mb-0 fw-bold text-dark">Rekap Potongan Gaji Pegawai</h6>
+        </div>
+        <span class="badge bg-secondary-subtle text-secondary border" id="badge_total_rekap_potongan">0 Baris</span>
+      </div>
+
+      <div class="card-body py-3">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label filter-label" for="sel_bagian_potongan">BAGIAN :</label>
+            <select id="sel_bagian_potongan" data-field="kd_bagian" placeholder="-- Pilih --"></select>
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label filter-label" for="sel_pegawai_potongan">PEGAWAI :</label>
+            <select id="sel_pegawai_potongan" data-field="id_pegawai" placeholder="-- Pilih --"></select>
+          </div>
+
+          <div class="col-md-2">
+            <label class="form-label filter-label" for="txttgl_mulai_potongan">Mulai :</label>
+            <input type="date" id="txttgl_mulai_potongan" class="form-control form-control-sm">
+          </div>
+
+          <div class="col-md-2">
+            <label class="form-label filter-label" for="txttgl_sampai_potongan">Sampai :</label>
+            <input type="date" id="txttgl_sampai_potongan" class="form-control form-control-sm">
+          </div>
+
+          <div class="col-md-2 d-flex gap-1 flex-wrap">
+            <button type="button" id="btn_cari_potongan" class="btn btn-primary btn-sm flex-grow-1">
+              <i class="fas fa-search me-1"></i> Cari
+            </button>
+            <button type="button" id="btn_excel_potongan" class="btn btn-outline-success btn-sm" title="Export Excel">
+              <i class="fas fa-file-excel"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table Card -->
+    <div class="card shadow-sm border">
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table-rekap-potongan mb-0" id="tbl_rekap_potongan_gaji">
+            <thead>
+              <tr>
+                <th rowspan="2" style="width: 46px;">No</th>
+                <th rowspan="2" style="min-width: 96px;">Tanggal</th>
+                <th rowspan="2" style="min-width: 96px;">NIP</th>
+                <th rowspan="2" style="min-width: 190px;">Nama</th>
+                <th rowspan="2" style="min-width: 140px;">Bagian</th>
+                <th rowspan="2" style="min-width: 130px;">Shift</th>
+                <th rowspan="2" style="min-width: 90px;">Jam Masuk</th>
+                <th rowspan="2" style="min-width: 90px;">Jam Pulang</th>
+                <th rowspan="2" style="min-width: 120px;">Jumlah Jam Absen</th>
+                <th colspan="2">Potongan</th>
+              </tr>
+              <tr>
+                <th style="min-width: 110px;">In</th>
+                <th style="min-width: 110px;">Out</th>
+              </tr>
+            </thead>
+            <tbody id="tbody_rekap_potongan_gaji">
+              <tr>
+                <td colspan="11" class="text-center py-4 text-muted">Memuat data rekap potongan gaji...</td>
+              </tr>
+            </tbody>
+            <tfoot id="tfoot_rekap_potongan_gaji" class="d-none">
+              <tr>
+                <th colspan="9" class="text-center">TOTAL</th>
+                <th class="num-col text-pot-in" id="tot_col_potongan_in">0</th>
+                <th class="num-col text-pot-out" id="tot_col_potongan_out">0</th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</template>
+
+<script type="module">
+  import { httpGet } from './assets/js/core/http.js';
+  import EvoSelector from './components/EvoSelector.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoPopup from './components/EvoPopup.js';
+
+  (function initRekapPotonganGaji() {
+    const root = document.getElementById('rekapPotonganGajiPage');
+    if (!root) return;
+
+    const apiBase = (typeof config !== 'undefined' && config.api_url)
+      ? config.api_url
+      : `${window.location.origin}/api`;
+
+    const localLoader = new EvoLoader('rekapPotonganLoader');
+    const localPopup = new EvoPopup('rekapPotonganPopup');
+
+    const loader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader(label);
+      else localLoader.show({ label });
+    };
+    const closeLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    const elTglMulai   = document.getElementById('txttgl_mulai_potongan');
+    const elTglSampai  = document.getElementById('txttgl_sampai_potongan');
+    const btnCari      = document.getElementById('btn_cari_potongan');
+    const btnExcel     = document.getElementById('btn_excel_potongan');
+    const tbody        = document.getElementById('tbody_rekap_potongan_gaji');
+    const tfoot        = document.getElementById('tfoot_rekap_potongan_gaji');
+    const badgeTotal   = document.getElementById('badge_total_rekap_potongan');
+
+    let allPegawai = [];
+
+    const pad = (val, len = 2) => String(val).padStart(len, '0');
+
+    const defaultPeriode = () => {
+      const now = new Date();
+      const first = new Date(now.getFullYear(), now.getMonth(), 1);
+      const last  = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      return {
+        start: `${first.getFullYear()}-${pad(first.getMonth() + 1)}-${pad(first.getDate())}`,
+        end:   `${last.getFullYear()}-${pad(last.getMonth() + 1)}-${pad(last.getDate())}`
+      };
+    };
+
+    const fmtNum = (val) => {
+      const n = Number(val) || 0;
+      return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(n);
+    };
+
+    const fmtRupiah = (val) => `Rp ${fmtNum(val)}`;
+
+    const formatTanggal = (val) => {
+      if (!val) return '-';
+      const d = new Date(String(val).replace(' ', 'T'));
+      if (isNaN(d.getTime())) return String(val);
+      return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+    };
+
+    const escHtml = (str) => {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    };
+
+    const showNotice = (title, text, icon = 'warning') => {
+      const type = icon === 'error' ? 'warning' : icon;
+      const label = `<span class="text-black">${escHtml(text)}</span>`;
+      if (typeof window.showDialog === 'function') {
+        const dialog = window.showDialog({
+          ui: 'interactive',
+          type,
+          title,
+          label,
+          buttons: [{ label: 'Ok', class: 'btn-primary', onClick: () => dialog.close() }]
+        });
+        return dialog;
+      }
+      return localPopup.open({ type }, {
+        title,
+        content: label,
+        buttons: [{ label: 'Ok', class: 'btn-primary', onClick: () => localPopup.close() }]
+      });
+    };
+
+    // Default periode: awal bulan s/d akhir bulan berjalan
+    const periode = defaultPeriode();
+    elTglMulai.value = periode.start;
+    elTglSampai.value = periode.end;
+
+    // Initialize EvoSelectors
+    const selBagian = new EvoSelector('sel_bagian_potongan');
+    const selPegawai = new EvoSelector('sel_pegawai_potongan');
+
+    selBagian.addOptions([{ text: '-- Semua Bagian --', value: '-' }]);
+    selPegawai.addOptions([{ text: '-- Semua Pegawai --', value: '-' }]);
+
+    selBagian.on('selected', async () => {
+      await populatePegawaiByBagian(selBagian.value);
+    });
+
+    async function populatePegawaiByBagian(kdBagian) {
+      try {
+        let list = [];
+        if (!kdBagian || kdBagian === 'all' || kdBagian === '-') {
+          list = allPegawai;
+        } else {
+          const res = await httpGet(`${apiBase}/absensi/gaji/pegawai-by-bagian?kd_bagian=${encodeURIComponent(kdBagian)}`);
+          if (res && res.code === 200 && Array.isArray(res.data)) {
+            list = res.data;
+          } else {
+            list = allPegawai.filter(p => String(p.KD_BAGIAN) === String(kdBagian));
+          }
+        }
+
+        const items = [
+          { text: '-- Semua Pegawai --', value: '-' },
+          ...list.map(p => ({
+            text: `${p.NAMA}${p.NIP ? ' (' + p.NIP + ')' : ''}`,
+            value: String(p.ID_PEGAWAI)
+          }))
+        ];
+
+        selPegawai.clearOptions();
+        selPegawai.addOptions(items);
+        selPegawai.value = '-';
+      } catch (err) {
+        console.error('Gagal memuat daftar pegawai per bagian:', err);
+      }
+    }
+
+    async function loadMasterFilter() {
+      try {
+        const res = await httpGet(`${apiBase}/payroll/master`);
+        if (res && res.code === 200 && res.data) {
+          const bagianList = res.data.bagian || [];
+          allPegawai = res.data.pegawai || [];
+
+          const bagianItems = [
+            { text: '-- Semua Bagian --', value: '-' },
+            ...bagianList.map(b => ({
+              text: b.BAGIAN,
+              value: String(b.KD_BAGIAN)
+            }))
+          ];
+          selBagian.clearOptions();
+          selBagian.addOptions(bagianItems);
+          selBagian.value = '-';
+
+          const pegawaiItems = [
+            { text: '-- Semua Pegawai --', value: '-' },
+            ...allPegawai.map(p => ({
+              text: `${p.NAMA}${p.NIP ? ' (' + p.NIP + ')' : ''}`,
+              value: String(p.ID_PEGAWAI)
+            }))
+          ];
+          selPegawai.clearOptions();
+          selPegawai.addOptions(pegawaiItems);
+          selPegawai.value = '-';
+        }
+      } catch (err) {
+        console.error('Gagal memuat master filter:', err);
+      }
+    }
+
+    function getFilterParams() {
+      const bagianVal  = selBagian.value || '';
+      const pegawaiVal = selPegawai.value || '';
+      const tglMulai   = (elTglMulai.value || '').trim();
+      const tglSampai  = (elTglSampai.value || '').trim();
+
+      return {
+        kd_bagian: bagianVal === '-' ? '' : bagianVal,
+        id_pegawai: pegawaiVal === '-' ? '' : pegawaiVal,
+        tgl_mulai: tglMulai,
+        tgl_sampai: tglSampai
+      };
+    }
+
+    async function fetchRekapPotongan(validateFilter = false) {
+      const params = getFilterParams();
+
+      if (validateFilter) {
+        if (!params.tgl_mulai || !params.tgl_sampai) {
+          showNotice('Perhatian', 'Isi terlebih dahulu tanggal Mulai dan Sampai.', 'warning');
+          return;
+        }
+        if (params.tgl_mulai > params.tgl_sampai) {
+          showNotice('Perhatian', 'Tanggal Mulai tidak boleh lebih besar dari tanggal Sampai.', 'warning');
+          return;
+        }
+      }
+
+      loader('Memuat data rekap potongan gaji...');
+      try {
+        const qs = new URLSearchParams({
+          kd_bagian: params.kd_bagian || 'all',
+          id_pegawai: params.id_pegawai || 'all',
+          tgl_mulai: params.tgl_mulai,
+          tgl_sampai: params.tgl_sampai
+        });
+
+        const res = await httpGet(`${apiBase}/absensi/gaji/rekap-potongan-gaji?${qs.toString()}`);
+        if (res && res.code === 200 && res.data) {
+          renderTable(res.data.rows || [], res.data.summary || {});
+        } else {
+          renderTable([], {});
+        }
+      } catch (err) {
+        console.error('Error memuat rekap potongan gaji:', err);
+        tbody.innerHTML = `<tr><td colspan="11" class="text-center py-4 text-danger">Gagal memuat data rekap potongan gaji.</td></tr>`;
+        tfoot.classList.add('d-none');
+      } finally {
+        closeLoader();
+      }
+    }
+
+    function renderTable(rows, summary) {
+      badgeTotal.textContent = `${rows.length} Baris`;
+
+      if (!rows || rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="11" class="text-center py-4 text-muted">Tidak ada data potongan pada filter ini.</td></tr>`;
+        tfoot.classList.add('d-none');
+        return;
+      }
+
+      let html = '';
+      rows.forEach((row, idx) => {
+        const no = idx + 1;
+        const potIn  = Number(row.potongan_in) || 0;
+        const potOut = Number(row.potongan_out) || 0;
+
+        html += `
+          <tr>
+            <td class="text-center">${no}</td>
+            <td class="text-center">${escHtml(formatTanggal(row.tanggal))}</td>
+            <td>${escHtml(row.nip || '-')}</td>
+            <td class="fw-bold text-dark">${escHtml(row.nama || '-')}</td>
+            <td>${escHtml(row.bagian || '-')}</td>
+            <td>${escHtml(row.shift || '-')}</td>
+            <td class="time-col">${escHtml(row.jam_masuk || '-')}</td>
+            <td class="time-col">${escHtml(row.jam_pulang || '-')}</td>
+            <td class="time-col">${escHtml(row.jumlah_jam_absen || '-')}</td>
+            <td class="num-col ${potIn > 0 ? 'text-pot-in fw-semibold' : ''}">${fmtRupiah(potIn)}</td>
+            <td class="num-col ${potOut > 0 ? 'text-pot-out fw-semibold' : ''}">${fmtRupiah(potOut)}</td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = html;
+
+      document.getElementById('tot_col_potongan_in').textContent  = fmtRupiah(summary.total_potongan_in);
+      document.getElementById('tot_col_potongan_out').textContent = fmtRupiah(summary.total_potongan_out);
+
+      tfoot.classList.remove('d-none');
+    }
+
+    // Event Listeners
+    btnCari.addEventListener('click', () => {
+      fetchRekapPotongan(true);
+    });
+
+    btnExcel.addEventListener('click', () => {
+      const table = document.getElementById('tbl_rekap_potongan_gaji');
+      if (!table) return;
+
+      const template = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+              xmlns:x="urn:schemas-microsoft-com:office:excel"
+              xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+          <meta charset="UTF-8">
+          <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
+          <x:Name>Rekap Potongan Gaji</x:Name>
+          <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+          </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+          <style>
+            table, th, td { border: 1px solid #000000; border-collapse: collapse; padding: 4px; font-family: Arial, sans-serif; font-size: 11pt; }
+            th { background-color: #f2f4f7; font-weight: bold; text-align: center; }
+          </style>
+        </head>
+        <body>
+          <h3 style="text-align:center;">REKAP POTONGAN GAJI PEGAWAI</h3>
+          <table>${table.innerHTML}</table>
+        </body>
+        </html>`;
+
+      const blob = new Blob([template], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Rekap_Potongan_Gaji_${elTglMulai.value || ''}_${elTglSampai.value || ''}.xls`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    // Module entrypoint (called by sidebar after injection)
+    let initPromise = null;
+    async function loadData() {
+      if (initPromise === null) {
+        initPromise = (async () => {
+          await loadMasterFilter();
+          await fetchRekapPotongan(false);
+        })();
+      }
+      return initPromise;
+    }
+
+    document.rekap_potongan_gaji_pegawai = { id: 'rekap_potongan_gaji_pegawai', loadData };
+    window.rekap_potongan_gaji_pegawai = { loadData };
+
+    // Initial Load
+    loadData();
+  })();
+</script>

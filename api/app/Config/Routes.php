@@ -406,6 +406,8 @@ $routes->get('/absensi/gaji/pegawai-by-bagian/(:segment)', 'Payroll::pegawaiByBa
 $routes->match(['get', 'post'], '/c_rekap_gaji_pegawai/tampil_grid', 'Payroll::rekapGajiPegawai');
 $routes->match(['get', 'post'], '/c_rekap_gaji_pegawai/cetak_rekap', 'Payroll::cetakRekapGajiPegawai');
 $routes->get('/payroll/potongan-absensi', 'Payroll::potonganAbsensi');
+$routes->get('/payroll/rekap-potongan-gaji', 'Payroll::rekapPotonganGaji');
+$routes->get('/absensi/gaji/rekap-potongan-gaji', 'Payroll::rekapPotonganGaji');
 $routes->get('/payroll/master-tarif', 'Payroll::masterTarif');
 $routes->post('/payroll/master-tarif/gaji', 'Payroll::saveTarifGaji');
 $routes->post('/payroll/master-tarif/umk', 'Payroll::saveTarifUmk');
