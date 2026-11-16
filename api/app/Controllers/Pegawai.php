@@ -917,4 +917,103 @@ class Pegawai extends BaseController
         $res = $this->mPegawai->deleteLembur($id);
         return sendResponse($res['code'], $res, $res['message']);
     }
+
+    // MODUL DINAS LUAR
+    public function dinas_luar()
+    {
+        $search = $this->request->getGet('search') ?? $this->request->getGet('q');
+        $nip = $this->request->getGet('nip');
+        $bagian = $this->request->getGet('bagian') ?? $this->request->getGet('kd_bagian');
+        $status = $this->request->getGet('status');
+        $tglAwal = $this->request->getGet('tgl_awal') ?? $this->request->getGet('start_date') ?? $this->request->getGet('tgl_mulai');
+        $tglAkhir = $this->request->getGet('tgl_akhir') ?? $this->request->getGet('end_date') ?? $this->request->getGet('tgl_selesai');
+
+        $data = $this->mPegawai->getDinasLuar($search, $nip, $bagian, $status, $tglAwal, $tglAkhir);
+        return sendResponse(200, $data, count($data));
+    }
+
+    public function save_dinas_luar()
+    {
+        $data = $this->getPayload();
+        $res = $this->mPegawai->saveDinasLuar($data);
+        return sendResponse($res['code'], $res, $res['message']);
+    }
+
+    public function approve_dinas_luar()
+    {
+        $data = $this->getPayload();
+        $id = $data['id_dinasluar'] ?? $data['id'] ?? null;
+        $catatan = $data['catatan'] ?? '';
+        $res = $this->mPegawai->updateApprovalDinasLuar($id, 1, $catatan);
+        return sendResponse($res['code'], $res, $res['message']);
+    }
+
+    public function reject_dinas_luar()
+    {
+        $data = $this->getPayload();
+        $id = $data['id_dinasluar'] ?? $data['id'] ?? null;
+        $catatan = $data['catatan'] ?? '';
+        $res = $this->mPegawai->updateApprovalDinasLuar($id, 2, $catatan);
+        return sendResponse($res['code'], $res, $res['message']);
+    }
+
+    public function approve_dinas_luar_hrd()
+    {
+        $data = $this->getPayload();
+        $id = $data['id_dinasluar'] ?? $data['id'] ?? null;
+        $realisasi = [
+            'tgl_realisasi' => $data['tgl_realisasi'] ?? null,
+            'jam_mulai_realisasi' => $data['jam_mulai_realisasi'] ?? null,
+            'jam_selesai_realisasi' => $data['jam_selesai_realisasi'] ?? null,
+            'waktu' => $data['waktu'] ?? null,
+            'catatan_hrd' => $data['catatan_hrd'] ?? ($data['catatan'] ?? '')
+        ];
+        $res = $this->mPegawai->updateApprovalDinasLuarHrd($id, 1, $realisasi);
+        return sendResponse($res['code'], $res, $res['message']);
+    }
+
+    public function reject_dinas_luar_hrd()
+    {
+        $data = $this->getPayload();
+        $id = $data['id_dinasluar'] ?? $data['id'] ?? null;
+        $realisasi = [
+            'catatan_hrd' => $data['catatan_hrd'] ?? ($data['catatan'] ?? '')
+        ];
+        $res = $this->mPegawai->updateApprovalDinasLuarHrd($id, 2, $realisasi);
+        return sendResponse($res['code'], $res, $res['message']);
+    }
+
+    public function action_dinas_luar()
+    {
+        $data = $this->getPayload();
+        $id = $data['id_dinasluar'] ?? $data['id'] ?? null;
+        $level = $data['level'] ?? 'unit';
+        $status = isset($data['status']) ? (int)$data['status'] : 1;
+        $catatan = $data['catatan'] ?? '';
+
+        if ($level === 'hrd') {
+            $realisasi = [
+                'tgl_realisasi' => $data['tgl_realisasi'] ?? null,
+                'jam_mulai_realisasi' => $data['jam_mulai_realisasi'] ?? null,
+                'jam_selesai_realisasi' => $data['jam_selesai_realisasi'] ?? null,
+                'waktu' => $data['waktu'] ?? null,
+                'catatan_hrd' => $catatan
+            ];
+            $res = $this->mPegawai->updateApprovalDinasLuarHrd($id, $status, $realisasi);
+        } else {
+            $res = $this->mPegawai->updateApprovalDinasLuar($id, $status, $catatan);
+        }
+        return sendResponse($res['code'], $res, $res['message']);
+    }
+
+    public function delete_dinas_luar($id = null)
+    {
+        if (empty($id)) {
+            $data = $this->getPayload();
+            $id = $data['id_dinasluar'] ?? $data['id'] ?? null;
+        }
+        if (empty($id)) return sendResponse(400, null, 'ID dinas luar diperlukan');
+        $res = $this->mPegawai->deleteDinasLuar($id);
+        return sendResponse($res['code'], $res, $res['message']);
+    }
 }

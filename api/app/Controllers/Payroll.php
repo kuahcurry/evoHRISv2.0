@@ -253,4 +253,199 @@ class Payroll extends BaseController
         $this->mPayroll->deleteMasterPotongan((int)$idPotongan);
         return sendResponse(200, ['message' => 'Aturan potongan berhasil dihapus']);
     }
+
+    /**
+     * Daftar Pegawai berdasarkan Bagian (Cascading Selector)
+     * GET /api/payroll/pegawai-by-bagian
+     * GET /api/absensi/gaji/pegawai-by-bagian
+     */
+    public function pegawaiByBagian($kdBagian = null)
+    {
+        if ($kdBagian === null || $kdBagian === '') {
+            $kdBagian = $this->request->getGet('kd_bagian');
+        }
+        $list = $this->mPayroll->getPegawaiList($kdBagian);
+        return sendResponse(200, $list);
+    }
+
+    /**
+     * Rekap Gaji Pegawai (13 Kolom sesuai c_rekap_gaji_pegawai)
+     * GET /api/payroll/rekap-gaji-pegawai
+     * GET /api/absensi/gaji/rekap-gaji-pegawai
+     */
+    public function rekapGajiPegawai()
+    {
+        $filters = [
+            'kd_bagian'  => $this->request->getGet('kd_bagian') ?? $this->request->getGet('list_bagian'),
+            'id_pegawai' => $this->request->getGet('id_pegawai') ?? $this->request->getGet('list_pegawai'),
+            'tgl_mulai'  => $this->request->getGet('tgl_mulai') ?? $this->request->getGet('txttgl'),
+            'tgl_sampai' => $this->request->getGet('tgl_sampai') ?? $this->request->getGet('txttgl2'),
+        ];
+
+        $result = $this->mPayroll->getRekapGajiPegawai($filters);
+        return sendResponse(200, $result);
+    }
+
+    /**
+     * Cetak Rekap Gaji Pegawai (sesuai v_rekap_gaji_pdf.php)
+     * GET /api/payroll/rekap-gaji-pegawai/cetak
+     * GET /api/absensi/gaji/rekap-gaji-pegawai/cetak
+     */
+    public function cetakRekapGajiPegawai()
+    {
+        $filters = [
+            'kd_bagian'  => $this->request->getGet('kd_bagian') ?? $this->request->getGet('list_bagian'),
+            'id_pegawai' => $this->request->getGet('id_pegawai') ?? $this->request->getGet('list_pegawai'),
+            'tgl_mulai'  => $this->request->getGet('tgl_mulai') ?? $this->request->getGet('txttgl'),
+            'tgl_sampai' => $this->request->getGet('tgl_sampai') ?? $this->request->getGet('txttgl2'),
+        ];
+
+        $result = $this->mPayroll->getRekapGajiPegawai($filters);
+        $rows = $result['rows'] ?? [];
+        $summary = $result['summary'] ?? [];
+
+        $periodeText = '';
+        if (!empty($filters['tgl_mulai']) && !empty($filters['tgl_sampai'])) {
+            $periodeText = 'PERIODE: ' . htmlspecialchars($filters['tgl_mulai']) . ' s/d ' . htmlspecialchars($filters['tgl_sampai']);
+        }
+
+        $html = '<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"/>
+  <title>Rekap Gaji Karyawan</title>
+  <style>
+    @page { size: A4 landscape; margin: 15mm 12mm; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #000; margin: 0; padding: 16px; }
+    .kop-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; border-bottom: 2px solid #000; padding-bottom: 8px; }
+    .kop-table td { text-align: center; }
+    .kop-instansi { font-size: 15px; font-weight: bold; text-transform: uppercase; }
+    .kop-sub { font-size: 13px; font-weight: bold; }
+    .kop-alamat { font-size: 11px; padding-bottom: 6px; }
+    .judul { text-align: center; font-size: 13px; font-weight: bold; margin: 10px 0 4px 0; text-transform: uppercase; }
+    .subjudul { text-align: center; font-size: 11px; margin-bottom: 12px; }
+    table.grid { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .tdisi { border: 1px solid #000; padding: 4px 5px; vertical-align: middle; }
+    .tdisi_ { border: 1px solid #000; padding: 4px 5px; text-align: center; vertical-align: middle; }
+    .tdisi_1 { border: 1px solid #000; padding: 4px 6px; text-align: right; vertical-align: middle; white-space: nowrap; }
+    thead th, thead td { background-color: #f2f4f7; font-weight: bold; }
+    .row-nomor td, .row-nomor th { background-color: #e9ecef; font-weight: bold; font-size: 10px; }
+    .no-print { margin-bottom: 12px; text-align: right; }
+    @media print { .no-print { display: none; } body { padding: 0; } }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <button onclick="window.print()" style="padding:6px 14px;cursor:pointer;font-weight:bold;">Cetak / Simpan PDF</button>
+  </div>
+  <table class="kop-table">
+    <tr><td class="kop-instansi">PEMERINTAH KABUPATEN PULAU TALIABU</td></tr>
+    <tr><td class="kop-sub">RUMAH SAKIT UMUM DAERAH (RSUD) BOBONG</td></tr>
+    <tr><td class="kop-alamat">Jl. Lintas Barat Desa Ratahaya, Kec. Taliabu Barat, Kab. Pulau Taliabu</td></tr>
+  </table>
+  <div class="judul">REKAP GAJI KARYAWAN</div>
+  ' . ($periodeText ? '<div class="subjudul">' . $periodeText . '</div>' : '<br>') . '
+  <table class="grid">
+    <thead>
+      <tr>
+        <th class="tdisi_" rowspan="3">No</th>
+        <th class="tdisi_" rowspan="3">Nama Pegawai <br>NIK</th>
+        <th class="tdisi_" colspan="2">Masa Kerja</th>
+        <th class="tdisi_" colspan="5">Penghasilan</th>
+        <th class="tdisi_" rowspan="2" colspan="2">Potongan</th>
+        <th class="tdisi_" rowspan="3">Jumlah Dikirim</th>
+        <th class="tdisi_" rowspan="3">Tanda Tangan <br>No Rekening</th>
+      </tr>
+      <tr>
+        <th rowspan="2" class="tdisi_">Tahun</th>
+        <th rowspan="2" class="tdisi_">Bulan</th>
+        <th rowspan="2" class="tdisi_">Gaji Pokok</th>
+        <th colspan="4" class="tdisi_">Tunjangan</th>
+      </tr>
+      <tr>
+        <th class="tdisi_">BPJS Kesehatan</th>
+        <th class="tdisi_">BPJS Ketenagakerjaan<br>(JHT)</th>
+        <th class="tdisi_">JKK</th>
+        <th class="tdisi_">JKM</th>
+        <th class="tdisi_">BPJS Kesehatan</th>
+        <th class="tdisi_">BPJS Ketenagakerjaan<br>(JHT)</th>
+      </tr>
+      <tr class="row-nomor">
+        <th class="tdisi_">1</th>
+        <th class="tdisi_">2</th>
+        <th class="tdisi_">3</th>
+        <th class="tdisi_">4</th>
+        <th class="tdisi_">5</th>
+        <th class="tdisi_">6</th>
+        <th class="tdisi_">7</th>
+        <th class="tdisi_">8</th>
+        <th class="tdisi_">9</th>
+        <th class="tdisi_">10</th>
+        <th class="tdisi_">11</th>
+        <th class="tdisi_">12</th>
+        <th class="tdisi_">13</th>
+      </tr>
+    </thead>
+    <tbody>';
+
+        $no = 1;
+        $totGaji = 0;
+        if (empty($rows)) {
+            $html .= '<tr><td class="tdisi_" colspan="13">Tidak ada data rekap gaji pegawai</td></tr>';
+        } else {
+            foreach ($rows as $row) {
+                $totGaji += (float)($row['gaji_kirim'] ?? 0);
+                $rekInfo = !empty($row['nomor_rekening']) ? '<br><small>' . htmlspecialchars($row['nomor_rekening']) . '</small>' : '';
+                $html .= '<tr>
+                    <td class="tdisi_">' . $no . '.</td>
+                    <td class="tdisi"><strong>' . htmlspecialchars($row['nama'] ?? '-') . '</strong><br>' . htmlspecialchars($row['nip'] ?? '-') . '</td>
+                    <td class="tdisi_">' . (int)($row['masa_kerja_tahun'] ?? 0) . '</td>
+                    <td class="tdisi_">' . (int)($row['masa_kerja_bulan'] ?? 0) . '</td>
+                    <td class="tdisi_1">' . number_format((float)($row['gaji_pokok'] ?? 0), 0, ',', '.') . '</td>
+                    <td class="tdisi_1">' . number_format((float)($row['bpjs'] ?? 0), 0, ',', '.') . '</td>
+                    <td class="tdisi_1">' . number_format((float)($row['jht'] ?? 0), 0, ',', '.') . '</td>
+                    <td class="tdisi_1">' . number_format((float)($row['jkk'] ?? 0), 0, ',', '.') . '</td>
+                    <td class="tdisi_1">' . number_format((float)($row['jkm'] ?? 0), 0, ',', '.') . '</td>
+                    <td class="tdisi_1">' . number_format((float)($row['potongan_bpjs'] ?? 0), 0, ',', '.') . '</td>
+                    <td class="tdisi_1">' . number_format((float)($row['potongan_jht'] ?? 0), 0, ',', '.') . '</td>
+                    <td class="tdisi_1"><strong>' . number_format((float)($row['gaji_kirim'] ?? 0), 0, ',', '.') . '</strong></td>
+                    <td class="tdisi">' . $no . '.' . $rekInfo . '</td>
+                </tr>';
+                $no++;
+            }
+        }
+
+        $html .= '
+      <tr>
+        <td class="tdisi_" colspan="4"><strong>TOTAL BAYAR</strong></td>
+        <td class="tdisi_1"><strong>' . number_format((float)($summary['total_gaji_pokok'] ?? 0), 0, ',', '.') . '</strong></td>
+        <td class="tdisi_1"><strong>' . number_format((float)($summary['total_bpjs'] ?? 0), 0, ',', '.') . '</strong></td>
+        <td class="tdisi_1"><strong>' . number_format((float)($summary['total_jht'] ?? 0), 0, ',', '.') . '</strong></td>
+        <td class="tdisi_1"><strong>' . number_format((float)($summary['total_jkk'] ?? 0), 0, ',', '.') . '</strong></td>
+        <td class="tdisi_1"><strong>' . number_format((float)($summary['total_jkm'] ?? 0), 0, ',', '.') . '</strong></td>
+        <td class="tdisi_1"><strong>' . number_format((float)($summary['total_potongan_bpjs'] ?? 0), 0, ',', '.') . '</strong></td>
+        <td class="tdisi_1"><strong>' . number_format((float)($summary['total_potongan_jht'] ?? 0), 0, ',', '.') . '</strong></td>
+        <td class="tdisi_1"><strong>' . number_format($totGaji, 0, ',', '.') . '</strong></td>
+        <td class="tdisi_"></td>
+      </tr>
+    </tbody>
+  </table>
+  <script>window.onload = function() { setTimeout(function(){ window.print(); }, 300); };</script>
+</body>
+</html>';
+
+        if ($this->request->getGet('direct') == '1') {
+            return $this->response->setHeader('Content-Type', 'text/html; charset=utf-8')->setBody($html);
+        }
+
+        $uploadDir = FCPATH . 'uploads';
+        if (!is_dir($uploadDir)) {
+            @mkdir($uploadDir, 0777, true);
+        }
+        $filename = 'rekap_gaji_pegawai_' . date('Ymd_His') . '.html';
+        file_put_contents($uploadDir . '/' . $filename, $html);
+
+        $fileUrl = base_url('public/uploads/' . $filename);
+        return sendResponse(200, [['file' => $fileUrl]]);
+    }
 }

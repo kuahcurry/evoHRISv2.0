@@ -1,0 +1,735 @@
+<style>
+  .stat-card-hrd {
+    background: #ffffff;
+    border: 1px solid #e3e6ed;
+    border-radius: 0.5rem;
+    padding: 0.85rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+  }
+  .stat-card-hrd:hover, .stat-card-hrd.active {
+    border-color: #2c7be5;
+    box-shadow: 0 4px 12px rgba(44, 123, 229, 0.15);
+    transform: translateY(-2px);
+  }
+  .stat-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    flex-shrink: 0;
+  }
+  .evo-card-hrd {
+    border: 1px solid #edf2f9;
+    border-radius: 0.5rem;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.04);
+  }
+  .table-hrd th {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 700;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  .table-hrd td {
+    font-size: 0.82rem;
+    vertical-align: middle;
+  }
+  .badge-status-menunggu {
+    background-color: #fff3cd;
+    color: #997404;
+    border: 1px solid #ffe69c;
+  }
+  .badge-status-disetujui {
+    background-color: #d1e7dd;
+    color: #0f5132;
+    border: 1px solid #badbcc;
+  }
+  .badge-status-ditolak {
+    background-color: #f8d7da;
+    color: #842029;
+    border: 1px solid #f5c2c7;
+  }
+</style>
+
+<template>
+  <div class="row mb-3">
+    <div class="col-12">
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1">
+          <li class="breadcrumb-item"><a href="#" class="text-decoration-none">E-Absensi</a></li>
+          <li class="breadcrumb-item">Dinas Luar</li>
+          <li class="breadcrumb-item active" aria-current="page">Approved Dinas Luar HRD</li>
+        </ol>
+      </nav>
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+          <h4 class="mb-0 text-primary fw-bold">
+            <i class="fas fa-user-shield me-2"></i>Approved Dinas Luar HRD
+          </h4>
+          <p class="text-muted fs--1 mb-0">Verifikasi, penetapan realisasi, dan persetujuan dinas luar tingkat HRD</p>
+        </div>
+        <span class="badge bg-soft-primary text-primary px-3 py-2 fs--1 rounded-pill">
+          <i class="fas fa-shield-alt me-1"></i> Mode Verifikator HRD
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- STAT SUMMARY CARDS -->
+  <div class="row g-2 mb-3">
+    <div class="col-sm-6 col-lg-3">
+      <div class="stat-card-hrd active" data-filter-status="0">
+        <div class="stat-icon bg-soft-warning text-warning">
+          <i class="fas fa-hourglass-half"></i>
+        </div>
+        <div>
+          <div class="text-muted fs--2 text-uppercase fw-bold">Menunggu HRD</div>
+          <div class="fs-1 fw-bolder text-800" id="hrd-stat-menunggu">0</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="stat-card-hrd" data-filter-status="1">
+        <div class="stat-icon bg-soft-success text-success">
+          <i class="fas fa-check-double"></i>
+        </div>
+        <div>
+          <div class="text-muted fs--2 text-uppercase fw-bold">Disetujui HRD</div>
+          <div class="fs-1 fw-bolder text-800" id="hrd-stat-disetujui">0</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="stat-card-hrd" data-filter-status="2">
+        <div class="stat-icon bg-soft-danger text-danger">
+          <i class="fas fa-ban"></i>
+        </div>
+        <div>
+          <div class="text-muted fs--2 text-uppercase fw-bold">Ditolak HRD</div>
+          <div class="fs-1 fw-bolder text-800" id="hrd-stat-ditolak">0</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="stat-card-hrd" data-filter-status="all">
+        <div class="stat-icon bg-soft-primary text-primary">
+          <i class="fas fa-layer-group"></i>
+        </div>
+        <div>
+          <div class="text-muted fs--2 text-uppercase fw-bold">Total Dinas Luar</div>
+          <div class="fs-1 fw-bolder text-800" id="hrd-stat-total">0</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FORM APPROVAL DINAS LUAR HRD -->
+  <div class="card evo-card-hrd mb-3" id="card-form-verifikasi">
+    <div class="card-header bg-light py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+      <h6 class="mb-0 fw-bold text-700">
+        <i class="fas fa-edit text-primary me-2"></i>Form Verifikasi & Realisasi Dinas Luar HRD
+      </h6>
+      <span class="badge bg-soft-info text-info fs--2" id="hrd-status-hint">
+        Pilih data pada tabel di bawah untuk diverifikasi
+      </span>
+    </div>
+    <div class="card-body p-3">
+      <form id="form-approval-hrd">
+        <input type="hidden" id="hrd_id_dinasluar">
+
+        <!-- Row 1: Bagian & Nama -->
+        <div class="row g-2 mb-2">
+          <div class="col-md-6">
+            <label class="form-label fs--2 fw-bold text-muted mb-1" for="hrd_bagian">Bagian / Unit</label>
+            <input type="text" class="form-control form-control-sm bg-light" id="hrd_bagian" placeholder="Bagian / Unit" readonly>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fs--2 fw-bold text-muted mb-1" for="hrd_nama">Nama & NIP Pegawai</label>
+            <input type="text" class="form-control form-control-sm bg-light" id="hrd_nama" placeholder="Nama Pegawai" readonly>
+          </div>
+        </div>
+
+        <!-- Row 2: Tanggal Dinas & Status Saat Ini -->
+        <div class="row g-2 mb-2">
+          <div class="col-md-4">
+            <label class="form-label fs--2 fw-bold text-muted mb-1" for="hrd_tgl_mulai">Tanggal Mulai Dinas</label>
+            <input type="date" class="form-control form-control-sm bg-light" id="hrd_tgl_mulai" readonly>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fs--2 fw-bold text-muted mb-1" for="hrd_tgl_selesai">Tanggal Selesai Dinas</label>
+            <input type="date" class="form-control form-control-sm bg-light" id="hrd_tgl_selesai" readonly>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fs--2 fw-bold text-muted mb-1" for="hrd_status_sekarang">Status Saat Ini</label>
+            <input type="text" class="form-control form-control-sm bg-light" id="hrd_status_sekarang" placeholder="-" readonly>
+          </div>
+        </div>
+
+        <!-- Row 3: Keterangan & Berkas -->
+        <div class="row g-2 mb-3">
+          <div class="col-md-8">
+            <label class="form-label fs--2 fw-bold text-muted mb-1" for="hrd_keterangan">Keterangan / Tugas Dinas</label>
+            <textarea class="form-control form-control-sm bg-light" id="hrd_keterangan" rows="2" placeholder="Keterangan pengajuan dinas luar" readonly></textarea>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fs--2 fw-bold text-muted mb-1">Lampiran Dokumen</label>
+            <div id="hrd_berkas_wrapper" class="p-2 border rounded bg-light text-center h-75 d-flex align-items-center justify-content-center">
+              <span class="text-muted fs--2">Tidak ada berkas</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 4: Realisasi HRD (Tanggal Realisasi, Jam Mulai, Jam Selesai, Waktu, Catatan HRD) -->
+        <div class="bg-soft-primary p-3 rounded-2 mb-3 border border-200">
+          <div class="fs--1 fw-bold text-primary mb-2">
+            <i class="fas fa-business-time me-1"></i>Penetapan Realisasi Dinas Luar oleh HRD
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-sm-6 col-md-3">
+              <label class="form-label fs--2 fw-bold text-700 mb-1" for="hrd_tgl_realisasi">Tanggal Realisasi <span class="text-danger">*</span></label>
+              <input type="date" class="form-control form-control-sm bg-white" id="hrd_tgl_realisasi">
+            </div>
+            <div class="col-sm-6 col-md-3">
+              <label class="form-label fs--2 fw-bold text-700 mb-1" for="hrd_jam_mulai_realisasi">Jam Mulai Realisasi</label>
+              <input type="time" class="form-control form-control-sm bg-white" id="hrd_jam_mulai_realisasi" step="60">
+            </div>
+            <div class="col-sm-6 col-md-3">
+              <label class="form-label fs--2 fw-bold text-700 mb-1" for="hrd_jam_selesai_realisasi">Jam Selesai Realisasi</label>
+              <input type="time" class="form-control form-control-sm bg-white" id="hrd_jam_selesai_realisasi" step="60">
+            </div>
+            <div class="col-sm-6 col-md-3">
+              <label class="form-label fs--2 fw-bold text-700 mb-1" for="hrd_waktu">Waktu / Durasi</label>
+              <input type="text" class="form-control form-control-sm bg-white" id="hrd_waktu" placeholder="e.g. 1 Hari">
+            </div>
+          </div>
+          <div class="row g-2">
+            <div class="col-12">
+              <label class="form-label fs--2 fw-bold text-700 mb-1" for="hrd_catatan">Catatan / Keterangan Verifikasi HRD</label>
+              <input type="text" class="form-control form-control-sm bg-white" id="hrd_catatan" placeholder="Catatan persetujuan / alasan penolakan HRD...">
+            </div>
+          </div>
+        </div>
+
+        <!-- Form Actions -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+          <button type="button" class="btn btn-falcon-default btn-sm" id="btn-hrd-reset">
+            <i class="fas fa-undo me-1"></i>Batal / Reset
+          </button>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-danger btn-sm" id="btn-hrd-reject" disabled>
+              <i class="fas fa-times me-1"></i>Tolak HRD
+            </button>
+            <button type="button" class="btn btn-success btn-sm" id="btn-hrd-approve" disabled>
+              <i class="fas fa-check-double me-1"></i>Setujui HRD
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DAFTAR PENGAJUAN DINAS LUAR PEGAWAI -->
+  <div class="card evo-card-hrd">
+    <div class="card-header bg-white border-bottom py-3">
+      <div class="row align-items-center g-2">
+        <div class="col-md-6 col-lg-5">
+          <div class="input-group">
+            <span class="input-group-text bg-light border-end-0">
+              <i class="fas fa-search text-muted"></i>
+            </span>
+            <input type="text" class="form-control bg-light border-start-0 ps-0" id="filter-cari-hrd" placeholder="Cari NIP, Nama, Bagian, Keterangan..." aria-label="Cari">
+            <button class="btn btn-outline-secondary" type="button" id="btn-clear-search-hrd" title="Hapus pencarian">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-7 d-flex justify-content-md-end gap-2 flex-wrap">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Filter Status">
+            <button type="button" class="btn btn-outline-primary filter-status-badge-btn" data-status="all">Semua</button>
+            <button type="button" class="btn btn-outline-warning active filter-status-badge-btn" data-status="0">Menunggu HRD</button>
+            <button type="button" class="btn btn-outline-success filter-status-badge-btn" data-status="1">Disetujui HRD</button>
+            <button type="button" class="btn btn-outline-danger filter-status-badge-btn" data-status="2">Ditolak HRD</button>
+          </div>
+          <button class="btn btn-sm btn-falcon-default" id="btn-refresh-hrd" title="Muat Ulang Data">
+            <i class="fas fa-sync-alt"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover table-striped table-hrd mb-0 align-middle">
+          <thead class="table-light">
+            <tr>
+              <th class="text-center" style="width: 45px;">#</th>
+              <th>NIP</th>
+              <th>Nama</th>
+              <th>Bagian/Unit</th>
+              <th>Tgl Mulai Dinas</th>
+              <th>Tgl Selesai Dinas</th>
+              <th>Tgl Realisasi</th>
+              <th>Jam Mulai Realisasi</th>
+              <th>Jam Selesai Realisasi</th>
+              <th>Waktu</th>
+              <th>Keterangan</th>
+              <th class="text-center">Status HRD</th>
+              <th class="text-center" style="width: 85px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-dinas-luar-hrd">
+            <tr>
+              <td colspan="13" class="text-center py-4 text-muted">
+                <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                Memuat data pengajuan HRD...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card-footer bg-white border-top py-2 d-flex justify-content-between align-items-center">
+      <small class="text-muted" id="info-records-hrd">Menampilkan 0 data</small>
+      <div class="d-flex align-items-center gap-2">
+        <label for="select-limit-hrd" class="fs--2 text-muted mb-0">Baris:</label>
+        <select class="form-select form-select-sm" id="select-limit-hrd" style="width: auto;">
+          <option value="25">25</option>
+          <option value="50" selected>50</option>
+          <option value="100">100</option>
+          <option value="all">Semua</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+
+  const apiUrl = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : `${window.location.origin}/evoHRIS_v2.1/api`;
+
+  let rawHrdList = [];
+  let currentFilterStatus = '0'; // default: Menunggu HRD
+  let selectedItem = null;
+
+  function formatTanggalIndo(dateStr) {
+    if (!dateStr || dateStr === '0000-00-00') return '-';
+    try {
+      const parts = dateStr.split('-');
+      if (parts.length === 3) {
+        const bln = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        return `${parseInt(parts[2], 10)} ${bln[parseInt(parts[1], 10) - 1]} ${parts[0]}`;
+      }
+      return dateStr;
+    } catch (e) {
+      return dateStr;
+    }
+  }
+
+  function getBadgeStatus(row) {
+    const st = parseInt(row.status ?? 0, 10);
+    if (st === 1) {
+      return '<span class="badge badge-status-disetujui px-2 py-1"><i class="fas fa-check-circle me-1"></i>Disetujui HRD</span>';
+    } else if (st === 2) {
+      return '<span class="badge badge-status-ditolak px-2 py-1"><i class="fas fa-times-circle me-1"></i>Ditolak HRD</span>';
+    } else {
+      return '<span class="badge badge-status-menunggu px-2 py-1"><i class="fas fa-clock me-1"></i>Menunggu HRD</span>';
+    }
+  }
+
+  function updateStatCards(data) {
+    let menunggu = 0;
+    let disetujui = 0;
+    let ditolak = 0;
+
+    data.forEach(item => {
+      const st = parseInt(item.status ?? 0, 10);
+      if (st === 1) disetujui++;
+      else if (st === 2) ditolak++;
+      else menunggu++;
+    });
+
+    const elMenunggu = document.getElementById('hrd-stat-menunggu');
+    const elDisetujui = document.getElementById('hrd-stat-disetujui');
+    const elDitolak = document.getElementById('hrd-stat-ditolak');
+    const elTotal = document.getElementById('hrd-stat-total');
+
+    if (elMenunggu) elMenunggu.textContent = menunggu;
+    if (elDisetujui) elDisetujui.textContent = disetujui;
+    if (elDitolak) elDitolak.textContent = ditolak;
+    if (elTotal) elTotal.textContent = data.length;
+  }
+
+  function selectRowForVerification(row) {
+    selectedItem = row;
+
+    document.getElementById('hrd_id_dinasluar').value = row.id_dinasluar;
+    document.getElementById('hrd_bagian').value = row.bagian || '-';
+    document.getElementById('hrd_nama').value = `${row.nama || '-'} (${row.nip || row.id_pegawai || '-'})`;
+    document.getElementById('hrd_tgl_mulai').value = row.tgl_mulai_dinas || '';
+    document.getElementById('hrd_tgl_selesai').value = row.tgl_selesai_dinas || '';
+    document.getElementById('hrd_status_sekarang').value = row.status_label || (parseInt(row.status, 10) === 1 ? 'Disetujui' : (parseInt(row.status, 10) === 2 ? 'Ditolak' : 'Menunggu'));
+    document.getElementById('hrd_keterangan').value = row.keterangan || '';
+
+    // Realisasi fields: default to submitted dates if not set yet
+    document.getElementById('hrd_tgl_realisasi').value = (row.tgl_realisasi && row.tgl_realisasi !== '0000-00-00') ? row.tgl_realisasi : (row.tgl_mulai_dinas || '');
+    document.getElementById('hrd_jam_mulai_realisasi').value = row.jam_mulai_realisasi ? String(row.jam_mulai_realisasi).substring(0, 5) : '08:00';
+    document.getElementById('hrd_jam_selesai_realisasi').value = row.jam_selesai_realisasi ? String(row.jam_selesai_realisasi).substring(0, 5) : '16:00';
+    document.getElementById('hrd_waktu').value = row.waktu || '1 Hari';
+    document.getElementById('hrd_catatan').value = row.catatan_hrd || '';
+
+    // Berkas link
+    const berkasWrapper = document.getElementById('hrd_berkas_wrapper');
+    if (berkasWrapper) {
+      if (row.file_berkas && row.file_berkas !== '-') {
+        berkasWrapper.innerHTML = `<a href="assets/uploads/dinas_luar/${row.file_berkas}" target="_blank" class="btn btn-xs btn-outline-primary"><i class="fas fa-file-download me-1"></i>Unduh Berkas</a>`;
+      } else {
+        berkasWrapper.innerHTML = '<span class="text-muted fs--2">Tidak ada berkas</span>';
+      }
+    }
+
+    // Enable action buttons
+    const btnApprove = document.getElementById('btn-hrd-approve');
+    const btnReject = document.getElementById('btn-hrd-reject');
+    if (btnApprove) btnApprove.disabled = false;
+    if (btnReject) btnReject.disabled = false;
+
+    const hint = document.getElementById('hrd-status-hint');
+    if (hint) {
+      hint.className = 'badge bg-soft-success text-success fs--2';
+      hint.innerHTML = `<i class="fas fa-check me-1"></i>Memverifikasi: ${row.nama || '-'}`;
+    }
+
+    // Scroll smoothly to form
+    document.getElementById('card-form-verifikasi')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function resetForm() {
+    selectedItem = null;
+    document.getElementById('form-approval-hrd')?.reset();
+    document.getElementById('hrd_id_dinasluar').value = '';
+    document.getElementById('btn-hrd-approve').disabled = true;
+    document.getElementById('btn-hrd-reject').disabled = true;
+
+    const berkasWrapper = document.getElementById('hrd_berkas_wrapper');
+    if (berkasWrapper) {
+      berkasWrapper.innerHTML = '<span class="text-muted fs--2">Tidak ada berkas</span>';
+    }
+
+    const hint = document.getElementById('hrd-status-hint');
+    if (hint) {
+      hint.className = 'badge bg-soft-info text-info fs--2';
+      hint.textContent = 'Pilih data pada tabel di bawah untuk diverifikasi';
+    }
+  }
+
+  function renderTableHrd(data) {
+    const tbody = document.getElementById('tbody-dinas-luar-hrd');
+    const infoRecords = document.getElementById('info-records-hrd');
+    if (!tbody) return;
+
+    if (!Array.isArray(data) || data.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="13" class="text-center py-4 text-muted">
+            <i class="fas fa-inbox fa-2x mb-2 d-block text-secondary opacity-50"></i>
+            Tidak ada pengajuan dinas luar pada filter ini.
+          </td>
+        </tr>
+      `;
+      if (infoRecords) infoRecords.textContent = 'Menampilkan 0 data';
+      return;
+    }
+
+    const limitVal = document.getElementById('select-limit-hrd')?.value || '50';
+    const limit = limitVal === 'all' ? data.length : parseInt(limitVal, 10);
+    const displayedData = data.slice(0, limit);
+
+    let html = '';
+    displayedData.forEach((row, idx) => {
+      const nip = row.nip || row.id_pegawai || '-';
+      const nama = row.nama || '-';
+      const bagian = row.bagian || '-';
+      const tglMulai = formatTanggalIndo(row.tgl_mulai_dinas);
+      const tglSelesai = formatTanggalIndo(row.tgl_selesai_dinas);
+      const tglRealisasi = (row.tgl_realisasi && row.tgl_realisasi !== '0000-00-00') ? formatTanggalIndo(row.tgl_realisasi) : '-';
+      const jamMulaiReal = row.jam_mulai_realisasi ? String(row.jam_mulai_realisasi).substring(0, 5) : '-';
+      const jamSelesaiReal = row.jam_selesai_realisasi ? String(row.jam_selesai_realisasi).substring(0, 5) : '-';
+      const waktu = row.waktu || '-';
+      const keterangan = row.keterangan || '-';
+      const badge = getBadgeStatus(row);
+
+      html += `
+        <tr data-id="${row.id_dinasluar}">
+          <td class="text-center text-muted fw-semibold">${idx + 1}</td>
+          <td><span class="badge bg-light text-dark font-monospace">${nip}</span></td>
+          <td class="fw-bold text-dark">${nama}</td>
+          <td><span class="badge bg-soft-primary text-primary">${bagian}</span></td>
+          <td>${tglMulai}</td>
+          <td>${tglSelesai}</td>
+          <td>${tglRealisasi}</td>
+          <td class="text-center font-monospace">${jamMulaiReal}</td>
+          <td class="text-center font-monospace">${jamSelesaiReal}</td>
+          <td class="fw-semibold text-primary">${waktu}</td>
+          <td class="text-truncate" style="max-width: 180px;" title="${keterangan.replace(/"/g, '&quot;')}">${keterangan}</td>
+          <td class="text-center">${badge}</td>
+          <td class="text-center">
+            <button type="button" class="btn btn-sm btn-outline-primary btn-pilih-row px-2 py-1" data-id="${row.id_dinasluar}" title="Pilih & Verifikasi">
+              <i class="fas fa-edit me-1"></i>Pilih
+            </button>
+          </td>
+        </tr>
+      `;
+    });
+
+    tbody.innerHTML = html;
+    if (infoRecords) {
+      infoRecords.textContent = `Menampilkan ${displayedData.length} dari ${data.length} pengajuan dinas luar`;
+    }
+
+    // Attach click events
+    tbody.querySelectorAll('.btn-pilih-row').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-id');
+        const found = rawHrdList.find(x => String(x.id_dinasluar) === String(id));
+        if (found) selectRowForVerification(found);
+      });
+    });
+  }
+
+  function applyFiltersHrd() {
+    const keyword = (document.getElementById('filter-cari-hrd')?.value || '').toLowerCase().trim();
+
+    const filtered = rawHrdList.filter(item => {
+      if (currentFilterStatus !== 'all') {
+        const st = String(item.status ?? 0);
+        if (st !== currentFilterStatus) return false;
+      }
+
+      if (keyword) {
+        const nip = (item.nip || item.id_pegawai || '').toLowerCase();
+        const nama = (item.nama || '').toLowerCase();
+        const bagian = (item.bagian || '').toLowerCase();
+        const ket = (item.keterangan || '').toLowerCase();
+        const tglMulai = (item.tgl_mulai_dinas || '').toLowerCase();
+        const tglSelesai = (item.tgl_selesai_dinas || '').toLowerCase();
+        const match = nip.includes(keyword) || nama.includes(keyword) || bagian.includes(keyword) || ket.includes(keyword) || tglMulai.includes(keyword) || tglSelesai.includes(keyword);
+        if (!match) return false;
+      }
+
+      return true;
+    });
+
+    renderTableHrd(filtered);
+  }
+
+  async function loadApprovalDinasLuarHrd() {
+    const tbody = document.getElementById('tbody-dinas-luar-hrd');
+    if (tbody) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="13" class="text-center py-4 text-muted">
+            <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+            Memuat data pengajuan HRD...
+          </td>
+        </tr>
+      `;
+    }
+
+    try {
+      const res = await httpGet(`${apiUrl}/pegawai/dinas-luar`);
+      if (res && res.code === 200 && Array.isArray(res.data)) {
+        rawHrdList = res.data;
+      } else {
+        rawHrdList = [];
+      }
+
+      updateStatCards(rawHrdList);
+      applyFiltersHrd();
+    } catch (err) {
+      console.error('Error loadApprovalDinasLuarHrd:', err);
+      if (tbody) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="13" class="text-center py-4 text-danger">
+              <i class="fas fa-exclamation-triangle fa-2x mb-2 d-block text-danger"></i>
+              Gagal memuat data dinas luar dari server: ${err.message || 'Terjadi kesalahan sistem'}
+            </td>
+          </tr>
+        `;
+      }
+    }
+  }
+
+  async function handleApproveHrd() {
+    if (!selectedItem) {
+      alert('Pilih data pengajuan dinas luar pada tabel terlebih dahulu.');
+      return;
+    }
+
+    const tglReal = document.getElementById('hrd_tgl_realisasi')?.value;
+    if (!tglReal) {
+      alert('isi terlebih dahulu tanggal realisasi dinas luar.');
+      document.getElementById('hrd_tgl_realisasi')?.focus();
+      return;
+    }
+
+    const jamMulaiReal = document.getElementById('hrd_jam_mulai_realisasi')?.value || '';
+    const jamSelesaiReal = document.getElementById('hrd_jam_selesai_realisasi')?.value || '';
+    const waktuReal = document.getElementById('hrd_waktu')?.value || '';
+    const catatanReal = document.getElementById('hrd_catatan')?.value || '';
+
+    const confirmMsg = `Setujui pengajuan dinas luar untuk ${selectedItem.nama || '-'} (${selectedItem.nip || selectedItem.id_pegawai || '-'})?\n` +
+      `Tanggal Realisasi: ${tglReal}\n` +
+      `Jam: ${jamMulaiReal} s/d ${jamSelesaiReal}`;
+
+    if (!confirm(confirmMsg)) return;
+
+    const btnApprove = document.getElementById('btn-hrd-approve');
+    if (btnApprove) {
+      btnApprove.disabled = true;
+      btnApprove.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...';
+    }
+
+    try {
+      const payload = {
+        id_dinasluar: selectedItem.id_dinasluar,
+        tgl_realisasi: tglReal,
+        jam_mulai_realisasi: jamMulaiReal,
+        jam_selesai_realisasi: jamSelesaiReal,
+        waktu: waktuReal,
+        catatan_hrd: catatanReal
+      };
+
+      const res = await httpPost(`${apiUrl}/pegawai/dinas-luar/approve-hrd`, payload);
+      if (res && res.code === 200) {
+        alert(res.message || 'Dinas luar berhasil disetujui HRD!');
+        resetForm();
+        await loadApprovalDinasLuarHrd();
+      } else {
+        alert(res.message || 'Gagal menyetujui dinas luar.');
+      }
+    } catch (err) {
+      console.error('Error approve dinas luar:', err);
+      alert('Terjadi kesalahan saat memproses approval HRD: ' + (err.message || 'Error'));
+    } finally {
+      if (btnApprove) {
+        btnApprove.disabled = false;
+        btnApprove.innerHTML = '<i class="fas fa-check-double me-1"></i>Setujui HRD';
+      }
+    }
+  }
+
+  async function handleRejectHrd() {
+    if (!selectedItem) {
+      alert('Pilih data pengajuan dinas luar pada tabel terlebih dahulu.');
+      return;
+    }
+
+    const catatanReject = prompt(`Alasan penolakan pengajuan dinas luar untuk ${selectedItem.nama || '-'}:`, document.getElementById('hrd_catatan')?.value || '');
+    if (catatanReject === null) return; // User cancelled
+
+    const btnReject = document.getElementById('btn-hrd-reject');
+    if (btnReject) {
+      btnReject.disabled = true;
+      btnReject.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menolak...';
+    }
+
+    try {
+      const payload = {
+        id_dinasluar: selectedItem.id_dinasluar,
+        catatan_hrd: catatanReject
+      };
+
+      const res = await httpPost(`${apiUrl}/pegawai/dinas-luar/reject-hrd`, payload);
+      if (res && res.code === 200) {
+        alert(res.message || 'Pengajuan dinas luar berhasil ditolak HRD.');
+        resetForm();
+        await loadApprovalDinasLuarHrd();
+      } else {
+        alert(res.message || 'Gagal menolak dinas luar.');
+      }
+    } catch (err) {
+      console.error('Error reject dinas luar:', err);
+      alert('Terjadi kesalahan saat menolak dinas luar: ' + (err.message || 'Error'));
+    } finally {
+      if (btnReject) {
+        btnReject.disabled = false;
+        btnReject.innerHTML = '<i class="fas fa-times me-1"></i>Tolak HRD';
+      }
+    }
+  }
+
+  // Event Listeners
+  document.getElementById('btn-hrd-reset')?.addEventListener('click', resetForm);
+  document.getElementById('btn-hrd-approve')?.addEventListener('click', handleApproveHrd);
+  document.getElementById('btn-hrd-reject')?.addEventListener('click', handleRejectHrd);
+  document.getElementById('btn-refresh-hrd')?.addEventListener('click', loadApprovalDinasLuarHrd);
+
+  // Filter Search
+  const inputSearch = document.getElementById('filter-cari-hrd');
+  if (inputSearch) {
+    let timer;
+    inputSearch.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(applyFiltersHrd, 250);
+    });
+  }
+
+  document.getElementById('btn-clear-search-hrd')?.addEventListener('click', () => {
+    if (inputSearch) {
+      inputSearch.value = '';
+      applyFiltersHrd();
+    }
+  });
+
+  // Filter Buttons
+  document.querySelectorAll('.filter-status-badge-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-status-badge-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilterStatus = btn.getAttribute('data-status') || 'all';
+
+      // Sync active state on stat cards
+      document.querySelectorAll('.stat-card-hrd').forEach(c => {
+        c.classList.toggle('active', c.getAttribute('data-filter-status') === currentFilterStatus);
+      });
+
+      applyFiltersHrd();
+    });
+  });
+
+  // Stat Card clicks
+  document.querySelectorAll('.stat-card-hrd').forEach(card => {
+    card.addEventListener('click', () => {
+      const st = card.getAttribute('data-filter-status');
+      currentFilterStatus = st;
+
+      document.querySelectorAll('.stat-card-hrd').forEach(c => c.classList.remove('active'));
+      card.classList.add('active');
+
+      document.querySelectorAll('.filter-status-badge-btn').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-status') === st);
+      });
+
+      applyFiltersHrd();
+    });
+  });
+
+  document.getElementById('select-limit-hrd')?.addEventListener('change', () => {
+    applyFiltersHrd();
+  });
+
+  // Initial load
+  loadApprovalDinasLuarHrd();
+</script>

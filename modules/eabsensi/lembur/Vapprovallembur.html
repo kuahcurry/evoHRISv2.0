@@ -62,12 +62,12 @@
           </ol>
         </nav>
         <h4 class="mb-0 text-primary fw-bold">
-          <i class="fas fa-user-check me-2"></i>Approval Lembur (Atasan Langsung)
+          <i class="fas fa-user-check me-2"></i>Approval Lembur
         </h4>
       </div>
       <div>
         <span class="badge bg-soft-info text-info px-3 py-2 fs--1 rounded-pill">
-          <i class="fas fa-user-tie me-1"></i> Mode Kepala Unit / Atasan
+          <i class="fas fa-check-circle me-1"></i> Verifikasi Pengajuan
         </span>
       </div>
     </div>
@@ -80,7 +80,7 @@
             <i class="fas fa-clock"></i>
           </div>
           <div>
-            <div class="text-muted fs--2 text-uppercase fw-bold">Menunggu Atasan</div>
+            <div class="text-muted fs--2 text-uppercase fw-bold">Menunggu Approval</div>
             <div class="fs-1 fw-bolder text-800" id="stat-menunggu">0</div>
           </div>
         </div>
@@ -91,8 +91,8 @@
             <i class="fas fa-check"></i>
           </div>
           <div>
-            <div class="text-muted fs--2 text-uppercase fw-bold">Disetujui Atasan</div>
-            <div class="fs-1 fw-bolder text-800" id="stat-disetujui-atasan">0</div>
+            <div class="text-muted fs--2 text-uppercase fw-bold">Disetujui</div>
+            <div class="fs-1 fw-bolder text-800" id="stat-disetujui">0</div>
           </div>
         </div>
       </div>
@@ -102,8 +102,8 @@
             <i class="fas fa-times-circle"></i>
           </div>
           <div>
-            <div class="text-muted fs--2 text-uppercase fw-bold">Ditolak Atasan</div>
-            <div class="fs-1 fw-bolder text-800" id="stat-ditolak-atasan">0</div>
+            <div class="text-muted fs--2 text-uppercase fw-bold">Ditolak</div>
+            <div class="fs-1 fw-bolder text-800" id="stat-ditolak">0</div>
           </div>
         </div>
       </div>
@@ -126,9 +126,9 @@
         <div class="d-flex align-items-center gap-2">
           <label class="form-label fs--1 mb-0 fw-bold text-muted">Status:</label>
           <select id="filter-status-select" class="form-select form-select-sm" style="width: 190px;">
-            <option value="0" selected>Menunggu Atasan</option>
-            <option value="1">Disetujui Atasan</option>
-            <option value="3">Ditolak Atasan</option>
+            <option value="0" selected>Menunggu Approval</option>
+            <option value="1">Disetujui</option>
+            <option value="3">Ditolak</option>
             <option value="all">Semua Status</option>
           </select>
         </div>
@@ -177,7 +177,7 @@
     </div>
   </div>
 
-  <!-- MODAL REVIEW & APPROVAL ATASAN -->
+  <!-- MODAL REVIEW & APPROVAL -->
   <div class="modal fade" id="modal-review-lembur" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-md modal-dialog-centered">
       <div class="modal-content shadow border-0">
@@ -230,7 +230,7 @@
           </table>
 
           <div class="mb-2">
-            <label class="form-label fs--1 fw-bold text-700" for="modal-lembur-catatan">Catatan Atasan (Opsional)</label>
+            <label class="form-label fs--1 fw-bold text-700" for="modal-lembur-catatan">Catatan (Opsional)</label>
             <textarea id="modal-lembur-catatan" class="form-control form-control-sm" rows="2" placeholder="Tuliskan catatan atau alasan verifikasi..."></textarea>
           </div>
         </div>
@@ -283,7 +283,7 @@
     const curr = (typeof getCurrentUser === 'function') ? (getCurrentUser() || {}) : {};
     currentAtasan = {
       nip: curr.nip || curr.kd_paramedis || curr.kd_user || sessionApp.nip || sessionApp.kd_paramedis || sessionApp.kd_user || '',
-      nama: curr.nama_user || curr.username || curr.nama || sessionApp.nama_user || sessionApp.username || sessionApp.nama || 'Atasan Langsung'
+      nama: curr.nama_user || curr.username || curr.nama || sessionApp.nama_user || sessionApp.username || sessionApp.nama || 'Approver'
     };
   }
 
@@ -294,9 +294,9 @@
     if (st === 2 || st === 3) {
       return '<span class="badge bg-soft-danger text-danger px-2 py-1"><i class="fas fa-times-circle me-1"></i>Ditolak</span>';
     } else if (pr >= 1 || st === 1) {
-      return '<span class="badge bg-soft-info text-info px-2 py-1"><i class="fas fa-check me-1"></i>Disetujui Atasan</span>';
+      return '<span class="badge bg-soft-info text-info px-2 py-1"><i class="fas fa-check me-1"></i>Disetujui</span>';
     } else {
-      return '<span class="badge bg-soft-warning text-warning px-2 py-1"><i class="fas fa-clock me-1"></i>Menunggu Atasan</span>';
+      return '<span class="badge bg-soft-warning text-warning px-2 py-1"><i class="fas fa-clock me-1"></i>Menunggu Approval</span>';
     }
   }
 
@@ -317,10 +317,15 @@
       }
     });
 
-    document.getElementById('stat-menunggu').textContent = countMenunggu;
-    document.getElementById('stat-disetujui-atasan').textContent = countDisetujui;
-    document.getElementById('stat-ditolak-atasan').textContent = countDitolak;
-    document.getElementById('stat-total').textContent = dataList.length;
+    const elMenunggu = document.getElementById('stat-menunggu');
+    const elDisetujui = document.getElementById('stat-disetujui');
+    const elDitolak = document.getElementById('stat-ditolak');
+    const elTotal = document.getElementById('stat-total');
+
+    if (elMenunggu) elMenunggu.textContent = countMenunggu;
+    if (elDisetujui) elDisetujui.textContent = countDisetujui;
+    if (elDitolak) elDitolak.textContent = countDitolak;
+    if (elTotal) elTotal.textContent = dataList.length;
   }
 
   function renderTable(dataList) {
@@ -505,7 +510,7 @@
         if (typeof Swal !== 'undefined') {
           Swal.fire({
             title: 'Disetujui!',
-            text: 'Pengajuan lembur telah disetujui atasan dan diteruskan ke HRD.',
+            text: 'Pengajuan lembur telah disetujui dan diteruskan ke HRD.',
             icon: 'success',
             timer: 1500,
             showConfirmButton: false

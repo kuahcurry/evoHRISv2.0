@@ -366,12 +366,50 @@ class MAbsensi extends Model
     /**
      * Shift swap applications & approval status
      */
-    public function getTukarShift(?string $kdBagian = null, ?string $status = null, int $limit = 50, int $offset = 0)
+    public function getTukarShift($kdBagian = null, ?string $status = null, int $limit = 50, int $offset = 0, $cari = null, $statusPengganti = null, $nipPengganti = null, $nip = null, $tahun = null, $bulan = null)
     {
+        if (is_array($kdBagian)) {
+            $params = $kdBagian;
+            $kdBagian = $params['kd_bagian'] ?? null;
+            $status = $params['status'] ?? null;
+            $limit = (int)($params['limit'] ?? 50);
+            $offset = (int)($params['offset'] ?? 0);
+            $cari = $params['cari'] ?? ($params['search'] ?? ($params['filter'] ?? null));
+            $statusPengganti = $params['status_pengganti'] ?? null;
+            $nipPengganti = $params['nip_pengganti'] ?? null;
+            $nip = $params['nip'] ?? null;
+            $tahun = $params['tahun'] ?? null;
+            $bulan = $params['bulan'] ?? null;
+        }
+
         $builder = $this->db->table('approval_tukar_shift ats')
-            ->select('ats.*, b.BAGIAN as nama_bagian, bp.BAGIAN as nama_bagian_pengganti')
+            ->select('ats.ID_APPROVAL, ats.ID_PEGAWAI, ats.ID_PEGAWAI_PENGGANTI,
+                      COALESCE(NULLIF(ats.NIP, ""), p.NIP) as NIP,
+                      COALESCE(NULLIF(ats.NAMA, ""), p.NAMA) as NAMA,
+                      COALESCE(NULLIF(ats.NIP_PENGGANTI, ""), p2.NIP) as NIP_PENGGANTI,
+                      COALESCE(NULLIF(ats.NAMA_PENGGANTI, ""), p2.NAMA) as NAMA_PENGGANTI,
+                      ats.TGL_JADWAL, ats.TGL_JADWAL_PENGGANTI,
+                      ats.KD_BAGIAN, b.BAGIAN as nama_bagian, b.BAGIAN as BAGIAN,
+                      ats.KD_BAGIAN_PENGGANTI, bp.BAGIAN as nama_bagian_pengganti, bp.BAGIAN as BAGIAN_PENGGANTI,
+                      ats.KETERANGAN, ats.STATUS, ats.STATUS_APPROVE_PENGGANTI')
+            ->join('pegawai p', 'ats.ID_PEGAWAI = p.ID_PEGAWAI', 'left')
+            ->join('pegawai p2', 'ats.ID_PEGAWAI_PENGGANTI = p2.ID_PEGAWAI', 'left')
             ->join('bagian b', 'ats.KD_BAGIAN = b.KD_BAGIAN', 'left')
             ->join('bagian bp', 'ats.KD_BAGIAN_PENGGANTI = bp.KD_BAGIAN', 'left');
+
+        if (!empty($cari)) {
+            $builder->groupStart()
+                ->like('ats.NIP', $cari)
+                ->orLike('ats.NAMA', $cari)
+                ->orLike('p.NAMA', $cari)
+                ->orLike('ats.NIP_PENGGANTI', $cari)
+                ->orLike('ats.NAMA_PENGGANTI', $cari)
+                ->orLike('p2.NAMA', $cari)
+                ->orLike('ats.KETERANGAN', $cari)
+                ->orLike('b.BAGIAN', $cari)
+                ->orLike('bp.BAGIAN', $cari)
+                ->groupEnd();
+        }
 
         if (!empty($kdBagian)) {
             $builder->groupStart()
@@ -379,8 +417,29 @@ class MAbsensi extends Model
                 ->orWhere('ats.KD_BAGIAN_PENGGANTI', $kdBagian)
                 ->groupEnd();
         }
+
         if ($status !== null && $status !== '') {
             $builder->where('ats.STATUS', $status);
+        }
+
+        if ($statusPengganti !== null && $statusPengganti !== '') {
+            $builder->where('ats.STATUS_APPROVE_PENGGANTI', $statusPengganti);
+        }
+
+        if (!empty($nipPengganti)) {
+            $builder->where('ats.NIP_PENGGANTI', $nipPengganti);
+        }
+
+        if (!empty($nip)) {
+            $builder->where('ats.NIP', $nip);
+        }
+
+        if (!empty($tahun)) {
+            $builder->where('YEAR(ats.TGL_JADWAL)', $tahun);
+        }
+
+        if (!empty($bulan)) {
+            $builder->where('MONTH(ats.TGL_JADWAL)', $bulan);
         }
 
         $countBuilder = clone $builder;
@@ -390,11 +449,634 @@ class MAbsensi extends Model
             ->limit($limit, $offset)
             ->get()->getResultArray();
 
+        foreach ($rows as &$r) {
+            // Status Approver
+            if ($r['STATUS'] === '1' || $r['STATUS'] === 1) {
+                $r['status_label'] = 'Sudah';
+                $r['status_badge'] = 'success';
+            } elseif ($r['STATUS'] === '2' || $r['STATUS'] === 2) {
+                $r['status_label'] = 'DiTolak';
+                $r['status_badge'] = 'danger';
+            } else {
+                $r['status_label'] = 'Belum';
+                $r['status_badge'] = 'warning';
+            }
+
+            // Status Pengganti
+            if ($r['STATUS_APPROVE_PENGGANTI'] === '1' || $r['STATUS_APPROVE_PENGGANTI'] === 1) {
+                $r['status_pengganti_label'] = 'Sudah Disetujui';
+                $r['status_pengganti_badge'] = 'success';
+            } elseif ($r['STATUS_APPROVE_PENGGANTI'] === '2' || $r['STATUS_APPROVE_PENGGANTI'] === 2) {
+                $r['status_pengganti_label'] = 'DiTolak';
+                $r['status_pengganti_badge'] = 'danger';
+            } else {
+                $r['status_pengganti_label'] = 'Belum Disetujui';
+                $r['status_pengganti_badge'] = 'warning';
+            }
+        }
+        unset($r);
+
         return [
             'total' => $total,
             'limit' => $limit,
             'offset' => $offset,
             'data' => $rows
+        ];
+    }
+
+    /**
+     * Get Single Tukar Shift by ID_APPROVAL (matches ctukarshift/get_tukarshift)
+     */
+    public function getTukarShiftById($idApproval)
+    {
+        return $this->db->table('approval_tukar_shift ats')
+            ->select('ats.*, COALESCE(NULLIF(ats.NAMA, ""), p.NAMA) as NAMA, COALESCE(NULLIF(ats.NIP, ""), p.NIP) as NIP,
+                      COALESCE(NULLIF(ats.NAMA_PENGGANTI, ""), p2.NAMA) as NAMA_PENGGANTI, COALESCE(NULLIF(ats.NIP_PENGGANTI, ""), p2.NIP) as NIP_PENGGANTI,
+                      b.BAGIAN as nama_bagian, bp.BAGIAN as nama_bagian_pengganti')
+            ->join('pegawai p', 'ats.ID_PEGAWAI = p.ID_PEGAWAI', 'left')
+            ->join('pegawai p2', 'ats.ID_PEGAWAI_PENGGANTI = p2.ID_PEGAWAI', 'left')
+            ->join('bagian b', 'ats.KD_BAGIAN = b.KD_BAGIAN', 'left')
+            ->join('bagian bp', 'ats.KD_BAGIAN_PENGGANTI = bp.KD_BAGIAN', 'left')
+            ->where('ats.ID_APPROVAL', $idApproval)
+            ->get()->getRowArray();
+    }
+
+    /**
+     * Helper to resolve Pegawai + Bagian from ID_PEGAWAI or NIP
+     */
+    protected function resolvePegawaiInfo($idPegawai = null, $nip = null)
+    {
+        $sql = "SELECT p.ID_PEGAWAI, p.NIP, p.NAMA, dpp.KD_BAGIAN, b.BAGIAN
+                FROM pegawai p
+                LEFT JOIN (
+                    SELECT d1.ID_PEGAWAI, d1.KD_BAGIAN
+                    FROM detail_penempatan_pegawai d1
+                    INNER JOIN (
+                        SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) as max_kp
+                        FROM detail_penempatan_pegawai
+                        GROUP BY ID_PEGAWAI
+                    ) d2 ON d1.ID_PEGAWAI = d2.ID_PEGAWAI AND d1.KD_PENEMPATAN = d2.max_kp
+                ) dpp ON dpp.ID_PEGAWAI = p.ID_PEGAWAI
+                LEFT JOIN bagian b ON b.KD_BAGIAN = dpp.KD_BAGIAN
+                WHERE ";
+        if (!empty($idPegawai)) {
+            return $this->db->query($sql . "p.ID_PEGAWAI = ?", [$idPegawai])->getRowArray();
+        }
+        if (!empty($nip)) {
+            return $this->db->query($sql . "p.NIP = ?", [$nip])->getRowArray();
+        }
+        return null;
+    }
+
+    /**
+     * Simpan / Update Tukar Shift (matches ctukarshift/save_tukarshift)
+     */
+    public function simpanTukarShift(array $data)
+    {
+        $idApproval = $data['id_approval'] ?? ($data['kd_tukarshift'] ?? null);
+
+        $idPegawai = $data['id_pegawai'] ?? ($data['cmb_namaPeg_tukarshift'] ?? null);
+        $nip = $data['nip'] ?? ($data['txt_nip_tukarshift'] ?? ($data['txt_nip'] ?? ''));
+        $nama = $data['nama'] ?? ($data['nama_peg_tukarshift'] ?? '');
+        $kdBagian = $data['kd_bagian'] ?? ($data['cmb_bagian_tukarshift'] ?? 0);
+
+        if (!empty($idPegawai) || !empty($nip)) {
+            $p = $this->resolvePegawaiInfo($idPegawai, $nip);
+            if ($p) {
+                $idPegawai = $p['ID_PEGAWAI'];
+                $nip = !empty($nip) ? $nip : $p['NIP'];
+                $nama = !empty($nama) ? $nama : $p['NAMA'];
+                if (empty($kdBagian) && !empty($p['KD_BAGIAN'])) {
+                    $kdBagian = $p['KD_BAGIAN'];
+                }
+            }
+        }
+
+        $idPegawaiPengganti = $data['id_pegawai_pengganti'] ?? ($data['cmb_pegpengganti'] ?? null);
+        $nipPengganti = $data['nip_pengganti'] ?? ($data['txt_nip_pengganti'] ?? '');
+        $namaPengganti = $data['nama_pengganti'] ?? ($data['nama_peg_pengganti'] ?? '');
+        $kdBagianPengganti = $data['kd_bagian_pengganti'] ?? ($data['cmb_bagian_pengganti'] ?? $kdBagian);
+
+        if (!empty($idPegawaiPengganti) || !empty($nipPengganti)) {
+            $p2 = $this->resolvePegawaiInfo($idPegawaiPengganti, $nipPengganti);
+            if ($p2) {
+                $idPegawaiPengganti = $p2['ID_PEGAWAI'];
+                $nipPengganti = !empty($nipPengganti) ? $nipPengganti : $p2['NIP'];
+                $namaPengganti = !empty($namaPengganti) ? $namaPengganti : $p2['NAMA'];
+                if (empty($kdBagianPengganti) && !empty($p2['KD_BAGIAN'])) {
+                    $kdBagianPengganti = $p2['KD_BAGIAN'];
+                }
+            }
+        }
+
+        $tglJadwal = $data['tgl_jadwal'] ?? ($data['tanggal_shift'] ?? ($data['tgl_mulai'] ?? date('Y-m-d')));
+        $tglJadwalPengganti = $data['tgl_jadwal_pengganti'] ?? ($data['tanggal_shift_pengganti'] ?? ($data['tgl_sampai'] ?? date('Y-m-d')));
+        $keterangan = $data['keterangan'] ?? ($data['keperluan'] ?? ($data['txt_keperluan'] ?? ''));
+
+        $saveData = [
+            'ID_PEGAWAI' => (int)($idPegawai ?? 0),
+            'ID_PEGAWAI_PENGGANTI' => (int)($idPegawaiPengganti ?? 0),
+            'NIP' => (string)$nip,
+            'NIP_PENGGANTI' => (string)$nipPengganti,
+            'NAMA' => (string)$nama,
+            'NAMA_PENGGANTI' => (string)$namaPengganti,
+            'TGL_JADWAL' => $tglJadwal,
+            'TGL_JADWAL_PENGGANTI' => $tglJadwalPengganti,
+            'KD_BAGIAN' => (int)$kdBagian,
+            'KD_BAGIAN_PENGGANTI' => (int)$kdBagianPengganti,
+            'KETERANGAN' => (string)$keterangan,
+        ];
+
+        if (!empty($idApproval)) {
+            $this->db->table('approval_tukar_shift')->where('ID_APPROVAL', $idApproval)->update($saveData);
+            return $idApproval;
+        } else {
+            $saveData['STATUS'] = '0';
+            $saveData['STATUS_APPROVE_PENGGANTI'] = '0';
+            $this->db->table('approval_tukar_shift')->insert($saveData);
+            return $this->db->insertID();
+        }
+    }
+
+    /**
+     * Hapus Tukar Shift (matches ctukarshift/delete_tukarshift)
+     */
+    public function hapusTukarShift($idApproval)
+    {
+        return $this->db->table('approval_tukar_shift')->where('ID_APPROVAL', $idApproval)->delete();
+    }
+
+    /**
+     * Update Status Approval Tukar Shift & Swap Jadwal in t_perencanaan_harikerja
+     * (matches capprovaltukarshift/approval_tukarshift & reject_tukarshift)
+     */
+    public function updateStatusTukarShift($idApproval, $status, $keterangan = null)
+    {
+        $statusInt = (int)$status;
+        $row = $this->db->table('approval_tukar_shift')->where('ID_APPROVAL', $idApproval)->get()->getRowArray();
+
+        if ($row && $statusInt === 1) {
+            $idPegawai = $row['ID_PEGAWAI'];
+            $idPegawaiPengganti = $row['ID_PEGAWAI_PENGGANTI'];
+            $tglJadwal = date('Y-m-d', strtotime($row['TGL_JADWAL']));
+            $tglJadwalPengganti = date('Y-m-d', strtotime($row['TGL_JADWAL_PENGGANTI']));
+
+            if (!empty($idPegawai) && !empty($idPegawaiPengganti)) {
+                $standarisasi = $this->db->query(
+                    "SELECT kd_standarisasi FROM t_perencanaan_harikerja WHERE id_pegawai = ? AND DATE_FORMAT(tanggal_jadwal, '%Y-%m-%d') = ?",
+                    [$idPegawai, $tglJadwal]
+                )->getRowArray();
+
+                $standarisasiPengganti = $this->db->query(
+                    "SELECT kd_standarisasi FROM t_perencanaan_harikerja WHERE id_pegawai = ? AND DATE_FORMAT(tanggal_jadwal, '%Y-%m-%d') = ?",
+                    [$idPegawaiPengganti, $tglJadwalPengganti]
+                )->getRowArray();
+
+                if ($standarisasi && $standarisasiPengganti) {
+                    $this->db->query(
+                        "UPDATE t_perencanaan_harikerja SET kd_standarisasi = ? WHERE DATE_FORMAT(tanggal_jadwal, '%Y-%m-%d') = ? AND id_pegawai = ?",
+                        [$standarisasiPengganti['kd_standarisasi'], $tglJadwal, $idPegawai]
+                    );
+                    $this->db->query(
+                        "UPDATE t_perencanaan_harikerja SET kd_standarisasi = ? WHERE DATE_FORMAT(tanggal_jadwal, '%Y-%m-%d') = ? AND id_pegawai = ?",
+                        [$standarisasi['kd_standarisasi'], $tglJadwalPengganti, $idPegawaiPengganti]
+                    );
+                }
+            }
+        }
+
+        $update = [
+            'STATUS' => (string)$statusInt
+        ];
+        return $this->db->table('approval_tukar_shift')->where('ID_APPROVAL', $idApproval)->update($update);
+    }
+
+    /**
+     * Update Status Approval Tukar Shift oleh Pengganti
+     * (matches capprovaltukarshift_pengganti/approval_tukarshift & reject_tukarshift)
+     */
+    public function updateStatusPenggantiTukarShift($idApproval, $status, $keterangan = null)
+    {
+        $update = [
+            'STATUS_APPROVE_PENGGANTI' => (string)(int)$status
+        ];
+        return $this->db->table('approval_tukar_shift')->where('ID_APPROVAL', $idApproval)->update($update);
+    }
+
+    /**
+     * Monitoring Tukar Shift (matches cmonitoring_tukarshift & v_monitoring_tukarshift)
+     */
+    public function getMonitoringTukarShift($tahun = null, $bulan = null, $kdBagian = null)
+    {
+        $builder = $this->db->table('bagian b')
+            ->select('b.KD_BAGIAN, b.BAGIAN as nama_bagian,
+                      SUM(CASE WHEN ats.STATUS = 1 THEN 1 ELSE 0 END) as sudah,
+                      SUM(CASE WHEN (ats.STATUS = 0 OR ats.STATUS IS NULL) AND ats.ID_APPROVAL IS NOT NULL THEN 1 ELSE 0 END) as belum,
+                      SUM(CASE WHEN ats.STATUS = 2 THEN 1 ELSE 0 END) as ditolak,
+                      COUNT(ats.ID_APPROVAL) as total');
+
+        $joinCondition = 'ats.KD_BAGIAN = b.KD_BAGIAN';
+        if (!empty($tahun)) {
+            $joinCondition .= ' AND YEAR(ats.TGL_JADWAL) = ' . (int)$tahun;
+        }
+        if (!empty($bulan)) {
+            $joinCondition .= ' AND MONTH(ats.TGL_JADWAL) = ' . (int)$bulan;
+        }
+
+        $builder->join('approval_tukar_shift ats', $joinCondition, 'left')
+            ->groupBy('b.KD_BAGIAN, b.BAGIAN');
+
+        if (!empty($kdBagian) && $kdBagian !== 'all') {
+            $builder->where('b.KD_BAGIAN', $kdBagian);
+        }
+
+        $rows = $builder->orderBy('b.BAGIAN', 'ASC')->get()->getResultArray();
+
+        $data = [];
+        $no = 1;
+        $totalSudah = 0;
+        $totalBelum = 0;
+        $totalDitolak = 0;
+        $grandTotal = 0;
+
+        foreach ($rows as $r) {
+            $sudah = (int)$r['sudah'];
+            $belum = (int)$r['belum'];
+            $ditolak = (int)$r['ditolak'];
+            $tot = (int)$r['total'];
+
+            $totalSudah += $sudah;
+            $totalBelum += $belum;
+            $totalDitolak += $ditolak;
+            $grandTotal += $tot;
+
+            if ($tot === 0) {
+                $ket = 'Tidak ada data';
+                $badge = 'secondary';
+            } elseif ($sudah === ($tot - $ditolak) && $sudah !== 0) {
+                $ket = 'Semua data sudah di Approv';
+                $badge = 'success';
+            } elseif ($ditolak === $tot) {
+                $ket = 'Semua data di tolak';
+                $badge = 'warning';
+            } else {
+                $ket = 'Ada data yang belum di Approv';
+                $badge = 'danger';
+            }
+
+            $data[] = [
+                'no' => $no++,
+                'kd_bagian' => $r['KD_BAGIAN'],
+                'nama_bagian' => $r['nama_bagian'],
+                'bagian' => $r['nama_bagian'],
+                'BAGIAN' => $r['nama_bagian'],
+                'sudah' => $sudah,
+                'approved' => $sudah,
+                'belum' => $belum,
+                'ditolak' => $ditolak,
+                'reject' => $ditolak,
+                'total' => $tot,
+                'n' => $tot,
+                'keterangan' => $ket,
+                'badge' => $badge
+            ];
+        }
+
+        return [
+            'summary' => [
+                'total_pengajuan' => $grandTotal,
+                'total_sudah' => $totalSudah,
+                'total_belum' => $totalBelum,
+                'total_ditolak' => $totalDitolak,
+                'total' => $grandTotal,
+                'sudah' => $totalSudah,
+                'belum' => $totalBelum,
+                'ditolak' => $totalDitolak
+            ],
+            'data' => $data
+        ];
+    }
+
+    /**
+     * Detail Monitoring Tukar Shift per Bagian, Tahun, Bulan
+     */
+    public function getDetailMonitoringTukarShift($kdBagian = null, $tahun = null, $bulan = null)
+    {
+        $res = $this->getTukarShift([
+            'kd_bagian' => $kdBagian,
+            'tahun' => $tahun,
+            'bulan' => $bulan,
+            'limit' => 200,
+            'offset' => 0
+        ]);
+        return $res['data'] ?? [];
+    }
+
+    /**
+     * Lanjut Shift (Nerus/Ubah) - matches cnerusshift & t_perencanaan_harikerja
+     */
+    public function getLanjutShift(array $params = [])
+    {
+        $cari = $params['cari'] ?? ($params['search'] ?? null);
+        $kdBagian = $params['kd_bagian'] ?? null;
+        $idPegawai = $params['id_pegawai'] ?? null;
+        $tanggal = $params['tanggal'] ?? null;
+        $bulan = $params['bulan'] ?? null;
+        $tahun = $params['tahun'] ?? null;
+        $limit = (int)($params['limit'] ?? 50);
+        $offset = (int)($params['offset'] ?? 0);
+
+        $builder = $this->db->table('t_perencanaan_harikerja t')
+            ->select('t.kd_jadwal, t.kd_jadwal as ID_PERENCANAAN, t.id_pegawai, t.id_pegawai as ID_PEGAWAI,
+                      p.NIP, p.NAMA, t.kd_bagian as KD_BAGIAN, b.BAGIAN as nama_bagian, b.BAGIAN,
+                      t.tanggal_jadwal as tanggal, t.tanggal_jadwal, t.tanggal_jadwal as TGL, t.tanggal_jadwal as TGL_RAW, t.tanggal_jadwal as TANGGAL,
+                      t.kd_standarisasi as KD_STANDARISASI, s.STANDARISASI as nama_shift, s.STANDARISASI, s.STANDARISASI as SHIFT, s.PENDEK,
+                      t.kd_tim as KD_TIM, tm.NAMA_TIM as nama_tim, tm.NAMA_TIM, tm.NAMA_TIM as TIM, t.keterangan')
+            ->join('pegawai p', 'p.ID_PEGAWAI = t.id_pegawai', 'left')
+            ->join('bagian b', 'b.KD_BAGIAN = t.kd_bagian', 'left')
+            ->join('standarisasi s', 's.KD_STANDARISASI = t.kd_standarisasi', 'left')
+            ->join('tim tm', 'tm.KD_TIM = t.kd_tim', 'left');
+
+        if (!empty($cari)) {
+            $builder->groupStart()
+                ->like('p.NIP', $cari)
+                ->orLike('p.NAMA', $cari)
+                ->orLike('b.BAGIAN', $cari)
+                ->orLike('s.STANDARISASI', $cari)
+                ->orLike('tm.NAMA_TIM', $cari)
+                ->orLike('t.keterangan', $cari)
+                ->groupEnd();
+        }
+
+        if (!empty($kdBagian)) {
+            $builder->where('t.kd_bagian', $kdBagian);
+        }
+
+        if (!empty($idPegawai)) {
+            $builder->where('t.id_pegawai', $idPegawai);
+        }
+
+        if (!empty($tanggal)) {
+            $builder->where('t.tanggal_jadwal', $tanggal);
+        }
+
+        if (!empty($tahun)) {
+            $builder->where('YEAR(t.tanggal_jadwal)', $tahun);
+        }
+
+        if (!empty($bulan)) {
+            $builder->where('MONTH(t.tanggal_jadwal)', $bulan);
+        }
+
+        $countBuilder = clone $builder;
+        $total = $countBuilder->countAllResults();
+
+        $rows = $builder
+            ->orderBy("CASE WHEN t.keterangan IN ('Nerus', 'Ubah') THEN 0 ELSE 1 END", 'ASC', false)
+            ->orderBy('t.kd_jadwal', 'DESC')
+            ->orderBy('t.tanggal_jadwal', 'DESC')
+            ->limit($limit, $offset)
+            ->get()->getResultArray();
+
+        return [
+            'total' => $total,
+            'limit' => $limit,
+            'offset' => $offset,
+            'data' => $rows
+        ];
+    }
+
+    /**
+     * Simpan Lanjut Shift (matches cnerusshift/save_nerusshift)
+     */
+    public function simpanLanjutShift(array $data)
+    {
+        $nip = $data['nip'] ?? ($data['txt_nip_nerusshift'] ?? '');
+        $idPegawai = $data['id_pegawai'] ?? ($data['cmb_namaPeg_nerusshift'] ?? null);
+        $kdBagian = $data['kd_bagian'] ?? ($data['cmb_bagian_nerusshift'] ?? null);
+
+        if (!empty($idPegawai) || !empty($nip)) {
+            $p = $this->resolvePegawaiInfo($idPegawai, $nip);
+            if ($p) {
+                $idPegawai = $p['ID_PEGAWAI'];
+                if (empty($kdBagian) && !empty($p['KD_BAGIAN'])) {
+                    $kdBagian = $p['KD_BAGIAN'];
+                }
+            }
+        }
+
+        if (empty($idPegawai)) {
+            throw new \Exception('Pegawai tidak ditemukan atau NIP belum diisi');
+        }
+
+        $kdBagian = !empty($kdBagian) ? (int)$kdBagian : 1;
+        $tanggal = $data['tanggal'] ?? ($data['tgl_nerusshift'] ?? date('Y-m-d'));
+        $idShift = $data['shift'] ?? ($data['kd_standarisasi'] ?? ($data['cmb_shift_nerusshift'] ?? '1'));
+        $idTim = $data['tim'] ?? ($data['kd_tim'] ?? ($data['cmb_tim_nerusshift'] ?? 1));
+        $kdJadwalEdit = $data['kd_jadwal'] ?? ($data['id_perencanaan'] ?? null);
+
+        // Determine mode:
+        // - rd_nerus: '0' = Nerus, '1' = Ubah
+        // - ck_nerusshift: '1' = Nerus, '0' = Ubah
+        $rdNerus = $data['rd_nerus'] ?? null;
+        $ckNerus = $data['ck_nerusshift'] ?? null;
+        $nerusMode = $data['nerus'] ?? 'Nerus';
+        if ($rdNerus !== null && $rdNerus !== '') {
+            $nerusMode = ((string)$rdNerus === '1') ? 'Ubah' : 'Nerus';
+        } elseif ($ckNerus === '1') {
+            $nerusMode = 'Nerus';
+        } elseif ($ckNerus === '0') {
+            $nerusMode = 'Ubah';
+        }
+
+        if (!empty($kdJadwalEdit)) {
+            $updateData = [
+                'tanggal_jadwal' => $tanggal,
+                'kd_standarisasi' => $idShift,
+                'kd_bagian' => (int)$kdBagian,
+                'id_pegawai' => $idPegawai,
+                'kd_tim' => (int)$idTim,
+                'keterangan' => $nerusMode
+            ];
+            $this->db->table('t_perencanaan_harikerja')->where('kd_jadwal', $kdJadwalEdit)->update($updateData);
+            return $kdJadwalEdit;
+        }
+
+        if (strcasecmp($nerusMode, 'Ubah') === 0) {
+            $existing = $this->db->table('t_perencanaan_harikerja')
+                ->where('id_pegawai', $idPegawai)
+                ->where('tanggal_jadwal', $tanggal)
+                ->orderBy('kd_jadwal', 'DESC')
+                ->get()->getRowArray();
+
+            if ($existing) {
+                $updateData = [
+                    'tanggal_jadwal' => $tanggal,
+                    'kd_standarisasi' => $idShift,
+                    'kd_bagian' => (int)$kdBagian,
+                    'id_pegawai' => $idPegawai,
+                    'kd_tim' => (int)$idTim,
+                    'keterangan' => 'Ubah'
+                ];
+                $this->db->table('t_perencanaan_harikerja')->where('kd_jadwal', $existing['kd_jadwal'])->update($updateData);
+                return $existing['kd_jadwal'];
+            }
+        }
+
+        $maxRow = $this->db->query("SELECT COALESCE(MAX(kd_jadwal), 0) as max_id FROM t_perencanaan_harikerja")->getRowArray();
+        $nextId = ((int)($maxRow['max_id'] ?? 0)) + 1;
+
+        $insertData = [
+            'kd_jadwal' => $nextId,
+            'tanggal_jadwal' => $tanggal,
+            'kd_standarisasi' => $idShift,
+            'keterangan' => $nerusMode,
+            'created_date' => date('Y-m-d'),
+            'created_user' => 1,
+            'active' => '1',
+            'kd_bagian' => (int)$kdBagian,
+            'id_pegawai' => $idPegawai,
+            'kd_tim' => (int)$idTim
+        ];
+
+        $this->db->table('t_perencanaan_harikerja')->insert($insertData);
+        return $nextId;
+    }
+
+    /**
+     * Hapus Lanjut Shift (matches cnerusshift/delete_nerusshift)
+     */
+    public function hapusLanjutShift($kdJadwal)
+    {
+        return $this->db->table('t_perencanaan_harikerja')->where('kd_jadwal', $kdJadwal)->delete();
+    }
+
+    /**
+     * Get Pegawai Per Bagian (matches ctambahjadwal/get_pegawai_perbagian)
+     */
+    public function getPegawaiPerBagian(?string $kdBagian = null)
+    {
+        $sql = "SELECT pg.ID_PEGAWAI, pg.NIP, pg.NAMA, dpp.KD_BAGIAN, b.BAGIAN
+                FROM pegawai pg
+                LEFT JOIN (
+                    SELECT d1.ID_PEGAWAI, d1.KD_BAGIAN
+                    FROM detail_penempatan_pegawai d1
+                    INNER JOIN (
+                        SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) as max_kp
+                        FROM detail_penempatan_pegawai
+                        GROUP BY ID_PEGAWAI
+                    ) d2 ON d1.ID_PEGAWAI = d2.ID_PEGAWAI AND d1.KD_PENEMPATAN = d2.max_kp
+                ) dpp ON dpp.ID_PEGAWAI = pg.ID_PEGAWAI
+                LEFT JOIN bagian b ON b.KD_BAGIAN = dpp.KD_BAGIAN
+                WHERE 1=1";
+        $binds = [];
+        if (!empty($kdBagian) && $kdBagian !== 'all') {
+            $sql .= " AND dpp.KD_BAGIAN = ?";
+            $binds[] = $kdBagian;
+        }
+        $sql .= " ORDER BY pg.NAMA ASC";
+        $rows = $this->db->query($sql, $binds)->getResultArray();
+
+        // If a specific bagian has no placement rows yet in detail_penempatan_pegawai, return all active employees so selector stays usable
+        if (empty($rows) && !empty($kdBagian)) {
+            $rows = $this->db->query(
+                "SELECT pg.ID_PEGAWAI, pg.NIP, pg.NAMA, ? as KD_BAGIAN, '' as BAGIAN FROM pegawai pg ORDER BY pg.NAMA ASC",
+                [$kdBagian]
+            )->getResultArray();
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Get Single Pegawai Detail (matches ctukarshift/get_pegawai & cnerusshift/get_pegawai)
+     */
+    public function getPegawaiDetail($idPegawai)
+    {
+        return $this->resolvePegawaiInfo($idPegawai, null);
+    }
+
+    /**
+     * Get Shift & Tim Pegawai berdasarkan Tanggal dari t_perencanaan_harikerja
+     */
+    public function getShiftPegawaiByTanggal($idPegawai, $tanggal)
+    {
+        if (empty($idPegawai) || empty($tanggal)) {
+            return null;
+        }
+        return $this->db->table('t_perencanaan_harikerja t')
+            ->select('t.kd_jadwal, t.id_pegawai, t.tanggal_jadwal, t.kd_standarisasi as KD_STANDARISASI,
+                      s.STANDARISASI as nama_shift, s.STANDARISASI, s.PENDEK, s.JAM_MASUK, s.JAM_PULANG,
+                      t.kd_tim as KD_TIM, tm.NAMA_TIM as nama_tim, tm.NAMA_TIM,
+                      t.kd_bagian as KD_BAGIAN, b.BAGIAN as nama_bagian, t.keterangan')
+            ->join('standarisasi s', 's.KD_STANDARISASI = t.kd_standarisasi', 'left')
+            ->join('tim tm', 'tm.KD_TIM = t.kd_tim', 'left')
+            ->join('bagian b', 'b.KD_BAGIAN = t.kd_bagian', 'left')
+            ->where('t.id_pegawai', $idPegawai)
+            ->where('t.tanggal_jadwal', $tanggal)
+            ->orderBy('t.kd_jadwal', 'DESC')
+            ->get()->getRowArray();
+    }
+
+    /**
+     * Get Daftar Shift untuk Bagian tertentu (atau seluruh standarisasi)
+     */
+    public function getShiftPerBagian($kdBagian = null)
+    {
+        return $this->db->table('standarisasi')
+            ->select('KD_STANDARISASI, STANDARISASI, PENDEK, JAM_MASUK, JAM_PULANG, TOTAL_JAM')
+            ->orderBy('KD_STANDARISASI', 'ASC')
+            ->get()->getResultArray();
+    }
+
+    /**
+     * Get Tim Pegawai berdasarkan Jadwal atau Master Tim
+     */
+    public function getTimPegawai($idPegawai = null, $tanggal = null)
+    {
+        if (!empty($idPegawai)) {
+            $builder = $this->db->table('t_perencanaan_harikerja t')
+                ->select('t.kd_tim as KD_TIM, tm.NAMA_TIM, tm.NAMA_TIM as nama_tim')
+                ->join('tim tm', 'tm.KD_TIM = t.kd_tim', 'left')
+                ->where('t.id_pegawai', $idPegawai)
+                ->where('t.kd_tim IS NOT NULL', null, false);
+            if (!empty($tanggal)) {
+                $builder->where('t.tanggal_jadwal <=', $tanggal);
+            }
+            $row = $builder->orderBy('t.tanggal_jadwal', 'DESC')->orderBy('t.kd_jadwal', 'DESC')->get()->getRowArray();
+            if ($row && !empty($row['KD_TIM'])) {
+                return $row;
+            }
+        }
+        return $this->db->table('tim')
+            ->select('KD_TIM, NAMA_TIM, NAMA_TIM as nama_tim')
+            ->where('AKTIF', 1)
+            ->orderBy('KD_TIM', 'ASC')
+            ->get()->getRowArray();
+    }
+
+    /**
+     * Master Data untuk Perubahan Shift (Bagian, Shift, Tim, Pegawai dengan Bagian)
+     */
+    public function getMasterPerubahanShift()
+    {
+        $bagian = $this->getBagianList();
+        $shift = $this->db->table('standarisasi')
+            ->select('KD_STANDARISASI, STANDARISASI, PENDEK, JAM_MASUK, JAM_PULANG, TOTAL_JAM')
+            ->orderBy('KD_STANDARISASI', 'ASC')
+            ->get()->getResultArray();
+        $tim = $this->db->table('tim')
+            ->select('KD_TIM, NAMA_TIM')
+            ->where('AKTIF', 1)
+            ->orderBy('KD_TIM', 'ASC')
+            ->get()->getResultArray();
+        $pegawai = $this->getPegawaiPerBagian(null);
+
+        return [
+            'bagian' => $bagian,
+            'shift' => $shift,
+            'tim' => $tim,
+            'pegawai' => $pegawai
         ];
     }
 

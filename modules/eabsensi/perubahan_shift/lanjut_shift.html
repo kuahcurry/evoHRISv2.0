@@ -1,0 +1,646 @@
+<template>
+  <style>
+    .evo-ls-card {
+      border-radius: 0.65rem;
+      box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
+      background: #fff;
+      border: 1px solid #edf2f9;
+    }
+    .table-ls th {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      font-weight: 700;
+      color: #5e6e82;
+      background-color: #f9fafd;
+      vertical-align: middle;
+      white-space: nowrap;
+      border-bottom: 2px solid #edf2f9;
+      padding: 0.65rem 0.6rem;
+    }
+    .table-ls td {
+      font-size: 0.82rem;
+      vertical-align: middle;
+      padding: 0.6rem;
+      color: #344050;
+      border-bottom: 1px solid #edf2f9;
+    }
+    .table-ls tbody tr:hover {
+      background-color: #f9fafd;
+    }
+    .form-label-bold {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #4d5969;
+      margin-bottom: 0.3rem;
+    }
+    /* EvoSelector Styling */
+    div[data-role="selector"] {
+      position: relative;
+      width: 100%;
+    }
+    div[data-role="selector"] input.form-control {
+      padding-right: 2.8rem !important;
+      background-color: #fff;
+      cursor: pointer;
+      font-size: 0.85rem;
+      min-height: 34px;
+    }
+    div[data-role="selector"] button.btn-clear {
+      position: absolute !important;
+      top: 50% !important;
+      right: 1.5rem !important;
+      transform: translateY(-50%) !important;
+      border: none !important;
+      background: transparent !important;
+      padding: 0 4px !important;
+      z-index: 5 !important;
+      color: #9da9bb;
+      line-height: 1;
+    }
+    div[data-role="selector"] span.arrow {
+      position: absolute;
+      top: 50%;
+      right: 0.55rem;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: #748194;
+      font-size: 0.8rem;
+    }
+    div[data-role="selector"] ul.dropdown-menu {
+      max-height: 230px;
+      overflow-y: auto;
+      width: 100%;
+      z-index: 1060;
+      font-size: 0.82rem;
+      box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12);
+    }
+  </style>
+
+  <div class="container-fluid py-3" id="page-lanjut-shift-container">
+    <!-- Breadcrumb & Title (Clean SIM Layout, No Blue Header) -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div>
+        <nav aria-label="breadcrumb">
+          <ol class="breadcrumb mb-1 fs--2">
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none">E-Absensi</a></li>
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Perubahan Shift</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Lanjut Shift</li>
+          </ol>
+        </nav>
+        <h4 class="mb-0 text-primary fw-bold">
+          <i class="fas fa-calendar-plus me-2"></i>Lanjut Shift
+        </h4>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary px-3" id="btnRefreshLanjutShift">
+          <i class="fas fa-sync-alt me-1"></i> Refresh
+        </button>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <!-- Form Lanjut Shift (Pegawai) -->
+      <div class="col-lg-4">
+        <div class="card evo-ls-card">
+          <div class="card-header bg-light py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+            <h6 class="mb-0 fw-bold text-700">
+              <i class="fas fa-user-clock text-primary me-2"></i>Pegawai
+            </h6>
+            <span class="badge bg-soft-primary text-primary fs--2" id="lsModeBadge">Mode: Nerus</span>
+          </div>
+          <div class="card-body p-3">
+            <form id="formLanjutShift" autocomplete="off" novalidate>
+              <input type="hidden" id="ls_id_perencanaan" value="">
+
+              <!-- Nerus : Nerus / Ubah -->
+              <div class="mb-3">
+                <label class="form-label form-label-bold d-block">Nerus :</label>
+                <div class="d-flex align-items-center gap-4 pt-1">
+                  <div class="form-check mb-0">
+                    <input class="form-check-input" type="radio" name="rd_nerus" id="rd_nerus_0" value="0" checked>
+                    <label class="form-check-label fw-semibold fs--1" for="rd_nerus_0">Nerus</label>
+                  </div>
+                  <div class="form-check mb-0">
+                    <input class="form-check-input" type="radio" name="rd_nerus" id="rd_nerus_1" value="1">
+                    <label class="form-check-label fw-semibold fs--1" for="rd_nerus_1">Ubah</label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bagian -->
+              <div class="mb-3">
+                <label class="form-label form-label-bold">Bagian : <span class="text-danger">*</span></label>
+                <div id="sel_ls_bagian" placeholder="Pilih Bagian"></div>
+              </div>
+
+              <!-- Nama -->
+              <div class="mb-3">
+                <label class="form-label form-label-bold">Nama : <span class="text-danger">*</span></label>
+                <div id="sel_ls_pegawai" placeholder="Pilih Pegawai"></div>
+              </div>
+
+              <!-- NIP -->
+              <div class="mb-3">
+                <label class="form-label form-label-bold">NIP :</label>
+                <input type="text" id="ls_nip" class="form-control form-control-sm bg-light" placeholder="Otomatis dari Pegawai" readonly>
+              </div>
+
+              <!-- Tanggal -->
+              <div class="mb-3">
+                <label class="form-label form-label-bold">Tanggal <span class="text-danger">*</span></label>
+                <input type="date" id="ls_tanggal" class="form-control form-control-sm" value="2026-11-13" required>
+              </div>
+
+              <!-- Shift -->
+              <div class="mb-3">
+                <label class="form-label form-label-bold">Shift : <span class="text-danger">*</span></label>
+                <div id="sel_ls_shift" placeholder="Pilih shift"></div>
+              </div>
+
+              <!-- Tim -->
+              <div class="mb-3">
+                <label class="form-label form-label-bold">Tim : <span class="text-danger">*</span></label>
+                <div id="sel_ls_tim" placeholder="Pilih Tim"></div>
+              </div>
+
+              <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+                <button type="button" class="btn btn-sm btn-outline-secondary px-3" id="btnResetLanjutShift">
+                  <i class="fas fa-undo me-1"></i> Reset
+                </button>
+                <button type="submit" class="btn btn-sm btn-primary px-4" id="btnSubmitLanjutShift">
+                  <i class="fas fa-save me-1"></i> Simpan
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabel Daftar Lanjut Shift -->
+      <div class="col-lg-8">
+        <div class="card evo-ls-card">
+          <div class="card-header bg-light py-2 px-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <h6 class="mb-0 fw-bold text-700">
+                <i class="fas fa-table text-primary me-2"></i>Daftar Jadwal & Lanjut Shift
+              </h6>
+              <span class="badge bg-soft-primary text-primary rounded-pill px-2 py-1 fs--2" id="lsTotalBadge">0 Data</span>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <div style="width: 190px;">
+                <div id="sel_ls_filter_bagian" placeholder="Semua Bagian"></div>
+              </div>
+              <div class="input-group input-group-sm" style="width: 210px;">
+                <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
+                <input type="text" id="lsSearchInput" class="form-control form-control-sm" placeholder="Cari NIP, Nama, Shift...">
+              </div>
+            </div>
+          </div>
+
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-hover table-ls mb-0">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width: 45px;">#</th>
+                    <th>NIP</th>
+                    <th>Nama</th>
+                    <th>Bagian</th>
+                    <th class="text-center">Tanggal</th>
+                    <th class="text-center">Shift</th>
+                    <th class="text-center">Tim</th>
+                    <th class="text-center" style="width: 105px;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="lsTableBody">
+                  <tr>
+                    <td colspan="8" class="text-center py-4 text-muted">
+                      <span class="spinner-border spinner-border-sm me-2"></span>Memuat data lanjut shift...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card-footer bg-light py-2 px-3 border-top d-flex justify-content-between align-items-center">
+            <span class="fs--2 text-muted" id="lsFooterSummary">Menampilkan 0 data</span>
+            <span class="fs--2 text-muted">Tabel: <code>t_perencanaan_harikerja</code></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoSelector from './components/EvoSelector.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+  import EvoPopup from './components/EvoPopup.js';
+
+  const apiBase = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
+
+  (async function initLanjutShiftModule() {
+    const localLoader = new EvoLoader('lsLocalLoader');
+    const localDialog = new EvoDialog('lsLocalDialog');
+    const localPopup = new EvoPopup('lsLocalPopup');
+
+    const startLoader = (label = 'Memproses data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+    const showMsg = async (label, type = 'warning') => {
+      if (typeof window.showDialog === 'function') {
+        return await window.showDialog({ ui: 'interactive', type, label });
+      }
+      return await localDialog.open({ ui: 'interactive', type }, { label, buttons: [{ label: 'OK' }] });
+    };
+    const showConfirm = async (label) => {
+      if (typeof window.showDialog === 'function') {
+        return await window.showDialog({
+          ui: 'choice',
+          type: 'question',
+          label,
+          buttons: [
+            { label: 'Ya, Hapus', class: 'btn-danger' },
+            { label: 'Batal', class: 'btn-secondary' }
+          ]
+        });
+      }
+      return await localDialog.open(
+        { ui: 'choice', type: 'question' },
+        {
+          label,
+          buttons: [
+            { label: 'Ya, Hapus', class: 'btn-danger' },
+            { label: 'Batal', class: 'btn-secondary' }
+          ]
+        }
+      );
+    };
+
+    let masterBagian = [];
+    let masterPegawai = [];
+    let masterShift = [];
+    let masterTim = [];
+    let currentPegawaiBagian = [];
+    let currentRows = [];
+    let searchTimer = null;
+
+    const selBagian = new EvoSelector('sel_ls_bagian', [{ text: 'Pilih Bagian', value: '-' }]);
+    const selPegawai = new EvoSelector('sel_ls_pegawai', [{ text: 'Pilih Pegawai', value: '-' }]);
+    const selShift = new EvoSelector('sel_ls_shift', [{ text: 'Pilih shift', value: '-' }]);
+    const selTim = new EvoSelector('sel_ls_tim', [{ text: 'Pilih Tim', value: '-' }]);
+    const selFilterBagian = new EvoSelector('sel_ls_filter_bagian', [{ text: 'Semua Bagian', value: '-' }]);
+
+    const elIdPerencanaan = document.getElementById('ls_id_perencanaan');
+    const elNip = document.getElementById('ls_nip');
+    const elTanggal = document.getElementById('ls_tanggal');
+    const elModeBadge = document.getElementById('lsModeBadge');
+    const elSearch = document.getElementById('lsSearchInput');
+    const elTableBody = document.getElementById('lsTableBody');
+    const elTotalBadge = document.getElementById('lsTotalBadge');
+    const elFooterSummary = document.getElementById('lsFooterSummary');
+    const rdNerus0 = document.getElementById('rd_nerus_0');
+    const rdNerus1 = document.getElementById('rd_nerus_1');
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    if (elTanggal) elTanggal.value = todayStr;
+
+    function rebuildSelector(sel, defaultLabel, items) {
+      sel.clearOptions();
+      sel.addOptions([{ text: defaultLabel, value: '-' }, ...items]);
+      sel.value = '-';
+    }
+
+    function getNerusMode() {
+      return rdNerus1?.checked ? '1' : '0';
+    }
+
+    function updateModeUI() {
+      const mode = getNerusMode();
+      if (elModeBadge) {
+        elModeBadge.textContent = mode === '1' ? 'Mode: Ubah' : 'Mode: Nerus';
+        elModeBadge.className = mode === '1'
+          ? 'badge bg-soft-warning text-warning fs--2'
+          : 'badge bg-soft-primary text-primary fs--2';
+      }
+    }
+
+    rdNerus0?.addEventListener('change', updateModeUI);
+    rdNerus1?.addEventListener('change', updateModeUI);
+
+    async function loadMasterData() {
+      try {
+        const res = await httpGet(`${apiBase}/absensi/perubahan-shift/master`);
+        const d = res?.data || {};
+        masterBagian = d.bagian || [];
+        masterPegawai = d.pegawai || [];
+        masterShift = d.shift || [];
+        masterTim = d.tim || [];
+
+        const bagianOpts = masterBagian.map(b => ({
+          text: b.BAGIAN || b.nama_bagian,
+          value: String(b.KD_BAGIAN || b.id_bagian)
+        }));
+        rebuildSelector(selBagian, 'Pilih Bagian', bagianOpts);
+        rebuildSelector(selFilterBagian, 'Semua Bagian', bagianOpts);
+
+        const pegOpts = masterPegawai.map(p => ({
+          text: `${p.NAMA} (${p.NIP || '-'})`,
+          value: String(p.ID_PEGAWAI)
+        }));
+        currentPegawaiBagian = masterPegawai;
+        rebuildSelector(selPegawai, 'Pilih Pegawai', pegOpts);
+
+        const shiftOpts = masterShift.map(s => ({
+          text: `${s.STANDARISASI || s.nama_shift}${s.JAM_MASUK ? ` (${s.JAM_MASUK} - ${s.JAM_PULANG})` : ''}`,
+          value: String(s.KD_STANDARISASI || s.id_shift)
+        }));
+        rebuildSelector(selShift, 'Pilih shift', shiftOpts);
+
+        const timOpts = masterTim.map(t => ({
+          text: t.NAMA_TIM || t.nama_tim,
+          value: String(t.KD_TIM || t.id_tim)
+        }));
+        rebuildSelector(selTim, 'Pilih Tim', timOpts);
+      } catch (err) {
+        console.error('Gagal memuat master lanjut shift:', err);
+      }
+    }
+
+    selBagian.on('selected', async () => {
+      const kdBagian = selBagian.value;
+      if (!kdBagian || kdBagian === '-') {
+        currentPegawaiBagian = masterPegawai;
+      } else {
+        try {
+          const [resPeg, resShift] = await Promise.all([
+            httpGet(`${apiBase}/absensi/perubahan-shift/pegawai-bagian?kd_bagian=${encodeURIComponent(kdBagian)}`),
+            httpGet(`${apiBase}/absensi/perubahan-shift/shift-bagian?kd_bagian=${encodeURIComponent(kdBagian)}`)
+          ]);
+          if (Array.isArray(resPeg?.data) && resPeg.data.length > 0) {
+            currentPegawaiBagian = resPeg.data;
+          } else {
+            currentPegawaiBagian = masterPegawai.filter(p => String(p.KD_BAGIAN) === String(kdBagian));
+          }
+          if (Array.isArray(resShift?.data) && resShift.data.length > 0) {
+            rebuildSelector(
+              selShift,
+              'Pilih shift',
+              resShift.data.map(s => ({
+                text: `${s.STANDARISASI || s.nama_shift}${s.JAM_MASUK ? ` (${s.JAM_MASUK} - ${s.JAM_PULANG})` : ''}`,
+                value: String(s.KD_STANDARISASI || s.id_shift)
+              }))
+            );
+          }
+        } catch (e) {
+          currentPegawaiBagian = masterPegawai.filter(p => String(p.KD_BAGIAN) === String(kdBagian));
+        }
+      }
+
+      rebuildSelector(
+        selPegawai,
+        'Pilih Pegawai',
+        currentPegawaiBagian.map(p => ({
+          text: `${p.NAMA} (${p.NIP || '-'})`,
+          value: String(p.ID_PEGAWAI)
+        }))
+      );
+      if (elNip) elNip.value = '';
+    });
+
+    selPegawai.on('selected', async () => {
+      const idPeg = selPegawai.value;
+      const found = currentPegawaiBagian.find(p => String(p.ID_PEGAWAI) === String(idPeg))
+        || masterPegawai.find(p => String(p.ID_PEGAWAI) === String(idPeg));
+
+      if (found) {
+        if (elNip) elNip.value = found.NIP || '';
+        if ((!selBagian.value || selBagian.value === '-') && found.KD_BAGIAN) {
+          selBagian.value = String(found.KD_BAGIAN);
+        }
+
+        // Ambil Tim Pegawai pada tanggal terkait
+        try {
+          const tgl = elTanggal?.value || todayStr;
+          const resTim = await httpGet(`${apiBase}/absensi/perubahan-shift/tim-pegawai?id_pegawai=${encodeURIComponent(idPeg)}&tanggal=${encodeURIComponent(tgl)}`);
+          const timRow = Array.isArray(resTim?.data) ? resTim.data[0] : resTim?.data;
+          if (timRow && (timRow.KD_TIM || timRow.id_tim)) {
+            selTim.value = String(timRow.KD_TIM || timRow.id_tim);
+          }
+        } catch (e) {}
+      } else {
+        if (elNip) elNip.value = '';
+      }
+    });
+
+    function resetForm() {
+      if (elIdPerencanaan) elIdPerencanaan.value = '';
+      if (rdNerus0) rdNerus0.checked = true;
+      updateModeUI();
+      selBagian.value = '-';
+      selPegawai.value = '-';
+      if (elNip) elNip.value = '';
+      if (elTanggal) elTanggal.value = todayStr;
+      selShift.value = '-';
+      selTim.value = '-';
+    }
+
+    async function loadTable() {
+      if (!elTableBody) return;
+      const cari = (elSearch?.value || '').trim();
+      const kdBagian = (selFilterBagian.value && selFilterBagian.value !== '-') ? selFilterBagian.value : '';
+
+      elTableBody.innerHTML = `
+        <tr>
+          <td colspan="8" class="text-center py-4 text-muted">
+            <span class="spinner-border spinner-border-sm me-2"></span>Memuat data lanjut shift...
+          </td>
+        </tr>`;
+
+      try {
+        const q = new URLSearchParams({ limit: '100', cari, kd_bagian: kdBagian });
+        const res = await httpGet(`${apiBase}/absensi/lanjut-shift?${q.toString()}`);
+        const payload = res?.data || {};
+        currentRows = Array.isArray(payload.data) ? payload.data : (Array.isArray(payload) ? payload : []);
+        const total = payload.total ?? currentRows.length;
+
+        if (elTotalBadge) elTotalBadge.textContent = `${total} Data`;
+        if (elFooterSummary) elFooterSummary.textContent = `Menampilkan ${currentRows.length} dari ${total} data jadwal lanjut shift`;
+
+        renderTable(currentRows);
+      } catch (err) {
+        elTableBody.innerHTML = `
+          <tr>
+            <td colspan="8" class="text-center py-4 text-danger">
+              <i class="fas fa-exclamation-triangle me-1"></i>Gagal memuat data lanjut shift.
+            </td>
+          </tr>`;
+      }
+    }
+
+    function renderTable(rows) {
+      if (!rows || rows.length === 0) {
+        elTableBody.innerHTML = `
+          <tr>
+            <td colspan="8" class="text-center py-4 text-muted">
+              <i class="fas fa-inbox me-1"></i>Belum ada data lanjut shift ditemukan.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      elTableBody.innerHTML = rows.map((r, idx) => `
+        <tr>
+          <td class="text-center fw-semibold text-muted">${idx + 1}</td>
+          <td class="fw-bold text-dark">${r.NIP || '-'}</td>
+          <td class="fw-semibold">${r.NAMA || '-'}</td>
+          <td>${r.BAGIAN || r.nama_bagian || '-'}</td>
+          <td class="text-center"><span class="badge bg-soft-primary text-primary">${r.TGL || r.TANGGAL || '-'}</span></td>
+          <td class="text-center"><span class="badge bg-soft-info text-info">${r.STANDARISASI || r.SHIFT || '-'}</span></td>
+          <td class="text-center">${r.NAMA_TIM || r.TIM || '-'}</td>
+          <td class="text-center">
+            <div class="btn-group btn-group-sm">
+              <button type="button" class="btn btn-falcon-default text-warning btn-ls-edit" data-id="${r.ID_PERENCANAAN}" title="Ubah Jadwal">
+                <i class="fas fa-edit"></i>
+              </button>
+              <button type="button" class="btn btn-falcon-default text-danger btn-ls-del" data-id="${r.ID_PERENCANAAN}" title="Hapus Jadwal">
+                <i class="fas fa-trash-alt"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+
+      elTableBody.querySelectorAll('.btn-ls-edit').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = currentRows.find(x => String(x.ID_PERENCANAAN) === String(btn.dataset.id));
+          if (!item) return;
+
+          if (elIdPerencanaan) elIdPerencanaan.value = item.ID_PERENCANAAN;
+          if (rdNerus1) rdNerus1.checked = true;
+          updateModeUI();
+
+          if (item.KD_BAGIAN) selBagian.value = String(item.KD_BAGIAN);
+          if (item.ID_PEGAWAI) selPegawai.value = String(item.ID_PEGAWAI);
+          if (elNip) elNip.value = item.NIP || '';
+          if (elTanggal && (item.TGL_RAW || item.TGL)) {
+            const raw = String(item.TGL_RAW || item.TGL);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+              elTanggal.value = raw;
+            } else if (/^\d{2}-\d{2}-\d{4}$/.test(raw)) {
+              const [dd, mm, yyyy] = raw.split('-');
+              elTanggal.value = `${yyyy}-${mm}-${dd}`;
+            }
+          }
+          if (item.KD_STANDARISASI) selShift.value = String(item.KD_STANDARISASI);
+          if (item.KD_TIM) selTim.value = String(item.KD_TIM);
+        });
+      });
+
+      elTableBody.querySelectorAll('.btn-ls-del').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const idPerencanaan = btn.dataset.id;
+          const confirmRes = await showConfirm('Apakah Anda yakin ingin menghapus jadwal lanjut shift ini?');
+          if (!confirmRes || Number(confirmRes.index) !== 0) return;
+
+          startLoader('Menghapus data lanjut shift...');
+          try {
+            const res = await httpPost(`${apiBase}/absensi/lanjut-shift/hapus`, { id_perencanaan: idPerencanaan });
+            stopLoader();
+            if (res && Number(res.code) === 200) {
+              await showMsg(res.data?.message || 'Data lanjut shift berhasil dihapus.', 'info');
+              await loadTable();
+            } else {
+              await showMsg(res?.data?.message || res?.message || 'Gagal menghapus jadwal lanjut shift.', 'error');
+            }
+          } catch (e) {
+            stopLoader();
+            await showMsg('Terjadi kesalahan saat menghapus jadwal lanjut shift.', 'error');
+          }
+        });
+      });
+    }
+
+    document.getElementById('formLanjutShift')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const rdNerus = getNerusMode();
+      const idPerencanaan = elIdPerencanaan?.value || '';
+      const kdBagian = selBagian.value !== '-' ? selBagian.value : '';
+      const idPegawai = selPegawai.value !== '-' ? selPegawai.value : '';
+      const nip = (elNip?.value || '').trim();
+      const tanggal = (elTanggal?.value || '').trim();
+      const kdShift = selShift.value !== '-' ? selShift.value : '';
+      const kdTim = selTim.value !== '-' ? selTim.value : '';
+
+      if (!kdBagian || !idPegawai || !tanggal || !kdShift || !kdTim) {
+        await showMsg('Isi terlebih dahulu Bagian, Nama Pegawai, Tanggal, Shift, dan Tim.', 'warning');
+        return;
+      }
+      if (rdNerus === '1' && !idPerencanaan) {
+        await showMsg('Untuk mode Ubah, silakan pilih baris data dari tabel terlebih dahulu.', 'warning');
+        return;
+      }
+
+      startLoader('Menyimpan jadwal lanjut shift...');
+      try {
+        const payload = {
+          rd_nerus: rdNerus,
+          id_perencanaan: idPerencanaan,
+          kd_bagian: kdBagian,
+          id_pegawai: idPegawai,
+          nip,
+          tanggal,
+          kd_standarisasi: kdShift,
+          kd_tim: kdTim,
+          cmb_bagian_nerusshift: kdBagian,
+          cmb_namaPeg_nerusshift: idPegawai,
+          nip_nerusshift: nip,
+          tgl_nerusshift: tanggal,
+          cmb_shift_nerusshift: kdShift,
+          cmb_tim_nerusshift: kdTim
+        };
+        const res = await httpPost(`${apiBase}/absensi/lanjut-shift/simpan`, payload);
+        stopLoader();
+        if (res && (Number(res.code) === 200 || Number(res.code) === 201)) {
+          await showMsg(res.data?.message || 'Data lanjut shift berhasil disimpan.', 'info');
+          resetForm();
+          await loadTable();
+        } else {
+          await showMsg(res?.data?.message || res?.message || 'Gagal menyimpan data lanjut shift.', 'error');
+        }
+      } catch (err) {
+        stopLoader();
+        await showMsg('Terjadi kesalahan saat menyimpan data lanjut shift.', 'error');
+      }
+    });
+
+    document.getElementById('btnResetLanjutShift')?.addEventListener('click', resetForm);
+    document.getElementById('btnRefreshLanjutShift')?.addEventListener('click', async () => {
+      startLoader('Memuat ulang data...');
+      await loadTable();
+      stopLoader();
+    });
+    selFilterBagian.on('selected', loadTable);
+    elSearch?.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadTable, 300);
+    });
+
+    await loadMasterData();
+    await loadTable();
+  })();
+</script>

@@ -1,0 +1,480 @@
+<template>
+  <style>
+    .evo-ats-card {
+      border-radius: 0.65rem;
+      box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
+      background: #fff;
+      border: 1px solid #edf2f9;
+    }
+    .table-ats th {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      font-weight: 700;
+      color: #5e6e82;
+      background-color: #f9fafd;
+      vertical-align: middle;
+      white-space: nowrap;
+      border-bottom: 2px solid #edf2f9;
+      padding: 0.65rem 0.6rem;
+    }
+    .table-ats td {
+      font-size: 0.82rem;
+      vertical-align: middle;
+      padding: 0.6rem;
+      color: #344050;
+      border-bottom: 1px solid #edf2f9;
+    }
+    .table-ats tbody tr:hover {
+      background-color: #f9fafd;
+    }
+    .form-label-bold {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #4d5969;
+      margin-bottom: 0.25rem;
+    }
+    .badge-status-belum {
+      background-color: #fff3cd;
+      color: #997404;
+      border: 1px solid #ffe69c;
+    }
+    .badge-status-sudah {
+      background-color: #d1e7dd;
+      color: #0f5132;
+      border: 1px solid #badbcc;
+    }
+    .badge-status-ditolak {
+      background-color: #f8d7da;
+      color: #842029;
+      border: 1px solid #f5c2c7;
+    }
+    /* EvoSelector Styling */
+    div[data-role="selector"] {
+      position: relative;
+      width: 100%;
+    }
+    div[data-role="selector"] input.form-control {
+      padding-right: 2.8rem !important;
+      background-color: #fff;
+      cursor: pointer;
+      font-size: 0.82rem;
+      min-height: 32px;
+    }
+    div[data-role="selector"] button.btn-clear {
+      position: absolute !important;
+      top: 50% !important;
+      right: 1.5rem !important;
+      transform: translateY(-50%) !important;
+      border: none !important;
+      background: transparent !important;
+      padding: 0 4px !important;
+      z-index: 5 !important;
+      color: #9da9bb;
+      line-height: 1;
+    }
+    div[data-role="selector"] span.arrow {
+      position: absolute;
+      top: 50%;
+      right: 0.55rem;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: #748194;
+      font-size: 0.8rem;
+    }
+    div[data-role="selector"] ul.dropdown-menu {
+      max-height: 230px;
+      overflow-y: auto;
+      width: 100%;
+      z-index: 1060;
+      font-size: 0.82rem;
+      box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12);
+    }
+  </style>
+
+  <div class="container-fluid py-3" id="page-approval-ts-container">
+    <!-- Breadcrumb & Title (Clean SIM Layout, No Blue Header) -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div>
+        <nav aria-label="breadcrumb">
+          <ol class="breadcrumb mb-1 fs--2">
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none">E-Absensi</a></li>
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Perubahan Shift</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Daftar Approval Tukar Shift</li>
+          </ol>
+        </nav>
+        <h4 class="mb-0 text-primary fw-bold">
+          <i class="fas fa-clipboard-check me-2"></i>Daftar Approval Tukar Shift
+        </h4>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="badge bg-soft-warning text-warning px-3 py-2 fs--2 rounded-pill" id="atsCountBelum">Belum: 0</span>
+        <span class="badge bg-soft-success text-success px-3 py-2 fs--2 rounded-pill" id="atsCountSudah">Disetujui: 0</span>
+        <span class="badge bg-soft-danger text-danger px-3 py-2 fs--2 rounded-pill" id="atsCountTolak">Ditolak: 0</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary px-3" id="btnRefreshApprovalTs">
+          <i class="fas fa-sync-alt me-1"></i> Refresh
+        </button>
+      </div>
+    </div>
+
+    <!-- Card Daftar Approval Tukar Shift -->
+    <div class="card evo-ats-card">
+      <div class="card-header bg-light py-2 px-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <h6 class="mb-0 fw-bold text-700">
+            <i class="fas fa-list-check text-primary me-2"></i>Daftar Approval Tukar Shift
+          </h6>
+          <span class="badge bg-soft-primary text-primary rounded-pill px-2 py-1 fs--2" id="atsTotalBadge">0 Data</span>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <div style="width: 210px;">
+            <div id="sel_ats_bagian" placeholder="Semua Ruang / Bagian"></div>
+          </div>
+          <div style="width: 175px;">
+            <div id="sel_ats_status" placeholder="Semua Status"></div>
+          </div>
+          <div class="d-flex align-items-center gap-1">
+            <label class="form-label-bold mb-0 me-1">Cari</label>
+            <div class="input-group input-group-sm" style="width: 230px;">
+              <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
+              <input type="text" id="atsSearchInput" class="form-control form-control-sm" placeholder="NIP, Nama, Keperluan...">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover table-ats mb-0">
+            <thead>
+              <tr>
+                <th class="text-center" style="width: 45px;">#</th>
+                <th>NIP</th>
+                <th>Nama</th>
+                <th>NIP Pengganti</th>
+                <th>Nama Pengganti</th>
+                <th class="text-center">Tgl Dinas</th>
+                <th class="text-center">Tgl Tukar Dinas</th>
+                <th>Keperluan</th>
+                <th class="text-center" style="width: 240px;">Status</th>
+              </tr>
+            </thead>
+            <tbody id="atsTableBody">
+              <tr>
+                <td colspan="9" class="text-center py-4 text-muted">
+                  <span class="spinner-border spinner-border-sm me-2"></span>Memuat daftar approval tukar shift...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card-footer bg-light py-2 px-3 border-top d-flex justify-content-between align-items-center">
+        <span class="fs--2 text-muted" id="atsFooterSummary">Menampilkan 0 data</span>
+        <span class="fs--2 text-muted">Persetujuan mengubah jadwal dinas kedua pegawai di <code>t_perencanaan_harikerja</code></span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoSelector from './components/EvoSelector.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+  import EvoPopup from './components/EvoPopup.js';
+
+  const apiBase = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
+
+  (async function initApprovalTukarShiftModule() {
+    const localLoader = new EvoLoader('atsLocalLoader');
+    const localDialog = new EvoDialog('atsLocalDialog');
+    const localPopup = new EvoPopup('atsLocalPopup');
+
+    const startLoader = (label = 'Memproses approval...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+    const showMsg = async (label, type = 'info') => {
+      if (typeof window.showDialog === 'function') {
+        return await window.showDialog({ ui: 'interactive', type, label });
+      }
+      return await localDialog.open({ ui: 'interactive', type }, { label, buttons: [{ label: 'OK' }] });
+    };
+    const showConfirm = async (label) => {
+      if (typeof window.showDialog === 'function') {
+        return await window.showDialog({
+          ui: 'choice',
+          type: 'question',
+          label,
+          buttons: [
+            { label: 'Ya, Proses', class: 'btn-primary' },
+            { label: 'Batal', class: 'btn-secondary' }
+          ]
+        });
+      }
+      return await localDialog.open(
+        { ui: 'choice', type: 'question' },
+        {
+          label,
+          buttons: [
+            { label: 'Ya, Proses', class: 'btn-primary' },
+            { label: 'Batal', class: 'btn-secondary' }
+          ]
+        }
+      );
+    };
+
+    const selBagian = new EvoSelector('sel_ats_bagian', [{ text: 'Semua Ruang / Bagian', value: '-' }]);
+    const selStatus = new EvoSelector('sel_ats_status', [
+      { text: 'Semua Status', value: '-' },
+      { text: 'Belum Disetujui', value: '0' },
+      { text: 'Disetujui', value: '1' },
+      { text: 'Ditolak', value: '2' }
+    ]);
+
+    const elSearch = document.getElementById('atsSearchInput');
+    const elTableBody = document.getElementById('atsTableBody');
+    const elTotalBadge = document.getElementById('atsTotalBadge');
+    const elFooterSummary = document.getElementById('atsFooterSummary');
+    const elCountBelum = document.getElementById('atsCountBelum');
+    const elCountSudah = document.getElementById('atsCountSudah');
+    const elCountTolak = document.getElementById('atsCountTolak');
+
+    let currentRows = [];
+    let searchTimer = null;
+
+    async function loadMasterFilter() {
+      try {
+        const res = await httpGet(`${apiBase}/absensi/perubahan-shift/master`);
+        const bagianList = res?.data?.bagian || [];
+        selBagian.clearOptions();
+        selBagian.addOptions([
+          { text: 'Semua Ruang / Bagian', value: '-' },
+          ...bagianList.map(b => ({
+            text: b.BAGIAN || b.nama_bagian,
+            value: String(b.KD_BAGIAN || b.id_bagian)
+          }))
+        ]);
+        selBagian.value = '-';
+      } catch (e) {
+        console.warn('Gagal memuat filter bagian:', e);
+      }
+    }
+
+    function statusBadgeHtml(st) {
+      const s = String(st ?? '0');
+      if (s === '1') {
+        return '<span class="badge badge-status-sudah rounded-pill px-2 py-1"><i class="fas fa-check-circle me-1"></i>Disetujui</span>';
+      }
+      if (s === '2') {
+        return '<span class="badge badge-status-ditolak rounded-pill px-2 py-1"><i class="fas fa-times-circle me-1"></i>Ditolak</span>';
+      }
+      return '<span class="badge badge-status-belum rounded-pill px-2 py-1"><i class="fas fa-clock me-1"></i>Belum</span>';
+    }
+
+    function openDetailPopup(item) {
+      const html = `
+        <div class="p-3">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <div class="border rounded p-3 bg-light">
+                <h6 class="fw-bold text-primary mb-2">Pegawai Pemohon</h6>
+                <div class="fs--1 mb-1"><strong>NIP:</strong> ${item.NIP || '-'}</div>
+                <div class="fs--1 mb-1"><strong>Nama:</strong> ${item.NAMA || '-'}</div>
+                <div class="fs--1 mb-1"><strong>Ruang:</strong> ${item.BAGIAN || item.nama_bagian || '-'}</div>
+                <div class="fs--1"><strong>Tgl Dinas:</strong> ${item.TGL_JADWAL || '-'}</div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="border rounded p-3 bg-light">
+                <h6 class="fw-bold text-success mb-2">Pegawai Pengganti</h6>
+                <div class="fs--1 mb-1"><strong>NIP:</strong> ${item.NIP_PENGGANTI || '-'}</div>
+                <div class="fs--1 mb-1"><strong>Nama:</strong> ${item.NAMA_PENGGANTI || '-'}</div>
+                <div class="fs--1 mb-1"><strong>Ruang:</strong> ${item.BAGIAN_PENGGANTI || item.nama_bagian_pengganti || '-'}</div>
+                <div class="fs--1"><strong>Tgl Tukar Dinas:</strong> ${item.TGL_JADWAL_PENGGANTI || '-'}</div>
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="border rounded p-3">
+                <div class="mb-2"><strong>Keperluan:</strong> ${item.KETERANGAN || '-'}</div>
+                <div><strong>Status Approval:</strong> ${statusBadgeHtml(item.STATUS)}</div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+
+      if (typeof window.showPopup === 'function') {
+        let p = null;
+        p = window.showPopup({
+          options: { size: 'lg', draggable: true },
+          title: `<span class="fw-bold">Detail Approval Tukar Shift #${item.ID_APPROVAL}</span>`,
+          content: { type: 'html', text: html },
+          buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => p.close() }]
+        });
+      } else {
+        localPopup.open(
+          { size: 'lg', draggable: true },
+          {
+            title: `<span class="fw-bold">Detail Approval Tukar Shift #${item.ID_APPROVAL}</span>`,
+            content: html,
+            buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => localPopup.close() }]
+          }
+        );
+      }
+    }
+
+    async function loadData() {
+      if (!elTableBody) return;
+      const cari = (elSearch?.value || '').trim();
+      const status = (selStatus.value && selStatus.value !== '-') ? selStatus.value : '';
+      const kdBagian = (selBagian.value && selBagian.value !== '-') ? selBagian.value : '';
+
+      elTableBody.innerHTML = `
+        <tr>
+          <td colspan="9" class="text-center py-4 text-muted">
+            <span class="spinner-border spinner-border-sm me-2"></span>Memuat daftar approval tukar shift...
+          </td>
+        </tr>`;
+
+      try {
+        const q = new URLSearchParams({ limit: '100', cari, status, kd_bagian: kdBagian });
+        const res = await httpGet(`${apiBase}/absensi/tukar-shift?${q.toString()}`);
+        const payload = res?.data || {};
+        currentRows = Array.isArray(payload.data) ? payload.data : (Array.isArray(payload) ? payload : []);
+        const total = payload.total ?? currentRows.length;
+
+        const cntBelum = currentRows.filter(r => String(r.STATUS ?? '0') === '0' || r.STATUS === null || r.STATUS === '').length;
+        const cntSudah = currentRows.filter(r => String(r.STATUS) === '1').length;
+        const cntTolak = currentRows.filter(r => String(r.STATUS) === '2').length;
+
+        if (elCountBelum) elCountBelum.textContent = `Belum: ${cntBelum}`;
+        if (elCountSudah) elCountSudah.textContent = `Disetujui: ${cntSudah}`;
+        if (elCountTolak) elCountTolak.textContent = `Ditolak: ${cntTolak}`;
+        if (elTotalBadge) elTotalBadge.textContent = `${total} Data`;
+        if (elFooterSummary) elFooterSummary.textContent = `Menampilkan ${currentRows.length} dari ${total} data approval tukar shift`;
+
+        renderTable(currentRows);
+      } catch (err) {
+        elTableBody.innerHTML = `
+          <tr>
+            <td colspan="9" class="text-center py-4 text-danger">
+              <i class="fas fa-exclamation-triangle me-1"></i>Gagal memuat daftar approval tukar shift.
+            </td>
+          </tr>`;
+      }
+    }
+
+    function renderTable(rows) {
+      if (!rows || rows.length === 0) {
+        elTableBody.innerHTML = `
+          <tr>
+            <td colspan="9" class="text-center py-4 text-muted">
+              <i class="fas fa-inbox me-1"></i>Tidak ada data approval tukar shift ditemukan.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      elTableBody.innerHTML = rows.map((r, idx) => {
+        const curStatus = String(r.STATUS ?? '0');
+        return `
+          <tr>
+            <td class="text-center fw-semibold text-muted">${idx + 1}</td>
+            <td class="fw-bold text-dark">${r.NIP || '-'}</td>
+            <td>
+              <div class="fw-semibold">${r.NAMA || '-'}</div>
+              <small class="text-muted">${r.BAGIAN || r.nama_bagian || ''}</small>
+            </td>
+            <td class="fw-bold text-dark">${r.NIP_PENGGANTI || '-'}</td>
+            <td>
+              <div class="fw-semibold">${r.NAMA_PENGGANTI || '-'}</div>
+              <small class="text-muted">${r.BAGIAN_PENGGANTI || r.nama_bagian_pengganti || ''}</small>
+            </td>
+            <td class="text-center"><span class="badge bg-soft-primary text-primary">${r.TGL_JADWAL || '-'}</span></td>
+            <td class="text-center"><span class="badge bg-soft-info text-info">${r.TGL_JADWAL_PENGGANTI || '-'}</span></td>
+            <td>${r.KETERANGAN || '-'}</td>
+            <td class="text-center">
+              <div class="d-flex align-items-center justify-content-center gap-1 flex-wrap">
+                ${statusBadgeHtml(curStatus)}
+                <div class="btn-group btn-group-sm ms-1">
+                  <button type="button" class="btn ${curStatus === '1' ? 'btn-success' : 'btn-outline-success'} btn-act-approve" data-id="${r.ID_APPROVAL}" data-status="1" title="Setujui Tukar Shift">
+                    <i class="fas fa-check"></i>
+                  </button>
+                  <button type="button" class="btn ${curStatus === '2' ? 'btn-danger' : 'btn-outline-danger'} btn-act-approve" data-id="${r.ID_APPROVAL}" data-status="2" title="Tolak Tukar Shift">
+                    <i class="fas fa-times"></i>
+                  </button>
+                  <button type="button" class="btn btn-outline-secondary btn-act-detail" data-id="${r.ID_APPROVAL}" title="Detail">
+                    <i class="fas fa-eye"></i>
+                  </button>
+                </div>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      elTableBody.querySelectorAll('.btn-act-detail').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = currentRows.find(x => String(x.ID_APPROVAL) === String(btn.dataset.id));
+          if (item) openDetailPopup(item);
+        });
+      });
+
+      elTableBody.querySelectorAll('.btn-act-approve').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const idApproval = btn.dataset.id;
+          const status = btn.dataset.status;
+          const labelAction = status === '1' ? 'menyetujui' : 'menolak';
+
+          const confirmRes = await showConfirm(`Apakah Anda yakin ingin ${labelAction} pengajuan tukar shift ini?`);
+          if (!confirmRes || Number(confirmRes.index) !== 0) return;
+
+          startLoader('Menyimpan status approval...');
+          try {
+            const res = await httpPost(`${apiBase}/absensi/tukar-shift/approve`, {
+              id_approval: String(idApproval),
+              status: String(status),
+              id_data: `${idApproval}#${status}`
+            });
+            stopLoader();
+            if (res && Number(res.code) === 200) {
+              await showMsg(res.data?.message || 'Status approval tukar shift berhasil diperbarui.', 'info');
+              await loadData();
+            } else {
+              await showMsg(res?.data?.message || res?.message || 'Gagal memperbarui status approval.', 'error');
+            }
+          } catch (err) {
+            stopLoader();
+            await showMsg('Terjadi kesalahan saat menyimpan status approval.', 'error');
+          }
+        });
+      });
+    }
+
+    selBagian.on('selected', loadData);
+    selStatus.on('selected', loadData);
+    elSearch?.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadData, 300);
+    });
+    document.getElementById('btnRefreshApprovalTs')?.addEventListener('click', async () => {
+      startLoader('Memuat ulang daftar approval...');
+      await loadData();
+      stopLoader();
+    });
+
+    await loadMasterFilter();
+    await loadData();
+  })();
+</script>

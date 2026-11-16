@@ -1,0 +1,789 @@
+<template>
+  <style>
+    .evo-ts-card {
+      border-radius: 0.65rem;
+      box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
+      background: #fff;
+      border: 1px solid #edf2f9;
+    }
+    .table-ts th {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      font-weight: 700;
+      color: #5e6e82;
+      background-color: #f9fafd;
+      vertical-align: middle;
+      white-space: nowrap;
+      border-bottom: 2px solid #edf2f9;
+      padding: 0.65rem 0.6rem;
+    }
+    .table-ts td {
+      font-size: 0.82rem;
+      vertical-align: middle;
+      padding: 0.6rem;
+      color: #344050;
+      border-bottom: 1px solid #edf2f9;
+    }
+    .table-ts tbody tr:hover {
+      background-color: #f9fafd;
+    }
+    .form-label-bold {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #4d5969;
+      margin-bottom: 0.3rem;
+    }
+    /* EvoSelector Styling */
+    div[data-role="selector"] {
+      position: relative;
+      width: 100%;
+    }
+    div[data-role="selector"] input.form-control {
+      padding-right: 2.8rem !important;
+      background-color: #fff;
+      cursor: pointer;
+      font-size: 0.85rem;
+      min-height: 34px;
+    }
+    div[data-role="selector"] button.btn-clear {
+      position: absolute !important;
+      top: 50% !important;
+      right: 1.5rem !important;
+      transform: translateY(-50%) !important;
+      border: none !important;
+      background: transparent !important;
+      padding: 0 4px !important;
+      z-index: 5 !important;
+      color: #9da9bb;
+      line-height: 1;
+    }
+    div[data-role="selector"] button.btn-clear:hover {
+      color: #e63757;
+    }
+    div[data-role="selector"] span.arrow {
+      position: absolute;
+      top: 50%;
+      right: 0.55rem;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: #748194;
+      font-size: 0.8rem;
+    }
+    div[data-role="selector"] ul.dropdown-menu {
+      max-height: 230px;
+      overflow-y: auto;
+      width: 100%;
+      z-index: 1060;
+      font-size: 0.82rem;
+      box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12);
+    }
+    .shift-info-pill {
+      font-size: 0.75rem;
+      background: #f0f4f9;
+      border: 1px solid #d8e2ef;
+      color: #2c7be5;
+      border-radius: 0.35rem;
+      padding: 0.25rem 0.6rem;
+      display: inline-block;
+    }
+  </style>
+
+  <div class="container-fluid py-3" id="page-tukar-shift-container">
+    <!-- Breadcrumb & Title (Clean SIM Layout, No Gradient Banner) -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div>
+        <nav aria-label="breadcrumb">
+          <ol class="breadcrumb mb-1 fs--2">
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none">E-Absensi</a></li>
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Perubahan Shift</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Tukar Shift</li>
+          </ol>
+        </nav>
+        <h4 class="mb-0 text-primary fw-bold">
+          <i class="fas fa-exchange-alt me-2"></i>Tukar Shift
+        </h4>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-sm btn-primary px-3" id="btnToggleFormTukar">
+          <i class="fas fa-plus me-1"></i> Tambah Tukar Shift
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary px-3" id="btnRefreshTukar">
+          <i class="fas fa-sync-alt me-1"></i> Refresh
+        </button>
+      </div>
+    </div>
+
+    <!-- Form Pengajuan Tukar Shift -->
+    <div class="card evo-ts-card mb-4" id="cardFormTukarShift">
+      <div class="card-header bg-light py-2 px-3 border-bottom d-flex align-items-center justify-content-between">
+        <h6 class="mb-0 fw-bold text-700" id="formTukarTitle">
+          <i class="fas fa-edit text-primary me-2"></i>Form Pengajuan Tukar Shift
+        </h6>
+        <span class="text-muted fs--2">Pilih ruang & pegawai dari data master untuk mengajukan tukar jadwal dinas</span>
+      </div>
+      <div class="card-body p-3">
+        <form id="formTukarShift" autocomplete="off" novalidate>
+          <input type="hidden" id="ts_id_approval" value="">
+          <div class="row g-3">
+            <!-- Data Pegawai Pemohon -->
+            <div class="col-lg-6">
+              <div class="p-3 rounded border bg-light">
+                <h6 class="fw-bold text-primary fs--1 text-uppercase mb-3 border-bottom pb-2">
+                  <i class="fas fa-user me-1"></i> Pegawai Pemohon
+                </h6>
+                <div class="row g-2 mb-2">
+                  <div class="col-md-6">
+                    <label class="form-label form-label-bold">Ruang / Bagian <span class="text-danger">*</span></label>
+                    <div id="sel_bagian_pemohon" placeholder="Pilih Ruang / Bagian"></div>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label form-label-bold">Nama Pegawai <span class="text-danger">*</span></label>
+                    <div id="sel_pegawai_pemohon" placeholder="Pilih Pegawai Pemohon"></div>
+                  </div>
+                </div>
+                <div class="row g-2 align-items-end">
+                  <div class="col-md-5">
+                    <label class="form-label form-label-bold">NIP <span class="text-danger">*</span></label>
+                    <input type="text" id="ts_nip" class="form-control form-control-sm bg-white" placeholder="Otomatis dari Pegawai" readonly>
+                  </div>
+                  <div class="col-md-7">
+                    <label class="form-label form-label-bold">Tanggal Shift <span class="text-danger">*</span></label>
+                    <input type="date" id="ts_tgl_jadwal" class="form-control form-control-sm" value="2026-11-13" required>
+                  </div>
+                </div>
+                <div class="mt-2" id="info_shift_pemohon"></div>
+              </div>
+            </div>
+
+            <!-- Data Pegawai Pengganti -->
+            <div class="col-lg-6">
+              <div class="p-3 rounded border bg-light">
+                <h6 class="fw-bold text-success fs--1 text-uppercase mb-3 border-bottom pb-2">
+                  <i class="fas fa-user-friends me-1"></i> Pegawai Pengganti
+                </h6>
+                <div class="row g-2 mb-2">
+                  <div class="col-md-6">
+                    <label class="form-label form-label-bold">Ruang Pengganti <span class="text-danger">*</span></label>
+                    <div id="sel_bagian_pengganti" placeholder="Pilih Ruang Pengganti"></div>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label form-label-bold">Nama Pengganti <span class="text-danger">*</span></label>
+                    <div id="sel_pegawai_pengganti" placeholder="Pilih Pegawai Pengganti"></div>
+                  </div>
+                </div>
+                <div class="row g-2 align-items-end">
+                  <div class="col-md-5">
+                    <label class="form-label form-label-bold">NIP Pengganti <span class="text-danger">*</span></label>
+                    <input type="text" id="ts_nip_pengganti" class="form-control form-control-sm bg-white" placeholder="Otomatis dari Pengganti" readonly>
+                  </div>
+                  <div class="col-md-7">
+                    <label class="form-label form-label-bold">Tanggal Shift Pengganti <span class="text-danger">*</span></label>
+                    <input type="date" id="ts_tgl_jadwal_pengganti" class="form-control form-control-sm" value="2026-11-13" required>
+                  </div>
+                </div>
+                <div class="mt-2" id="info_shift_pengganti"></div>
+              </div>
+            </div>
+
+            <!-- Keperluan -->
+            <div class="col-12">
+              <label class="form-label form-label-bold">Keperluan <span class="text-danger">*</span></label>
+              <textarea id="ts_keperluan" class="form-control form-control-sm" rows="2" placeholder="Tuliskan keperluan / alasan tukar shift..." required></textarea>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 mt-3 pt-2 border-top">
+            <button type="button" class="btn btn-sm btn-outline-secondary px-3" id="btnResetFormTukar">
+              <i class="fas fa-undo me-1"></i> Reset
+            </button>
+            <button type="submit" class="btn btn-sm btn-primary px-4" id="btnSubmitTukar">
+              <i class="fas fa-save me-1"></i> Simpan Tukar Shift
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Tabel Daftar Tukar Shift -->
+    <div class="card evo-ts-card">
+      <div class="card-header bg-light py-2 px-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <h6 class="mb-0 fw-bold text-700">
+            <i class="fas fa-table text-primary me-2"></i>Tukar Shift
+          </h6>
+          <span class="badge bg-soft-primary text-primary rounded-pill px-2 py-1 fs--2" id="tsTotalBadge">0 Data</span>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <div style="width: 220px;">
+            <div id="sel_filter_bagian" placeholder="Semua Ruang / Bagian"></div>
+          </div>
+          <div class="d-flex align-items-center gap-1">
+            <label class="form-label-bold mb-0 me-1">Cari</label>
+            <div class="input-group input-group-sm" style="width: 250px;">
+              <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
+              <input type="text" id="tsSearchInput" class="form-control form-control-sm" placeholder="NIP, Nama, Ruang, Keperluan...">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover table-ts mb-0">
+            <thead>
+              <tr>
+                <th class="text-center" style="width: 45px;">#</th>
+                <th>NIP</th>
+                <th>Nama</th>
+                <th>Ruang</th>
+                <th>NIP Pengganti</th>
+                <th>Nama Pengganti</th>
+                <th>Ruang Pengganti</th>
+                <th class="text-center">Tanggal Shift</th>
+                <th class="text-center">Tanggal Shift Pengganti</th>
+                <th>Keperluan</th>
+                <th class="text-center" style="width: 120px;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="tsTableBody">
+              <tr>
+                <td colspan="11" class="text-center py-4 text-muted">
+                  <span class="spinner-border spinner-border-sm me-2"></span>Memuat data tukar shift...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card-footer bg-light py-2 px-3 border-top d-flex justify-content-between align-items-center">
+        <span class="fs--2 text-muted" id="tsFooterSummary">Menampilkan 0 data</span>
+        <span class="fs--2 text-muted">Tabel: <code>approval_tukar_shift</code></span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoSelector from './components/EvoSelector.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+  import EvoPopup from './components/EvoPopup.js';
+
+  const apiBase = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
+
+  (async function initTukarShiftModule() {
+    const localLoader = new EvoLoader('tsLocalLoader');
+    const localDialog = new EvoDialog('tsLocalDialog');
+    const localPopup = new EvoPopup('tsLocalPopup');
+
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+    const showMsg = async (label, type = 'warning') => {
+      if (typeof window.showDialog === 'function') {
+        return await window.showDialog({ ui: 'interactive', type, label });
+      }
+      return await localDialog.open({ ui: 'interactive', type }, { label, buttons: [{ label: 'OK' }] });
+    };
+    const showConfirm = async (label) => {
+      if (typeof window.showDialog === 'function') {
+        return await window.showDialog({
+          ui: 'choice',
+          type: 'question',
+          label,
+          buttons: [
+            { label: 'Ya, Lanjutkan', class: 'btn-danger' },
+            { label: 'Batal', class: 'btn-secondary' }
+          ]
+        });
+      }
+      return await localDialog.open(
+        { ui: 'choice', type: 'question' },
+        {
+          label,
+          buttons: [
+            { label: 'Ya, Lanjutkan', class: 'btn-danger' },
+            { label: 'Batal', class: 'btn-secondary' }
+          ]
+        }
+      );
+    };
+
+    let masterBagian = [];
+    let masterPegawai = [];
+    let pegawaiPemohonList = [];
+    let pegawaiPenggantiList = [];
+    let currentRows = [];
+    let searchTimer = null;
+
+    // Initialize EvoSelectors
+    const selBagianPemohon = new EvoSelector('sel_bagian_pemohon', [{ text: 'Pilih Ruang / Bagian', value: '-' }]);
+    const selPegawaiPemohon = new EvoSelector('sel_pegawai_pemohon', [{ text: 'Pilih Pegawai Pemohon', value: '-' }]);
+    const selBagianPengganti = new EvoSelector('sel_bagian_pengganti', [{ text: 'Pilih Ruang Pengganti', value: '-' }]);
+    const selPegawaiPengganti = new EvoSelector('sel_pegawai_pengganti', [{ text: 'Pilih Pegawai Pengganti', value: '-' }]);
+    const selFilterBagian = new EvoSelector('sel_filter_bagian', [{ text: 'Semua Ruang / Bagian', value: '-' }]);
+
+    const elIdApproval = document.getElementById('ts_id_approval');
+    const elNip = document.getElementById('ts_nip');
+    const elTglJadwal = document.getElementById('ts_tgl_jadwal');
+    const elNipPengganti = document.getElementById('ts_nip_pengganti');
+    const elTglJadwalPengganti = document.getElementById('ts_tgl_jadwal_pengganti');
+    const elKeperluan = document.getElementById('ts_keperluan');
+    const elInfoShiftPemohon = document.getElementById('info_shift_pemohon');
+    const elInfoShiftPengganti = document.getElementById('info_shift_pengganti');
+    const elSearch = document.getElementById('tsSearchInput');
+    const elTableBody = document.getElementById('tsTableBody');
+    const elTotalBadge = document.getElementById('tsTotalBadge');
+    const elFooterSummary = document.getElementById('tsFooterSummary');
+    const elCardForm = document.getElementById('cardFormTukarShift');
+    const elForm = document.getElementById('formTukarShift');
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    if (elTglJadwal) elTglJadwal.value = todayStr;
+    if (elTglJadwalPengganti) elTglJadwalPengganti.value = todayStr;
+
+    function rebuildSelectorOptions(selectorInstance, defaultLabel, items) {
+      selectorInstance.clearOptions();
+      selectorInstance.addOptions([{ text: defaultLabel, value: '-' }, ...items]);
+      selectorInstance.value = '-';
+    }
+
+    async function fetchPegawaiByBagian(kdBagian) {
+      if (!kdBagian || kdBagian === '-') {
+        return masterPegawai;
+      }
+      try {
+        const res = await httpGet(`${apiBase}/absensi/perubahan-shift/pegawai-bagian?kd_bagian=${encodeURIComponent(kdBagian)}`);
+        if (res && Number(res.code) === 200 && Array.isArray(res.data) && res.data.length > 0) {
+          return res.data;
+        }
+      } catch (e) {
+        console.warn('Fallback filter lokal pegawai:', e);
+      }
+      const filtered = masterPegawai.filter(p => String(p.KD_BAGIAN) === String(kdBagian));
+      return filtered.length > 0 ? filtered : masterPegawai;
+    }
+
+    async function checkJadwalShift(idPegawai, tanggal, targetEl) {
+      if (!targetEl) return;
+      if (!idPegawai || idPegawai === '-' || !tanggal) {
+        targetEl.innerHTML = '';
+        return;
+      }
+      try {
+        const res = await httpGet(`${apiBase}/absensi/perubahan-shift/shift-pegawai?id_pegawai=${encodeURIComponent(idPegawai)}&tanggal=${encodeURIComponent(tanggal)}`);
+        const d = res?.data;
+        if (d && (d.STANDARISASI || d.nama_shift)) {
+          const jam = (d.JAM_MASUK && d.JAM_PULANG) ? ` (${d.JAM_MASUK} - ${d.JAM_PULANG})` : '';
+          const tim = d.NAMA_TIM ? ` • Tim: ${d.NAMA_TIM}` : '';
+          targetEl.innerHTML = `<span class="shift-info-pill"><i class="fas fa-clock me-1"></i>Jadwal Shift: <strong>${d.STANDARISASI || d.nama_shift}</strong>${jam}${tim}</span>`;
+        } else {
+          targetEl.innerHTML = `<span class="text-muted fs--2"><i class="fas fa-info-circle me-1"></i>Belum ada jadwal terdata pada tanggal ${tanggal}</span>`;
+        }
+      } catch (e) {
+        targetEl.innerHTML = '';
+      }
+    }
+
+    // Event bindings for EvoSelector Pemohon
+    selBagianPemohon.on('selected', async () => {
+      const kdBagian = selBagianPemohon.value;
+      pegawaiPemohonList = await fetchPegawaiByBagian(kdBagian);
+      const opts = pegawaiPemohonList.map(p => ({
+        text: `${p.NAMA} (${p.NIP || '-'})`,
+        value: String(p.ID_PEGAWAI)
+      }));
+      rebuildSelectorOptions(selPegawaiPemohon, 'Pilih Pegawai Pemohon', opts);
+      if (elNip) elNip.value = '';
+      if (elInfoShiftPemohon) elInfoShiftPemohon.innerHTML = '';
+    });
+
+    selPegawaiPemohon.on('selected', () => {
+      const idPeg = selPegawaiPemohon.value;
+      const found = pegawaiPemohonList.find(p => String(p.ID_PEGAWAI) === String(idPeg))
+        || masterPegawai.find(p => String(p.ID_PEGAWAI) === String(idPeg));
+      if (found) {
+        if (elNip) elNip.value = found.NIP || '';
+        if ((!selBagianPemohon.value || selBagianPemohon.value === '-') && found.KD_BAGIAN) {
+          selBagianPemohon.value = String(found.KD_BAGIAN);
+        }
+        checkJadwalShift(found.ID_PEGAWAI, elTglJadwal?.value, elInfoShiftPemohon);
+      } else {
+        if (elNip) elNip.value = '';
+      }
+    });
+
+    // Event bindings for EvoSelector Pengganti
+    selBagianPengganti.on('selected', async () => {
+      const kdBagian = selBagianPengganti.value;
+      pegawaiPenggantiList = await fetchPegawaiByBagian(kdBagian);
+      const opts = pegawaiPenggantiList.map(p => ({
+        text: `${p.NAMA} (${p.NIP || '-'})`,
+        value: String(p.ID_PEGAWAI)
+      }));
+      rebuildSelectorOptions(selPegawaiPengganti, 'Pilih Pegawai Pengganti', opts);
+      if (elNipPengganti) elNipPengganti.value = '';
+      if (elInfoShiftPengganti) elInfoShiftPengganti.innerHTML = '';
+    });
+
+    selPegawaiPengganti.on('selected', () => {
+      const idPeg = selPegawaiPengganti.value;
+      const found = pegawaiPenggantiList.find(p => String(p.ID_PEGAWAI) === String(idPeg))
+        || masterPegawai.find(p => String(p.ID_PEGAWAI) === String(idPeg));
+      if (found) {
+        if (elNipPengganti) elNipPengganti.value = found.NIP || '';
+        if ((!selBagianPengganti.value || selBagianPengganti.value === '-') && found.KD_BAGIAN) {
+          selBagianPengganti.value = String(found.KD_BAGIAN);
+        }
+        checkJadwalShift(found.ID_PEGAWAI, elTglJadwalPengganti?.value, elInfoShiftPengganti);
+      } else {
+        if (elNipPengganti) elNipPengganti.value = '';
+      }
+    });
+
+    elTglJadwal?.addEventListener('change', () => {
+      checkJadwalShift(selPegawaiPemohon.value, elTglJadwal.value, elInfoShiftPemohon);
+    });
+
+    elTglJadwalPengganti?.addEventListener('change', () => {
+      checkJadwalShift(selPegawaiPengganti.value, elTglJadwalPengganti.value, elInfoShiftPengganti);
+    });
+
+    selFilterBagian.on('selected', () => {
+      loadTukarShift();
+    });
+
+    async function loadMasterData() {
+      try {
+        const res = await httpGet(`${apiBase}/absensi/perubahan-shift/master`);
+        const d = res?.data || {};
+        masterBagian = d.bagian || [];
+        masterPegawai = d.pegawai || [];
+        pegawaiPemohonList = masterPegawai;
+        pegawaiPenggantiList = masterPegawai;
+
+        const bagOpts = masterBagian.map(b => ({
+          text: b.BAGIAN || b.nama_bagian,
+          value: String(b.KD_BAGIAN || b.id_bagian)
+        }));
+        rebuildSelectorOptions(selBagianPemohon, 'Pilih Ruang / Bagian', bagOpts);
+        rebuildSelectorOptions(selBagianPengganti, 'Pilih Ruang Pengganti', bagOpts);
+        rebuildSelectorOptions(selFilterBagian, 'Semua Ruang / Bagian', bagOpts);
+
+        const pegOpts = masterPegawai.map(p => ({
+          text: `${p.NAMA} (${p.NIP || '-'})`,
+          value: String(p.ID_PEGAWAI)
+        }));
+        rebuildSelectorOptions(selPegawaiPemohon, 'Pilih Pegawai Pemohon', pegOpts);
+        rebuildSelectorOptions(selPegawaiPengganti, 'Pilih Pegawai Pengganti', pegOpts);
+      } catch (err) {
+        console.error('Gagal memuat master perubahan shift:', err);
+      }
+    }
+
+    async function loadTukarShift() {
+      if (!elTableBody) return;
+      const cari = (elSearch?.value || '').trim();
+      const kdBagian = (selFilterBagian.value && selFilterBagian.value !== '-') ? selFilterBagian.value : '';
+
+      elTableBody.innerHTML = `
+        <tr>
+          <td colspan="11" class="text-center py-4 text-muted">
+            <span class="spinner-border spinner-border-sm me-2"></span>Memuat data tukar shift...
+          </td>
+        </tr>`;
+
+      try {
+        const q = new URLSearchParams({ limit: '100', cari, kd_bagian: kdBagian });
+        const res = await httpGet(`${apiBase}/absensi/tukar-shift?${q.toString()}`);
+        const payload = res?.data || {};
+        currentRows = Array.isArray(payload.data) ? payload.data : (Array.isArray(payload) ? payload : []);
+        const total = payload.total ?? currentRows.length;
+
+        if (elTotalBadge) elTotalBadge.textContent = `${total} Data`;
+        if (elFooterSummary) elFooterSummary.textContent = `Menampilkan ${currentRows.length} dari ${total} data tukar shift`;
+
+        renderTable(currentRows);
+      } catch (err) {
+        elTableBody.innerHTML = `
+          <tr>
+            <td colspan="11" class="text-center py-4 text-danger">
+              <i class="fas fa-exclamation-triangle me-1"></i>Gagal memuat data tukar shift.
+            </td>
+          </tr>`;
+      }
+    }
+
+    function openDetailPopup(item) {
+      const statusApproval = String(item.STATUS) === '1'
+        ? '<span class="badge bg-success">Disetujui</span>'
+        : (String(item.STATUS) === '2' ? '<span class="badge bg-danger">Ditolak</span>' : '<span class="badge bg-warning text-dark">Menunggu Approval</span>');
+      const statusPengganti = String(item.STATUS_APPROVE_PENGGANTI) === '1'
+        ? '<span class="badge bg-success">Disetujui Pengganti</span>'
+        : (String(item.STATUS_APPROVE_PENGGANTI) === '2' ? '<span class="badge bg-danger">Ditolak Pengganti</span>' : '<span class="badge bg-secondary">Menunggu Pengganti</span>');
+
+      const htmlContent = `
+        <div class="p-3">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <div class="border rounded p-3 bg-light h-100">
+                <h6 class="fw-bold text-primary mb-2"><i class="fas fa-user me-1"></i>Pegawai Pemohon</h6>
+                <table class="table table-sm table-borderless mb-0 fs--1">
+                  <tr><td class="text-muted" style="width:110px;">NIP</td><td class="fw-bold">: ${item.NIP || '-'}</td></tr>
+                  <tr><td class="text-muted">Nama</td><td>: ${item.NAMA || '-'}</td></tr>
+                  <tr><td class="text-muted">Ruang</td><td>: ${item.BAGIAN || item.nama_bagian || '-'}</td></tr>
+                  <tr><td class="text-muted">Tanggal Shift</td><td>: <span class="badge bg-soft-primary text-primary">${item.TGL_JADWAL || '-'}</span></td></tr>
+                </table>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="border rounded p-3 bg-light h-100">
+                <h6 class="fw-bold text-success mb-2"><i class="fas fa-user-friends me-1"></i>Pegawai Pengganti</h6>
+                <table class="table table-sm table-borderless mb-0 fs--1">
+                  <tr><td class="text-muted" style="width:110px;">NIP</td><td class="fw-bold">: ${item.NIP_PENGGANTI || '-'}</td></tr>
+                  <tr><td class="text-muted">Nama</td><td>: ${item.NAMA_PENGGANTI || '-'}</td></tr>
+                  <tr><td class="text-muted">Ruang</td><td>: ${item.BAGIAN_PENGGANTI || item.nama_bagian_pengganti || '-'}</td></tr>
+                  <tr><td class="text-muted">Tanggal Tukar</td><td>: <span class="badge bg-soft-info text-info">${item.TGL_JADWAL_PENGGANTI || '-'}</span></td></tr>
+                </table>
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="border rounded p-3">
+                <div class="mb-2"><strong>Keperluan:</strong> <span>${item.KETERANGAN || '-'}</span></div>
+                <div class="d-flex flex-wrap gap-3">
+                  <div><strong>Status Pengganti:</strong> ${statusPengganti}</div>
+                  <div><strong>Status Approval:</strong> ${statusApproval}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+
+      if (typeof window.showPopup === 'function') {
+        let popupInstance = null;
+        popupInstance = window.showPopup({
+          options: { size: 'lg', draggable: true },
+          title: `<span class="fw-bold">Detail Tukar Shift #${item.ID_APPROVAL}</span>`,
+          content: { type: 'html', text: htmlContent },
+          buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => popupInstance.close() }]
+        });
+      } else {
+        localPopup.open(
+          { size: 'lg', draggable: true },
+          {
+            title: `<span class="fw-bold">Detail Tukar Shift #${item.ID_APPROVAL}</span>`,
+            content: htmlContent,
+            buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => localPopup.close() }]
+          }
+        );
+      }
+    }
+
+    function renderTable(rows) {
+      if (!rows || rows.length === 0) {
+        elTableBody.innerHTML = `
+          <tr>
+            <td colspan="11" class="text-center py-4 text-muted">
+              <i class="fas fa-inbox me-1"></i>Tidak ada data tukar shift ditemukan.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      elTableBody.innerHTML = rows.map((r, idx) => `
+        <tr>
+          <td class="text-center fw-semibold text-muted">${idx + 1}</td>
+          <td class="fw-bold text-dark">${r.NIP || '-'}</td>
+          <td>${r.NAMA || '-'}</td>
+          <td>${r.BAGIAN || r.nama_bagian || '-'}</td>
+          <td class="fw-bold text-dark">${r.NIP_PENGGANTI || '-'}</td>
+          <td>${r.NAMA_PENGGANTI || '-'}</td>
+          <td>${r.BAGIAN_PENGGANTI || r.nama_bagian_pengganti || r.BAGIAN || '-'}</td>
+          <td class="text-center"><span class="badge bg-soft-primary text-primary">${r.TGL_JADWAL || '-'}</span></td>
+          <td class="text-center"><span class="badge bg-soft-info text-info">${r.TGL_JADWAL_PENGGANTI || '-'}</span></td>
+          <td>${r.KETERANGAN || '-'}</td>
+          <td class="text-center">
+            <div class="btn-group btn-group-sm">
+              <button type="button" class="btn btn-falcon-default btn-detail-ts" data-id="${r.ID_APPROVAL}" title="Detail">
+                <i class="fas fa-eye text-info"></i>
+              </button>
+              <button type="button" class="btn btn-falcon-default btn-edit-ts" data-id="${r.ID_APPROVAL}" title="Edit">
+                <i class="fas fa-edit text-primary"></i>
+              </button>
+              <button type="button" class="btn btn-falcon-default btn-delete-ts" data-id="${r.ID_APPROVAL}" title="Hapus">
+                <i class="fas fa-trash-alt text-danger"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+
+      elTableBody.querySelectorAll('.btn-detail-ts').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = currentRows.find(x => String(x.ID_APPROVAL) === String(btn.dataset.id));
+          if (item) openDetailPopup(item);
+        });
+      });
+
+      elTableBody.querySelectorAll('.btn-edit-ts').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = currentRows.find(x => String(x.ID_APPROVAL) === String(btn.dataset.id));
+          if (!item) return;
+
+          elIdApproval.value = String(item.ID_APPROVAL || '');
+          selBagianPemohon.value = String(item.KD_BAGIAN || '-');
+          selPegawaiPemohon.value = String(item.ID_PEGAWAI || '-');
+          elNip.value = item.NIP || '';
+          elTglJadwal.value = item.TGL_JADWAL || todayStr;
+
+          selBagianPengganti.value = String(item.KD_BAGIAN_PENGGANTI || item.KD_BAGIAN || '-');
+          selPegawaiPengganti.value = String(item.ID_PEGAWAI_PENGGANTI || '-');
+          elNipPengganti.value = item.NIP_PENGGANTI || '';
+          elTglJadwalPengganti.value = item.TGL_JADWAL_PENGGANTI || todayStr;
+          elKeperluan.value = item.KETERANGAN || '';
+
+          document.getElementById('formTukarTitle').innerHTML = `<i class="fas fa-edit text-primary me-2"></i>Edit Pengajuan Tukar Shift (#${item.ID_APPROVAL})`;
+          elCardForm.classList.remove('d-none');
+          elCardForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+
+      elTableBody.querySelectorAll('.btn-delete-ts').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.id;
+          const choice = await showConfirm('Apakah Anda yakin ingin menghapus data pengajuan tukar shift ini?');
+          if (!choice || Number(choice.index) !== 0) return;
+
+          startLoader('Menghapus data...');
+          try {
+            const res = await httpPost(`${apiBase}/absensi/tukar-shift/delete`, { id_approval: String(id) });
+            stopLoader();
+            if (res && Number(res.code) === 200) {
+              await showMsg(res.data?.message || 'Data tukar shift berhasil dihapus.', 'info');
+              await loadTukarShift();
+            } else {
+              await showMsg(res?.data?.message || res?.message || 'Gagal menghapus data tukar shift.', 'error');
+            }
+          } catch (err) {
+            stopLoader();
+            await showMsg('Terjadi kesalahan saat menghapus data tukar shift.', 'error');
+          }
+        });
+      });
+    }
+
+    function resetForm() {
+      if (elForm) elForm.reset();
+      if (elIdApproval) elIdApproval.value = '';
+      selBagianPemohon.value = '-';
+      selPegawaiPemohon.value = '-';
+      selBagianPengganti.value = '-';
+      selPegawaiPengganti.value = '-';
+      if (elNip) elNip.value = '';
+      if (elNipPengganti) elNipPengganti.value = '';
+      if (elTglJadwal) elTglJadwal.value = todayStr;
+      if (elTglJadwalPengganti) elTglJadwalPengganti.value = todayStr;
+      if (elInfoShiftPemohon) elInfoShiftPemohon.innerHTML = '';
+      if (elInfoShiftPengganti) elInfoShiftPengganti.innerHTML = '';
+      document.getElementById('formTukarTitle').innerHTML = '<i class="fas fa-edit text-primary me-2"></i>Form Pengajuan Tukar Shift';
+    }
+
+    document.getElementById('btnToggleFormTukar')?.addEventListener('click', () => {
+      elCardForm.classList.toggle('d-none');
+    });
+
+    document.getElementById('btnResetFormTukar')?.addEventListener('click', resetForm);
+    document.getElementById('btnRefreshTukar')?.addEventListener('click', async () => {
+      startLoader('Memuat ulang data...');
+      await loadTukarShift();
+      stopLoader();
+    });
+
+    elSearch?.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadTukarShift, 300);
+    });
+
+    elForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const idPeg = selPegawaiPemohon.value !== '-' ? selPegawaiPemohon.value : '';
+      const kdBag = selBagianPemohon.value !== '-' ? selBagianPemohon.value : '';
+      const idPegPengganti = selPegawaiPengganti.value !== '-' ? selPegawaiPengganti.value : '';
+      const kdBagPengganti = selBagianPengganti.value !== '-' ? selBagianPengganti.value : kdBag;
+      const nip = (elNip?.value || '').trim();
+      const nipPengganti = (elNipPengganti?.value || '').trim();
+      const tglMulai = (elTglJadwal?.value || '').trim();
+      const tglSampai = (elTglJadwalPengganti?.value || '').trim();
+      const keperluan = (elKeperluan?.value || '').trim();
+
+      if (!idPeg || !nip || !idPegPengganti || !nipPengganti || !tglMulai || !tglSampai || !keperluan) {
+        await showMsg('Isi terlebih dahulu seluruh kolom wajib (Pegawai Pemohon, Pegawai Pengganti, Tanggal Shift, dan Keperluan).', 'warning');
+        return;
+      }
+
+      if (String(idPeg) === String(idPegPengganti) && tglMulai === tglSampai) {
+        await showMsg('Pegawai pemohon dan pegawai pengganti tidak boleh orang yang sama pada tanggal yang sama.', 'warning');
+        return;
+      }
+
+      const pegObj = masterPegawai.find(p => String(p.ID_PEGAWAI) === String(idPeg));
+      const pegPenggantiObj = masterPegawai.find(p => String(p.ID_PEGAWAI) === String(idPegPengganti));
+
+      const payload = {
+        id_approval: elIdApproval.value || '',
+        id_pegawai: String(idPeg),
+        cmb_namaPeg_tukarshift: String(idPeg),
+        nip: nip,
+        txt_nip_tukarshift: nip,
+        nama: pegObj?.NAMA || '',
+        kd_bagian: String(kdBag),
+        cmb_bagian_tukarshift: String(kdBag),
+        tgl_jadwal: tglMulai,
+        tgl_mulai: tglMulai,
+        id_pegawai_pengganti: String(idPegPengganti),
+        cmb_pegpengganti: String(idPegPengganti),
+        nip_pengganti: nipPengganti,
+        txt_nip_pengganti: nipPengganti,
+        nama_pengganti: pegPenggantiObj?.NAMA || '',
+        kd_bagian_pengganti: String(kdBagPengganti),
+        cmb_bagian_pengganti: String(kdBagPengganti),
+        tgl_jadwal_pengganti: tglSampai,
+        tgl_sampai: tglSampai,
+        keperluan: keperluan,
+        txt_keperluan: keperluan
+      };
+
+      startLoader('Menyimpan pengajuan tukar shift...');
+      try {
+        const res = await httpPost(`${apiBase}/absensi/tukar-shift/save`, payload);
+        stopLoader();
+        if (res && Number(res.code) === 200) {
+          await showMsg(res.data?.message || 'Pengajuan tukar shift berhasil disimpan.', 'info');
+          resetForm();
+          await loadTukarShift();
+        } else {
+          await showMsg(res?.data?.message || res?.message || 'Gagal menyimpan pengajuan tukar shift.', 'error');
+        }
+      } catch (err) {
+        stopLoader();
+        await showMsg('Terjadi kesalahan komunikasi saat menyimpan tukar shift.', 'error');
+      }
+    });
+
+    await loadMasterData();
+    await loadTukarShift();
+  })();
+</script>

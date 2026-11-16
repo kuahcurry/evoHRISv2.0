@@ -1,0 +1,543 @@
+<style>
+  .card-stats-dinas {
+    border-radius: 0.5rem;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .card-stats-dinas:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+  }
+  .table-dinas th {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 700;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  .table-dinas td {
+    font-size: 0.83rem;
+    vertical-align: middle;
+  }
+  .badge-status-menunggu {
+    background-color: #fff3cd;
+    color: #997404;
+    border: 1px solid #ffe69c;
+  }
+  .badge-status-disetujui {
+    background-color: #d1e7dd;
+    color: #0f5132;
+    border: 1px solid #badbcc;
+  }
+  .badge-status-ditolak {
+    background-color: #f8d7da;
+    color: #842029;
+    border: 1px solid #f5c2c7;
+  }
+  .cursor-pointer {
+    cursor: pointer;
+  }
+</style>
+
+<template>
+  <div class="row mb-3">
+    <div class="col-12">
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1">
+          <li class="breadcrumb-item"><a href="#" class="text-decoration-none">E-Absensi</a></li>
+          <li class="breadcrumb-item">Dinas Luar</li>
+          <li class="breadcrumb-item active" aria-current="page">Approved Dinas Luar</li>
+        </ol>
+      </nav>
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <h4 class="mb-0 text-primary fw-bold">
+            <i class="fas fa-clipboard-check me-2"></i>Daftar Approval Dinas Luar
+          </h4>
+          <p class="text-muted fs--1 mb-0">Pemantauan dan riwayat status pengajuan dinas luar pegawai</p>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm btn-outline-secondary" id="btn-refresh-dl" title="Muat Ulang Data">
+            <i class="fas fa-sync-alt me-1"></i>Refresh
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="row g-3 mb-3">
+    <div class="col-sm-6 col-md-3">
+      <div class="card card-stats-dinas border-0 shadow-sm bg-white h-100">
+        <div class="card-body p-3">
+          <div class="d-flex align-items-center">
+            <div class="avatar avatar-l bg-light-warning text-warning rounded-circle p-2 me-3">
+              <i class="fas fa-hourglass-half fa-lg"></i>
+            </div>
+            <div>
+              <h6 class="text-muted mb-1 fs--1">Menunggu Approval</h6>
+              <h4 class="mb-0 fw-bold text-warning" id="stat-menunggu">0</h4>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+      <div class="card card-stats-dinas border-0 shadow-sm bg-white h-100">
+        <div class="card-body p-3">
+          <div class="d-flex align-items-center">
+            <div class="avatar avatar-l bg-light-success text-success rounded-circle p-2 me-3">
+              <i class="fas fa-check-circle fa-lg"></i>
+            </div>
+            <div>
+              <h6 class="text-muted mb-1 fs--1">Disetujui</h6>
+              <h4 class="mb-0 fw-bold text-success" id="stat-disetujui">0</h4>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+      <div class="card card-stats-dinas border-0 shadow-sm bg-white h-100">
+        <div class="card-body p-3">
+          <div class="d-flex align-items-center">
+            <div class="avatar avatar-l bg-light-danger text-danger rounded-circle p-2 me-3">
+              <i class="fas fa-times-circle fa-lg"></i>
+            </div>
+            <div>
+              <h6 class="text-muted mb-1 fs--1">Ditolak</h6>
+              <h4 class="mb-0 fw-bold text-danger" id="stat-ditolak">0</h4>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-md-3">
+      <div class="card card-stats-dinas border-0 shadow-sm bg-white h-100">
+        <div class="card-body p-3">
+          <div class="d-flex align-items-center">
+            <div class="avatar avatar-l bg-light-primary text-primary rounded-circle p-2 me-3">
+              <i class="fas fa-plane-departure fa-lg"></i>
+            </div>
+            <div>
+              <h6 class="text-muted mb-1 fs--1">Total Pengajuan</h6>
+              <h4 class="mb-0 fw-bold text-primary" id="stat-total">0</h4>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card Tabel Utama -->
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white border-bottom py-3">
+      <div class="row align-items-center g-2">
+        <div class="col-md-6 col-lg-5">
+          <div class="input-group">
+            <span class="input-group-text bg-light border-end-0">
+              <i class="fas fa-search text-muted"></i>
+            </span>
+            <input type="text" class="form-control bg-light border-start-0 ps-0" id="filter-cari-dl" placeholder="Cari NIP, Nama, Bagian, Keterangan..." aria-label="Cari">
+            <button class="btn btn-outline-secondary" type="button" id="btn-clear-search" title="Hapus pencarian">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-7 d-flex justify-content-md-end gap-2 flex-wrap">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Filter Status">
+            <button type="button" class="btn btn-outline-primary active filter-status-btn" data-status="all">Semua</button>
+            <button type="button" class="btn btn-outline-warning filter-status-btn" data-status="0">Menunggu</button>
+            <button type="button" class="btn btn-outline-success filter-status-btn" data-status="1">Disetujui</button>
+            <button type="button" class="btn btn-outline-danger filter-status-btn" data-status="2">Ditolak</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover table-striped table-dinas mb-0 align-middle">
+          <thead class="table-light">
+            <tr>
+              <th class="text-center" style="width: 45px;">#</th>
+              <th>NIP</th>
+              <th>Nama</th>
+              <th>Bagian/Unit</th>
+              <th>Tgl Mulai Dinas</th>
+              <th>Tgl Selesai Dinas</th>
+              <th>Tgl Realisasi</th>
+              <th>Jam Mulai Realisasi</th>
+              <th>Jam Selesai Realisasi</th>
+              <th>Waktu</th>
+              <th>Keterangan</th>
+              <th class="text-center">Status</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-approval-dinas-luar">
+            <tr>
+              <td colspan="12" class="text-center py-4 text-muted">
+                <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                Memuat data dinas luar...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card-footer bg-white border-top py-2 d-flex justify-content-between align-items-center">
+      <small class="text-muted" id="info-records-dl">Menampilkan 0 data</small>
+      <div class="d-flex align-items-center gap-2">
+        <label for="select-limit-dl" class="fs--1 text-muted mb-0">Baris:</label>
+        <select class="form-select form-select-sm" id="select-limit-dl" style="width: auto;">
+          <option value="25">25</option>
+          <option value="50" selected>50</option>
+          <option value="100">100</option>
+          <option value="all">Semua</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Detail Dinas Luar -->
+  <div class="modal fade" id="modal-detail-dl" tabindex="-1" aria-labelledby="modalDetailDlLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-primary text-white py-3">
+          <h5 class="modal-title text-white fw-bold" id="modalDetailDlLabel">
+            <i class="fas fa-file-alt me-2"></i>Rincian Pengajuan Dinas Luar
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="text-muted fs--1 fw-semibold mb-0">NIP Pegawai</label>
+              <div class="fs-0 fw-bold" id="detail-nip">-</div>
+            </div>
+            <div class="col-md-6">
+              <label class="text-muted fs--1 fw-semibold mb-0">Nama Pegawai</label>
+              <div class="fs-0 fw-bold text-primary" id="detail-nama">-</div>
+            </div>
+            <div class="col-md-6">
+              <label class="text-muted fs--1 fw-semibold mb-0">Bagian / Unit</label>
+              <div class="fs-0" id="detail-bagian">-</div>
+            </div>
+            <div class="col-md-6">
+              <label class="text-muted fs--1 fw-semibold mb-0">Status Approval</label>
+              <div id="detail-status">-</div>
+            </div>
+            <div class="col-12"><hr class="my-2"></div>
+            <div class="col-md-6">
+              <label class="text-muted fs--1 fw-semibold mb-0">Tanggal Mulai Dinas</label>
+              <div class="fs-0 fw-semibold" id="detail-tgl-mulai">-</div>
+            </div>
+            <div class="col-md-6">
+              <label class="text-muted fs--1 fw-semibold mb-0">Tanggal Selesai Dinas</label>
+              <div class="fs-0 fw-semibold" id="detail-tgl-selesai">-</div>
+            </div>
+            <div class="col-md-4">
+              <label class="text-muted fs--1 fw-semibold mb-0">Tanggal Realisasi</label>
+              <div class="fs-0" id="detail-tgl-realisasi">-</div>
+            </div>
+            <div class="col-md-4">
+              <label class="text-muted fs--1 fw-semibold mb-0">Jam Mulai Realisasi</label>
+              <div class="fs-0" id="detail-jam-mulai">-</div>
+            </div>
+            <div class="col-md-4">
+              <label class="text-muted fs--1 fw-semibold mb-0">Jam Selesai Realisasi</label>
+              <div class="fs-0" id="detail-jam-selesai">-</div>
+            </div>
+            <div class="col-md-6">
+              <label class="text-muted fs--1 fw-semibold mb-0">Durasi / Waktu</label>
+              <div class="fs-0 fw-bold text-success" id="detail-waktu">-</div>
+            </div>
+            <div class="col-md-6" id="wrapper-berkas-dl">
+              <label class="text-muted fs--1 fw-semibold mb-0">Lampiran / Berkas</label>
+              <div id="detail-berkas">-</div>
+            </div>
+            <div class="col-12">
+              <label class="text-muted fs--1 fw-semibold mb-0">Keterangan / Tugas Dinas</label>
+              <div class="p-3 bg-light rounded mt-1 fs--1" id="detail-keterangan">-</div>
+            </div>
+            <div class="col-12" id="wrapper-catatan-hrd">
+              <label class="text-muted fs--1 fw-semibold mb-0">Catatan HRD</label>
+              <div class="p-3 bg-light rounded mt-1 fs--1 text-dark" id="detail-catatan-hrd">-</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer bg-light py-2">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet } from './assets/js/core/http.js';
+
+  const apiUrl = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : `${window.location.origin}/evoHRIS_v2.1/api`;
+
+  let rawDinasLuar = [];
+  let currentStatusFilter = 'all';
+  let modalDetailInstance = null;
+
+  function formatTanggalIndo(dateStr) {
+    if (!dateStr || dateStr === '0000-00-00') return '-';
+    try {
+      const parts = dateStr.split('-');
+      if (parts.length === 3) {
+        const bln = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        return `${parseInt(parts[2], 10)} ${bln[parseInt(parts[1], 10) - 1]} ${parts[0]}`;
+      }
+      return dateStr;
+    } catch (e) {
+      return dateStr;
+    }
+  }
+
+  function getBadgeStatus(row) {
+    const st = parseInt(row.status ?? 0, 10);
+    if (st === 1) {
+      return '<span class="badge badge-status-disetujui px-2 py-1"><i class="fas fa-check-circle me-1"></i>Disetujui</span>';
+    } else if (st === 2) {
+      return '<span class="badge badge-status-ditolak px-2 py-1"><i class="fas fa-times-circle me-1"></i>Ditolak</span>';
+    } else {
+      return '<span class="badge badge-status-menunggu px-2 py-1"><i class="fas fa-clock me-1"></i>Menunggu</span>';
+    }
+  }
+
+  function updateStatCards(data) {
+    let menunggu = 0;
+    let disetujui = 0;
+    let ditolak = 0;
+
+    data.forEach(item => {
+      const st = parseInt(item.status ?? 0, 10);
+      if (st === 1) disetujui++;
+      else if (st === 2) ditolak++;
+      else menunggu++;
+    });
+
+    const elMenunggu = document.getElementById('stat-menunggu');
+    const elDisetujui = document.getElementById('stat-disetujui');
+    const elDitolak = document.getElementById('stat-ditolak');
+    const elTotal = document.getElementById('stat-total');
+
+    if (elMenunggu) elMenunggu.textContent = menunggu;
+    if (elDisetujui) elDisetujui.textContent = disetujui;
+    if (elDitolak) elDitolak.textContent = ditolak;
+    if (elTotal) elTotal.textContent = data.length;
+  }
+
+  function renderTable(data) {
+    const tbody = document.getElementById('tbody-approval-dinas-luar');
+    const infoRecords = document.getElementById('info-records-dl');
+    if (!tbody) return;
+
+    if (!Array.isArray(data) || data.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="12" class="text-center py-4 text-muted">
+            <i class="fas fa-inbox fa-2x mb-2 d-block text-secondary opacity-50"></i>
+            Tidak ada data dinas luar ditemukan.
+          </td>
+        </tr>
+      `;
+      if (infoRecords) infoRecords.textContent = 'Menampilkan 0 data';
+      return;
+    }
+
+    const limitVal = document.getElementById('select-limit-dl')?.value || '50';
+    const limit = limitVal === 'all' ? data.length : parseInt(limitVal, 10);
+    const displayedData = data.slice(0, limit);
+
+    let html = '';
+    displayedData.forEach((row, idx) => {
+      const nip = row.nip || row.id_pegawai || '-';
+      const nama = row.nama || '-';
+      const bagian = row.bagian || '-';
+      const tglMulai = formatTanggalIndo(row.tgl_mulai_dinas);
+      const tglSelesai = formatTanggalIndo(row.tgl_selesai_dinas);
+      const tglRealisasi = (row.tgl_realisasi && row.tgl_realisasi !== '0000-00-00') ? formatTanggalIndo(row.tgl_realisasi) : '-';
+      const jamMulaiReal = row.jam_mulai_realisasi ? String(row.jam_mulai_realisasi).substring(0, 5) : '-';
+      const jamSelesaiReal = row.jam_selesai_realisasi ? String(row.jam_selesai_realisasi).substring(0, 5) : '-';
+      const waktu = row.waktu || '-';
+      const keterangan = row.keterangan || '-';
+      const badge = getBadgeStatus(row);
+
+      html += `
+        <tr class="cursor-pointer row-dl-item" data-id="${row.id_dinasluar}" title="Klik untuk rincian">
+          <td class="text-center text-muted fw-semibold">${idx + 1}</td>
+          <td><span class="badge bg-light text-dark font-monospace">${nip}</span></td>
+          <td class="fw-bold text-dark">${nama}</td>
+          <td><span class="badge bg-soft-primary text-primary">${bagian}</span></td>
+          <td>${tglMulai}</td>
+          <td>${tglSelesai}</td>
+          <td>${tglRealisasi}</td>
+          <td class="text-center font-monospace">${jamMulaiReal}</td>
+          <td class="text-center font-monospace">${jamSelesaiReal}</td>
+          <td class="fw-semibold text-primary">${waktu}</td>
+          <td class="text-truncate" style="max-width: 220px;" title="${keterangan.replace(/"/g, '&quot;')}">${keterangan}</td>
+          <td class="text-center">${badge}</td>
+        </tr>
+      `;
+    });
+
+    tbody.innerHTML = html;
+    if (infoRecords) {
+      infoRecords.textContent = `Menampilkan ${displayedData.length} dari ${data.length} data dinas luar`;
+    }
+
+    // Attach click listeners
+    const rows = tbody.querySelectorAll('.row-dl-item');
+    rows.forEach(tr => {
+      tr.addEventListener('click', () => {
+        const id = tr.getAttribute('data-id');
+        const found = rawDinasLuar.find(x => String(x.id_dinasluar) === String(id));
+        if (found) showDetailModal(found);
+      });
+    });
+  }
+
+  function showDetailModal(row) {
+    document.getElementById('detail-nip').textContent = row.nip || row.id_pegawai || '-';
+    document.getElementById('detail-nama').textContent = row.nama || '-';
+    document.getElementById('detail-bagian').textContent = row.bagian || '-';
+    document.getElementById('detail-status').innerHTML = getBadgeStatus(row);
+    document.getElementById('detail-tgl-mulai').textContent = formatTanggalIndo(row.tgl_mulai_dinas);
+    document.getElementById('detail-tgl-selesai').textContent = formatTanggalIndo(row.tgl_selesai_dinas);
+    document.getElementById('detail-tgl-realisasi').textContent = (row.tgl_realisasi && row.tgl_realisasi !== '0000-00-00') ? formatTanggalIndo(row.tgl_realisasi) : '-';
+    document.getElementById('detail-jam-mulai').textContent = row.jam_mulai_realisasi ? String(row.jam_mulai_realisasi).substring(0, 5) : '-';
+    document.getElementById('detail-jam-selesai').textContent = row.jam_selesai_realisasi ? String(row.jam_selesai_realisasi).substring(0, 5) : '-';
+    document.getElementById('detail-waktu').textContent = row.waktu || '-';
+    document.getElementById('detail-keterangan').textContent = row.keterangan || '-';
+
+    const catHrdEl = document.getElementById('detail-catatan-hrd');
+    if (catHrdEl) {
+      catHrdEl.textContent = row.catatan_hrd || 'Tidak ada catatan tambahan.';
+    }
+
+    const berkasEl = document.getElementById('detail-berkas');
+    if (berkasEl) {
+      if (row.file_berkas && row.file_berkas !== '-') {
+        berkasEl.innerHTML = `<a href="assets/uploads/dinas_luar/${row.file_berkas}" target="_blank" class="btn btn-xs btn-outline-primary"><i class="fas fa-file-download me-1"></i>Lihat Berkas Lampiran</a>`;
+      } else {
+        berkasEl.innerHTML = '<span class="text-muted fs--1">Tidak ada berkas lampiran</span>';
+      }
+    }
+
+    const modalEl = document.getElementById('modal-detail-dl');
+    if (modalEl && typeof bootstrap !== 'undefined') {
+      if (!modalDetailInstance) {
+        modalDetailInstance = new bootstrap.Modal(modalEl);
+      }
+      modalDetailInstance.show();
+    }
+  }
+
+  function applyFilters() {
+    const keyword = (document.getElementById('filter-cari-dl')?.value || '').toLowerCase().trim();
+
+    const filtered = rawDinasLuar.filter(item => {
+      // Status filter
+      if (currentStatusFilter !== 'all') {
+        const itemStatus = String(item.status ?? 0);
+        if (itemStatus !== currentStatusFilter) return false;
+      }
+
+      // Keyword filter
+      if (keyword) {
+        const nip = (item.nip || item.id_pegawai || '').toLowerCase();
+        const nama = (item.nama || '').toLowerCase();
+        const bagian = (item.bagian || '').toLowerCase();
+        const ket = (item.keterangan || '').toLowerCase();
+        const tglMulai = (item.tgl_mulai_dinas || '').toLowerCase();
+        const tglSelesai = (item.tgl_selesai_dinas || '').toLowerCase();
+        const match = nip.includes(keyword) || nama.includes(keyword) || bagian.includes(keyword) || ket.includes(keyword) || tglMulai.includes(keyword) || tglSelesai.includes(keyword);
+        if (!match) return false;
+      }
+
+      return true;
+    });
+
+    renderTable(filtered);
+  }
+
+  async function loadDinasLuar() {
+    const tbody = document.getElementById('tbody-approval-dinas-luar');
+    if (tbody) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="12" class="text-center py-4 text-muted">
+            <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+            Memuat data dinas luar...
+          </td>
+        </tr>
+      `;
+    }
+
+    try {
+      const res = await httpGet(`${apiUrl}/pegawai/dinas-luar`);
+      if (res && res.code === 200 && Array.isArray(res.data)) {
+        rawDinasLuar = res.data;
+      } else {
+        rawDinasLuar = [];
+      }
+
+      updateStatCards(rawDinasLuar);
+      applyFilters();
+    } catch (err) {
+      console.error('Error loadDinasLuar:', err);
+      if (tbody) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="12" class="text-center py-4 text-danger">
+              <i class="fas fa-exclamation-triangle fa-2x mb-2 d-block text-danger"></i>
+              Gagal memuat data dinas luar: ${err.message || 'Terjadi kesalahan sistem'}
+            </td>
+          </tr>
+        `;
+      }
+    }
+  }
+
+  // Event Listeners
+  document.getElementById('btn-refresh-dl')?.addEventListener('click', () => {
+    loadDinasLuar();
+  });
+
+  const inputCari = document.getElementById('filter-cari-dl');
+  if (inputCari) {
+    let timer;
+    inputCari.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(applyFilters, 250);
+    });
+  }
+
+  document.getElementById('btn-clear-search')?.addEventListener('click', () => {
+    if (inputCari) {
+      inputCari.value = '';
+      applyFilters();
+    }
+  });
+
+  document.querySelectorAll('.filter-status-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-status-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentStatusFilter = btn.getAttribute('data-status') || 'all';
+      applyFilters();
+    });
+  });
+
+  document.getElementById('select-limit-dl')?.addEventListener('change', () => {
+    applyFilters();
+  });
+
+  // Initial load
+  loadDinasLuar();
+</script>

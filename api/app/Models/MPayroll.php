@@ -41,17 +41,42 @@ class MPayroll extends Model
      */
     public function getPegawaiList(?string $kdBagian = null)
     {
-        $builder = $this->db->table('pegawai p')
-            ->select('p.ID_PEGAWAI, p.NIP, p.NAMA, dp.KD_BAGIAN, dp.KD_JABATAN, b.BAGIAN, j.JABATAN')
-            ->join('(SELECT * FROM detail_penempatan_pegawai WHERE KD_PENEMPATAN IN (SELECT MAX(KD_PENEMPATAN) FROM detail_penempatan_pegawai GROUP BY ID_PEGAWAI)) dp', 'p.ID_PEGAWAI = dp.ID_PEGAWAI', 'left')
-            ->join('bagian b', 'dp.KD_BAGIAN = b.KD_BAGIAN', 'left')
-            ->join('jabatan j', 'dp.KD_JABATAN = j.KD_JABATAN', 'left');
+        $sql = "
+            SELECT p.ID_PEGAWAI, p.NIP, p.NAMA,
+                   COALESCE(NULLIF(dp.KD_BAGIAN, ''), NULLIF(NULLIF(dg_map.kd_bagian, ''), 'null')) AS KD_BAGIAN,
+                   COALESCE(NULLIF(dp.KD_JABATAN, ''), NULLIF(NULLIF(dg_map.kd_jabatan, ''), 'null')) AS KD_JABATAN,
+                   b.BAGIAN, j.JABATAN
+            FROM pegawai p
+            LEFT JOIN (
+                SELECT * FROM detail_penempatan_pegawai
+                WHERE KD_PENEMPATAN IN (
+                    SELECT MAX(KD_PENEMPATAN) FROM detail_penempatan_pegawai GROUP BY ID_PEGAWAI
+                )
+            ) dp ON p.ID_PEGAWAI = dp.ID_PEGAWAI
+            LEFT JOIN (
+                SELECT dg1.id_pegawai, dg1.kd_bagian, dg1.kd_jabatan
+                FROM detail_gaji dg1
+                INNER JOIN (
+                    SELECT id_pegawai, MAX(id_gaji) AS max_id_gaji
+                    FROM detail_gaji
+                    GROUP BY id_pegawai
+                ) dg2 ON dg1.id_gaji = dg2.max_id_gaji
+            ) dg_map ON p.ID_PEGAWAI = dg_map.id_pegawai
+            LEFT JOIN bagian b ON COALESCE(NULLIF(dp.KD_BAGIAN, ''), NULLIF(NULLIF(dg_map.kd_bagian, ''), 'null')) = b.KD_BAGIAN
+            LEFT JOIN jabatan j ON COALESCE(NULLIF(dp.KD_JABATAN, ''), NULLIF(NULLIF(dg_map.kd_jabatan, ''), 'null')) = j.KD_JABATAN
+            WHERE 1=1
+        ";
 
-        if (!empty($kdBagian)) {
-            $builder->where('dp.KD_BAGIAN', $kdBagian);
+        $params = [];
+        if (!empty($kdBagian) && $kdBagian !== '-' && $kdBagian !== 'all') {
+            $sql .= " AND (dp.KD_BAGIAN = ? OR dg_map.kd_bagian = ?)";
+            $params[] = $kdBagian;
+            $params[] = $kdBagian;
         }
 
-        return $builder->orderBy('p.NAMA', 'ASC')->get()->getResultArray();
+        $sql .= " ORDER BY p.NAMA ASC";
+
+        return $this->db->query($sql, $params)->getResultArray();
     }
 
     /**
@@ -616,5 +641,173 @@ class MPayroll extends Model
     public function deleteMasterPotongan(int $idPotongan)
     {
         return $this->db->table('tb_potongan')->where('id_potongan', $idPotongan)->delete();
+    }
+
+    /**
+     * REKAP GAJI PEGAWAI (13 Kolom sesuai c_rekap_gaji_pegawai / v_rekap_gaji_pegawai)
+     * Mengambil data dari detail_gaji + pegawai + bagian + detail_penempatan_pegawai
+     */
+    public function getRekapGajiPegawai(array $filters = [])
+    {
+        $kdBagian  = isset($filters['kd_bagian']) ? trim((string)$filters['kd_bagian']) : '';
+        $idPegawai = isset($filters['id_pegawai']) ? trim((string)$filters['id_pegawai']) : '';
+        $tglMulai  = isset($filters['tgl_mulai']) ? trim((string)$filters['tgl_mulai']) : '';
+        $tglSampai = isset($filters['tgl_sampai']) ? trim((string)$filters['tgl_sampai']) : '';
+
+        if ($kdBagian === '-' || $kdBagian === 'all') {
+            $kdBagian = '';
+        }
+        if ($idPegawai === '-' || $idPegawai === 'all') {
+            $idPegawai = '';
+        }
+
+        $baseSql = "
+            SELECT
+                dg.id_gaji,
+                dg.id_pegawai,
+                pg.NAMA AS nama,
+                pg.NIP AS nip,
+                pg.NOMOR_REKENING AS nomor_rekening,
+                pg.NAMA_BANK AS nama_bank,
+                pg.TANGGAL_MASUK AS tanggal_masuk,
+                dp.TANGGAL_SK_PENGANGKATAN AS tanggal_sk_pengangkatan,
+                dp.TANGGAL_MULAI AS tanggal_mulai_penempatan,
+                COALESCE(NULLIF(NULLIF(dg.kd_bagian, ''), 'null'), dp.KD_BAGIAN) AS kd_bagian,
+                b.BAGIAN AS nama_bagian,
+                COALESCE(dg.gaji_pokok, 0) AS gaji_pokok,
+                COALESCE(dg.tunjangan_bpjs, 0) AS bpjs,
+                COALESCE(dg.tunjangan_jht, 0) AS jht,
+                COALESCE(dg.tunjangan_jkk, 0) AS jkk,
+                COALESCE(dg.tunjangan_jkm, 0) AS jkm,
+                COALESCE(dg.potongan_bpjs, 0) AS potongan_bpjs,
+                COALESCE(dg.potongan_jht, 0) AS potongan_jht,
+                (COALESCE(dg.gaji_pokok, 0) - COALESCE(dg.potongan_bpjs, 0) - COALESCE(dg.potongan_jht, 0)) AS gaji_kirim,
+                dg.tgl_gaji_mulai,
+                dg.tgl_gaji_sampai
+            FROM detail_gaji dg
+            INNER JOIN pegawai pg ON dg.id_pegawai = pg.ID_PEGAWAI
+            LEFT JOIN (
+                SELECT * FROM detail_penempatan_pegawai
+                WHERE KD_PENEMPATAN IN (
+                    SELECT MAX(KD_PENEMPATAN) FROM detail_penempatan_pegawai GROUP BY ID_PEGAWAI
+                )
+            ) dp ON pg.ID_PEGAWAI = dp.ID_PEGAWAI
+            LEFT JOIN bagian b ON COALESCE(NULLIF(NULLIF(dg.kd_bagian, ''), 'null'), dp.KD_BAGIAN) = b.KD_BAGIAN
+            WHERE 1=1
+        ";
+
+        $whereSql = "";
+        $params = [];
+
+        if ($kdBagian !== '') {
+            $whereSql .= " AND (dg.kd_bagian = ? OR dp.KD_BAGIAN = ?)";
+            $params[] = $kdBagian;
+            $params[] = $kdBagian;
+        }
+
+        if ($idPegawai !== '') {
+            $whereSql .= " AND dg.id_pegawai = ?";
+            $params[] = $idPegawai;
+        }
+
+        $rows = [];
+        if ($tglMulai !== '' && $tglSampai !== '') {
+            $dateWhere = " AND DATE(dg.tgl_gaji_sampai) >= ? AND DATE(dg.tgl_gaji_mulai) <= ?";
+            $dateParams = array_merge($params, [$tglMulai, $tglSampai]);
+            $rows = $this->db->query($baseSql . $whereSql . $dateWhere . " ORDER BY pg.NAMA ASC", $dateParams)->getResultArray();
+        }
+
+        // Sesuai c_rekap_gaji_pegawai.php: jika data detail_gaji tidak terfilter tanggal (misal periode di DB historis),
+        // tetap tampilkan berdasarkan filter bagian & pegawai
+        if (empty($rows)) {
+            $rows = $this->db->query($baseSql . $whereSql . " ORDER BY pg.NAMA ASC", $params)->getResultArray();
+        }
+
+        $summary = [
+            'total_pegawai'       => 0,
+            'total_gaji_pokok'    => 0,
+            'total_bpjs'          => 0,
+            'total_jht'           => 0,
+            'total_jkk'           => 0,
+            'total_jkm'           => 0,
+            'total_potongan_bpjs' => 0,
+            'total_potongan_jht'  => 0,
+            'total_gaji_kirim'    => 0,
+        ];
+
+        $resultRows = [];
+        $now = new \DateTime();
+
+        foreach ($rows as $r) {
+            // Hitung masa kerja (Tahun & Bulan) dari tanggal masuk/pengangkatan atau default sesuai v_rekap_gaji_pegawai.php (5 thn, 1 bln)
+            $mkTahun = 5;
+            $mkBulan = 1;
+            $tglAcuan = null;
+            foreach (['tanggal_masuk', 'tanggal_sk_pengangkatan', 'tanggal_mulai_penempatan'] as $field) {
+                if (!empty($r[$field]) && $r[$field] !== '0000-00-00' && strpos($r[$field], '1970') === false) {
+                    $tglAcuan = $r[$field];
+                    break;
+                }
+            }
+            if ($tglAcuan) {
+                try {
+                    $dtStart = new \DateTime($tglAcuan);
+                    if ($dtStart <= $now) {
+                        $diff = $now->diff($dtStart);
+                        $mkTahun = (int)$diff->y;
+                        $mkBulan = (int)$diff->m;
+                    }
+                } catch (\Throwable $e) {
+                    // keep default
+                }
+            }
+
+            $gajiPokok    = (float)($r['gaji_pokok'] ?? 0);
+            $bpjs         = (float)($r['bpjs'] ?? 0);
+            $jht          = (float)($r['jht'] ?? 0);
+            $jkk          = (float)($r['jkk'] ?? 0);
+            $jkm          = (float)($r['jkm'] ?? 0);
+            $potBpjs      = (float)($r['potongan_bpjs'] ?? 0);
+            $potJht       = (float)($r['potongan_jht'] ?? 0);
+            $gajiKirim    = (float)($r['gaji_kirim'] ?? ($gajiPokok - $potBpjs - $potJht));
+
+            $summary['total_pegawai']++;
+            $summary['total_gaji_pokok']    += $gajiPokok;
+            $summary['total_bpjs']          += $bpjs;
+            $summary['total_jht']           += $jht;
+            $summary['total_jkk']           += $jkk;
+            $summary['total_jkm']           += $jkm;
+            $summary['total_potongan_bpjs'] += $potBpjs;
+            $summary['total_potongan_jht']  += $potJht;
+            $summary['total_gaji_kirim']    += $gajiKirim;
+
+            $resultRows[] = [
+                'id_gaji'           => $r['id_gaji'],
+                'id_pegawai'        => $r['id_pegawai'],
+                'nama'              => $r['nama'] ?? '-',
+                'nip'               => $r['nip'] ?? '-',
+                'nomor_rekening'    => $r['nomor_rekening'] ?? '',
+                'nama_bank'         => $r['nama_bank'] ?? '',
+                'kd_bagian'         => $r['kd_bagian'] ?? '',
+                'nama_bagian'       => $r['nama_bagian'] ?? '-',
+                'masa_kerja_tahun'  => $mkTahun,
+                'masa_kerja_bulan'  => $mkBulan,
+                'gaji_pokok'        => $gajiPokok,
+                'bpjs'              => $bpjs,
+                'jht'               => $jht,
+                'jkk'               => $jkk,
+                'jkm'               => $jkm,
+                'potongan_bpjs'     => $potBpjs,
+                'potongan_jht'      => $potJht,
+                'gaji_kirim'        => $gajiKirim,
+                'tgl_gaji_mulai'    => $r['tgl_gaji_mulai'] ?? null,
+                'tgl_gaji_sampai'   => $r['tgl_gaji_sampai'] ?? null,
+            ];
+        }
+
+        return [
+            'rows'    => $resultRows,
+            'summary' => $summary,
+        ];
     }
 }

@@ -512,7 +512,7 @@
 
         const st = parseInt(r.status || 0, 10);
         const pr = parseInt(r.progress_approval || 0, 10);
-        let badgeStatus = '<span class="badge bg-soft-warning text-warning">Menunggu Atasan</span>';
+        let badgeStatus = '<span class="badge bg-soft-warning text-warning">Menunggu Approval</span>';
         if (st === 1 || pr >= 2) {
           badgeStatus = '<span class="badge bg-soft-success text-success">Disetujui HRD</span>';
         } else if (pr === 1) {
@@ -521,11 +521,21 @@
           badgeStatus = '<span class="badge bg-soft-danger text-danger">Ditolak</span>';
         }
 
+        const nipVal = (r.NIP_PEGAWAI && r.NIP_PEGAWAI !== '-') ? r.NIP_PEGAWAI
+                     : (r.nip && r.nip !== '-') ? r.nip
+                     : (r.id_pegawai && r.id_pegawai !== '-') ? r.id_pegawai
+                     : '-';
+        const namaVal = (r.NAMA_PEGAWAI && r.NAMA_PEGAWAI !== '-') ? r.NAMA_PEGAWAI
+                      : (r.nama && r.nama !== '-') ? r.nama
+                      : (r.nama_lengkap && r.nama_lengkap !== '-') ? r.nama_lengkap
+                      : (r.nama_pegawai && r.nama_pegawai !== '-') ? r.nama_pegawai
+                      : '-';
+
         rowsHtml += `
           <tr>
             <td class="text-center text-muted">${i + 1}</td>
-            <td class="fw-bold">${escapeXml(r.NIP_PEGAWAI || r.id_pegawai || '-')}</td>
-            <td>${escapeXml(r.NAMA_PEGAWAI || r.nama || '-')}</td>
+            <td class="fw-bold">${escapeXml(nipVal)}</td>
+            <td>${escapeXml(namaVal)}</td>
             <td class="text-nowrap">${escapeXml(r.tanggal_lembur || '-')}</td>
             <td class="text-center">${escapeXml(jamMulai)}</td>
             <td class="text-center">${escapeXml(jamSelesai)}</td>

@@ -88,15 +88,337 @@ class Absensi extends BaseController
      * Shift swap applications
      * GET /api/absensi/tukar-shift?kd_bagian=...&status=...&limit=50&offset=0
      */
-    public function getTukarShift()
+    /**
+     * Helper to read JSON / POST payload
+     */
+    private function getPayload()
     {
-        $kdBagian = $this->request->getGet('kd_bagian');
-        $status = $this->request->getGet('status');
-        $limit = (int) ($this->request->getGet('limit') ?? 50);
-        $offset = (int) ($this->request->getGet('offset') ?? 0);
+        $json = $this->request->getJSON(true);
+        if (!empty($json)) return $json;
+        $post = $this->request->getPost();
+        if (!empty($post)) return $post;
+        return $this->request->getRawInput() ?? [];
+    }
 
-        $result = $this->mAbsensi->getTukarShift($kdBagian, $status, $limit, $offset);
+    /**
+     * Shift swap applications & approval status
+     * GET /api/absensi/tukar-shift
+     */
+    public function getTukarShift($id = null)
+    {
+        $idApproval = $id ?? $this->request->getGet('id_approval');
+        if (!empty($idApproval)) {
+            $row = $this->mAbsensi->getTukarShiftById($idApproval);
+            return sendResponse(200, $row);
+        }
+
+        $params = [
+            'cari' => $this->request->getGet('cari') ?? ($this->request->getGet('search') ?? $this->request->getGet('filter')),
+            'kd_bagian' => $this->request->getGet('kd_bagian'),
+            'status' => $this->request->getGet('status'),
+            'status_pengganti' => $this->request->getGet('status_pengganti'),
+            'nip' => $this->request->getGet('nip'),
+            'nip_pengganti' => $this->request->getGet('nip_pengganti'),
+            'tahun' => $this->request->getGet('tahun'),
+            'bulan' => $this->request->getGet('bulan'),
+            'limit' => (int) ($this->request->getGet('limit') ?? 50),
+            'offset' => (int) ($this->request->getGet('offset') ?? 0)
+        ];
+
+        $result = $this->mAbsensi->getTukarShift($params);
         return sendResponse(200, $result);
+    }
+
+    /**
+     * Simpan Pengajuan Tukar Shift
+     * POST /api/absensi/tukar-shift/save
+     */
+    public function simpanTukarShift()
+    {
+        $payload = $this->getPayload();
+        $hasPegawai = !empty($payload['nip']) || !empty($payload['id_pegawai']) || !empty($payload['cmb_namaPeg_tukarshift']) || !empty($payload['txt_nip_tukarshift']);
+        $hasPengganti = !empty($payload['nip_pengganti']) || !empty($payload['id_pegawai_pengganti']) || !empty($payload['cmb_pegpengganti']) || !empty($payload['txt_nip_pengganti']);
+
+        if (!$hasPegawai) {
+            return sendResponse(400, ['message' => 'Data pegawai/NIP wajib diisi']);
+        }
+        if (!$hasPengganti) {
+            return sendResponse(400, ['message' => 'Data pegawai pengganti/NIP pengganti wajib diisi']);
+        }
+
+        try {
+            $id = $this->mAbsensi->simpanTukarShift($payload);
+            return sendResponse(200, ['id_approval' => $id, 'message' => 'Pengajuan tukar shift berhasil disimpan']);
+        } catch (\Exception $e) {
+            return sendResponse(500, ['message' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Hapus Pengajuan Tukar Shift
+     * POST /api/absensi/tukar-shift/delete
+     */
+    public function hapusTukarShift($id = null)
+    {
+        $payload = $this->getPayload();
+        $idApproval = $id ?? ($payload['id_approval'] ?? ($payload['kd_tukarshift'] ?? $this->request->getGet('id_approval')));
+        if (empty($idApproval)) {
+            return sendResponse(400, ['message' => 'ID Approval tidak ditemukan']);
+        }
+
+        $this->mAbsensi->hapusTukarShift($idApproval);
+        return sendResponse(200, ['message' => 'Data tukar shift berhasil dihapus']);
+    }
+
+    /**
+     * Daftar Approval Tukar Shift (oleh Approver)
+     * GET /api/absensi/tukar-shift/approval
+     */
+    public function getApprovalTukarShift()
+    {
+        $params = [
+            'cari' => $this->request->getGet('cari') ?? ($this->request->getGet('search') ?? $this->request->getGet('filter')),
+            'kd_bagian' => $this->request->getGet('kd_bagian'),
+            'status' => $this->request->getGet('status'),
+            'tahun' => $this->request->getGet('tahun'),
+            'bulan' => $this->request->getGet('bulan'),
+            'limit' => (int) ($this->request->getGet('limit') ?? 50),
+            'offset' => (int) ($this->request->getGet('offset') ?? 0)
+        ];
+
+        $result = $this->mAbsensi->getTukarShift($params);
+        return sendResponse(200, $result);
+    }
+
+    /**
+     * Proses Persetujuan Tukar Shift oleh Approver
+     * POST /api/absensi/tukar-shift/approve
+     */
+    public function approveTukarShift()
+    {
+        $payload = $this->getPayload();
+        $idApproval = $payload['id_approval'] ?? null;
+        $status = $payload['status'] ?? null;
+        $keterangan = $payload['keterangan'] ?? null;
+
+        if ((empty($idApproval) || $status === null) && !empty($payload['id_data']) && strpos($payload['id_data'], '#') !== false) {
+            [$idApproval, $status] = explode('#', $payload['id_data'], 2);
+        }
+
+        if (empty($idApproval) || $status === null) {
+            return sendResponse(400, ['message' => 'ID Approval dan status persetujuan wajib diisi']);
+        }
+
+        $this->mAbsensi->updateStatusTukarShift($idApproval, $status, $keterangan);
+        $statusText = ((int)$status === 1) ? 'disetujui' : (((int)$status === 2) ? 'ditolak' : 'dibatalkan');
+        return sendResponse(200, ['message' => "Pengajuan tukar shift berhasil {$statusText} oleh Approver"]);
+    }
+
+    /**
+     * Daftar Approval Tukar Shift oleh Rekan Pengganti
+     * GET /api/absensi/tukar-shift/approval-pengganti
+     */
+    public function getApprovalTukarShiftPengganti()
+    {
+        $params = [
+            'cari' => $this->request->getGet('cari') ?? ($this->request->getGet('search') ?? $this->request->getGet('filter')),
+            'kd_bagian' => $this->request->getGet('kd_bagian'),
+            'nip_pengganti' => $this->request->getGet('nip_pengganti'),
+            'status_pengganti' => $this->request->getGet('status_pengganti'),
+            'tahun' => $this->request->getGet('tahun'),
+            'bulan' => $this->request->getGet('bulan'),
+            'limit' => (int) ($this->request->getGet('limit') ?? 50),
+            'offset' => (int) ($this->request->getGet('offset') ?? 0)
+        ];
+
+        $result = $this->mAbsensi->getTukarShift($params);
+        return sendResponse(200, $result);
+    }
+
+    /**
+     * Proses Persetujuan Tukar Shift oleh Rekan Pengganti
+     * POST /api/absensi/tukar-shift/approve-pengganti
+     */
+    public function approveTukarShiftPengganti()
+    {
+        $payload = $this->getPayload();
+        $idApproval = $payload['id_approval'] ?? null;
+        $status = $payload['status'] ?? ($payload['status_pengganti'] ?? null);
+        $keterangan = $payload['keterangan'] ?? null;
+
+        if ((empty($idApproval) || $status === null) && !empty($payload['id_data']) && strpos($payload['id_data'], '#') !== false) {
+            [$idApproval, $status] = explode('#', $payload['id_data'], 2);
+        }
+
+        if (empty($idApproval) || $status === null) {
+            return sendResponse(400, ['message' => 'ID Approval dan status persetujuan wajib diisi']);
+        }
+
+        $this->mAbsensi->updateStatusPenggantiTukarShift($idApproval, $status, $keterangan);
+        $statusText = ((int)$status === 1) ? 'disetujui' : (((int)$status === 2) ? 'ditolak' : 'dibatalkan');
+        return sendResponse(200, ['message' => "Pengajuan tukar shift berhasil {$statusText} oleh Pengganti"]);
+    }
+
+    /**
+     * Lanjut Shift List (Nerus/Ubah)
+     * GET /api/absensi/lanjut-shift
+     */
+    public function getLanjutShift()
+    {
+        $params = [
+            'cari' => $this->request->getGet('cari') ?? ($this->request->getGet('search') ?? $this->request->getGet('filter')),
+            'kd_bagian' => $this->request->getGet('kd_bagian'),
+            'id_pegawai' => $this->request->getGet('id_pegawai'),
+            'tanggal' => $this->request->getGet('tanggal'),
+            'tahun' => $this->request->getGet('tahun'),
+            'bulan' => $this->request->getGet('bulan'),
+            'limit' => (int) ($this->request->getGet('limit') ?? 50),
+            'offset' => (int) ($this->request->getGet('offset') ?? 0)
+        ];
+
+        $result = $this->mAbsensi->getLanjutShift($params);
+        return sendResponse(200, $result);
+    }
+
+    /**
+     * Simpan Lanjut Shift (Nerus/Ubah)
+     * POST /api/absensi/lanjut-shift/save
+     */
+    public function simpanLanjutShift()
+    {
+        $payload = $this->getPayload();
+        $hasPeg = !empty($payload['nip']) || !empty($payload['id_pegawai']) || !empty($payload['cmb_namaPeg_nerusshift']) || !empty($payload['txt_nip_nerusshift']);
+        $hasBag = !empty($payload['kd_bagian']) || !empty($payload['cmb_bagian_nerusshift']);
+        $hasShift = !empty($payload['shift']) || !empty($payload['kd_standarisasi']) || !empty($payload['cmb_shift_nerusshift']);
+        $hasTim = !empty($payload['tim']) || !empty($payload['kd_tim']) || !empty($payload['cmb_tim_nerusshift']);
+
+        if (!$hasPeg) {
+            return sendResponse(400, ['message' => 'Pilih Pegawai atau NIP terlebih dahulu']);
+        }
+        if (!$hasBag) {
+            return sendResponse(400, ['message' => 'Pilih Bagian terlebih dahulu']);
+        }
+        if (!$hasShift) {
+            return sendResponse(400, ['message' => 'Pilih Shift terlebih dahulu']);
+        }
+        if (!$hasTim) {
+            return sendResponse(400, ['message' => 'Pilih Tim terlebih dahulu']);
+        }
+
+        try {
+            $id = $this->mAbsensi->simpanLanjutShift($payload);
+            return sendResponse(200, ['kd_jadwal' => $id, 'message' => 'Data lanjut shift berhasil disimpan']);
+        } catch (\Exception $e) {
+            return sendResponse(500, ['message' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Hapus Lanjut Shift
+     * POST /api/absensi/lanjut-shift/delete
+     */
+    public function hapusLanjutShift($id = null)
+    {
+        $payload = $this->getPayload();
+        $kdJadwal = $id ?? ($payload['kd_jadwal'] ?? ($payload['id_perencanaan'] ?? $this->request->getGet('kd_jadwal') ?? $this->request->getGet('id_perencanaan')));
+        if (empty($kdJadwal)) {
+            return sendResponse(400, ['message' => 'Kode jadwal tidak ditemukan']);
+        }
+
+        $this->mAbsensi->hapusLanjutShift($kdJadwal);
+        return sendResponse(200, ['message' => 'Data lanjut shift berhasil dihapus']);
+    }
+
+    /**
+     * Monitoring Tukar Shift
+     * GET /api/absensi/monitoring-tukar-shift
+     */
+    public function getMonitoringTukarShift()
+    {
+        $tahun = $this->request->getGet('tahun') ?? $this->request->getPost('tahun');
+        $bulan = $this->request->getGet('bulan') ?? $this->request->getPost('bulan');
+        $kdBagian = $this->request->getGet('kd_bagian') ?? $this->request->getPost('kd_bagian');
+        $detail = $this->request->getGet('detail') ?? $this->request->getPost('detail');
+
+        if (!empty($detail)) {
+            $rows = $this->mAbsensi->getDetailMonitoringTukarShift($kdBagian, $tahun, $bulan);
+            return sendResponse(200, ['data' => $rows]);
+        }
+
+        $result = $this->mAbsensi->getMonitoringTukarShift($tahun, $bulan, $kdBagian);
+        return sendResponse(200, $result);
+    }
+
+    public function tampilDetailMonitoring()
+    {
+        $tahun = $this->request->getGet('tahun') ?? $this->request->getPost('tahun');
+        $bulan = $this->request->getGet('bulan') ?? $this->request->getPost('bulan');
+        $kdBagian = $this->request->getGet('kd_bagian') ?? $this->request->getPost('kd_bagian');
+        $rows = $this->mAbsensi->getDetailMonitoringTukarShift($kdBagian, $tahun, $bulan);
+        return sendResponse(200, ['data' => $rows]);
+    }
+
+    /**
+     * Master Data untuk Modul Perubahan Shift
+     * GET /api/absensi/perubahan-shift/master
+     */
+    public function getMasterPerubahanShift()
+    {
+        $result = $this->mAbsensi->getMasterPerubahanShift();
+        return sendResponse(200, $result);
+    }
+
+    public function ambilShiftPegawai()
+    {
+        $idPegawai = $this->request->getGet('id_pegawai') ?: $this->request->getPost('id_pegawai');
+        $tanggal = $this->request->getGet('tanggal') ?: $this->request->getPost('tanggal');
+        $row = $this->mAbsensi->getShiftPegawaiByTanggal($idPegawai, $tanggal);
+        return sendResponse(200, $row);
+    }
+
+    /**
+     * Ambil Daftar Shift per Bagian
+     * GET|POST /api/absensi/perubahan-shift/shift-bagian?kd_bagian=...
+     */
+    public function ambilShiftBagian()
+    {
+        $kdBagian = $this->request->getGet('kd_bagian') ?? $this->request->getPost('kd_bagian');
+        $rows = $this->mAbsensi->getShiftPerBagian($kdBagian);
+        return sendResponse(200, $rows);
+    }
+
+    /**
+     * Ambil Tim Pegawai berdasarkan ID Pegawai & Tanggal
+     * GET|POST /api/absensi/perubahan-shift/tim-pegawai?id_pegawai=...&tanggal=...
+     */
+    public function ambilTimPegawai()
+    {
+        $idPegawai = $this->request->getGet('id_pegawai') ?? $this->request->getPost('id_pegawai');
+        $tanggal = $this->request->getGet('tanggal') ?? $this->request->getPost('tanggal');
+        $row = $this->mAbsensi->getTimPegawai($idPegawai, $tanggal);
+        return sendResponse(200, $row);
+    }
+
+    /**
+     * Get Pegawai Per Bagian
+     * GET /api/absensi/perubahan-shift/pegawai-bagian?kd_bagian=...
+     */
+    public function getPegawaiPerBagian($kdBagian = null)
+    {
+        $bagian = $kdBagian ?? ($this->request->getGet('kd_bagian') ?? $this->request->getPost('kd_bagian'));
+        $rows = $this->mAbsensi->getPegawaiPerBagian($bagian);
+        return sendResponse(200, $rows);
+    }
+
+    /**
+     * Get Single Pegawai Detail
+     * GET /api/absensi/perubahan-shift/pegawai-detail?id_pegawai=...
+     */
+    public function getPegawaiDetail($idPegawai = null)
+    {
+        $id = $idPegawai ?? $this->request->getGet('id_pegawai');
+        $row = $this->mAbsensi->getPegawaiDetail($id);
+        return sendResponse(200, $row);
     }
 
     /**

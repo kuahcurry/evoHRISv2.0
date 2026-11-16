@@ -193,6 +193,19 @@ $routes->post('/pegawai/lembur/action', 'Pegawai::action_lembur');
 $routes->match(['post', 'delete', 'get'], '/pegawai/lembur/delete', 'Pegawai::delete_lembur');
 $routes->match(['post', 'delete', 'get'], '/pegawai/lembur/delete/(:segment)', 'Pegawai::delete_lembur/$1');
 
+// Modul Dinas Luar Pegawai
+$routes->get('/pegawai/dinas-luar', 'Pegawai::dinas_luar');
+$routes->get('/pegawai/dinas_luar', 'Pegawai::dinas_luar');
+$routes->post('/pegawai/dinas-luar', 'Pegawai::save_dinas_luar');
+$routes->post('/pegawai/dinas-luar/save', 'Pegawai::save_dinas_luar');
+$routes->post('/pegawai/dinas-luar/approve', 'Pegawai::approve_dinas_luar');
+$routes->post('/pegawai/dinas-luar/reject', 'Pegawai::reject_dinas_luar');
+$routes->post('/pegawai/dinas-luar/approve-hrd', 'Pegawai::approve_dinas_luar_hrd');
+$routes->post('/pegawai/dinas-luar/reject-hrd', 'Pegawai::reject_dinas_luar_hrd');
+$routes->post('/pegawai/dinas-luar/action', 'Pegawai::action_dinas_luar');
+$routes->match(['post', 'delete', 'get'], '/pegawai/dinas-luar/delete', 'Pegawai::delete_dinas_luar');
+$routes->match(['post', 'delete', 'get'], '/pegawai/dinas-luar/delete/(:segment)', 'Pegawai::delete_dinas_luar/$1');
+
 // Modul Kepegawaian Modern (cTambahPegawai & cPegawai)
 $routes->get('/cTambahPegawai', 'cTambahPegawai::index');
 $routes->get('/cTambahPegawai/index', 'cTambahPegawai::index');
@@ -285,6 +298,63 @@ $routes->get('/absensi/status', 'Absensi::getStatus');
 $routes->get('/absensi/status-summary', 'Absensi::getStatusSummary');
 $routes->get('/absensi/jadwal-monitoring', 'Absensi::getJadwalMonitoring');
 $routes->get('/absensi/tukar-shift', 'Absensi::getTukarShift');
+$routes->post('/absensi/tukar-shift/save', 'Absensi::simpanTukarShift');
+$routes->post('/absensi/tukar-shift/simpan', 'Absensi::simpanTukarShift');
+$routes->match(['get', 'post'], '/absensi/tukar-shift/delete', 'Absensi::hapusTukarShift');
+$routes->match(['get', 'post'], '/absensi/tukar-shift/hapus', 'Absensi::hapusTukarShift');
+$routes->get('/absensi/tukar-shift/approval', 'Absensi::getApprovalTukarShift');
+$routes->post('/absensi/tukar-shift/approve', 'Absensi::approveTukarShift');
+$routes->post('/absensi/tukar-shift/approval', 'Absensi::approveTukarShift');
+$routes->get('/absensi/tukar-shift/approval-pengganti', 'Absensi::getApprovalTukarShiftPengganti');
+$routes->post('/absensi/tukar-shift/approve-pengganti', 'Absensi::approveTukarShiftPengganti');
+$routes->post('/absensi/tukar-shift/approval-pengganti', 'Absensi::approveTukarShiftPengganti');
+$routes->get('/absensi/lanjut-shift', 'Absensi::getLanjutShift');
+$routes->post('/absensi/lanjut-shift/save', 'Absensi::simpanLanjutShift');
+$routes->post('/absensi/lanjut-shift/simpan', 'Absensi::simpanLanjutShift');
+$routes->match(['get', 'post'], '/absensi/lanjut-shift/delete', 'Absensi::hapusLanjutShift');
+$routes->match(['get', 'post'], '/absensi/lanjut-shift/hapus', 'Absensi::hapusLanjutShift');
+$routes->get('/absensi/monitoring-tukar-shift', 'Absensi::getMonitoringTukarShift');
+$routes->get('/absensi/perubahan-shift/master', 'Absensi::getMasterPerubahanShift');
+$routes->match(['get', 'post'], '/absensi/perubahan-shift/pegawai-bagian', 'Absensi::getPegawaiPerBagian');
+$routes->match(['get', 'post'], '/absensi/perubahan-shift/pegawai-detail', 'Absensi::getPegawaiDetail');
+$routes->match(['get', 'post'], '/absensi/perubahan-shift/shift-pegawai', 'Absensi::ambilShiftPegawai');
+$routes->match(['get', 'post'], '/absensi/perubahan-shift/shift-bagian', 'Absensi::ambilShiftBagian');
+$routes->match(['get', 'post'], '/absensi/perubahan-shift/tim-pegawai', 'Absensi::ambilTimPegawai');
+
+// Legacy Aliases for Perubahan Shift (matches ctukarshift, capprovaltukarshift, cnerusshift, cmonitoring_tukarshift, capprovaltukarshift_pengganti)
+$routes->match(['get', 'post'], '/ctukarshift/get_tukarshift', 'Absensi::getTukarShift');
+$routes->match(['get', 'post'], '/ctukarshift/tampil_grid', 'Absensi::getTukarShift');
+$routes->match(['get', 'post'], '/ctukarshift/save_tukarshift', 'Absensi::simpanTukarShift');
+$routes->match(['get', 'post'], '/ctukarshift/delete_tukarshift', 'Absensi::hapusTukarShift');
+$routes->match(['get', 'post'], '/ctukarshift/hapus_tukarshift', 'Absensi::hapusTukarShift');
+$routes->match(['get', 'post'], '/ctukarshift/get_pegawai', 'Absensi::getPegawaiDetail');
+$routes->match(['get', 'post'], '/ctukarshift/ambil_pegawai', 'Absensi::getPegawaiPerBagian');
+$routes->match(['get', 'post'], '/ctukarshift/ambil_data_monitoring', 'Absensi::getTukarShift');
+
+$routes->match(['get', 'post'], '/capprovaltukarshift/get_approvaltukarshift', 'Absensi::getApprovalTukarShift');
+$routes->match(['get', 'post'], '/capprovaltukarshift/tampil_grid', 'Absensi::getApprovalTukarShift');
+$routes->match(['get', 'post'], '/capprovaltukarshift/approval_tukarshift', 'Absensi::approveTukarShift');
+$routes->match(['get', 'post'], '/capprovaltukarshift/approve', 'Absensi::approveTukarShift');
+$routes->match(['get', 'post'], '/capprovaltukarshift/simpan', 'Absensi::approveTukarShift');
+$routes->match(['get', 'post'], '/capprovaltukarshift/reject_tukarshift', 'Absensi::approveTukarShift');
+
+$routes->match(['get', 'post'], '/capprovaltukarshift_pengganti/get_approvaltukarshift', 'Absensi::getApprovalTukarShiftPengganti');
+$routes->match(['get', 'post'], '/capprovaltukarshift_pengganti/tampil_grid', 'Absensi::getApprovalTukarShiftPengganti');
+$routes->match(['get', 'post'], '/capprovaltukarshift_pengganti/approval_tukarshift', 'Absensi::approveTukarShiftPengganti');
+$routes->match(['get', 'post'], '/capprovaltukarshift_pengganti/approve', 'Absensi::approveTukarShiftPengganti');
+$routes->match(['get', 'post'], '/capprovaltukarshift_pengganti/simpan', 'Absensi::approveTukarShiftPengganti');
+$routes->match(['get', 'post'], '/capprovaltukarshift_pengganti/reject_tukarshift', 'Absensi::approveTukarShiftPengganti');
+
+$routes->match(['get', 'post'], '/cnerusshift/get_nerusshift', 'Absensi::getLanjutShift');
+$routes->match(['get', 'post'], '/cnerusshift/tampil_grid', 'Absensi::getLanjutShift');
+$routes->match(['get', 'post'], '/cnerusshift/save_nerusshift', 'Absensi::simpanLanjutShift');
+$routes->match(['get', 'post'], '/cnerusshift/delete_nerusshift', 'Absensi::hapusLanjutShift');
+$routes->match(['get', 'post'], '/cnerusshift/hapus_nerusshift', 'Absensi::hapusLanjutShift');
+$routes->match(['get', 'post'], '/cnerusshift/get_pegawai', 'Absensi::getPegawaiDetail');
+
+$routes->match(['get', 'post'], '/cmonitoring_tukarshift/ambil_data_monitoring', 'Absensi::getMonitoringTukarShift');
+$routes->match(['get', 'post'], '/cmonitoring_tukarshift/tampil_grid', 'Absensi::getMonitoringTukarShift');
+$routes->match(['get', 'post'], '/cmonitoring_tukarshift/tampil_detail', 'Absensi::tampilDetailMonitoring');
 $routes->get('/absensi/lembur', 'Absensi::getLembur');
 $routes->get('/absensi/apel', 'Absensi::getApel');
 $routes->get('/absensi/log-mesin', 'Absensi::getLogMesin');
@@ -325,6 +395,16 @@ $routes->post('/payroll/approve', 'Payroll::approve');
 $routes->post('/payroll/delete', 'Payroll::delete');
 $routes->post('/payroll/delete/(:num)', 'Payroll::delete/$1');
 $routes->get('/payroll/rekap', 'Payroll::rekap');
+$routes->get('/payroll/rekap-gaji-pegawai', 'Payroll::rekapGajiPegawai');
+$routes->get('/payroll/rekap-gaji-pegawai/cetak', 'Payroll::cetakRekapGajiPegawai');
+$routes->get('/payroll/pegawai-by-bagian', 'Payroll::pegawaiByBagian');
+$routes->get('/payroll/pegawai-by-bagian/(:segment)', 'Payroll::pegawaiByBagian/$1');
+$routes->get('/absensi/gaji/rekap-gaji-pegawai', 'Payroll::rekapGajiPegawai');
+$routes->get('/absensi/gaji/rekap-gaji-pegawai/cetak', 'Payroll::cetakRekapGajiPegawai');
+$routes->get('/absensi/gaji/pegawai-by-bagian', 'Payroll::pegawaiByBagian');
+$routes->get('/absensi/gaji/pegawai-by-bagian/(:segment)', 'Payroll::pegawaiByBagian/$1');
+$routes->match(['get', 'post'], '/c_rekap_gaji_pegawai/tampil_grid', 'Payroll::rekapGajiPegawai');
+$routes->match(['get', 'post'], '/c_rekap_gaji_pegawai/cetak_rekap', 'Payroll::cetakRekapGajiPegawai');
 $routes->get('/payroll/potongan-absensi', 'Payroll::potonganAbsensi');
 $routes->get('/payroll/master-tarif', 'Payroll::masterTarif');
 $routes->post('/payroll/master-tarif/gaji', 'Payroll::saveTarifGaji');
