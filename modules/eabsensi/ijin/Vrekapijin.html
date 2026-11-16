@@ -106,38 +106,39 @@
         </nav>
         <h4 class="mb-0 text-dark fw-bold">Daftar Ijin Pegawai</h4>
       </div>
-      <div>
-        <button type="button" id="btn-export-excel-ijin" class="btn btn-falcon-success btn-sm">
-          <i class="fas fa-file-excel me-1"></i> Export Excel
-        </button>
-      </div>
     </div>
 
     <!-- MAIN CARD: CARI & TABEL DAFTAR IJIN PEGAWAI -->
     <div class="card evo-ijin-card mb-4">
       <div class="card-header bg-white py-3 px-3 border-bottom">
-        <div class="row g-2 align-items-center justify-content-between">
-          <!-- Input Cari -->
+        <div class="row g-2 align-items-end justify-content-between">
+          
           <div class="col-md-5 col-lg-4">
-            <label class="form-label fs--2 fw-bold text-700 mb-1" for="input_cari_rekap">Cari</label>
             <div class="input-group input-group-sm">
-              <span class="input-group-text bg-light border-end-0">
-                <i class="fas fa-search text-400"></i>
+              <span class="input-group-text bg-white border-end-0 text-muted pe-2">
+                <i class="fas fa-search"></i>
               </span>
-              <input type="text" id="input_cari_rekap" class="form-control border-start-0" placeholder="Ketik NIP, Nama, Jenis, Bagian, atau Keperluan...">
-              <button type="button" id="btn_clear_cari" class="btn btn-outline-secondary btn-sm" title="Hapus Pencarian">
+              <input type="text" id="input_cari_rekap" class="form-control border-start-0 ps-1 shadow-none" placeholder="Ketik NIP, Nama, Jenis, Bagian, atau Keperluan...">
+              <button type="button" id="btn_clear_cari" class="btn btn-outline-secondary btn-sm shadow-none" title="Hapus Pencarian">
                 <i class="fas fa-times"></i>
               </button>
             </div>
           </div>
+          
+          <div class="col-auto d-flex flex-nowrap align-items-center gap-2">
+            <span class="badge bg-soft-primary text-primary px-3 rounded-pill d-inline-flex align-items-center text-nowrap" 
+                  id="badge-total-ijin" 
+                  style="height: 31px; font-size: 0.78rem;">
+              Total: 0 Ijin
+            </span>
 
-          <!-- Total Info -->
-          <div class="col-auto">
-            <div class="text-end">
-              <span class="badge bg-soft-primary text-primary px-3 py-2 fs--1 rounded-pill" id="badge-total-ijin">
-                Total: 0 Ijin
-              </span>
-            </div>
+            <button type="button" 
+              id="btn-export-excel-ijin" 
+              class="btn btn-success text-white btn-sm px-3 text-nowrap d-inline-flex align-items-center shadow-sm"
+              style="height: 31px;">
+              <i class="fas fa-file-excel me-1"></i> Export Excel
+            </button>
+
           </div>
         </div>
       </div>

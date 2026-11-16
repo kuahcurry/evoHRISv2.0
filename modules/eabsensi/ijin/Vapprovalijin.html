@@ -93,20 +93,35 @@
           </li>
         </ul>
 
-        <!-- Search Bar dengan Debounce NIP dan Nama -->
-        <div class="d-flex align-items-center gap-2">
-          <div class="input-group input-group-sm" style="min-width: 280px; max-width: 360px;">
-            <span class="input-group-text bg-light border-end-0">
-              <i class="fas fa-search text-400"></i>
+        <!-- Search Bar 1 Baris Lurus Horizontal -->
+        <div class="d-flex flex-nowrap align-items-center gap-2">
+          
+          <div class="input-group input-group-sm" style="width: 260px;">
+            <span class="input-group-text bg-white border-end-0 text-muted pe-2" style="height: 31px;">
+              <i class="fas fa-search"></i>
             </span>
-            <input type="text" id="input_search_approval_ijin" class="form-control border-start-0" placeholder="Cari NIP / Nama...">
-            <button type="button" id="btn_search_approval_ijin" class="btn btn-falcon-primary btn-sm">
-              Cari
-            </button>
+            <input type="text" 
+                  id="input_search_approval_ijin" 
+                  class="form-control form-control-sm border-start-0 ps-1 shadow-none" 
+                  style="height: 31px;"
+                  placeholder="Cari NIP / Nama...">
           </div>
-          <button type="button" id="btn-refresh-approval-ijin" class="btn btn-falcon-default btn-sm" title="Segarkan Data">
+
+          <button type="button" 
+                  id="btn_search_approval_ijin" 
+                  class="btn btn-primary btn-sm px-3 text-nowrap d-inline-flex align-items-center justify-content-center shadow-none"
+                  style="height: 31px;">
+            Cari
+          </button>
+          
+          <button type="button" 
+                  id="btn-refresh-approval-ijin" 
+                  class="btn btn-falcon-default btn-sm px-2 d-inline-flex align-items-center justify-content-center shadow-none" 
+                  style="height: 31px; width: 31px;"
+                  title="Segarkan Data">
             <i class="fas fa-sync-alt"></i>
           </button>
+
         </div>
       </div>
 
