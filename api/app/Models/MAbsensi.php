@@ -1353,4 +1353,532 @@ class MAbsensi extends Model
 
         return $rows;
     }
+
+    // =================================================================
+    // JADWAL PEGAWAI (eAbsensi > Absensi > Jadwal Pegawai)
+    //
+    // Catatan soft delete:
+    // User database aplikasi tidak memiliki hak ALTER TABLE, sehingga
+    // penanda hapus memanfaatkan kolom `keterangan` pada
+    // t_perencanaan_harikerja. Baris dengan keterangan = 'JP-HAPUS'
+    // dianggap TERHAPUS (status = 0), selain itu status = 1.
+    // =================================================================
+    const JADWAL_MARK = 'JP';
+    const JADWAL_DELETED = 'JP-HAPUS';
+
+    /**
+     * Master data untuk form jadwal pegawai
+     */
+    public function getJadwalPegawaiMaster()
+    {
+        $bagian = $this->getBagianList();
+        $tim = $this->db->table('tim')
+            ->select('KD_TIM, NAMA_TIM')
+            ->where('AKTIF', 1)
+            ->orderBy('KD_TIM', 'ASC')
+            ->get()->getResultArray();
+
+        $shift = $this->db->table('standarisasi')
+            ->select('KD_STANDARISASI, STANDARISASI, PENDEK, JAM_MASUK, JAM_PULANG, STATUS_LIBUR')
+            ->orderBy('KD_STANDARISASI', 'ASC')
+            ->get()->getResultArray();
+
+        return [
+            'bagian' => $bagian,
+            'tim' => $tim,
+            'shift' => $shift,
+            'pegawai' => $this->getPegawaiPerBagian(null)
+        ];
+    }
+
+    /**
+     * Ringkasan daftar jadwal per bagian/periode
+     */
+    public function getJadwalPegawaiSummary(?string $cari = null, $bulan = null, $tahun = null, $status = '1', ?string $kdBagian = null)
+    {
+        [$where, $binds] = $this->jadwalFilter($cari, $bulan, $tahun, $status, $kdBagian);
+        $sql = "SELECT COUNT(DISTINCT t.kd_bagian) AS total_bagian,
+                       COUNT(DISTINCT t.id_pegawai) AS total_pegawai,
+                       COUNT(*) AS total_jadwal
+                FROM t_perencanaan_harikerja t
+                INNER JOIN bagian b ON b.KD_BAGIAN = t.kd_bagian
+                WHERE {$where}";
+        $row = $this->db->query($sql, $binds)->getRowArray();
+        return [
+            'total_bagian' => (int)($row['total_bagian'] ?? 0),
+            'total_pegawai' => (int)($row['total_pegawai'] ?? 0),
+            'total_jadwal' => (int)($row['total_jadwal'] ?? 0)
+        ];
+    }
+
+    /**
+     * Filter dasar daftar jadwal
+     */
+    private function jadwalFilter(?string $cari, $bulan, $tahun, $status = '1', ?string $kdBagian = null)
+    {
+        $where = [];
+        $binds = [];
+
+        if ($status === '0') {
+            $where[] = "t.keterangan = 'JP-HAPUS'";
+        } elseif ($status !== 'all') {
+            $where[] = "t.keterangan <> 'JP-HAPUS'";
+        }
+
+        if (!empty($kdBagian) && $kdBagian !== 'all' && $kdBagian !== '-') {
+            $where[] = "t.kd_bagian = ?";
+            $binds[] = $kdBagian;
+        }
+
+        if (!empty($cari)) {
+            $where[] = "(b.BAGIAN LIKE ? OR t.id_pegawai LIKE ? OR t.kd_bagian = ?)";
+            $binds[] = '%' . $cari . '%';
+            $binds[] = '%' . $cari . '%';
+            $binds[] = is_numeric($cari) ? $cari : 0;
+        }
+
+        if (!empty($bulan) && $bulan !== 'all' && $bulan !== '-') {
+            $where[] = "MONTH(t.tanggal_jadwal) = ?";
+            $binds[] = (int)$bulan;
+        }
+
+        if (!empty($tahun) && $tahun !== 'all' && $tahun !== '-') {
+            $where[] = "YEAR(t.tanggal_jadwal) = ?";
+            $binds[] = (int)$tahun;
+        }
+
+        if (count($where) === 0) $where[] = '1=1';
+
+        return [implode(' AND ', $where), $binds];
+    }
+
+    /**
+     * Daftar jadwal pegawai dikelompokkan per Bagian + Bulan + Tahun
+     */
+    public function getJadwalPegawaiList(array $params = [])
+    {
+        $cari = $params['cari'] ?? null;
+        $bulan = $params['bulan'] ?? null;
+        $tahun = $params['tahun'] ?? null;
+        $kdBagian = $params['kd_bagian'] ?? null;
+        $status = (string)($params['status'] ?? '1');
+        $limit = max(1, (int)($params['limit'] ?? 10));
+        $offset = max(0, (int)($params['offset'] ?? 0));
+
+        [$where, $binds] = $this->jadwalFilter($cari, $bulan, $tahun, $status, $kdBagian);
+
+        $sql = "SELECT t.kd_bagian, b.BAGIAN,
+                       MONTH(t.tanggal_jadwal) AS bulan,
+                       YEAR(t.tanggal_jadwal) AS tahun,
+                       COUNT(DISTINCT t.id_pegawai) AS total_pegawai,
+                       COUNT(*) AS total_jadwal,
+                       CASE WHEN SUM(CASE WHEN t.keterangan = 'JP-HAPUS' THEN 0 ELSE 1 END) > 0 THEN 1 ELSE 0 END AS status
+                FROM t_perencanaan_harikerja t
+                INNER JOIN bagian b ON b.KD_BAGIAN = t.kd_bagian
+                WHERE {$where}
+                GROUP BY t.kd_bagian, b.BAGIAN, YEAR(t.tanggal_jadwal), MONTH(t.tanggal_jadwal)
+                ORDER BY YEAR(t.tanggal_jadwal) DESC, MONTH(t.tanggal_jadwal) DESC, b.BAGIAN ASC";
+
+        $countSql = "SELECT COUNT(*) AS total FROM ({$sql}) AS jadwal_groups";
+        $totalRow = $this->db->query($countSql, $binds)->getRowArray();
+
+        $rows = $this->db->query("{$sql} LIMIT {$limit} OFFSET {$offset}", $binds)->getResultArray();
+
+        return [
+            'total' => (int)($totalRow['total'] ?? 0),
+            'limit' => $limit,
+            'offset' => $offset,
+            'data' => $rows,
+            'summary' => $this->getJadwalPegawaiSummary($cari, $bulan, $tahun, $status, $kdBagian)
+        ];
+    }
+
+    /**
+     * Detail jadwal per pegawai untuk monitoring & cetak
+     */
+    public function getJadwalPegawaiDetail(?string $kdBagian, $bulan, $tahun)
+    {
+        if (empty($kdBagian) || empty($bulan) || empty($tahun)) {
+            return ['bagian' => null, 'bulan' => (int)$bulan, 'tahun' => (int)$tahun, 'jumlah_hari' => 0, 'pegawai' => []];
+        }
+
+        $start = sprintf('%04d-%02d-01', (int)$tahun, (int)$bulan);
+        $end = date('Y-m-t', strtotime($start));
+        $jumlahHari = (int)date('t', strtotime($start));
+
+        $bagian = $this->db->table('bagian')
+            ->select('KD_BAGIAN, BAGIAN')
+            ->where('KD_BAGIAN', $kdBagian)
+            ->get()->getRowArray();
+
+        $sql = "SELECT t.id_pegawai, p.NIP, COALESCE(NULLIF(p.NO_IDENTITAS, ''), p.NIP) AS NIK,
+                       p.NAMA, jb.JABATAN
+                FROM t_perencanaan_harikerja t
+                LEFT JOIN pegawai p ON p.ID_PEGAWAI = t.id_pegawai
+                LEFT JOIN (
+                    SELECT d1.ID_PEGAWAI, d1.KD_JABATAN
+                    FROM detail_penempatan_pegawai d1
+                    INNER JOIN (
+                        SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) AS max_kp
+                        FROM detail_penempatan_pegawai
+                        GROUP BY ID_PEGAWAI
+                    ) d2 ON d1.ID_PEGAWAI = d2.ID_PEGAWAI AND d1.KD_PENEMPATAN = d2.max_kp
+                ) dpp ON dpp.ID_PEGAWAI = t.id_pegawai
+                LEFT JOIN jabatan jb ON jb.KD_JABATAN = dpp.KD_JABATAN
+                WHERE t.kd_bagian = ? AND t.tanggal_jadwal BETWEEN ? AND ? AND t.keterangan <> 'JP-HAPUS'
+                GROUP BY t.id_pegawai, p.NIP, p.NO_IDENTITAS, p.NAMA, jb.JABATAN
+                ORDER BY p.NAMA ASC";
+        $pegawai = $this->db->query($sql, [$kdBagian, $start, $end])->getResultArray();
+
+        $sqlJadwal = "SELECT t.id_pegawai, DAY(t.tanggal_jadwal) AS hari, t.kd_jadwal,
+                             t.kd_standarisasi, s.STANDARISASI, s.PENDEK,
+                             TIME_FORMAT(s.JAM_MASUK, '%H:%i') AS JAM_MASUK,
+                             TIME_FORMAT(s.JAM_PULANG, '%H:%i') AS JAM_PULANG,
+                             t.kd_tim, tm.NAMA_TIM
+                      FROM t_perencanaan_harikerja t
+                      LEFT JOIN standarisasi s ON s.KD_STANDARISASI = t.kd_standarisasi
+                      LEFT JOIN tim tm ON tm.KD_TIM = t.kd_tim
+                      WHERE t.kd_bagian = ? AND t.tanggal_jadwal BETWEEN ? AND ? AND t.keterangan <> 'JP-HAPUS'
+                      ORDER BY t.id_pegawai ASC, t.tanggal_jadwal ASC, t.kd_jadwal ASC";
+        $jadwalRows = $this->db->query($sqlJadwal, [$kdBagian, $start, $end])->getResultArray();
+
+        $matrix = [];
+        foreach ($jadwalRows as $row) {
+            // Ambil baris terakhir bila ada lebih dari satu jadwal pada hari yang sama
+            $matrix[$row['id_pegawai']][(int)$row['hari']] = $row;
+        }
+
+        foreach ($pegawai as &$p) {
+            $id = $p['ID_PEGAWAI'] ?? $p['id_pegawai'];
+            $p['shift'] = $matrix[$id] ?? [];
+            $p['kode_hari'] = [];
+            for ($d = 1; $d <= $jumlahHari; $d++) {
+                $p['kode_hari'][$d] = isset($p['shift'][$d]) ? $this->jadwalKodeShift($p['shift'][$d]) : '';
+            }
+            $last = null;
+            foreach ($p['shift'] as $row) { $last = $row; }
+            $p['KD_TIM'] = $last['kd_tim'] ?? null;
+            $p['NAMA_TIM'] = $last['NAMA_TIM'] ?? null;
+        }
+        unset($p);
+
+        return [
+            'bagian' => $bagian,
+            'bulan' => (int)$bulan,
+            'tahun' => (int)$tahun,
+            'jumlah_hari' => $jumlahHari,
+            'pegawai' => $pegawai
+        ];
+    }
+
+    /**
+     * Kode singkat shift untuk matrix/cetak
+     */
+    public function jadwalKodeShift(array $row)
+    {
+        $nama = strtoupper(trim((string)($row['STANDARISASI'] ?? '')));
+        if ($nama === '') return '';
+        if (strpos($nama, 'LIBUR') !== false) return 'L';
+        if (strpos($nama, 'MALAM') !== false) return 'M';
+        if (strpos($nama, 'SIANG') !== false || strpos($nama, 'SORE') !== false) return 'S';
+        if (strpos($nama, 'PAGI') !== false) return 'P';
+        if (strpos($nama, 'KANTOR') !== false) return 'K';
+        if (strpos($nama, 'CUTI') !== false) return 'C';
+        if (strpos($nama, 'IZIN') !== false) return 'I';
+        if (strpos($nama, 'SAKIT') !== false) return 'SK';
+        if (strpos($nama, 'DINAS') !== false) return 'DL';
+        $pendek = trim((string)($row['PENDEK'] ?? ''));
+        return $pendek !== '' ? strtoupper(substr($pendek, 0, 2)) : 'X';
+    }
+
+    /**
+     * Cari id standarisasi berdasarkan nama
+     */
+    private function jadwalCariShiftId(array $needles, $fallback)
+    {
+        foreach ($needles as $needle) {
+            $row = $this->db->table('standarisasi')
+                ->select('KD_STANDARISASI')
+                ->like('STANDARISASI', $needle)
+                ->orderBy('KD_STANDARISASI', 'ASC')
+                ->get()->getRowArray();
+            if (!empty($row['KD_STANDARISASI'])) return $row['KD_STANDARISASI'];
+        }
+        return $fallback;
+    }
+
+    /**
+     * Generate jadwal pegawai untuk satu periode
+     */
+    public function simpanJadwalPegawai(array $data)
+    {
+        $idPegawai = $data['id_pegawai'] ?? ($data['nip'] ?? null);
+        if (empty($idPegawai)) {
+            throw new \Exception('Pegawai wajib dipilih');
+        }
+
+        $p = $this->resolvePegawaiInfo($idPegawai, $data['nip'] ?? null);
+        if (!$p) {
+            throw new \Exception('Data pegawai tidak ditemukan');
+        }
+        $idPegawai = $p['ID_PEGAWAI'];
+
+        $kdBagian = $data['kd_bagian'] ?? ($p['KD_BAGIAN'] ?? null);
+        if (empty($kdBagian)) {
+            throw new \Exception('Bagian wajib dipilih');
+        }
+
+        $bulan = (int)($data['bulan'] ?? 0);
+        $tahun = (int)($data['tahun'] ?? 0);
+        if ($bulan < 1 || $bulan > 12 || $tahun < 2000 || $tahun > 2100) {
+            throw new \Exception('Bulan / Tahun tidak valid');
+        }
+
+        $jenisShift = strtoupper((string)($data['jenis_shift'] ?? 'NONSHIFT'));
+        if ($jenisShift !== 'SHIFT') $jenisShift = 'NONSHIFT';
+
+        $kdTim = (int)($data['kd_tim'] ?? 1);
+        if ($kdTim <= 0) $kdTim = 1;
+
+        $start = sprintf('%04d-%02d-01', $tahun, $bulan);
+        $jumlahHari = (int)date('t', strtotime($start));
+        $end = date('Y-m-t', strtotime($start));
+
+        $shiftPagi = $this->jadwalCariShiftId(['SHIFT PAGI', 'PAGI'], 1);
+        $shiftSiang = $this->jadwalCariShiftId(['SHIFT SIANG', 'SIANG'], 2);
+        $shiftMalam = $this->jadwalCariShiftId(['SHIFT MALAM', 'MALAM'], 3);
+        $shiftKantor = $this->jadwalCariShiftId(['KANTOR'], 4);
+        $shiftLibur = $this->jadwalCariShiftId(['LIBUR'], 20);
+
+        $existingRows = $this->db->table('t_perencanaan_harikerja')
+            ->select('kd_jadwal, tanggal_jadwal, keterangan')
+            ->where('id_pegawai', $idPegawai)
+            ->where('tanggal_jadwal >=', $start)
+            ->where('tanggal_jadwal <=', $end)
+            ->orderBy('tanggal_jadwal', 'ASC')
+            ->orderBy('kd_jadwal', 'ASC')
+            ->get()->getResultArray();
+
+        $existing = [];
+        foreach ($existingRows as $row) {
+            $existing[(int)date('j', strtotime($row['tanggal_jadwal']))] = $row;
+        }
+
+        $maxRow = $this->db->query("SELECT COALESCE(MAX(kd_jadwal), 0) AS max_id FROM t_perencanaan_harikerja")->getRowArray();
+        $nextId = ((int)($maxRow['max_id'] ?? 0)) + 1;
+
+        // Siklus shift: 2 hari pagi, 2 hari siang, 2 hari malam, 2 hari libur
+        $cycle = [$shiftPagi, $shiftPagi, $shiftSiang, $shiftSiang, $shiftMalam, $shiftMalam, $shiftLibur, $shiftLibur];
+        $phase = ((($kdTim - 1) % 4) * 2);
+
+        $inserted = 0;
+        $updated = 0;
+        $skipped = 0;
+        $today = date('Y-m-d');
+
+        $this->db->transStart();
+        for ($day = 1; $day <= $jumlahHari; $day++) {
+            $tanggal = sprintf('%04d-%02d-%02d', $tahun, $bulan, $day);
+
+            if ($jenisShift === 'SHIFT') {
+                $shiftId = $cycle[($day - 1 + $phase) % 8];
+            } else {
+                $dow = (int)date('w', strtotime($tanggal));
+                $shiftId = ($dow === 0 || $dow === 6) ? $shiftLibur : $shiftKantor;
+            }
+
+            if (isset($existing[$day])) {
+                $row = $existing[$day];
+                if (in_array(strtoupper((string)$row['keterangan']), [self::JADWAL_MARK, self::JADWAL_DELETED], true)) {
+                    $this->db->table('t_perencanaan_harikerja')
+                        ->where('kd_jadwal', $row['kd_jadwal'])
+                        ->update([
+                            'kd_standarisasi' => $shiftId,
+                            'kd_bagian' => (int)$kdBagian,
+                            'kd_tim' => $kdTim,
+                            'keterangan' => self::JADWAL_MARK,
+                            'updated_date' => $today,
+                            'updated_user' => 1
+                        ]);
+                    $updated++;
+                } else {
+                    // Jangan menimpa jadwal yang dibuat manual oleh modul lain
+                    $skipped++;
+                }
+                continue;
+            }
+
+            $this->db->table('t_perencanaan_harikerja')->insert([
+                'kd_jadwal' => $nextId++,
+                'tanggal_jadwal' => $tanggal,
+                'kd_standarisasi' => $shiftId,
+                'keterangan' => self::JADWAL_MARK,
+                'created_date' => $today,
+                'created_user' => 1,
+                'active' => '0',
+                'kd_bagian' => (int)$kdBagian,
+                'id_pegawai' => $idPegawai,
+                'kd_tim' => $kdTim,
+                'lembur' => 0
+            ]);
+            $inserted++;
+        }
+        $this->db->transComplete();
+
+        if ($this->db->transStatus() === false) {
+            throw new \Exception('Gagal menyimpan jadwal pegawai');
+        }
+
+        return [
+            'id_pegawai' => $idPegawai,
+            'nama' => $p['NAMA'] ?? '',
+            'inserted' => $inserted,
+            'updated' => $updated,
+            'skipped' => $skipped
+        ];
+    }
+
+    /**
+     * Ubah Nama (pegawai) dan Tim jadwal pada satu periode
+     */
+    public function updateJadwalPegawai(array $data)
+    {
+        $idPegawai = $data['id_pegawai'] ?? null;
+        $kdBagian = $data['kd_bagian'] ?? null;
+        $bulan = (int)($data['bulan'] ?? 0);
+        $tahun = (int)($data['tahun'] ?? 0);
+        $kdTim = (int)($data['kd_tim'] ?? 0);
+
+        if (empty($idPegawai) || empty($kdBagian) || $bulan < 1 || $bulan > 12 || $tahun < 2000) {
+            throw new \Exception('Data jadwal yang akan diubah tidak lengkap');
+        }
+
+        $start = sprintf('%04d-%02d-01', $tahun, $bulan);
+        $end = date('Y-m-t', strtotime($start));
+
+        $update = [
+            'kd_tim' => $kdTim,
+            'updated_date' => date('Y-m-d'),
+            'updated_user' => 1
+        ];
+
+        $newIdPegawai = $data['new_id_pegawai'] ?? null;
+        if (!empty($newIdPegawai) && $newIdPegawai !== $idPegawai) {
+            $target = $this->resolvePegawaiInfo($newIdPegawai, null);
+            if (!$target) throw new \Exception('Pegawai pengganti tidak ditemukan');
+            $update['id_pegawai'] = $target['ID_PEGAWAI'];
+        }
+
+        $this->db->table('t_perencanaan_harikerja')
+            ->where('id_pegawai', $idPegawai)
+            ->where('kd_bagian', $kdBagian)
+            ->where('tanggal_jadwal >=', $start)
+            ->where('tanggal_jadwal <=', $end)
+            ->where('keterangan <>', self::JADWAL_DELETED)
+            ->update($update);
+
+        return ['affected' => $this->db->affectedRows()];
+    }
+
+    /**
+     * Soft delete jadwal per Bagian + Periode (opsional per pegawai)
+     */
+    public function hapusJadwalPegawai(array $data)
+    {
+        $kdBagian = $data['kd_bagian'] ?? null;
+        $bulan = (int)($data['bulan'] ?? 0);
+        $tahun = (int)($data['tahun'] ?? 0);
+
+        if (empty($kdBagian) || $bulan < 1 || $bulan > 12 || $tahun < 2000) {
+            throw new \Exception('Data jadwal yang akan dihapus tidak lengkap');
+        }
+
+        $start = sprintf('%04d-%02d-01', $tahun, $bulan);
+        $end = date('Y-m-t', strtotime($start));
+
+        $builder = $this->db->table('t_perencanaan_harikerja')
+            ->where('kd_bagian', $kdBagian)
+            ->where('tanggal_jadwal >=', $start)
+            ->where('tanggal_jadwal <=', $end)
+            ->where('keterangan <>', self::JADWAL_DELETED);
+
+        if (!empty($data['id_pegawai'])) {
+            $builder->where('id_pegawai', $data['id_pegawai']);
+        }
+
+        $builder->update([
+            'keterangan' => self::JADWAL_DELETED,
+            'updated_date' => date('Y-m-d'),
+            'updated_user' => 1
+        ]);
+
+        return ['affected' => $this->db->affectedRows()];
+    }
+
+    /**
+     * Pulihkan jadwal yang di-soft delete (hanya baris tanpa jadwal aktif lain)
+     */
+    public function pulihkanJadwalPegawai(array $data)
+    {
+        $kdBagian = $data['kd_bagian'] ?? null;
+        $bulan = (int)($data['bulan'] ?? 0);
+        $tahun = (int)($data['tahun'] ?? 0);
+
+        if (empty($kdBagian) || $bulan < 1 || $bulan > 12 || $tahun < 2000) {
+            throw new \Exception('Data jadwal yang akan dipulihkan tidak lengkap');
+        }
+
+        $start = sprintf('%04d-%02d-01', $tahun, $bulan);
+        $end = date('Y-m-t', strtotime($start));
+
+        $deletedRows = $this->db->table('t_perencanaan_harikerja')
+            ->select('kd_jadwal, id_pegawai, tanggal_jadwal')
+            ->where('kd_bagian', $kdBagian)
+            ->where('tanggal_jadwal >=', $start)
+            ->where('tanggal_jadwal <=', $end)
+            ->where('keterangan', self::JADWAL_DELETED)
+            ->get()->getResultArray();
+
+        $restored = 0;
+        foreach ($deletedRows as $row) {
+            $activeRow = $this->db->table('t_perencanaan_harikerja')
+                ->where('id_pegawai', $row['id_pegawai'])
+                ->where('tanggal_jadwal', $row['tanggal_jadwal'])
+                ->where('keterangan <>', self::JADWAL_DELETED)
+                ->get()->getRowArray();
+            if ($activeRow) continue;
+
+            $this->db->table('t_perencanaan_harikerja')
+                ->where('kd_jadwal', $row['kd_jadwal'])
+                ->update([
+                    'keterangan' => self::JADWAL_MARK,
+                    'updated_date' => date('Y-m-d'),
+                    'updated_user' => 1
+                ]);
+            $restored++;
+        }
+
+        return ['restored' => $restored];
+    }
+
+    /**
+     * Daftar pegawai beserta tim pada satu periode (untuk form Ubah)
+     */
+    public function getJadwalPegawaiPegawaiByPeriode(?string $kdBagian, $bulan, $tahun)
+    {
+        if (empty($kdBagian) || empty($bulan) || empty($tahun)) return [];
+
+        $start = sprintf('%04d-%02d-01', (int)$tahun, (int)$bulan);
+        $end = date('Y-m-t', strtotime($start));
+
+        $sql = "SELECT t.id_pegawai, p.NIP, p.NAMA, t.kd_tim, tm.NAMA_TIM
+                FROM t_perencanaan_harikerja t
+                LEFT JOIN pegawai p ON p.ID_PEGAWAI = t.id_pegawai
+                LEFT JOIN tim tm ON tm.KD_TIM = t.kd_tim
+                WHERE t.kd_bagian = ? AND t.tanggal_jadwal >= ? AND t.tanggal_jadwal <= ?
+                  AND t.keterangan <> 'JP-HAPUS'
+                GROUP BY t.id_pegawai, p.NIP, p.NAMA, t.kd_tim, tm.NAMA_TIM
+                ORDER BY p.NAMA ASC";
+        return $this->db->query($sql, [$kdBagian, $start, $end])->getResultArray();
+    }
 }

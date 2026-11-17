@@ -367,6 +367,19 @@ $routes->match(['get', 'post'], '/absensi/cetak-ijin-tahun', 'Absensi::cetakIjin
 $routes->match(['get', 'post'], '/absensi/cetak-ijin-bulan', 'Absensi::cetakIjinBulan');
 $routes->match(['get', 'post'], '/absensi/cetak-lembur', 'Absensi::cetakLembur');
 
+// Jadwal Pegawai (eAbsensi > Absensi)
+$routes->get('/absensi/jadwal-pegawai/master', 'Absensi::getJadwalPegawaiMaster');
+$routes->get('/absensi/jadwal-pegawai/list', 'Absensi::getJadwalPegawaiList');
+$routes->get('/absensi/jadwal-pegawai/detail', 'Absensi::getJadwalPegawaiDetail');
+$routes->match(['get', 'post'], '/absensi/jadwal-pegawai/pegawai', 'Absensi::getJadwalPegawaiPegawai');
+$routes->post('/absensi/jadwal-pegawai/save', 'Absensi::simpanJadwalPegawai');
+$routes->post('/absensi/jadwal-pegawai/update', 'Absensi::updateJadwalPegawai');
+$routes->post('/absensi/jadwal-pegawai/delete', 'Absensi::hapusJadwalPegawai');
+$routes->post('/absensi/jadwal-pegawai/restore', 'Absensi::pulihkanJadwalPegawai');
+$routes->post('/absensi/jadwal-pegawai/upload', 'Absensi::uploadJadwalPegawai');
+$routes->get('/absensi/jadwal-pegawai/template', 'Absensi::templateJadwalPegawai');
+$routes->match(['get', 'post'], '/absensi/jadwal-pegawai/cetak', 'Absensi::cetakJadwalPegawai');
+
 // eKinerja Modernized Endpoints
 $routes->get('/kinerja/master', 'Kinerja::getMaster');
 $routes->get('/kinerja/summary', 'Kinerja::summary');

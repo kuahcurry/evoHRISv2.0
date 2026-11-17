@@ -1,0 +1,791 @@
+<style>
+  .jp-card {
+    border-radius: 0.65rem;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
+    background: #fff;
+    border: 1px solid #edf2f9;
+  }
+  .jp-stat {
+    border-radius: 0.6rem;
+    border: 1px solid #edf2f9;
+    background: #fff;
+    padding: 0.65rem 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    height: 100%;
+  }
+  .jp-stat .jp-stat-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+  }
+  .jp-stat .jp-stat-label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #748194;
+    font-weight: 700;
+    margin-bottom: 1px;
+  }
+  .jp-stat .jp-stat-value {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #344050;
+    line-height: 1.1;
+  }
+  .table-jp th {
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    font-weight: 700;
+    color: #5e6e82;
+    background-color: #f9fafd;
+    vertical-align: middle;
+    white-space: nowrap;
+    border-bottom: 2px solid #edf2f9;
+    padding: 0.65rem 0.6rem;
+  }
+  .table-jp td {
+    font-size: 0.82rem;
+    vertical-align: middle;
+    padding: 0.6rem;
+    color: #344050;
+    border-bottom: 1px solid #edf2f9;
+  }
+  .table-jp tbody tr:hover {
+    background-color: #f9fafd;
+  }
+  .form-label-bold {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #4d5969;
+    margin-bottom: 0.3rem;
+  }
+  div[data-role="selector"] {
+    position: relative;
+    width: 100%;
+  }
+  div[data-role="selector"] input.form-control {
+    padding-right: 2.8rem !important;
+    background-color: #fff;
+    cursor: pointer;
+    font-size: 0.85rem;
+    min-height: 34px;
+  }
+  div[data-role="selector"] button.btn-clear {
+    position: absolute !important;
+    top: 50% !important;
+    right: 1.5rem !important;
+    transform: translateY(-50%) !important;
+    border: none !important;
+    background: transparent !important;
+    padding: 0 4px !important;
+    z-index: 5 !important;
+    color: #9da9bb;
+    line-height: 1;
+  }
+  div[data-role="selector"] span.arrow {
+    position: absolute;
+    top: 50%;
+    right: 0.55rem;
+    transform: translateY(-50%);
+    pointer-events: none;
+    color: #748194;
+    font-size: 0.8rem;
+  }
+  div[data-role="selector"] ul.dropdown-menu {
+    max-height: 230px;
+    overflow-y: auto;
+    width: 100%;
+    z-index: 1060;
+    font-size: 0.82rem;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12);
+  }
+  .jp-month-badge {
+    display: inline-block;
+    min-width: 78px;
+    text-align: center;
+    font-weight: 600;
+    font-size: 0.75rem;
+    border-radius: 0.35rem;
+    padding: 0.18rem 0.5rem;
+    background: #eef4ff;
+    color: #2c7be5;
+    border: 1px solid #d6e4ff;
+  }
+  .jp-pagination .page-link {
+    font-size: 0.78rem;
+    padding: 0.3rem 0.55rem;
+    cursor: pointer;
+  }
+  .jp-pagination .page-item.active .page-link {
+    background-color: #2c7be5;
+    border-color: #2c7be5;
+    color: #fff;
+  }
+</style>
+
+<template>
+  <div class="container-fluid py-3" id="jadwal-pegawai-page">
+    <!-- Breadcrumb & Title -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div>
+        <nav aria-label="breadcrumb">
+          <ol class="breadcrumb mb-1 fs--2">
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none">E-Absensi</a></li>
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Absensi</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Jadwal Pegawai</li>
+          </ol>
+        </nav>
+        <h4 class="mb-0 text-primary fw-bold">
+          <i class="fas fa-calendar-alt me-2"></i>Jadwal Pegawai
+        </h4>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <input type="file" id="jpFileUpload" class="d-none" accept=".xlsx,.xls,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv">
+        <div class="btn-group btn-group-sm">
+          <button type="button" class="btn btn-outline-success px-3" id="btnJpUpload">
+            <i class="fas fa-file-upload me-1"></i> Upload
+          </button>
+          <button type="button" class="btn btn-outline-success dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="visually-hidden">Opsi upload</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item fs--2" href="#" id="btnJpTemplate"><i class="fas fa-download me-1"></i> Unduh Template CSV</a></li>
+            <li><a class="dropdown-item fs--2" href="#" id="btnJpUploadHelp"><i class="fas fa-info-circle me-1"></i> Format Berkas</a></li>
+          </ul>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary px-3" id="btnJpTambah">
+          <i class="fas fa-plus me-1"></i> Tambah Jadwal
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-primary px-3" id="btnJpMonitoring">
+          <i class="fas fa-table me-1"></i> Monitoring Jadwal
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary px-3" id="btnJpRefresh" title="Muat ulang">
+          <i class="fas fa-sync-alt"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Statistik -->
+    <div class="row g-2 mb-3">
+      <div class="col-6 col-lg-3">
+        <div class="jp-stat">
+          <div class="jp-stat-icon bg-soft-primary text-primary"><i class="fas fa-building"></i></div>
+          <div>
+            <div class="jp-stat-label">Total Bagian</div>
+            <div class="jp-stat-value" id="jpSumBagian">0</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="jp-stat">
+          <div class="jp-stat-icon bg-soft-success text-success"><i class="fas fa-users"></i></div>
+          <div>
+            <div class="jp-stat-label">Total Pegawai</div>
+            <div class="jp-stat-value" id="jpSumPegawai">0</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="jp-stat">
+          <div class="jp-stat-icon bg-soft-info text-info"><i class="fas fa-calendar-check"></i></div>
+          <div>
+            <div class="jp-stat-label">Total Jadwal</div>
+            <div class="jp-stat-value" id="jpSumJadwal">0</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="jp-stat">
+          <div class="jp-stat-icon bg-soft-warning text-warning"><i class="fas fa-calendar-day"></i></div>
+          <div>
+            <div class="jp-stat-label">Periode Tampil</div>
+            <div class="jp-stat-value" id="jpSumPeriode">-</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filter & Pencarian -->
+    <div class="card jp-card mb-3">
+      <div class="card-header bg-light py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-bold text-700"><i class="fas fa-search text-primary me-2"></i>Cari Jadwal Pegawai</h6>
+        <span class="fs--2 text-muted">Pilih periode / bagian lalu klik Cari</span>
+      </div>
+      <div class="card-body p-3">
+        <form id="jpFilterForm" autocomplete="off" novalidate>
+          <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+              <label class="form-label form-label-bold">Bagian / Unit :</label>
+              <div id="jpSelBagian" placeholder="Semua Bagian"></div>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label form-label-bold">Bulan :</label>
+              <div id="jpSelBulan" placeholder="Semua Bulan"></div>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label form-label-bold">Tahun :</label>
+              <div id="jpSelTahun" placeholder="Semua Tahun"></div>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label form-label-bold d-block">Data Terhapus :</label>
+              <div class="form-check form-switch mt-1">
+                <input class="form-check-input" type="checkbox" role="switch" id="jpShowDeleted">
+                <label class="form-check-label fs--2" for="jpShowDeleted">Tampilkan</label>
+              </div>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+              <button type="submit" class="btn btn-sm btn-primary w-100" id="btnJpCari">
+                <i class="fas fa-search me-1"></i> Cari
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="btnJpReset" title="Reset filter">
+                <i class="fas fa-undo"></i>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Tabel -->
+    <div class="card jp-card">
+      <div class="card-header bg-light py-2 px-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <h6 class="mb-0 fw-bold text-700"><i class="fas fa-list text-primary me-2"></i>Daftar Jadwal</h6>
+          <span class="badge bg-soft-primary text-primary rounded-pill px-2 py-1 fs--2" id="jpTotalBadge">0 Data</span>
+        </div>
+        <span class="fs--2 text-muted" id="jpTableInfo">Menampilkan 0 data</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover table-jp mb-0">
+            <thead>
+              <tr>
+                <th class="text-center" style="width: 50px;">#</th>
+                <th>Bagian</th>
+                <th class="text-center" style="width: 130px;">Bulan</th>
+                <th class="text-center" style="width: 90px;">Tahun</th>
+                <th class="text-center" style="width: 110px;">Status</th>
+                <th class="text-center" style="width: 210px;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="jpTableBody">
+              <tr>
+                <td colspan="6" class="text-center py-4 text-muted">
+                  <span class="spinner-border spinner-border-sm me-2"></span>Memuat data jadwal pegawai...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card-footer bg-light py-2 px-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fs--2 text-muted" id="jpFooterSummary">Menampilkan 0 data</span>
+        <nav aria-label="Navigasi halaman jadwal">
+          <ul class="pagination pagination-sm jp-pagination mb-0" id="jpPagination"></ul>
+        </nav>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoSelector from './components/EvoSelector.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+  import EvoPopup from './components/EvoPopup.js';
+
+  const apiBase = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
+
+  const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+  (function initJadwalPegawaiModule() {
+    const localLoader = new EvoLoader('jpLocalLoader');
+
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    // Dialog promise-based (mengembalikan index tombol yang diklik)
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `jpDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
+    const showConfirm = (label) => openDialog({
+      label,
+      type: 'question',
+      title: 'Konfirmasi',
+      buttons: [
+        { label: 'Ya, Lanjutkan', class: 'btn-danger' },
+        { label: 'Batal', class: 'btn-secondary' }
+      ]
+    });
+
+    const state = { page: 1, limit: 10, cari: '', kd_bagian: '', bulan: '', tahun: '', status: '1', total: 0 };
+    let currentRows = [];
+    let master = { bagian: [], tim: [], shift: [], pegawai: [] };
+    let popupForm = null;
+    let popupEdit = null;
+
+    const elTableBody = document.getElementById('jpTableBody');
+    const elPagination = document.getElementById('jpPagination');
+    const elTotalBadge = document.getElementById('jpTotalBadge');
+    const elTableInfo = document.getElementById('jpTableInfo');
+    const elFooterSummary = document.getElementById('jpFooterSummary');
+    const elShowDeleted = document.getElementById('jpShowDeleted');
+    const elFileUpload = document.getElementById('jpFileUpload');
+
+    const selBagian = new EvoSelector('jpSelBagian', [{ text: 'Semua Bagian', value: '-' }]);
+    const selBulan = new EvoSelector('jpSelBulan', [
+      { text: 'Semua Bulan', value: '-' },
+      ...BULAN.map((nama, idx) => ({ text: nama, value: String(idx + 1) }))
+    ]);
+    const nowYear = new Date().getFullYear();
+    const tahunOptions = [{ text: 'Semua Tahun', value: '-' }];
+    for (let y = nowYear + 1; y >= nowYear - 6; y--) tahunOptions.push({ text: String(y), value: String(y) });
+    const selTahun = new EvoSelector('jpSelTahun', tahunOptions);
+
+    function rebuildSelector(selector, defaultLabel, items) {
+      selector.clearOptions();
+      selector.addOptions([{ text: defaultLabel, value: '-' }, ...items]);
+      selector.value = '-';
+    }
+
+    function resetFilters() {
+      state.cari = '';
+      state.kd_bagian = '';
+      state.bulan = '';
+      state.tahun = '';
+      state.status = '1';
+      state.page = 1;
+      selBagian.value = '-';
+      selBulan.value = '-';
+      selTahun.value = '-';
+      if (elShowDeleted) elShowDeleted.checked = false;
+    }
+
+    async function loadMaster() {
+      try {
+        const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/master`);
+        master = res?.data || master;
+        const bagianOpts = (master.bagian || []).map(b => ({ text: b.BAGIAN, value: String(b.KD_BAGIAN) }));
+        rebuildSelector(selBagian, 'Semua Bagian', bagianOpts);
+      } catch (err) {
+        console.error('Gagal memuat master jadwal pegawai:', err);
+      }
+    }
+
+    async function loadData(page = state.page) {
+      if (!elTableBody) return;
+      state.page = Math.max(1, page);
+      const offset = (state.page - 1) * state.limit;
+
+      elTableBody.innerHTML = `
+        <tr>
+          <td colspan="6" class="text-center py-4 text-muted">
+            <span class="spinner-border spinner-border-sm me-2"></span>Memuat data jadwal pegawai...
+          </td>
+        </tr>`;
+
+      try {
+        const q = new URLSearchParams({
+          limit: String(state.limit),
+          offset: String(offset),
+          status: state.status
+        });
+        if (state.cari) q.set('cari', state.cari);
+        if (state.kd_bagian) q.set('kd_bagian', state.kd_bagian);
+        if (state.bulan) q.set('bulan', state.bulan);
+        if (state.tahun) q.set('tahun', state.tahun);
+
+        const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/list?${q.toString()}`);
+        const payload = res?.data || {};
+        currentRows = Array.isArray(payload.data) ? payload.data : [];
+        state.total = Number(payload.total || 0);
+
+        const summary = payload.summary || {};
+        document.getElementById('jpSumBagian').textContent = summary.total_bagian ?? 0;
+        document.getElementById('jpSumPegawai').textContent = summary.total_pegawai ?? 0;
+        document.getElementById('jpSumJadwal').textContent = summary.total_jadwal ?? 0;
+        document.getElementById('jpSumPeriode').textContent = buildPeriodeLabel();
+
+        elTotalBadge.textContent = `${state.total} Data`;
+        elTableInfo.textContent = `Menampilkan ${currentRows.length} dari ${state.total} data`;
+
+        renderTable(currentRows);
+        renderPagination();
+      } catch (err) {
+        console.error('Gagal memuat jadwal pegawai:', err);
+        elTableBody.innerHTML = `
+          <tr>
+            <td colspan="6" class="text-center py-4 text-danger">
+              <i class="fas fa-exclamation-triangle me-1"></i>Gagal memuat data jadwal pegawai.
+            </td>
+          </tr>`;
+      }
+    }
+
+    function buildPeriodeLabel() {
+      if (state.bulan && state.tahun) return `${BULAN[Number(state.bulan) - 1]} ${state.tahun}`;
+      if (state.tahun) return `Tahun ${state.tahun}`;
+      if (state.bulan) return BULAN[Number(state.bulan) - 1];
+      return 'Semua Periode';
+    }
+
+    function renderTable(rows) {
+      if (!rows || rows.length === 0) {
+        elTableBody.innerHTML = `
+          <tr>
+            <td colspan="6" class="text-center py-4 text-muted">
+              <i class="fas fa-inbox me-1"></i>Tidak ada data jadwal pegawai ditemukan.
+            </td>
+          </tr>`;
+        elFooterSummary.textContent = 'Menampilkan 0 data';
+        return;
+      }
+
+      elTableBody.innerHTML = rows.map((r, idx) => {
+        const isDeleted = String(r.status) === '0';
+        const key = `${r.kd_bagian}|${r.bulan}|${r.tahun}`;
+        const nomor = ((state.page - 1) * state.limit) + idx + 1;
+        const statusBadge = isDeleted
+          ? '<span class="badge bg-soft-danger text-danger">Terhapus</span>'
+          : '<span class="badge bg-soft-success text-success">Aktif</span>';
+
+        const actions = isDeleted
+          ? `<button type="button" class="btn btn-sm btn-outline-success btn-jp-restore" data-key="${key}" title="Pulihkan"><i class="fas fa-undo me-1"></i>Pulihkan</button>`
+          : `<div class="btn-group btn-group-sm">
+               <button type="button" class="btn btn-falcon-default btn-jp-monitor" data-key="${key}" title="Monitoring"><i class="fas fa-table text-info"></i></button>
+               <button type="button" class="btn btn-falcon-default btn-jp-cetak" data-key="${key}" title="Cetak"><i class="fas fa-print text-primary"></i></button>
+               <button type="button" class="btn btn-falcon-default btn-jp-edit" data-key="${key}" title="Edit"><i class="fas fa-edit text-warning"></i></button>
+               <button type="button" class="btn btn-falcon-default btn-jp-delete" data-key="${key}" title="Hapus"><i class="fas fa-trash-alt text-danger"></i></button>
+             </div>`;
+
+        return `
+          <tr class="${isDeleted ? 'opacity-75' : ''}">
+            <td class="text-center fw-semibold text-muted">${nomor}</td>
+            <td class="fw-semibold">${r.BAGIAN || '-'}</td>
+            <td class="text-center"><span class="jp-month-badge">${BULAN[Number(r.bulan) - 1] || r.bulan}</span></td>
+            <td class="text-center fw-bold">${r.tahun}</td>
+            <td class="text-center">${statusBadge}</td>
+            <td class="text-center">${actions}</td>
+          </tr>`;
+      }).join('');
+
+      elFooterSummary.textContent = `Menampilkan ${rows.length} dari ${state.total} data jadwal pegawai`;
+
+      elTableBody.querySelectorAll('.btn-jp-monitor').forEach(btn => btn.addEventListener('click', () => openMonitoring(findRow(btn.dataset.key))));
+      elTableBody.querySelectorAll('.btn-jp-cetak').forEach(btn => btn.addEventListener('click', () => cetakJadwal(findRow(btn.dataset.key))));
+      elTableBody.querySelectorAll('.btn-jp-edit').forEach(btn => btn.addEventListener('click', () => openEdit(findRow(btn.dataset.key))));
+      elTableBody.querySelectorAll('.btn-jp-delete').forEach(btn => btn.addEventListener('click', () => hapusJadwal(findRow(btn.dataset.key))));
+      elTableBody.querySelectorAll('.btn-jp-restore').forEach(btn => btn.addEventListener('click', () => pulihkanJadwal(findRow(btn.dataset.key))));
+    }
+
+    function findRow(key) {
+      return currentRows.find(x => `${x.kd_bagian}|${x.bulan}|${x.tahun}` === key) || null;
+    }
+
+    function renderPagination() {
+      if (!elPagination) return;
+      const totalPages = Math.max(1, Math.ceil(state.total / state.limit));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const items = [];
+      const addPage = (page, label = null, active = false, disabled = false) => {
+        items.push(`<li class="page-item ${active ? 'active' : ''} ${disabled ? 'disabled' : ''}">
+          <a class="page-link" href="#" data-page="${page}">${label ?? page}</a>
+        </li>`);
+      };
+
+      addPage(state.page - 1, '&larr; Prev', false, state.page <= 1);
+
+      const windowSize = 5;
+      let start = Math.max(1, state.page - Math.floor(windowSize / 2));
+      let end = Math.min(totalPages, start + windowSize - 1);
+      start = Math.max(1, end - windowSize + 1);
+
+      if (start > 1) {
+        addPage(1);
+        if (start > 2) items.push('<li class="page-item disabled"><span class="page-link">...</span></li>');
+      }
+      for (let p = start; p <= end; p++) addPage(p, null, p === state.page);
+      if (end < totalPages) {
+        if (end < totalPages - 1) items.push('<li class="page-item disabled"><span class="page-link">...</span></li>');
+        addPage(totalPages);
+      }
+
+      addPage(state.page + 1, 'Next &rarr;', false, state.page >= totalPages);
+
+      elPagination.innerHTML = items.join('');
+      elPagination.querySelectorAll('a.page-link').forEach(a => {
+        a.addEventListener('click', (e) => {
+          e.preventDefault();
+          const p = Number(a.dataset.page);
+          if (!p || p < 1 || p > totalPages || p === state.page) return;
+          loadData(p);
+        });
+      });
+    }
+
+    function openMonitoring(row) {
+      if (!row) return;
+      window.monitoringJadwalContext = {
+        kd_bagian: String(row.kd_bagian),
+        bulan: String(row.bulan),
+        tahun: String(row.tahun),
+        bagian: row.BAGIAN
+      };
+      const link = document.querySelector('#sidebar-menu .submenu-item[data-target="/eabsensi/absensi/monitoring_jadwal"]');
+      if (link) link.click();
+      else if (typeof loadModule === 'function') loadModule('modules/eabsensi/absensi/monitoring_jadwal', '#container-isi');
+    }
+
+    async function cetakJadwal(row) {
+      if (!row) return;
+      startLoader('Menyiapkan dokumen cetak...');
+      try {
+        const q = new URLSearchParams({
+          kd_bagian: String(row.kd_bagian),
+          bulan: String(row.bulan),
+          tahun: String(row.tahun)
+        });
+        const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/cetak?${q.toString()}`);
+        stopLoader();
+        if (res && Number(res.code) === 200 && res.data && res.data[0] && res.data[0].file) {
+          window.open(res.data[0].file, '_blank');
+        } else {
+          await showMsg(res?.data?.message || res?.message || 'Gagal membuat dokumen cetak.', 'warning');
+        }
+      } catch (err) {
+        stopLoader();
+        await showMsg('Terjadi kesalahan saat menyiapkan dokumen cetak.', 'warning');
+      }
+    }
+
+    function openTambah() {
+      window.jadwalPegawaiFormContext = {
+        kd_bagian: state.kd_bagian || '',
+        bulan: state.bulan || String(new Date().getMonth() + 1),
+        tahun: state.tahun || String(new Date().getFullYear())
+      };
+      if (!popupForm) {
+        popupForm = new EvoPopup('modalJadwalPegawai');
+        window.popupJadwalPegawai = popupForm;
+        popupForm.on('onClosed', () => loadData(state.page));
+      }
+      popupForm.open({ size: 'lg' }, {
+        title: '<i class="fas fa-calendar-plus text-primary me-2"></i>Tambah Jadwal Pegawai',
+        content: { type: 'module', name: 'modules/eabsensi/absensi/jadwal_pegawai_form' }
+      });
+    }
+
+    function openEdit(row) {
+      if (!row) return;
+      window.jadwalPegawaiEditContext = {
+        kd_bagian: String(row.kd_bagian),
+        bulan: String(row.bulan),
+        tahun: String(row.tahun),
+        bagian: row.BAGIAN
+      };
+      if (!popupEdit) {
+        popupEdit = new EvoPopup('modalUbahJadwalPegawai');
+        window.popupUbahJadwalPegawai = popupEdit;
+        popupEdit.on('onClosed', () => loadData(state.page));
+      }
+      popupEdit.open({ size: 'lg' }, {
+        title: '<i class="fas fa-edit text-warning me-2"></i>Ubah Jadwal Pegawai',
+        content: { type: 'module', name: 'modules/eabsensi/absensi/jadwal_pegawai_edit' }
+      });
+    }
+
+    async function hapusJadwal(row) {
+      if (!row) return;
+      const label = `Hapus jadwal <strong>${row.BAGIAN}</strong> periode <strong>${BULAN[Number(row.bulan) - 1]} ${row.tahun}</strong>?<br><span class="fs--2 text-muted">Data tidak dihapus permanen (soft delete) dan dapat dipulihkan kembali.</span>`;
+      const choice = await showConfirm(label);
+      if (choice !== 0) return;
+
+      startLoader('Menghapus jadwal...');
+      try {
+        const res = await httpPost(`${apiBase}/absensi/jadwal-pegawai/delete`, {
+          kd_bagian: String(row.kd_bagian),
+          bulan: String(row.bulan),
+          tahun: String(row.tahun)
+        });
+        stopLoader();
+        if (res && Number(res.code) === 200) {
+          await showMsg(res.data?.message || 'Jadwal pegawai berhasil dihapus.', 'info');
+          await loadData(state.page);
+        } else {
+          await showMsg(res?.data?.message || res?.message || 'Gagal menghapus jadwal pegawai.', 'warning');
+        }
+      } catch (err) {
+        stopLoader();
+        await showMsg('Terjadi kesalahan saat menghapus jadwal pegawai.', 'warning');
+      }
+    }
+
+    async function pulihkanJadwal(row) {
+      if (!row) return;
+      const choice = await showConfirm(`Pulihkan jadwal <strong>${row.BAGIAN}</strong> periode <strong>${BULAN[Number(row.bulan) - 1]} ${row.tahun}</strong>?`);
+      if (choice !== 0) return;
+
+      startLoader('Memulihkan jadwal...');
+      try {
+        const res = await httpPost(`${apiBase}/absensi/jadwal-pegawai/restore`, {
+          kd_bagian: String(row.kd_bagian),
+          bulan: String(row.bulan),
+          tahun: String(row.tahun)
+        });
+        stopLoader();
+        if (res && Number(res.code) === 200) {
+          await showMsg(res.data?.message || 'Jadwal pegawai berhasil dipulihkan.', 'info');
+          await loadData(state.page);
+        } else {
+          await showMsg(res?.data?.message || res?.message || 'Gagal memulihkan jadwal pegawai.', 'warning');
+        }
+      } catch (err) {
+        stopLoader();
+        await showMsg('Terjadi kesalahan saat memulihkan jadwal pegawai.', 'warning');
+      }
+    }
+
+    async function uploadFile(file) {
+      if (!file) return;
+      const formData = new FormData();
+      formData.append('file_excel', file);
+
+      startLoader('Mengunggah dan memproses jadwal...');
+      try {
+        const response = await fetch(`${apiBase}/absensi/jadwal-pegawai/upload`, {
+          method: 'POST',
+          body: formData,
+          headers: { 'Accept': 'application/json' }
+        });
+        const res = await response.json();
+        stopLoader();
+
+        if (res && Number(res.code) === 200) {
+          const d = res.data || {};
+          let msg = `<div class="text-start"><div class="fw-bold mb-1">Upload selesai</div>
+            <div>Total baris: <strong>${d.total ?? 0}</strong></div>
+            <div>Berhasil diproses: <strong class="text-success">${d.imported ?? 0}</strong></div>
+            <div>Gagal: <strong class="text-danger">${d.failed ?? 0}</strong></div>`;
+          if (Array.isArray(d.errors) && d.errors.length > 0) {
+            msg += `<div class="mt-2 fs--2 text-danger" style="max-height:120px;overflow:auto;">${d.errors.map(x => `â€¢ ${x}`).join('<br>')}</div>`;
+          }
+          msg += '</div>';
+          await showMsg(msg, 'info');
+          await loadData(1);
+        } else {
+          await showMsg(res?.data?.message || res?.message || 'Gagal mengunggah berkas jadwal.', 'warning');
+        }
+      } catch (err) {
+        stopLoader();
+        await showMsg('Terjadi kesalahan saat mengunggah berkas jadwal.', 'warning');
+      } finally {
+        if (elFileUpload) elFileUpload.value = '';
+      }
+    }
+
+    // Event bindings
+    document.getElementById('btnJpTambah')?.addEventListener('click', openTambah);
+    document.getElementById('btnJpRefresh')?.addEventListener('click', () => loadData(state.page));
+    document.getElementById('btnJpMonitoring')?.addEventListener('click', () => {
+      const row = currentRows[0];
+      if (row) openMonitoring(row);
+      else if (typeof loadModule === 'function') loadModule('modules/eabsensi/absensi/monitoring_jadwal', '#container-isi');
+    });
+
+    document.getElementById('jpFilterForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.kd_bagian = (selBagian.value && selBagian.value !== '-') ? selBagian.value : '';
+      state.bulan = (selBulan.value && selBulan.value !== '-') ? selBulan.value : '';
+      state.tahun = (selTahun.value && selTahun.value !== '-') ? selTahun.value : '';
+      state.status = elShowDeleted?.checked ? '0' : '1';
+      state.cari = '';
+      loadData(1);
+    });
+
+    document.getElementById('btnJpReset')?.addEventListener('click', () => {
+      resetFilters();
+      loadData(1);
+    });
+
+    document.getElementById('btnJpUpload')?.addEventListener('click', () => elFileUpload?.click());
+    elFileUpload?.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      uploadFile(file);
+    });
+    document.getElementById('btnJpTemplate')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      window.open(`${apiBase}/absensi/jadwal-pegawai/template`, '_blank');
+    });
+    document.getElementById('btnJpUploadHelp')?.addEventListener('click', async (e) => {
+      e.preventDefault();
+      await showMsg(`<div class="text-start fs--2">
+        <div class="fw-bold mb-1">Format berkas upload</div>
+        <div>Kolom wajib: <code>NIP</code>; kolom lain: <code>BAGIAN</code>, <code>BULAN</code>, <code>TAHUN</code>, <code>TIM</code>, <code>SHIFT</code>.</div>
+        <div class="mt-1">Nilai <code>SHIFT</code>: <code>SHIFT</code> atau <code>NON SHIFT</code>.</div>
+        <div class="mt-1">Format didukung: <code>.xlsx</code>, <code>.xls</code>, <code>.csv</code>.</div>
+      </div>`, 'info');
+    });
+
+    // Muat ulang saat popup menutup / data berubah
+    if (window.__jadwalPegawaiChangedHandler) {
+      window.removeEventListener('jadwal-pegawai:changed', window.__jadwalPegawaiChangedHandler);
+    }
+    window.__jadwalPegawaiChangedHandler = () => {
+      if (document.getElementById('jpTableBody')) loadData(state.page);
+    };
+    window.addEventListener('jadwal-pegawai:changed', window.__jadwalPegawaiChangedHandler);
+
+    const moduleApi = {
+      loadData: (page = state.page) => loadData(page),
+      refresh: () => loadData(1)
+    };
+    document.jadwal_pegawai = moduleApi;
+    window.jadwal_pegawai = moduleApi;
+
+    (async function start() {
+      await loadMaster();
+      await loadData(1);
+    })();
+  })();
+</script>

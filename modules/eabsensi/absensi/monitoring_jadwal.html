@@ -1,0 +1,696 @@
+<style>
+  .jm-card {
+    border-radius: 0.65rem;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
+    background: #fff;
+    border: 1px solid #edf2f9;
+  }
+  .jm-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #4d5969;
+    margin-bottom: 0.3rem;
+  }
+  .jm-stat {
+    border-radius: 0.6rem;
+    border: 1px solid #edf2f9;
+    background: #fff;
+    padding: 0.6rem 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    height: 100%;
+  }
+  .jm-stat .jm-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.82rem;
+  }
+  .jm-stat .jm-stat-label {
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #748194;
+    font-weight: 700;
+  }
+  .jm-stat .jm-stat-value {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #344050;
+    line-height: 1.15;
+  }
+  div[data-role="selector"] {
+    position: relative;
+    width: 100%;
+  }
+  div[data-role="selector"] input.form-control {
+    background-color: #fff;
+    cursor: pointer;
+    font-size: 0.85rem;
+    min-height: 34px;
+  }
+  div[data-role="selector"] ul.dropdown-menu {
+    max-height: 230px;
+    overflow-y: auto;
+    width: 100%;
+    z-index: 1060;
+    font-size: 0.82rem;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12);
+  }
+
+  .jm-matrix-wrap {
+    max-height: 62vh;
+    overflow: auto;
+    border-top: 1px solid #edf2f9;
+  }
+  .jm-matrix {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    min-width: 100%;
+  }
+  .jm-matrix th,
+  .jm-matrix td {
+    border-right: 1px solid #edf2f9;
+    border-bottom: 1px solid #edf2f9;
+    padding: 0.3rem 0.35rem;
+    text-align: center;
+    vertical-align: middle;
+  }
+  .jm-matrix thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #f4f7fb;
+    color: #5e6e82;
+    font-weight: 700;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .jm-matrix thead tr:nth-child(2) th {
+    top: 28px;
+    z-index: 3;
+  }
+  .jm-matrix th.jm-sticky,
+  .jm-matrix td.jm-sticky {
+    position: sticky;
+    left: 0;
+    background: #fff;
+    z-index: 2;
+    text-align: left;
+  }
+  .jm-matrix th.jm-sticky-2,
+  .jm-matrix td.jm-sticky-2 {
+    position: sticky;
+    left: 42px;
+    background: #fff;
+    z-index: 2;
+    text-align: left;
+  }
+  .jm-matrix th.jm-sticky-3,
+  .jm-matrix td.jm-sticky-3 {
+    position: sticky;
+    left: 250px;
+    background: #fff;
+    z-index: 2;
+    text-align: left;
+  }
+  .jm-matrix th.jm-sticky-4,
+  .jm-matrix td.jm-sticky-4 {
+    position: sticky;
+    left: 400px;
+    background: #fff;
+    z-index: 2;
+    text-align: left;
+  }
+  .jm-matrix thead th.jm-sticky,
+  .jm-matrix thead th.jm-sticky-2,
+  .jm-matrix thead th.jm-sticky-3,
+  .jm-matrix thead th.jm-sticky-4 {
+    background: #f4f7fb;
+    z-index: 5;
+  }
+  .jm-matrix tbody tr:hover td {
+    background: #f9fafd;
+  }
+  .jm-matrix tbody tr:hover td.jm-sticky,
+  .jm-matrix tbody tr:hover td.jm-sticky-2,
+  .jm-matrix tbody tr:hover td.jm-sticky-3,
+  .jm-matrix tbody tr:hover td.jm-sticky-4 {
+    background: #f9fafd;
+  }
+  .jm-matrix tbody td.jm-name {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+    color: #344050;
+  }
+  .jm-matrix tbody td.jm-jabatan {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #5e6e82;
+  }
+  .jm-matrix .jm-day-weekend {
+    background: #fff8f1;
+  }
+  .jm-matrix tbody .jm-code {
+    font-weight: 700;
+    font-size: 0.7rem;
+  }
+  .jm-code-p { color: #0b5ed7; }
+  .jm-code-s { color: #b45309; }
+  .jm-code-m { color: #7c3aed; }
+  .jm-code-l { color: #9aa5b5; }
+  .jm-code-k { color: #13795b; }
+  .jm-code-c { color: #b02a37; }
+  .jm-code-i { color: #8a5a00; }
+  .jm-tfoot td,
+  .jm-tfoot th {
+    position: sticky;
+    bottom: 0;
+    background: #f4f7fb;
+    font-weight: 700;
+    font-size: 0.66rem;
+    z-index: 3;
+  }
+  .jm-tfoot tr:nth-child(1) td,
+  .jm-tfoot tr:nth-child(1) th { bottom: 0; }
+  .jm-tfoot tr:nth-child(2) td,
+  .jm-tfoot tr:nth-child(2) th { bottom: 24px; }
+  .jm-tfoot tr:nth-child(3) td,
+  .jm-tfoot tr:nth-child(3) th { bottom: 48px; }
+  .jm-tfoot tr:nth-child(4) td,
+  .jm-tfoot tr:nth-child(4) th { bottom: 72px; }
+  .jm-tfoot .jm-total-label {
+    text-align: left;
+    padding-left: 0.5rem;
+    white-space: nowrap;
+  }
+  .jm-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.72rem;
+    color: #5e6e82;
+    margin-right: 0.85rem;
+  }
+  .jm-legend .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .jm-empty {
+    padding: 2.5rem 1rem;
+    text-align: center;
+    color: #9aa5b5;
+  }
+</style>
+
+<template>
+  <div class="container-fluid py-3" id="monitoring-jadwal-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div>
+        <nav aria-label="breadcrumb">
+          <ol class="breadcrumb mb-1 fs--2">
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none">E-Absensi</a></li>
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Absensi</a></li>
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none" id="jmBreadcrumbJadwal">Jadwal Pegawai</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Monitoring Jadwal</li>
+          </ol>
+        </nav>
+        <h4 class="mb-0 text-primary fw-bold">
+          <i class="fas fa-table me-2"></i>Monitoring Jadwal Pegawai
+        </h4>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <button type="button" class="btn btn-sm btn-outline-primary px-3" id="jmBtnCetak">
+          <i class="fas fa-print me-1"></i> Cetak
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary px-3" id="jmBtnKembali">
+          <i class="fas fa-arrow-left me-1"></i> Kembali
+        </button>
+      </div>
+    </div>
+
+    <div class="row g-2 mb-3">
+      <div class="col-6 col-lg-3">
+        <div class="jm-stat">
+          <div class="jm-icon bg-soft-primary text-primary"><i class="fas fa-building"></i></div>
+          <div>
+            <div class="jm-stat-label">Bagian</div>
+            <div class="jm-stat-value" id="jmSumBagian">-</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="jm-stat">
+          <div class="jm-icon bg-soft-info text-info"><i class="fas fa-calendar-alt"></i></div>
+          <div>
+            <div class="jm-stat-label">Periode</div>
+            <div class="jm-stat-value" id="jmSumPeriode">-</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="jm-stat">
+          <div class="jm-icon bg-soft-success text-success"><i class="fas fa-users"></i></div>
+          <div>
+            <div class="jm-stat-label">Jumlah Pegawai</div>
+            <div class="jm-stat-value" id="jmSumPegawai">0</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="jm-stat">
+          <div class="jm-icon bg-soft-warning text-warning"><i class="fas fa-calendar-day"></i></div>
+          <div>
+            <div class="jm-stat-label">Jumlah Hari</div>
+            <div class="jm-stat-value" id="jmSumHari">0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card jm-card mb-3">
+      <div class="card-header bg-light py-2 px-3 border-bottom">
+        <h6 class="mb-0 fw-bold text-700"><i class="fas fa-filter text-primary me-2"></i>Filter Monitoring</h6>
+      </div>
+      <div class="card-body p-3">
+        <form id="jmFilterForm" autocomplete="off" novalidate>
+          <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+              <label class="jm-label">Bagian</label>
+              <div id="jmSelBagian" placeholder="Pilih Bagian"></div>
+            </div>
+            <div class="col-md-2">
+              <label class="jm-label">Bulan</label>
+              <div id="jmSelBulan" placeholder="Pilih Bulan"></div>
+            </div>
+            <div class="col-md-2">
+              <label class="jm-label">Tahun</label>
+              <div id="jmSelTahun" placeholder="Pilih Tahun"></div>
+            </div>
+            <div class="col-md-2">
+              <label class="jm-label">Cari Nama</label>
+              <input type="text" class="form-control form-control-sm" id="jmCariNama" placeholder="Nama / NIP">
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+              <button type="submit" class="btn btn-sm btn-primary w-100">
+                <i class="fas fa-search me-1"></i> Tampilkan
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="jmBtnReset" title="Reset filter">
+                <i class="fas fa-undo"></i>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card jm-card">
+      <div class="card-header bg-light py-2 px-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <h6 class="mb-0 fw-bold text-700"><i class="fas fa-calendar-week text-primary me-2"></i>Matriks Jadwal</h6>
+          <span class="badge bg-soft-primary text-primary rounded-pill px-2 py-1 fs--2" id="jmTotalBadge">0 Pegawai</span>
+        </div>
+        <div class="jm-legend">
+          <span><i class="dot" style="background:#0b5ed7"></i>P = Pagi</span>
+          <span><i class="dot" style="background:#b45309"></i>S = Siang/Sore</span>
+          <span><i class="dot" style="background:#7c3aed"></i>M = Malam</span>
+          <span><i class="dot" style="background:#13795b"></i>K = Kantor</span>
+          <span><i class="dot" style="background:#9aa5b5"></i>L = Libur</span>
+        </div>
+      </div>
+      <div class="card-body p-0">
+        <div class="jm-matrix-wrap">
+          <table class="jm-matrix" id="jmMatrixTable">
+            <thead id="jmMatrixHead">
+              <tr>
+                <th colspan="5" class="text-center">Memuat data...</th>
+              </tr>
+            </thead>
+            <tbody id="jmMatrixBody">
+              <tr>
+                <td colspan="5" class="jm-empty">
+                  <span class="spinner-border spinner-border-sm me-2"></span>Memuat matriks jadwal pegawai...
+                </td>
+              </tr>
+            </tbody>
+            <tfoot id="jmMatrixFoot"></tfoot>
+          </table>
+        </div>
+      </div>
+      <div class="card-footer bg-light py-2 px-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fs--2 text-muted" id="jmFooterInfo">Belum ada data ditampilkan.</span>
+        <span class="fs--2 text-muted"><i class="fas fa-arrows-alt-h me-1"></i>Geser tabel ke kanan untuk melihat seluruh tanggal.</span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet } from './assets/js/core/http.js';
+  import EvoSelector from './components/EvoSelector.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  const apiBase = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
+
+  const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+  (function initMonitoringJadwalModule() {
+    const localLoader = new EvoLoader('jmLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    const showMsg = (label, type = 'warning') => new Promise((resolve) => {
+      const id = `jmDialog${Date.now()}`;
+      const instance = new EvoDialog(id);
+      instance.open({ size: 'small', theme: 'onleftborder' }, {
+        type,
+        label,
+        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { instance.close(); setTimeout(() => document.getElementById(id)?.remove(), 400); resolve(true); } }]
+      });
+    });
+
+    const ctx = window.monitoringJadwalContext || {};
+    const now = new Date();
+
+    const state = {
+      kd_bagian: ctx.kd_bagian ? String(ctx.kd_bagian) : '',
+      bulan: ctx.bulan ? String(Number(ctx.bulan)) : String(now.getMonth() + 1),
+      tahun: ctx.tahun ? String(ctx.tahun) : String(now.getFullYear()),
+      cari: ''
+    };
+
+    const selBagian = new EvoSelector('jmSelBagian', [{ text: 'Pilih Bagian', value: '-' }]);
+    const selBulan = new EvoSelector('jmSelBulan', [
+      { text: 'Pilih Bulan', value: '-' },
+      ...NAMA_BULAN.map((nama, idx) => ({ text: nama, value: String(idx + 1) }))
+    ]);
+    const tahunOptions = [{ text: 'Pilih Tahun', value: '-' }];
+    const baseYear = Number(state.tahun) || now.getFullYear();
+    for (let y = baseYear + 1; y >= baseYear - 6; y--) tahunOptions.push({ text: String(y), value: String(y) });
+    const selTahun = new EvoSelector('jmSelTahun', tahunOptions);
+
+    const elHead = document.getElementById('jmMatrixHead');
+    const elBody = document.getElementById('jmMatrixBody');
+    const elFoot = document.getElementById('jmMatrixFoot');
+    const elTotalBadge = document.getElementById('jmTotalBadge');
+    const elFooterInfo = document.getElementById('jmFooterInfo');
+    const elCariNama = document.getElementById('jmCariNama');
+
+    let lastData = null;
+    let currentRows = [];
+
+    function getKodeClass(kode) {
+      switch (String(kode || '').toUpperCase()) {
+        case 'P': return 'jm-code-p';
+        case 'S': return 'jm-code-s';
+        case 'M': return 'jm-code-m';
+        case 'L': return 'jm-code-l';
+        case 'K': return 'jm-code-k';
+        case 'C': return 'jm-code-c';
+        case 'I': return 'jm-code-i';
+        default: return '';
+      }
+    }
+
+    async function loadMaster() {
+      try {
+        const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/master`);
+        const bagian = res?.data?.bagian || [];
+        selBagian.clearOptions();
+        selBagian.addOptions([
+          { text: 'Pilih Bagian', value: '-' },
+          ...bagian.map(b => ({ text: b.BAGIAN, value: String(b.KD_BAGIAN) }))
+        ]);
+
+        selBulan.value = state.bulan;
+        selTahun.value = state.tahun;
+        selBagian.value = state.kd_bagian || '-';
+      } catch (err) {
+        console.error('Gagal memuat master monitoring jadwal:', err);
+      }
+    }
+
+    function renderLoading() {
+      elBody.innerHTML = `<tr><td colspan="5" class="jm-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat matriks jadwal pegawai...</td></tr>`;
+      elFoot.innerHTML = '';
+    }
+
+    async function loadData(silent = false) {
+      const kdBagian = (selBagian.value && selBagian.value !== '-') ? selBagian.value : state.kd_bagian;
+      const bulan = (selBulan.value && selBulan.value !== '-') ? selBulan.value : state.bulan;
+      const tahun = (selTahun.value && selTahun.value !== '-') ? selTahun.value : state.tahun;
+
+      if (!kdBagian || kdBagian === '-') {
+        elBody.innerHTML = `<tr><td colspan="5" class="jm-empty"><i class="fas fa-info-circle me-1"></i>Silakan pilih Bagian terlebih dahulu.</td></tr>`;
+        elHead.innerHTML = `<tr><th colspan="5" class="text-center">Pilih Bagian</th></tr>`;
+        elFoot.innerHTML = '';
+        return;
+      }
+
+      state.kd_bagian = String(kdBagian);
+      state.bulan = String(bulan);
+      state.tahun = String(tahun);
+
+      renderLoading();
+      if (!silent) startLoader('Memuat matriks jadwal...');
+
+      try {
+        const q = new URLSearchParams({
+          kd_bagian: state.kd_bagian,
+          bulan: state.bulan,
+          tahun: state.tahun
+        });
+        const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/detail?${q.toString()}`);
+        stopLoader();
+
+        if (!res || Number(res.code) !== 200) {
+          elBody.innerHTML = `<tr><td colspan="5" class="jm-empty text-danger"><i class="fas fa-exclamation-triangle me-1"></i>Gagal memuat data monitoring jadwal.</td></tr>`;
+          return;
+        }
+
+        lastData = res.data || {};
+        renderMatrix(lastData);
+      } catch (err) {
+        stopLoader();
+        console.error('Gagal memuat monitoring jadwal:', err);
+        elBody.innerHTML = `<tr><td colspan="5" class="jm-empty text-danger"><i class="fas fa-exclamation-triangle me-1"></i>Terjadi kesalahan saat memuat data.</td></tr>`;
+      }
+    }
+
+    function renderMatrix(data) {
+      const bulan = Number(data.bulan || state.bulan);
+      const tahun = Number(data.tahun || state.tahun);
+      const jumlahHari = Number(data.jumlah_hari || 0);
+      const namaBagian = data.bagian?.BAGIAN || `Bagian #${state.kd_bagian}`;
+      const pegawai = Array.isArray(data.pegawai) ? data.pegawai : [];
+
+      document.getElementById('jmSumBagian').textContent = namaBagian;
+      document.getElementById('jmSumPeriode').textContent = `${NAMA_BULAN[bulan - 1] || bulan} ${tahun}`;
+      document.getElementById('jmSumPegawai').textContent = String(pegawai.length);
+      document.getElementById('jmSumHari').textContent = String(jumlahHari);
+
+      if (jumlahHari <= 0 || pegawai.length === 0) {
+        elHead.innerHTML = `<tr><th colspan="5" class="text-center">Belum Ada Jadwal</th></tr>`;
+        elBody.innerHTML = `<tr><td colspan="5" class="jm-empty"><i class="fas fa-inbox me-1"></i>Belum ada jadwal pegawai pada periode ini.</td></tr>`;
+        elFoot.innerHTML = '';
+        elTotalBadge.textContent = '0 Pegawai';
+        elFooterInfo.textContent = 'Belum ada data ditampilkan.';
+        currentRows = [];
+        return;
+      }
+
+      // Header: baris pertama judul kolom, baris kedua tanggal + nama hari
+      let headHtml = `<tr>
+        <th rowspan="2" class="jm-sticky" style="width:42px;">No</th>
+        <th rowspan="2" class="jm-sticky-2" style="width:208px;">Nama</th>
+        <th rowspan="2" class="jm-sticky-3" style="width:150px;">NIP / NIK</th>
+        <th rowspan="2" class="jm-sticky-4" style="width:150px;">Jabatan</th>
+        <th rowspan="2" style="width:80px;">Tim</th>
+        <th colspan="${jumlahHari}" class="text-center">Tanggal</th>
+      </tr><tr>`;
+
+      const weekendFlags = {};
+      for (let d = 1; d <= jumlahHari; d++) {
+        const dow = new Date(tahun, bulan - 1, d).getDay();
+        weekendFlags[d] = (dow === 0 || dow === 6);
+        headHtml += `<th class="${weekendFlags[d] ? 'jm-day-weekend' : ''}" style="min-width:24px;">${d}</th>`;
+      }
+      headHtml += `</tr>`;
+      elHead.innerHTML = headHtml;
+
+      // Filter pencarian nama
+      const keyword = (state.cari || '').trim().toLowerCase();
+      currentRows = pegawai.filter(p => {
+        if (!keyword) return true;
+        return String(p.NAMA || '').toLowerCase().includes(keyword)
+          || String(p.NIP || '').toLowerCase().includes(keyword)
+          || String(p.NIK || '').toLowerCase().includes(keyword);
+      });
+
+      const totals = { P: {}, S: {}, M: {}, K: {}, L: {}, kerja: {} };
+      for (let d = 1; d <= jumlahHari; d++) {
+        totals.P[d] = 0; totals.S[d] = 0; totals.M[d] = 0;
+        totals.K[d] = 0; totals.L[d] = 0; totals.kerja[d] = 0;
+      }
+
+      const bodyHtml = currentRows.map((p, idx) => {
+        const kodeHari = p.kode_hari || {};
+        let cells = '';
+        for (let d = 1; d <= jumlahHari; d++) {
+          const kode = String(kodeHari[d] ?? '').toUpperCase();
+          const cls = getKodeClass(kode);
+          if (kode === 'P') totals.P[d]++;
+          else if (kode === 'S') totals.S[d]++;
+          else if (kode === 'M') totals.M[d]++;
+          else if (kode === 'K') totals.K[d]++;
+          else if (kode === 'L') totals.L[d]++;
+          if (['P', 'S', 'M', 'K'].includes(kode)) totals.kerja[d]++;
+
+          cells += `<td class="${weekendFlags[d] ? 'jm-day-weekend' : ''}"><span class="jm-code ${cls}">${kode || ''}</span></td>`;
+        }
+
+        const namaTim = p.NAMA_TIM || (p.KD_TIM ? `Tim ${p.KD_TIM}` : '-');
+        return `<tr>
+          <td class="jm-sticky">${idx + 1}</td>
+          <td class="jm-sticky-2 jm-name" title="${escapeHtml(p.NAMA || '')}">${escapeHtml(p.NAMA || '-')}</td>
+          <td class="jm-sticky-3">${escapeHtml(p.NIP || p.NIK || '-')}</td>
+          <td class="jm-sticky-4 jm-jabatan" title="${escapeHtml(p.JABATAN || '')}">${escapeHtml(p.JABATAN || '-')}</td>
+          <td>${escapeHtml(namaTim)}</td>
+          ${cells}
+        </tr>`;
+      }).join('');
+
+      elBody.innerHTML = bodyHtml || `<tr><td colspan="${5 + jumlahHari}" class="jm-empty"><i class="fas fa-search me-1"></i>Tidak ada pegawai yang cocok dengan pencarian.</td></tr>`;
+
+      // Footer total
+      const footerRow = (label, dataMap, cls) => {
+        let cells = `<td colspan="5" class="jm-total-label ${cls || ''}">${label}</td>`;
+        for (let d = 1; d <= jumlahHari; d++) {
+          cells += `<td class="${weekendFlags[d] ? 'jm-day-weekend' : ''}">${dataMap[d] || 0}</td>`;
+        }
+        return `<tr>${cells}</tr>`;
+      };
+
+      elFoot.innerHTML = [
+        footerRow('PAGI (P)', totals.P, 'jm-code-p'),
+        footerRow('SIANG / SORE (S)', totals.S, 'jm-code-s'),
+        footerRow('MALAM (M)', totals.M, 'jm-code-m'),
+        footerRow('TOTAL KERJA / HARI', totals.kerja)
+      ].join('');
+
+      elTotalBadge.textContent = `${currentRows.length} Pegawai`;
+      elFooterInfo.textContent = keyword
+        ? `Menampilkan ${currentRows.length} dari ${pegawai.length} pegawai (filter: "${state.cari}").`
+        : `Menampilkan ${pegawai.length} pegawai pada periode ${NAMA_BULAN[bulan - 1]} ${tahun}.`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    async function cetak() {
+      const kdBagian = (selBagian.value && selBagian.value !== '-') ? selBagian.value : state.kd_bagian;
+      if (!kdBagian || kdBagian === '-') {
+        await showMsg('Pilih Bagian terlebih dahulu sebelum mencetak.', 'warning');
+        return;
+      }
+      startLoader('Menyiapkan dokumen cetak...');
+      try {
+        const q = new URLSearchParams({
+          kd_bagian: String(kdBagian),
+          bulan: String(selBulan.value && selBulan.value !== '-' ? selBulan.value : state.bulan),
+          tahun: String(selTahun.value && selTahun.value !== '-' ? selTahun.value : state.tahun)
+        });
+        const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/cetak?${q.toString()}`);
+        stopLoader();
+        if (res && Number(res.code) === 200 && res.data?.[0]?.file) {
+          window.open(res.data[0].file, '_blank');
+        } else {
+          await showMsg(res?.data?.message || res?.message || 'Gagal membuat dokumen cetak.', 'warning');
+        }
+      } catch (err) {
+        stopLoader();
+        await showMsg('Terjadi kesalahan saat menyiapkan dokumen cetak.', 'warning');
+      }
+    }
+
+    function kembali() {
+      const link = document.querySelector('#sidebar-menu .submenu-item[data-target="/eabsensi/absensi/jadwal_pegawai"]');
+      if (link) {
+        link.click();
+        return;
+      }
+      if (typeof loadModule === 'function') {
+        loadModule('modules/eabsensi/absensi/jadwal_pegawai', '#container-isi');
+      }
+    }
+
+    document.getElementById('jmFilterForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.cari = elCariNama?.value || '';
+      loadData();
+    });
+
+    elCariNama?.addEventListener('input', (e) => {
+      state.cari = e.target.value || '';
+      if (lastData) renderMatrix(lastData);
+    });
+
+    document.getElementById('jmBtnReset')?.addEventListener('click', () => {
+      state.cari = '';
+      if (elCariNama) elCariNama.value = '';
+      selBagian.value = ctx.kd_bagian ? String(ctx.kd_bagian) : '-';
+      selBulan.value = ctx.bulan ? String(Number(ctx.bulan)) : String(now.getMonth() + 1);
+      selTahun.value = ctx.tahun ? String(ctx.tahun) : String(now.getFullYear());
+      loadData();
+    });
+
+    document.getElementById('jmBtnCetak')?.addEventListener('click', cetak);
+    document.getElementById('jmBtnKembali')?.addEventListener('click', kembali);
+    document.getElementById('jmBreadcrumbJadwal')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      kembali();
+    });
+
+    const moduleApi = {
+      loadData: () => loadData(true),
+      refresh: () => loadData()
+    };
+    document.monitoring_jadwal = moduleApi;
+    window.monitoring_jadwal = moduleApi;
+
+    (async function start() {
+      await loadMaster();
+      await loadData(true);
+    })();
+  })();
+</script>

@@ -1,0 +1,330 @@
+<style>
+  .jpf-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #4d5969;
+    margin-bottom: 0.3rem;
+  }
+  .jpf-required::after {
+    content: " *";
+    color: #e63757;
+    font-weight: 700;
+  }
+  .jpf-note {
+    background: #f8fafc;
+    border: 1px dashed #d8e2ef;
+    border-radius: 0.5rem;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.75rem;
+    color: #5e6e82;
+  }
+  div[data-role="selector"] {
+    position: relative;
+    width: 100%;
+  }
+  div[data-role="selector"] input.form-control {
+    background-color: #fff;
+    cursor: pointer;
+    font-size: 0.85rem;
+    min-height: 34px;
+  }
+  div[data-role="selector"] ul.dropdown-menu {
+    max-height: 230px;
+    overflow-y: auto;
+    width: 100%;
+    z-index: 1065;
+    font-size: 0.82rem;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12);
+  }
+</style>
+
+<template>
+  <form id="jpfForm" class="p-2" autocomplete="off" novalidate>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="jpf-label jpf-required">Shift / NonShift</label>
+        <div id="jpfSelJenisShift" placeholder="Pilih Shift / NonShift"></div>
+      </div>
+      <div class="col-md-6">
+        <label class="jpf-label jpf-required">Tim</label>
+        <div id="jpfSelTim" placeholder="Pilih Tim"></div>
+      </div>
+
+      <div class="col-md-6">
+        <label class="jpf-label jpf-required">Bagian</label>
+        <div id="jpfSelBagian" placeholder="Pilih Bagian"></div>
+      </div>
+      <div class="col-md-6">
+        <label class="jpf-label jpf-required">Nama</label>
+        <div id="jpfSelNama" placeholder="Pilih Pegawai"></div>
+        <div class="fs--2 text-muted mt-1" id="jpfNamaHelp">Ketik untuk mencari nama pegawai.</div>
+      </div>
+
+      <div class="col-md-6">
+        <label class="jpf-label jpf-required">Bulan</label>
+        <div id="jpfSelBulan" placeholder="Pilih Bulan"></div>
+      </div>
+      <div class="col-md-6">
+        <label class="jpf-label jpf-required">Tahun</label>
+        <div id="jpfSelTahun" placeholder="Pilih Tahun"></div>
+      </div>
+
+      <div class="col-12">
+        <div class="jpf-note">
+          <i class="fas fa-info-circle text-primary me-1"></i>
+          Jadwal akan dibuat untuk seluruh tanggal pada periode terpilih. Tanggal yang sudah memiliki
+          jadwal manual dari modul lain tidak akan ditimpa.
+        </div>
+      </div>
+
+      <div class="col-12 d-flex justify-content-end gap-2 pt-2 border-top">
+        <button type="button" class="btn btn-sm btn-outline-secondary px-3" id="jpfBtnBatal">
+          <i class="fas fa-times me-1"></i> Batal
+        </button>
+        <button type="submit" class="btn btn-sm btn-primary px-3" id="jpfBtnSimpan">
+          <i class="fas fa-save me-1"></i> Simpan Jadwal
+        </button>
+      </div>
+    </div>
+  </form>
+</template>
+
+<script type="module" defer>
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoSelector from './components/EvoSelector.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  const apiBase = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
+
+  const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+  (function initJadwalPegawaiFormModule() {
+    const form = document.getElementById('jpfForm');
+    if (!form) return;
+
+    const localLoader = new EvoLoader('jpfLocalLoader');
+    const startLoader = (label = 'Menyimpan jadwal...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    const showMsg = (label, type = 'warning', title = null) => new Promise((resolve) => {
+      const id = `jpfDialog${Date.now()}`;
+      const instance = new EvoDialog(id);
+      instance.open({ size: 'small', theme: 'onleftborder' }, {
+        type,
+        title: title || undefined,
+        label,
+        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { instance.close(); setTimeout(() => document.getElementById(id)?.remove(), 400); resolve(true); } }]
+      });
+    });
+
+    const closePopup = () => {
+      const target = window.popupJadwalPegawai;
+      if (target && typeof target.close === 'function') {
+        target.close();
+        return;
+      }
+      const modalEl = document.getElementById('modalJadwalPegawai');
+      if (modalEl && window.bootstrap) {
+        const inst = bootstrap.Modal.getInstance(modalEl);
+        if (inst) inst.hide();
+      }
+    };
+
+    const ctx = window.jadwalPegawaiFormContext || {};
+    const now = new Date();
+    const defaultBulan = String(ctx.bulan || (now.getMonth() + 1));
+    const defaultTahun = String(ctx.tahun || now.getFullYear());
+
+    const elBtnSimpan = document.getElementById('jpfBtnSimpan');
+
+    const selJenisShift = new EvoSelector('jpfSelJenisShift', [
+      { text: 'Non Shift', value: 'NONSHIFT' },
+      { text: 'Shift', value: 'SHIFT' }
+    ]);
+    const selBagian = new EvoSelector('jpfSelBagian', [{ text: 'Pilih Bagian', value: '-' }]);
+    const selNama = new EvoSelector('jpfSelNama', [{ text: 'Pilih Pegawai', value: '-' }]);
+    const selBulan = new EvoSelector('jpfSelBulan', [
+      { text: 'Pilih Bulan', value: '-' },
+      ...NAMA_BULAN.map((nama, idx) => ({ text: nama, value: String(idx + 1) }))
+    ]);
+    const tahunOptions = [{ text: 'Pilih Tahun', value: '-' }];
+    const baseYear = Number(defaultTahun) || now.getFullYear();
+    for (let y = baseYear + 2; y >= baseYear - 5; y--) {
+      tahunOptions.push({ text: String(y), value: String(y) });
+    }
+    const selTahun = new EvoSelector('jpfSelTahun', tahunOptions);
+    const selTim = new EvoSelector('jpfSelTim', [{ text: 'Pilih Tim', value: '-' }]);
+
+    let master = { bagian: [], tim: [], shift: [], pegawai: [] };
+    let pegawaiMap = {};
+
+    function rebuildNama(kdBagian) {
+      const semua = master.pegawai || [];
+      const filtered = kdBagian
+        ? semua.filter(p => String(p.KD_BAGIAN) === String(kdBagian))
+        : semua;
+      // Bila data penempatan pada bagian tersebut belum tersedia, tampilkan seluruh pegawai
+      const list = filtered.length > 0 ? filtered : semua;
+      pegawaiMap = {};
+      const options = list.map(p => {
+        const id = String(p.ID_PEGAWAI);
+        pegawaiMap[id] = p;
+        const nip = p.NIP ? ` - ${p.NIP}` : '';
+        return { text: `${p.NAMA || '(tanpa nama)'}${nip}`, value: id };
+      });
+      const placeholder = options.length > 0 ? 'Pilih Pegawai' : 'Tidak ada data pegawai';
+      selNama.clearOptions();
+      selNama.addOptions([{ text: placeholder, value: '-' }, ...options]);
+      selNama.value = '-';
+
+      const help = document.getElementById('jpfNamaHelp');
+      if (help) {
+        if (kdBagian && filtered.length === 0 && semua.length > 0) {
+          help.textContent = 'Data penempatan bagian ini belum tersedia, ditampilkan seluruh pegawai.';
+        } else {
+          help.textContent = 'Ketik untuk mencari nama pegawai.';
+        }
+      }
+    }
+
+    async function loadMaster() {
+      try {
+        const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/master`);
+        master = res?.data || master;
+
+        const bagianOpts = (master.bagian || []).map(b => ({ text: b.BAGIAN, value: String(b.KD_BAGIAN) }));
+        selBagian.clearOptions();
+        selBagian.addOptions([{ text: 'Pilih Bagian', value: '-' }, ...bagianOpts]);
+
+        const timOpts = (master.tim || []).map(t => ({ text: t.NAMA_TIM || `Tim ${t.KD_TIM}`, value: String(t.KD_TIM) }));
+        selTim.clearOptions();
+        selTim.addOptions([{ text: 'Pilih Tim', value: '-' }, ...timOpts]);
+
+        // Nilai awal
+        selJenisShift.value = 'NONSHIFT';
+        selBulan.value = defaultBulan;
+        selTahun.value = defaultTahun;
+        const defaultTim = timOpts.find(t => t.text && t.text !== '-') || timOpts[0];
+        selTim.value = defaultTim ? defaultTim.value : '-';
+
+        if (ctx.kd_bagian) {
+          selBagian.value = String(ctx.kd_bagian);
+          rebuildNama(ctx.kd_bagian);
+        } else {
+          rebuildNama('');
+        }
+      } catch (err) {
+        console.error('Gagal memuat master jadwal pegawai:', err);
+        await showMsg('Gagal memuat data master jadwal pegawai.', 'warning');
+      }
+    }
+
+    selBagian.on('selected', (e) => {
+      const detail = e?.detail || {};
+      const value = detail.value ?? '';
+      rebuildNama(value && value !== '-' ? value : '');
+    });
+    selBagian.on('cleared', () => rebuildNama(''));
+
+    selJenisShift.value = 'NONSHIFT';
+
+    document.getElementById('jpfBtnBatal')?.addEventListener('click', () => closePopup());
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const jenisShift = selJenisShift.value === 'SHIFT' ? 'SHIFT' : 'NONSHIFT';
+      const kdBagian = selBagian.value;
+      const idPegawai = selNama.value;
+      const bulan = selBulan.value;
+      const tahun = selTahun.value;
+      const kdTim = selTim.value;
+
+      if (!kdBagian || kdBagian === '-') {
+        await showMsg('Bagian wajib dipilih.', 'warning');
+        return;
+      }
+      if (!idPegawai || idPegawai === '-') {
+        await showMsg('Nama pegawai wajib dipilih.', 'warning');
+        return;
+      }
+      if (!bulan || bulan === '-') {
+        await showMsg('Bulan wajib dipilih.', 'warning');
+        return;
+      }
+      if (!tahun || tahun === '-') {
+        await showMsg('Tahun wajib dipilih.', 'warning');
+        return;
+      }
+      if (!kdTim || kdTim === '-') {
+        await showMsg('Tim wajib dipilih.', 'warning');
+        return;
+      }
+
+      const pegawai = pegawaiMap[String(idPegawai)] || {};
+
+      if (elBtnSimpan) {
+        elBtnSimpan.disabled = true;
+        elBtnSimpan.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...';
+      }
+      startLoader('Menyimpan jadwal pegawai...');
+
+      try {
+        const res = await httpPost(`${apiBase}/absensi/jadwal-pegawai/save`, {
+          id_pegawai: String(idPegawai),
+          nip: String(pegawai.NIP || ''),
+          kd_bagian: String(kdBagian),
+          bulan: String(bulan),
+          tahun: String(tahun),
+          jenis_shift: jenisShift,
+          kd_tim: String(kdTim)
+        });
+        stopLoader();
+
+        if (res && Number(res.code) === 200) {
+          const d = res.data || {};
+          const detail = [];
+          if (d.inserted !== undefined) detail.push(`${d.inserted} tanggal dibuat`);
+          if (d.updated !== undefined && Number(d.updated) > 0) detail.push(`${d.updated} tanggal diperbarui`);
+          if (d.skipped !== undefined && Number(d.skipped) > 0) detail.push(`${d.skipped} tanggal dilewati`);
+
+          window.dispatchEvent(new CustomEvent('jadwal-pegawai:changed', {
+            detail: { action: 'tambah', kd_bagian: String(kdBagian), bulan: String(bulan), tahun: String(tahun) }
+          }));
+          closePopup();
+          await showMsg(
+            `<div class="text-start"><div class="fw-bold mb-1">Jadwal berhasil disimpan</div>
+             <div>Pegawai: <strong>${d.nama || pegawai.NAMA || '-'}</strong></div>
+             <div>Periode: <strong>${NAMA_BULAN[Number(bulan) - 1]} ${tahun}</strong></div>
+             ${detail.length > 0 ? `<div class="fs--2 text-muted mt-1">${detail.join(' • ')}</div>` : ''}</div>`,
+            'success'
+          );
+        } else {
+          await showMsg(res?.data?.message || res?.message || 'Gagal menyimpan jadwal pegawai.', 'warning');
+        }
+      } catch (err) {
+        stopLoader();
+        await showMsg('Terjadi kesalahan saat menyimpan jadwal pegawai.', 'warning');
+      } finally {
+        if (elBtnSimpan) {
+          elBtnSimpan.disabled = false;
+          elBtnSimpan.innerHTML = '<i class="fas fa-save me-1"></i> Simpan Jadwal';
+        }
+        stopLoader();
+      }
+    });
+
+    loadMaster();
+  })();
+</script>
