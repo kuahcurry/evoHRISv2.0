@@ -1,0 +1,478 @@
+<style>
+  .rad-card {
+    border-radius: 0.65rem;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
+    background: #fff;
+    border: 1px solid #edf2f9;
+  }
+  .form-label-bold {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #4d5969;
+    margin-bottom: 0.3rem;
+  }
+  div[data-role="selector"] {
+    position: relative;
+    width: 100%;
+  }
+  div[data-role="selector"] input.form-control {
+    padding-right: 2.8rem !important;
+    background-color: #fff;
+    cursor: pointer;
+    font-size: 0.85rem;
+    min-height: 34px;
+  }
+  div[data-role="selector"] button.btn-clear {
+    position: absolute !important;
+    top: 50% !important;
+    right: 1.5rem !important;
+    transform: translateY(-50%) !important;
+    border: none !important;
+    background: transparent !important;
+    padding: 0 4px !important;
+    z-index: 5 !important;
+    color: #9da9bb;
+    line-height: 1;
+  }
+  div[data-role="selector"] button.dropdown-toggle {
+    position: absolute !important;
+    top: 50% !important;
+    right: 0.5rem !important;
+    transform: translateY(-50%) !important;
+    border: none !important;
+    background: transparent !important;
+    padding: 0 4px !important;
+    z-index: 5 !important;
+    color: #748194;
+    line-height: 1;
+  }
+  .rad-table th {
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    font-weight: 700;
+    color: #5e6e82;
+    background-color: #f9fafd;
+    vertical-align: middle;
+    white-space: nowrap;
+    border-bottom: 2px solid #edf2f9;
+    padding: 0.6rem 0.55rem;
+  }
+  .rad-table td {
+    font-size: 0.82rem;
+    vertical-align: middle;
+    padding: 0.5rem 0.55rem;
+    color: #344050;
+    border-bottom: 1px solid #edf2f9;
+  }
+  .rad-table tbody tr:hover {
+    background-color: #f9fafd;
+  }
+  .rad-empty {
+    padding: 2.5rem 1rem;
+    text-align: center;
+    color: #9aa5b5;
+  }
+</style>
+
+<template>
+  <div class="container-fluid py-3" id="rekap-absensi-detail-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div>
+        <nav aria-label="breadcrumb">
+          <ol class="breadcrumb mb-1 fs--2">
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none">E-Absensi</a></li>
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Absensi</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Rekap Absensi Detail</li>
+          </ol>
+        </nav>
+        <h4 class="mb-0 text-primary fw-bold">
+          <i class="fas fa-file-alt me-2"></i>Rekap Absensi Detail
+        </h4>
+      </div>
+      <span class="badge bg-soft-primary text-primary rounded-pill px-3 py-2" id="radTotalBadge">0 Baris</span>
+    </div>
+
+    <div class="rad-card p-3 mb-3">
+      <form id="radFilterForm" autocomplete="off" novalidate>
+        <div class="row g-2 align-items-end">
+          <div class="col-12 col-md-6 col-xl-3">
+            <label class="form-label-bold" for="radSelBagian">BAGIAN :</label>
+            <div id="radSelBagian" placeholder="Semua Bagian"></div>
+          </div>
+          <div class="col-12 col-md-6 col-xl-3">
+            <label class="form-label-bold" for="radSelPegawai">PEGAWAI :</label>
+            <div id="radSelPegawai" placeholder="Semua Pegawai"></div>
+          </div>
+          <div class="col-6 col-md-3 col-xl-2">
+            <label class="form-label-bold" for="radMulai">Mulai :</label>
+            <input type="date" class="form-control form-control-sm" id="radMulai">
+          </div>
+          <div class="col-6 col-md-3 col-xl-2">
+            <label class="form-label-bold" for="radSampai">Sampai :</label>
+            <input type="date" class="form-control form-control-sm" id="radSampai">
+          </div>
+          <div class="col-12 col-xl-auto">
+            <div class="d-flex flex-wrap gap-2">
+              <button type="submit" class="btn btn-sm btn-primary px-3" id="radBtnTampilkan">
+                <i class="fas fa-search me-1"></i> Tampilkan
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-primary px-3" id="radBtnCetak">
+                <i class="fas fa-print me-1"></i> Cetak
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-success px-3" id="radBtnExport">
+                <i class="fas fa-file-excel me-1"></i> Export Excel
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div class="rad-card overflow-hidden">
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 rad-table" id="radTable">
+          <thead>
+            <tr>
+              <th style="width: 48px;" class="text-center">No</th>
+              <th style="width: 90px;" class="text-center">Hari</th>
+              <th style="width: 110px;" class="text-center">Tanggal</th>
+              <th>Nama</th>
+              <th style="width: 170px;">Bagian</th>
+              <th style="width: 150px;" class="text-center">Shift</th>
+              <th style="width: 110px;" class="text-center">Jam Datang</th>
+              <th style="width: 110px;" class="text-center">Jam Pulang</th>
+              <th style="width: 150px;" class="text-center">Keterangan</th>
+            </tr>
+          </thead>
+          <tbody id="radTableBody">
+            <tr>
+              <td colspan="9" class="rad-empty">Memuat data rekap absensi...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="d-flex flex-wrap justify-content-between align-items-center px-3 py-2 border-top">
+        <span class="fs--2 text-muted" id="radFooterInfo">Belum ada data ditampilkan.</span>
+        <span class="fs--2 text-muted" id="radPeriodeInfo"></span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet } from './assets/js/core/http.js';
+  import EvoSelector from './components/EvoSelector.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  const apiBase = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
+
+  (function initRekapAbsensiDetailModule() {
+    const localLoader = new EvoLoader('radLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `radDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
+
+    const ctx = window.rekapAbsensiDetailContext || {};
+    const now = new Date();
+
+    const bulanAwal = ctx.mulai || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+    const akhirBulan = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    const bulanAkhir = ctx.sampai || `${akhirBulan.getFullYear()}-${String(akhirBulan.getMonth() + 1).padStart(2, '0')}-${String(akhirBulan.getDate()).padStart(2, '0')}`;
+
+    const state = {
+      kd_bagian: ctx.kd_bagian ? String(ctx.kd_bagian) : '-',
+      id_pegawai: '-',
+      mulai: bulanAwal,
+      sampai: bulanAkhir,
+      bagianLabel: 'Semua Bagian',
+      pegawaiLabel: 'Semua Pegawai',
+      terbatas: false
+    };
+
+    const elBody = document.getElementById('radTableBody');
+    const elTotalBadge = document.getElementById('radTotalBadge');
+    const elFooterInfo = document.getElementById('radFooterInfo');
+    const elPeriodeInfo = document.getElementById('radPeriodeInfo');
+    const elMulai = document.getElementById('radMulai');
+    const elSampai = document.getElementById('radSampai');
+
+    const selBagian = new EvoSelector('radSelBagian', [{ text: 'Semua Bagian', value: '-' }]);
+    const selPegawai = new EvoSelector('radSelPegawai', [{ text: 'Semua Pegawai', value: '-' }]);
+
+    let master = { bagian: [], pegawai: [] };
+    let rows = [];
+
+    function rebuildPegawai(kdBagian) {
+      const semua = master.pegawai || [];
+      const filtered = kdBagian && kdBagian !== '-'
+        ? semua.filter(p => String(p.KD_BAGIAN) === String(kdBagian))
+        : semua;
+      const list = filtered.length > 0 ? filtered : semua;
+
+      const options = list.map(p => {
+        const nip = p.NIP ? ` - ${p.NIP}` : '';
+        return { text: `${p.NAMA || '(tanpa nama)'}${nip}`, value: String(p.ID_PEGAWAI) };
+      });
+
+      selPegawai.clearOptions();
+      selPegawai.addOptions([{ text: 'Semua Pegawai', value: '-' }, ...options]);
+      selPegawai.value = '-';
+    }
+
+    async function loadMaster() {
+      try {
+        const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/master`);
+        master = res?.data || master;
+
+        const bagianOpts = (master.bagian || []).map(b => ({ text: b.BAGIAN, value: String(b.KD_BAGIAN) }));
+        selBagian.clearOptions();
+        selBagian.addOptions([{ text: 'Semua Bagian', value: '-' }, ...bagianOpts]);
+
+        if (state.kd_bagian && state.kd_bagian !== '-') {
+          selBagian.value = String(state.kd_bagian);
+          rebuildPegawai(state.kd_bagian);
+        } else {
+          selBagian.value = '-';
+          rebuildPegawai('');
+        }
+      } catch (err) {
+        console.error('Gagal memuat master rekap absensi:', err);
+      }
+    }
+
+    function renderRows() {
+      if (!rows.length) {
+        elBody.innerHTML = `
+          <tr>
+            <td colspan="9" class="rad-empty">
+              <i class="fas fa-inbox me-1"></i>Tidak ada data absensi pada periode ini.
+            </td>
+          </tr>`;
+        elFooterInfo.textContent = 'Menampilkan 0 baris';
+        elTotalBadge.textContent = '0 Baris';
+        return;
+      }
+
+      elBody.innerHTML = rows.map((r, idx) => {
+        let badge = 'bg-soft-secondary text-secondary';
+        const ket = String(r.keterangan || '');
+        if (/^Hadir$/i.test(ket)) badge = 'bg-soft-success text-success';
+        else if (/^Terlambat/i.test(ket)) badge = 'bg-soft-warning text-warning';
+        else if (/^Libur$/i.test(ket)) badge = 'bg-soft-info text-info';
+        else if (/^Alpa$/i.test(ket)) badge = 'bg-soft-danger text-danger';
+
+        return `
+          <tr>
+            <td class="text-center fw-semibold text-muted">${idx + 1}</td>
+            <td class="text-center">${r.hari || '-'}</td>
+            <td class="text-center">${r.tanggal || '-'}</td>
+            <td>
+              <div class="fw-semibold">${r.nama || '-'}</div>
+              ${r.nip ? `<div class="fs--2 text-muted">${r.nip}</div>` : ''}
+            </td>
+            <td>${r.bagian || '-'}</td>
+            <td class="text-center">${r.shift || '-'}</td>
+            <td class="text-center">${r.jam_datang || '-'}</td>
+            <td class="text-center">${r.jam_keluar || '-'}</td>
+            <td class="text-center"><span class="badge ${badge}">${ket || '-'}</span></td>
+          </tr>`;
+      }).join('');
+
+      elFooterInfo.textContent = `Menampilkan ${rows.length} baris${state.terbatas ? ' (dibatasi 5.000 baris pertama, persempit rentang tanggal)' : ''}`;
+      elTotalBadge.textContent = `${rows.length} Baris`;
+    }
+
+    function buildQuery() {
+      return new URLSearchParams({
+        kd_bagian: state.kd_bagian || '-',
+        id_pegawai: state.id_pegawai || '-',
+        mulai: state.mulai,
+        sampai: state.sampai
+      }).toString();
+    }
+
+    async function loadData() {
+      state.kd_bagian = selBagian.value || '-';
+      state.id_pegawai = selPegawai.value || '-';
+      state.mulai = elMulai.value;
+      state.sampai = elSampai.value;
+
+      if (!state.mulai || !state.sampai) {
+        await showMsg('Tanggal Mulai dan Sampai wajib diisi.', 'warning');
+        return;
+      }
+      if (state.mulai > state.sampai) {
+        await showMsg('Tanggal Mulai tidak boleh melebihi Tanggal Sampai.', 'warning');
+        return;
+      }
+
+      elBody.innerHTML = `
+        <tr>
+          <td colspan="9" class="rad-empty">
+            <span class="spinner-border spinner-border-sm me-2"></span>Memuat data rekap absensi...
+          </td>
+        </tr>`;
+
+      startLoader('Memuat rekap absensi...');
+      try {
+        const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/rekap-absensi?${buildQuery()}`);
+        stopLoader();
+
+        const data = res?.data || {};
+        rows = Array.isArray(data.rows) ? data.rows : [];
+        state.terbatas = !!data.terbatas;
+
+        state.bagianLabel = data.bagian || 'Semua Bagian';
+        state.pegawaiLabel = data.pegawai || 'Semua Pegawai';
+        elPeriodeInfo.textContent = data.periode_label
+          ? `Periode ${data.periode_label}`
+          : `${state.mulai} s/d ${state.sampai}`;
+
+        renderRows();
+      } catch (err) {
+        stopLoader();
+        console.error('Gagal memuat rekap absensi:', err);
+        rows = [];
+        state.terbatas = false;
+        renderRows();
+        await showMsg('Gagal memuat data rekap absensi.', 'warning');
+      }
+    }
+
+    async function cetak() {
+      if (!rows.length) {
+        await showMsg('Tidak ada data untuk dicetak. Klik Tampilkan terlebih dahulu.', 'warning');
+        return;
+      }
+
+      startLoader('Menyiapkan dokumen cetak...');
+      try {
+        const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/rekap-absensi/cetak?${buildQuery()}`);
+        stopLoader();
+
+        const file = res?.data?.[0]?.file;
+        if (res && Number(res.code) === 200 && file) {
+          window.open(file, '_blank');
+        } else {
+          await showMsg(res?.data?.message || res?.message || 'Gagal membuat dokumen cetak.', 'warning');
+        }
+      } catch (err) {
+        stopLoader();
+        console.error('Gagal mencetak rekap absensi:', err);
+        await showMsg('Terjadi kesalahan saat menyiapkan dokumen cetak.', 'warning');
+      }
+    }
+
+    function csvCell(value) {
+      const text = value === null || value === undefined ? '' : String(value);
+      return /[;"\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    }
+
+    function exportCsv() {
+      if (!rows.length) {
+        showMsg('Tidak ada data untuk diexport. Klik Tampilkan terlebih dahulu.', 'warning');
+        return;
+      }
+
+      const lines = [
+        ['REKAP ABSENSI DETAIL'],
+        ['Bagian', state.bagianLabel],
+        ['Pegawai', state.pegawaiLabel],
+        ['Periode', `${state.mulai} s/d ${state.sampai}`],
+        [],
+        ['No', 'Hari', 'Tanggal', 'Nama', 'Bagian', 'Shift', 'Jam Datang', 'Jam Pulang', 'Keterangan']
+      ];
+
+      rows.forEach((r, idx) => {
+        lines.push([
+          idx + 1,
+          r.hari || '-',
+          r.tanggal || '-',
+          r.nama || '-',
+          r.bagian || '-',
+          r.shift || '-',
+          r.jam_datang || '-',
+          r.jam_keluar || '-',
+          r.keterangan || '-'
+        ]);
+      });
+
+      const csv = lines.map(line => line.map(csvCell).join(';')).join('\r\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `rekap_absensi_detail_${state.mulai}_${state.sampai}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+
+    selBagian.on('selected', (e) => {
+      const value = e?.detail?.value ?? '-';
+      rebuildPegawai(value === '-' ? '' : value);
+    });
+    selBagian.on('cleared', () => rebuildPegawai(''));
+
+    document.getElementById('radFilterForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      loadData();
+    });
+
+    document.getElementById('radBtnCetak')?.addEventListener('click', cetak);
+    document.getElementById('radBtnExport')?.addEventListener('click', exportCsv);
+
+    (async function start() {
+      elMulai.value = state.mulai;
+      elSampai.value = state.sampai;
+      await loadMaster();
+      await loadData();
+    })();
+
+    const moduleApi = {
+      loadData,
+      refresh: () => loadData(),
+      exportCsv,
+      cetak
+    };
+    document.rekap_absensi_detail = moduleApi;
+    window.rekap_absensi_detail = moduleApi;
+  })();
+</script>

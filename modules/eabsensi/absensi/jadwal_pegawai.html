@@ -164,7 +164,7 @@
           <i class="fas fa-plus me-1"></i> Tambah Jadwal
         </button>
         <button type="button" class="btn btn-sm btn-outline-primary px-3" id="btnJpMonitoring">
-          <i class="fas fa-table me-1"></i> Monitoring Jadwal
+          <i class="fas fa-file-alt me-1"></i> Rekap Absensi
         </button>
         <button type="button" class="btn btn-sm btn-outline-secondary px-3" id="btnJpRefresh" title="Muat ulang">
           <i class="fas fa-sync-alt"></i>
@@ -492,7 +492,7 @@
         const actions = isDeleted
           ? `<button type="button" class="btn btn-sm btn-outline-success btn-jp-restore" data-key="${key}" title="Pulihkan"><i class="fas fa-undo me-1"></i>Pulihkan</button>`
           : `<div class="btn-group btn-group-sm">
-               <button type="button" class="btn btn-falcon-default btn-jp-monitor" data-key="${key}" title="Monitoring"><i class="fas fa-table text-info"></i></button>
+               <button type="button" class="btn btn-falcon-default btn-jp-monitor" data-key="${key}" title="Rekap Absensi"><i class="fas fa-file-alt text-info"></i></button>
                <button type="button" class="btn btn-falcon-default btn-jp-cetak" data-key="${key}" title="Cetak"><i class="fas fa-print text-primary"></i></button>
                <button type="button" class="btn btn-falcon-default btn-jp-edit" data-key="${key}" title="Edit"><i class="fas fa-edit text-warning"></i></button>
                <button type="button" class="btn btn-falcon-default btn-jp-delete" data-key="${key}" title="Hapus"><i class="fas fa-trash-alt text-danger"></i></button>
@@ -511,7 +511,7 @@
 
       elFooterSummary.textContent = `Menampilkan ${rows.length} dari ${state.total} data jadwal pegawai`;
 
-      elTableBody.querySelectorAll('.btn-jp-monitor').forEach(btn => btn.addEventListener('click', () => openMonitoring(findRow(btn.dataset.key))));
+      elTableBody.querySelectorAll('.btn-jp-monitor').forEach(btn => btn.addEventListener('click', () => openRekapAbsensi(findRow(btn.dataset.key))));
       elTableBody.querySelectorAll('.btn-jp-cetak').forEach(btn => btn.addEventListener('click', () => cetakJadwal(findRow(btn.dataset.key))));
       elTableBody.querySelectorAll('.btn-jp-edit').forEach(btn => btn.addEventListener('click', () => openEdit(findRow(btn.dataset.key))));
       elTableBody.querySelectorAll('.btn-jp-delete').forEach(btn => btn.addEventListener('click', () => hapusJadwal(findRow(btn.dataset.key))));
@@ -564,17 +564,19 @@
       });
     }
 
-    function openMonitoring(row) {
+    function openRekapAbsensi(row) {
       if (!row) return;
-      window.monitoringJadwalContext = {
+      const bulan = String(Number(row.bulan)).padStart(2, '0');
+      const jumlahHari = new Date(Number(row.tahun), Number(row.bulan), 0).getDate();
+      window.rekapAbsensiDetailContext = {
         kd_bagian: String(row.kd_bagian),
-        bulan: String(row.bulan),
-        tahun: String(row.tahun),
+        mulai: `${row.tahun}-${bulan}-01`,
+        sampai: `${row.tahun}-${bulan}-${String(jumlahHari).padStart(2, '0')}`,
         bagian: row.BAGIAN
       };
-      const link = document.querySelector('#sidebar-menu .submenu-item[data-target="/eabsensi/absensi/monitoring_jadwal"]');
+      const link = document.querySelector('#sidebar-menu .submenu-item[data-target="/eabsensi/absensi/rekap_absensi_detail"]');
       if (link) link.click();
-      else if (typeof loadModule === 'function') loadModule('modules/eabsensi/absensi/monitoring_jadwal', '#container-isi');
+      else if (typeof loadModule === 'function') loadModule('modules/eabsensi/absensi/rekap_absensi_detail', '#container-isi');
     }
 
     async function cetakJadwal(row) {
@@ -729,8 +731,8 @@
     document.getElementById('btnJpRefresh')?.addEventListener('click', () => loadData(state.page));
     document.getElementById('btnJpMonitoring')?.addEventListener('click', () => {
       const row = currentRows[0];
-      if (row) openMonitoring(row);
-      else if (typeof loadModule === 'function') loadModule('modules/eabsensi/absensi/monitoring_jadwal', '#container-isi');
+      if (row) openRekapAbsensi(row);
+      else if (typeof loadModule === 'function') loadModule('modules/eabsensi/absensi/rekap_absensi_detail', '#container-isi');
     });
 
     document.getElementById('jpFilterForm')?.addEventListener('submit', (e) => {

@@ -1204,4 +1204,197 @@ class Absensi extends BaseController
 
         return sendResponse($code, $results);
     }
+
+    /**
+     * Parameter filter rekap absensi detail (Bagian / Pegawai / rentang tanggal)
+     */
+    private function rekapAbsensiRequest()
+    {
+        $kdBagian = $this->request->getVar('kd_bagian');
+        $idPegawai = $this->request->getVar('id_pegawai');
+        $mulai = (string)($this->request->getVar('mulai') ?? '');
+        $sampai = (string)($this->request->getVar('sampai') ?? '');
+
+        if ($mulai === '') $mulai = date('Y-m-01');
+        if ($sampai === '') $sampai = date('Y-m-t');
+
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $mulai) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $sampai)) {
+            return [null, 'Format tanggal harus YYYY-MM-DD'];
+        }
+
+        if ($mulai > $sampai) {
+            [$mulai, $sampai] = [$sampai, $mulai];
+        }
+
+        return [[
+            'kd_bagian' => $kdBagian,
+            'id_pegawai' => $idPegawai,
+            'mulai' => $mulai,
+            'sampai' => $sampai
+        ], null];
+    }
+
+    /**
+     * Data rekap absensi detail
+     * GET /api/absensi/jadwal-pegawai/rekap-absensi
+     */
+    public function getJadwalPegawaiRekapAbsensi()
+    {
+        [$params, $error] = $this->rekapAbsensiRequest();
+        if ($error) {
+            return sendResponse(400, null, $error);
+        }
+
+        $data = $this->mAbsensi->getJadwalPegawaiRekapAbsensi(
+            $params['kd_bagian'],
+            $params['id_pegawai'],
+            $params['mulai'],
+            $params['sampai']
+        );
+
+        $data['bagian'] = $this->namaBagianFilter($params['kd_bagian']);
+        $data['pegawai'] = $this->namaPegawaiFilter($params['id_pegawai']);
+        $data['mulai'] = $params['mulai'];
+        $data['sampai'] = $params['sampai'];
+        $data['periode_label'] = date('d-m-Y', strtotime($params['mulai'])) . ' s/d ' . date('d-m-Y', strtotime($params['sampai']));
+
+        return sendResponse(200, $data);
+    }
+
+    /**
+     * Cetak rekap absensi detail
+     * GET/POST /api/absensi/jadwal-pegawai/rekap-absensi/cetak
+     */
+    public function cetakRekapAbsensiDetail()
+    {
+        helper(['printing']);
+
+        [$params, $error] = $this->rekapAbsensiRequest();
+        if ($error) {
+            return sendResponse(400, ['message' => $error]);
+        }
+
+        $data = $this->mAbsensi->getJadwalPegawaiRekapAbsensi(
+            $params['kd_bagian'],
+            $params['id_pegawai'],
+            $params['mulai'],
+            $params['sampai']
+        );
+        $rows = $data['rows'] ?? [];
+        $namaBagian = $this->namaBagianFilter($params['kd_bagian']);
+        $namaPegawai = $this->namaPegawaiFilter($params['id_pegawai']);
+        $periodeLabel = date('d-m-Y', strtotime($params['mulai'])) . ' s/d ' . date('d-m-Y', strtotime($params['sampai']));
+
+        $tableHeaders = '<tr>'
+            . '<th style="width:28px;">NO</th>'
+            . '<th style="width:62px;">HARI</th>'
+            . '<th style="width:72px;">TANGGAL</th>'
+            . '<th>NAMA</th>'
+            . '<th style="width:110px;">BAGIAN</th>'
+            . '<th style="width:105px;">SHIFT</th>'
+            . '<th style="width:62px;">JAM DATANG</th>'
+            . '<th style="width:62px;">JAM PULANG</th>'
+            . '<th style="width:95px;">KETERANGAN</th>'
+            . '</tr>';
+
+        $tableRows = '';
+        $no = 1;
+        foreach ($rows as $r) {
+            $tableRows .= '<tr>'
+                . '<td class="c">' . $no++ . '</td>'
+                . '<td class="c">' . htmlspecialchars($r['hari'] ?? '-') . '</td>'
+                . '<td class="c">' . htmlspecialchars($r['tanggal'] ?? '-') . '</td>'
+                . '<td>' . htmlspecialchars($r['nama'] ?? '-') . '</td>'
+                . '<td>' . htmlspecialchars($r['bagian'] ?? '-') . '</td>'
+                . '<td class="c">' . htmlspecialchars($r['shift'] ?? '-') . '</td>'
+                . '<td class="c">' . htmlspecialchars($r['jam_datang'] ?? '-') . '</td>'
+                . '<td class="c">' . htmlspecialchars($r['jam_keluar'] ?? '-') . '</td>'
+                . '<td class="c">' . htmlspecialchars($r['keterangan'] ?? '-') . '</td>'
+                . '</tr>';
+        }
+        if (empty($rows)) {
+            $tableRows = '<tr><td colspan="9" class="c" style="padding:18px;font-style:italic;">Tidak ada data absensi pada periode ini.</td></tr>';
+        }
+
+        $namaRsPemerintah = env('app.nama_rs_pemerintah') ?: 'PEMERINTAH KABUPATEN PULAU TALIABU';
+        $namaRs = env('app.nama_rs') ?: 'RSUD BOBONG';
+        $alamatRs = env('app.alamat_rs') ?: 'Jl. Lintas Selatan / Jl. H. M. Taher Mus, Desa Ratahaya, Kecamatan Taliabu Barat, Kabupaten Pulau Taliabu, Maluku Utara';
+        $telpRs = env('app.telp_rs') ?: '(0929) 21100';
+        $kotaRs = env('app.kota_rs') ?: 'Maba';
+
+        $logoPath = ROOTPATH . 'assets/logo_bobong.png';
+        $logoRs = file_exists($logoPath)
+            ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
+            : (env('app.logo_rs') ?: '');
+
+        $tags = [
+            '{nama_rs_pemerintah}', '{nama_rs}', '{alamat_rs}', '{telp_rs}', '{logo_rs}',
+            '{periode_label}', '{judul_bagian}', '{judul_pegawai}',
+            '{table_headers}', '{table_rows}',
+            '{kota_cetak}', '{tanggal_cetak}'
+        ];
+
+        $inputData = [
+            $namaRsPemerintah, $namaRs, $alamatRs, $telpRs, $logoRs,
+            'PERIODE : ' . $periodeLabel,
+            'BAGIAN : ' . strtoupper($namaBagian),
+            'PEGAWAI : ' . ($namaPegawai === 'Semua Pegawai' ? $namaPegawai : strtoupper($namaPegawai)),
+            $tableHeaders, $tableRows,
+            $kotaRs, tgl_indo(date('Y-m-d'))
+        ];
+
+        $outputName = 'rekap_absensi_detail_' . preg_replace('/[^A-Za-z0-9]+/', '_', $namaBagian) . '_' . date('Ymd_His');
+
+        $printed = printing('eabsensi/cetak_rekap_absensi_detail', $tags, $inputData, $outputName, 'pdf', 'landscape', 'html', 'A4');
+
+        $results = $printed['results'] ?? [];
+        $code = $printed['code'] ?? 200;
+
+        if (!empty($results[0]['file'])) {
+            $uri = $this->request->getUri();
+            $rawPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+            $path = !empty($rawPath) ? $rawPath : $uri->getPath();
+            $pos = strpos($path, '/absensi/');
+            $apiPath = $pos !== false ? substr($path, 0, $pos) : rtrim(dirname($path), '/');
+            $host = $_SERVER['HTTP_HOST'] ?? $uri->getHost();
+            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $fileName = basename((string)parse_url($results[0]['file'], PHP_URL_PATH));
+            if ($fileName !== '') {
+                $results[0]['file'] = $scheme . '://' . $host . $apiPath . '/cetak/' . $fileName;
+            }
+        }
+
+        $isJson = $this->request->isAJAX() || strpos($this->request->getHeaderLine('Accept'), 'application/json') !== false || $this->request->getMethod() === 'post';
+        if (!$isJson && isset($results[0]['file'])) {
+            return redirect()->to($results[0]['file']);
+        }
+
+        return sendResponse($code, $results);
+    }
+
+    /**
+     * Nama bagian untuk label filter rekap absensi
+     */
+    private function namaBagianFilter($kdBagian): string
+    {
+        if (empty($kdBagian) || $kdBagian === 'all' || $kdBagian === '-') {
+            return 'Semua Bagian';
+        }
+        $row = \Config\Database::connect()
+            ->table('bagian')->select('BAGIAN')->where('KD_BAGIAN', $kdBagian)->get()->getRowArray();
+        return $row['BAGIAN'] ?? 'Semua Bagian';
+    }
+
+    /**
+     * Nama pegawai untuk label filter rekap absensi
+     */
+    private function namaPegawaiFilter($idPegawai): string
+    {
+        if (empty($idPegawai) || $idPegawai === 'all' || $idPegawai === '-') {
+            return 'Semua Pegawai';
+        }
+        $row = \Config\Database::connect()
+            ->table('pegawai')->select('NAMA')->where('ID_PEGAWAI', $idPegawai)->get()->getRowArray();
+        return $row['NAMA'] ?? 'Semua Pegawai';
+    }
 }

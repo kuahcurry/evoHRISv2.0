@@ -1886,4 +1886,123 @@ class MAbsensi extends Model
                 ORDER BY p.NAMA ASC";
         return $this->db->query($sql, [$kdBagian, $start, $end])->getResultArray();
     }
+
+    /**
+     * Rekap absensi detail per pegawai per hari pada rentang tanggal
+     *
+     * Sumber: jadwal (t_perencanaan_harikerja) + jam presensi yang menempel
+     * pada baris jadwal tersebut (jam_datang / jam_keluar).
+     */
+    public function getJadwalPegawaiRekapAbsensi(?string $kdBagian, $idPegawai, ?string $mulai, ?string $sampai)
+    {
+        if (empty($mulai) || empty($sampai)) {
+            return ['rows' => [], 'total' => 0, 'ringkasan' => []];
+        }
+
+        $sql = "SELECT t.id_pegawai, t.tanggal_jadwal, t.kd_standarisasi,
+                       t.jam_datang, t.jam_keluar,
+                       p.NIP, p.NAMA, b.BAGIAN,
+                       s.STANDARISASI, s.PENDEK, s.JAM_MASUK, s.JAM_PULANG,
+                       s.TOLERANSI, s.STATUS_LIBUR
+                FROM t_perencanaan_harikerja t
+                INNER JOIN pegawai p ON p.ID_PEGAWAI = t.id_pegawai
+                LEFT JOIN bagian b ON b.KD_BAGIAN = t.kd_bagian
+                LEFT JOIN standarisasi s ON s.KD_STANDARISASI = t.kd_standarisasi
+                WHERE t.tanggal_jadwal >= ? AND t.tanggal_jadwal <= ?
+                  AND t.keterangan <> ?";
+        $binds = [$mulai, $sampai, self::JADWAL_DELETED];
+
+        if (!empty($kdBagian) && $kdBagian !== 'all' && $kdBagian !== '-') {
+            $sql .= " AND t.kd_bagian = ?";
+            $binds[] = $kdBagian;
+        }
+        if (!empty($idPegawai) && $idPegawai !== 'all' && $idPegawai !== '-') {
+            $sql .= " AND t.id_pegawai = ?";
+            $binds[] = $idPegawai;
+        }
+
+        $sql .= " ORDER BY t.tanggal_jadwal ASC, b.BAGIAN ASC, p.NAMA ASC LIMIT 5000";
+
+        $records = $this->db->query($sql, $binds)->getResultArray();
+        $terbatas = count($records) >= 5000;
+
+        $namaHari = [0 => 'Minggu', 1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu'];
+        $shiftCuti = [7, 8, 9, 10, 11, 12, 13];
+        $today = date('Y-m-d');
+        $keMenit = static function ($jam) {
+            if (empty($jam)) return null;
+            $bagian = explode(':', (string)$jam);
+            if (count($bagian) < 2) return null;
+            return ((int)$bagian[0]) * 3600 + ((int)$bagian[1]) * 60 + (int)($bagian[2] ?? 0);
+        };
+
+        $rows = [];
+        $ringkasan = ['hadir' => 0, 'terlambat' => 0, 'libur' => 0, 'alpa' => 0, 'lainnya' => 0];
+
+        foreach ($records as $r) {
+            $ts = strtotime($r['tanggal_jadwal']);
+            $shiftId = (int)($r['kd_standarisasi'] ?? 0);
+            $namaShift = trim((string)($r['STANDARISASI'] ?? ''));
+            if ($namaShift === '') $namaShift = '-';
+
+            $jamDatang = (!empty($r['jam_datang']) && $r['jam_datang'] > '2000-01-01')
+                ? date('H:i', strtotime($r['jam_datang'])) : '';
+            $jamKeluar = (!empty($r['jam_keluar']) && $r['jam_keluar'] > '2000-01-01')
+                ? date('H:i', strtotime($r['jam_keluar'])) : '';
+
+            $isLibur = ((int)($r['STATUS_LIBUR'] ?? 0) === 1) || $shiftId === 20;
+            $isCuti = in_array($shiftId, $shiftCuti, true);
+
+            if ($isLibur) {
+                $keterangan = 'Libur';
+                $ringkasan['libur']++;
+            } elseif ($isCuti) {
+                $keterangan = $namaShift;
+                $ringkasan['lainnya']++;
+            } elseif ($jamDatang === '') {
+                // Tanggal yang belum berjalan tidak ditandai alpa.
+                if ($r['tanggal_jadwal'] <= $today) {
+                    $keterangan = 'Alpa';
+                    $ringkasan['alpa']++;
+                } else {
+                    $keterangan = '-';
+                }
+            } else {
+                $keterangan = 'Hadir';
+                $ringkasan['hadir']++;
+
+                $jadwalMasuk = $keMenit($r['JAM_MASUK'] ?? null);
+                $toleransi = $keMenit($r['TOLERANSI'] ?? null) ?? 0;
+                $aktual = $keMenit($jamDatang . ':00');
+                if ($jadwalMasuk !== null && $jadwalMasuk > 0 && $aktual !== null && $aktual > ($jadwalMasuk + $toleransi)) {
+                    $menit = (int)round(($aktual - $jadwalMasuk) / 60);
+                    if ($menit > 0) {
+                        $keterangan = 'Terlambat ' . $menit . ' mnt';
+                        $ringkasan['terlambat']++;
+                    }
+                }
+            }
+
+            $rows[] = [
+                'id_pegawai' => $r['id_pegawai'],
+                'nip' => $r['NIP'],
+                'nama' => $r['NAMA'],
+                'bagian' => $r['BAGIAN'] ?? '-',
+                'tanggal_jadwal' => $r['tanggal_jadwal'],
+                'tanggal' => date('d-m-Y', $ts),
+                'hari' => $namaHari[(int)date('w', $ts)] ?? '-',
+                'shift' => $namaShift,
+                'jam_datang' => $jamDatang !== '' ? $jamDatang : '-',
+                'jam_keluar' => $jamKeluar !== '' ? $jamKeluar : '-',
+                'keterangan' => $keterangan
+            ];
+        }
+
+        return [
+            'rows' => $rows,
+            'total' => count($rows),
+            'terbatas' => $terbatas,
+            'ringkasan' => $ringkasan
+        ];
+    }
 }
