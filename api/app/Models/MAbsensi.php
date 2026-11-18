@@ -1617,7 +1617,12 @@ class MAbsensi extends Model
             throw new \Exception('Pegawai wajib dipilih');
         }
 
-        $p = $this->resolvePegawaiInfo($idPegawai, $data['nip'] ?? null);
+        // ID pegawai bisa berupa ID_PEGAWAI atau NIP (mis. hasil upload berkas),
+        // sehingga dicoba berurutan sebelum dinyatakan tidak ditemukan.
+        $p = $this->resolvePegawaiInfo($idPegawai, null);
+        if (!$p) {
+            $p = $this->resolvePegawaiInfo(null, $data['nip'] ?? $idPegawai);
+        }
         if (!$p) {
             throw new \Exception('Data pegawai tidak ditemukan');
         }

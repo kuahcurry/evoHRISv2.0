@@ -1168,8 +1168,8 @@ class Absensi extends BaseController
 
         $inputData = [
             $namaRsPemerintah, $namaRs, $alamatRs, $telpRs, $logoRs,
-            'DINAS ' . strtoupper($namaBagian),
-            'Periode Bulan ' . ($namaBulanIndo[$bulan] ?? $bulan) . ' Tahun ' . $tahun,
+            strtoupper($namaBagian),
+            'BULAN ' . strtoupper($namaBulanIndo[$bulan] ?? $bulan) . ' TAHUN ' . $tahun,
             $standartJam,
             $tableHeaders, $tableRows, $tableFooter,
             $kotaRs, tgl_indo(date('Y-m-d'))
