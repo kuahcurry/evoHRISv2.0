@@ -1,9 +1,19 @@
 <style>
+  /* Tambahkan ruang bawah yang lega agar dropdown tidak terpotong batas bawah kontainer induk */
+  #rekap-absensi-detail-page {
+    padding-bottom: 240px !important;
+    overflow: visible !important;
+  }
   .rad-card {
     border-radius: 0.65rem;
     box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
     background: #fff;
     border: 1px solid #edf2f9;
+  }
+  .rad-filter-card {
+    position: relative;
+    z-index: 1050;
+    overflow: visible !important;
   }
   .form-label-bold {
     font-size: 0.78rem;
@@ -14,6 +24,14 @@
   div[data-role="selector"] {
     position: relative;
     width: 100%;
+    z-index: 1055;
+  }
+  div[data-role="selector"] .dropdown-menu,
+  div[data-role="selector"] ul,
+  div[data-role="selector"] [role="listbox"] {
+    z-index: 1060 !important;
+    max-height: 240px !important;
+    overflow-y: auto !important;
   }
   div[data-role="selector"] input.form-control {
     padding-right: 2.8rem !important;
@@ -93,7 +111,7 @@
       <span class="badge bg-soft-primary text-primary rounded-pill px-3 py-2" id="radTotalBadge">0 Baris</span>
     </div>
 
-    <div class="rad-card p-3 mb-3">
+    <div class="rad-card rad-filter-card p-3 mb-3">
       <form id="radFilterForm" autocomplete="off" novalidate>
         <div class="row g-2 align-items-end">
           <div class="col-12 col-md-6 col-xl-3">
@@ -113,7 +131,7 @@
             <div id="sel_bulan" placeholder="--Pilih Bulan--"></div>
           </div>
           <div class="col-12 col-xl-auto">
-            <div class="d-flex flex-wrap gap-2">
+            <div class="d-flex flex-wrap gap-2 mt-2">
               <button type="submit" class="btn btn-sm btn-primary px-3" id="radBtnTampilkan">
                 <i class="fas fa-search me-1"></i> Tampilkan
               </button>
@@ -129,7 +147,7 @@
       </form>
     </div>
 
-    <div class="rad-card overflow-hidden">
+    <div class="rad-card">
       <div class="table-responsive">
         <table class="table table-sm table-hover mb-0 rad-table" id="radTable">
           <thead>
