@@ -311,34 +311,72 @@
     </div>
 
     <!-- History Table Card -->
-    <div class="card mb-3 shadow-none border table-catatan-container">
-      <div class="card-header bg-light py-2">
-        <div class="row align-items-center justify-content-between">
+    <div class="card mb-3 shadow-sm border-0 table-catatan-container">
+      <div class="card-header bg-white py-3 px-3 border-bottom">
+        <div class="row g-2 align-items-center justify-content-between">
+          
+          <!-- Kiri: Judul & Badge Total Data -->
           <div class="col-auto d-flex align-items-center gap-2">
-            <h6 class="mb-0 text-primary fw-semi-bold">
+            <h6 class="mb-0 text-primary fw-bold text-nowrap">
               <i class="fas fa-history me-2"></i>Riwayat Catatan Pegawai
             </h6>
-            <span class="badge bg-soft-info text-info fs--2" id="badge-total-catatan">0 Data</span>
+            <span class="badge bg-soft-info text-info px-2 py-1 rounded-pill fs--2 text-nowrap" id="badge-total-catatan">
+              0 Data
+            </span>
           </div>
+
+          <!-- Kanan: Search Bar & Tombol Aksi Sejajar 1 Baris -->
           <div class="col-auto">
-            <div class="d-flex align-items-center gap-2">
-              <div class="input-group input-group-sm" style="max-width: 320px;">
-                <input type="text" class="form-control" id="txtcari_catatan" placeholder="Cari..." />
-                <button class="btn btn-outline-primary" type="button" id="btn-search-catatan" title="Cari Data">
-                  <i class="fas fa-search me-1"></i> Cari
-                </button>
-                <button class="btn btn-outline-secondary" type="button" id="btn-clear-catatan" title="Hapus Pencarian">
+            <div class="d-flex flex-nowrap align-items-center gap-2">
+              
+              <!-- Input Pencarian + Tombol Clear -->
+              <div class="input-group input-group-sm" style="width: 250px;">
+                <span class="input-group-text bg-white border-end-0 text-muted pe-2" style="height: 31px;">
+                  <i class="fas fa-search"></i>
+                </span>
+                <input type="text" 
+                      class="form-control form-control-sm border-start-0 border-end-0 ps-1 shadow-none" 
+                      id="txtcari_catatan" 
+                      style="height: 31px;"
+                      placeholder="Cari catatan...">
+                <button class="btn btn-outline-secondary btn-sm border-start-0 bg-white text-muted px-2 shadow-none" 
+                        type="button" 
+                        id="btn-clear-catatan" 
+                        style="height: 31px;"
+                        title="Hapus Pencarian">
                   <i class="fas fa-times"></i>
                 </button>
               </div>
-              <button class="btn btn-sm btn-outline-primary" type="button" id="btn-refresh-catatan" title="Segarkan Data">
+
+              <!-- Tombol Cari -->
+              <button class="btn btn-primary btn-sm px-3 text-nowrap d-inline-flex align-items-center justify-content-center shadow-none" 
+                      type="button" 
+                      id="btn-search-catatan" 
+                      style="height: 31px;">
+                Cari
+              </button>
+
+              <!-- Tombol Refresh -->
+              <button class="btn btn-falcon-default btn-sm px-2 d-inline-flex align-items-center justify-content-center shadow-none" 
+                      type="button" 
+                      id="btn-refresh-catatan" 
+                      style="height: 31px; width: 31px;"
+                      title="Segarkan Data">
                 <i class="fas fa-sync-alt"></i>
               </button>
-              <button class="btn btn-sm btn-outline-success" type="button" id="btn-export-catatan" title="Ekspor CSV">
+
+              <!-- Tombol Ekspor (Solid Hijau & Sejajar 1 Baris) -->
+              <button class="btn btn-success text-white btn-sm px-3 text-nowrap d-inline-flex align-items-center justify-content-center shadow-none" 
+                      type="button" 
+                      id="btn-export-catatan" 
+                      style="height: 31px;"
+                      title="Ekspor CSV">
                 <i class="fas fa-file-excel me-1"></i> Ekspor
               </button>
+
             </div>
           </div>
+
         </div>
       </div>
       <div class="card-body p-0">
