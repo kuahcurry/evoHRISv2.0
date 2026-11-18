@@ -290,7 +290,7 @@
           allPegawai = res.data.pegawai || [];
 
           const bagianItems = [
-            { text: '-- Semua Bagian --', value: '-' },
+            { text: '', value: '-' },
             ...bagianList.map(b => ({
               text: b.BAGIAN,
               value: String(b.KD_BAGIAN)
@@ -301,7 +301,7 @@
           selBagian.value = '-';
 
           const pegawaiItems = [
-            { text: '-- Semua Pegawai --', value: '-' },
+            { text: '', value: '-' },
             ...allPegawai.map(p => ({
               text: `${p.NAMA}${p.NIP ? ' (' + p.NIP + ')' : ''}`,
               value: String(p.ID_PEGAWAI)

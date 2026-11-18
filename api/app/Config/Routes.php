@@ -381,6 +381,8 @@ $routes->get('/absensi/jadwal-pegawai/template', 'Absensi::templateJadwalPegawai
 $routes->match(['get', 'post'], '/absensi/jadwal-pegawai/cetak', 'Absensi::cetakJadwalPegawai');
 $routes->get('/absensi/jadwal-pegawai/rekap-absensi', 'Absensi::getJadwalPegawaiRekapAbsensi');
 $routes->match(['get', 'post'], '/absensi/jadwal-pegawai/rekap-absensi/cetak', 'Absensi::cetakRekapAbsensiDetail');
+$routes->get('/absensi/jadwal-pegawai/rekap-kehadiran', 'Absensi::getJadwalPegawaiRekapKehadiran');
+$routes->match(['get', 'post'], '/absensi/jadwal-pegawai/rekap-kehadiran/cetak', 'Absensi::cetakRekapKehadiran');
 
 // eKinerja Modernized Endpoints
 $routes->get('/kinerja/master', 'Kinerja::getMaster');

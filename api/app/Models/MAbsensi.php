@@ -2005,4 +2005,258 @@ class MAbsensi extends Model
             'ringkasan' => $ringkasan
         ];
     }
+
+    /**
+     * Rekap kehadiran per pegawai (agregat) pada rentang tanggal
+     *
+     * Kolom: Terlambat (<10 menit & >10 menit + denda), Tdk Absen datang
+     * (+ denda), Tdk Absen Pulang (+ denda), TA masuk + pulang (>30 menit
+     * + denda), Total Denda.
+     *
+     * Aturan denda:
+     * - Terlambat  : bracket tb_potongan Jenis_potongan = 1
+     * - Pulang awal: bracket tb_potongan Jenis_potongan = 2 (dipakai saat
+     *                jam pulang tidak tercatat, durasi shift dijadikan dasar
+     *                dan dibatasi ke bracket tertinggi)
+     * - Alpa       : gaji pokok / 22 per hari (Tdk Absen datang & TA)
+     */
+    public function getJadwalPegawaiRekapKehadiran(?string $kdBagian, $idPegawai, ?string $mulai, ?string $sampai)
+    {
+        $kosong = [
+            'rows' => [],
+            'total' => 0,
+            'summary' => [
+                'terlambat_lt10' => 0, 'terlambat_gt10' => 0, 'denda_terlambat' => 0,
+                'tdk_absen_datang' => 0, 'denda_datang' => 0,
+                'tdk_absen_pulang' => 0, 'denda_pulang' => 0,
+                'ta' => 0, 'denda_ta' => 0, 'total_denda' => 0
+            ]
+        ];
+
+        if (empty($mulai) || empty($sampai)) {
+            return $kosong;
+        }
+
+        // Aturan potongan: 1 = terlambat (THPJK), 2 = pulang awal (PSW)
+        $rules = $this->db->table('tb_potongan')
+            ->orderBy('menit_awal', 'ASC')
+            ->get()->getResultArray();
+        $lateRules = array_values(array_filter($rules, static fn($r) => (int)($r['Jenis_potongan'] ?? 0) === 1));
+        $outRules  = array_values(array_filter($rules, static fn($r) => (int)($r['Jenis_potongan'] ?? 0) === 2));
+
+        $sql = "SELECT t.id_pegawai, t.tanggal_jadwal, t.kd_standarisasi,
+                       t.jam_datang, t.jam_keluar,
+                       p.NIP, p.NAMA, b.BAGIAN,
+                       s.STANDARISASI, s.JAM_MASUK, s.JAM_PULANG,
+                       s.TOLERANSI, s.STATUS_LIBUR
+                FROM t_perencanaan_harikerja t
+                INNER JOIN pegawai p ON p.ID_PEGAWAI = t.id_pegawai
+                LEFT JOIN bagian b ON b.KD_BAGIAN = t.kd_bagian
+                LEFT JOIN standarisasi s ON s.KD_STANDARISASI = t.kd_standarisasi
+                WHERE t.tanggal_jadwal >= ? AND t.tanggal_jadwal <= ?
+                  AND t.keterangan <> ?";
+        $binds = [$mulai, $sampai, self::JADWAL_DELETED];
+
+        if (!empty($kdBagian) && $kdBagian !== 'all' && $kdBagian !== '-') {
+            $sql .= " AND t.kd_bagian = ?";
+            $binds[] = $kdBagian;
+        }
+        if (!empty($idPegawai) && $idPegawai !== 'all' && $idPegawai !== '-') {
+            $sql .= " AND t.id_pegawai = ?";
+            $binds[] = $idPegawai;
+        }
+
+        $sql .= " ORDER BY b.BAGIAN ASC, p.NAMA ASC, t.tanggal_jadwal ASC";
+        $records = $this->db->query($sql, $binds)->getResultArray();
+
+        // Gaji pokok terbaru per pegawai untuk perhitungan alpa (gapok / 22)
+        $gapokRows = $this->db->query(
+            "SELECT d.id_pegawai, d.gaji_pokok
+             FROM detail_gaji d
+             INNER JOIN (
+                 SELECT id_pegawai, MAX(tgl_gaji_mulai) AS mx
+                 FROM detail_gaji GROUP BY id_pegawai
+             ) m ON m.id_pegawai = d.id_pegawai AND m.mx = d.tgl_gaji_mulai
+             GROUP BY d.id_pegawai"
+        )->getResultArray();
+        $gapokMap = [];
+        foreach ($gapokRows as $g) {
+            $gapokMap[(string)$g['id_pegawai']] = (float)$g['gaji_pokok'];
+        }
+
+        // Shift yang tidak dihitung sebagai hari kerja
+        $shiftNonKerja = [7, 8, 9, 10, 11, 12, 13, 14, 20];
+        $today = date('Y-m-d');
+
+        $pegawai = [];
+
+        foreach ($records as $r) {
+            $shiftId = (int)($r['kd_standarisasi'] ?? 0);
+            $statusLibur = (int)($r['STATUS_LIBUR'] ?? 0) === 1;
+            if ($statusLibur || in_array($shiftId, $shiftNonKerja, true)) {
+                continue;
+            }
+
+            // Hari yang belum berjalan tidak dihitung sebagai absen.
+            if ($r['tanggal_jadwal'] > $today) {
+                continue;
+            }
+
+            $idPeg = (string)$r['id_pegawai'];
+            if (!isset($pegawai[$idPeg])) {
+                $gapok = $gapokMap[$idPeg] ?? 0;
+                $pegawai[$idPeg] = [
+                    'id_pegawai' => $r['id_pegawai'],
+                    'nip' => $r['NIP'] ?? '-',
+                    'nama' => $r['NAMA'] ?? '-',
+                    'unit' => $r['BAGIAN'] ?? '-',
+                    'gaji_pokok' => $gapok,
+                    'terlambat_lt10' => 0,
+                    'terlambat_gt10' => 0,
+                    'denda_terlambat' => 0,
+                    'tdk_absen_datang' => 0,
+                    'denda_datang' => 0,
+                    'tdk_absen_pulang' => 0,
+                    'denda_pulang' => 0,
+                    'ta' => 0,
+                    'denda_ta' => 0,
+                    'total_denda' => 0
+                ];
+            }
+
+            $gapok = $pegawai[$idPeg]['gaji_pokok'];
+            $dendaAlpa = $gapok > 0 ? (int)round($gapok / 22) : 0;
+
+            $hasIn  = !empty($r['jam_datang']) && $r['jam_datang'] > '2000-01-01';
+            $hasOut = !empty($r['jam_keluar']) && $r['jam_keluar'] > '2000-01-01';
+
+            $jamMasukShift  = (string)($r['JAM_MASUK'] ?? '00:00:00');
+            $jamPulangShift = (string)($r['JAM_PULANG'] ?? '00:00:00');
+            $menitShift = $this->hitungMenitShift($jamMasukShift, $jamPulangShift);
+
+            // Tidak ada scan masuk & pulang sama sekali -> TA
+            if (!$hasIn && !$hasOut) {
+                if ($menitShift === 0 || $menitShift > 30) {
+                    $pegawai[$idPeg]['ta']++;
+                    $pegawai[$idPeg]['denda_ta'] += $dendaAlpa;
+                }
+                continue;
+            }
+
+            // Terlambat datang
+            if ($hasIn && $jamMasukShift !== '00:00:00') {
+                $schedTs = strtotime($r['tanggal_jadwal'] . ' ' . $jamMasukShift);
+                $scanTs = strtotime((string)$r['jam_datang']);
+                $toleransi = $this->jamKeDetik($r['TOLERANSI'] ?? '00:00:00');
+
+                if ($schedTs !== false && $scanTs !== false) {
+                    $lateSec = $scanTs - $schedTs;
+                    if ($lateSec > $toleransi) {
+                        $menitLate = max(0, (int)round($lateSec / 60));
+                        if ($menitLate <= 10) {
+                            $pegawai[$idPeg]['terlambat_lt10']++;
+                        } else {
+                            $pegawai[$idPeg]['terlambat_gt10']++;
+                        }
+                        $pegawai[$idPeg]['denda_terlambat'] += $this->cocokkanPotongan($lateRules, $menitLate);
+                    }
+                }
+            }
+
+            // Tidak absen pulang -> perlakukan sebagai pulang awal (PSW)
+            if (!$hasOut) {
+                $pegawai[$idPeg]['tdk_absen_pulang']++;
+                $pegawai[$idPeg]['denda_pulang'] += $this->cocokkanPotongan($outRules, $menitShift, true);
+            }
+
+            // Ada scan pulang tetapi tidak ada scan datang -> alpa
+            if (!$hasIn) {
+                $pegawai[$idPeg]['tdk_absen_datang']++;
+                $pegawai[$idPeg]['denda_datang'] += $dendaAlpa;
+            }
+        }
+
+        $summary = $kosong['summary'];
+        foreach ($pegawai as &$p) {
+            $p['total_denda'] = $p['denda_terlambat'] + $p['denda_datang'] + $p['denda_pulang'] + $p['denda_ta'];
+            foreach ($summary as $key => $_) {
+                if (isset($p[$key])) {
+                    $summary[$key] += $p[$key];
+                }
+            }
+        }
+        unset($p);
+
+        return [
+            'rows' => array_values($pegawai),
+            'total' => count($pegawai),
+            'summary' => $summary
+        ];
+    }
+
+    /**
+     * Selisih menit antara jam masuk dan jam pulang shift (mendukung shift malam)
+     */
+    private function hitungMenitShift(string $jamMasuk, string $jamPulang): int
+    {
+        if ($jamMasuk === '' || $jamMasuk === '00:00:00' || $jamPulang === '' || $jamPulang === '00:00:00') {
+            return 0;
+        }
+
+        $masuk = $this->jamKeDetik($jamMasuk);
+        $pulang = $this->jamKeDetik($jamPulang);
+        if ($pulang <= $masuk) {
+            $pulang += 86400;
+        }
+
+        return (int)round(($pulang - $masuk) / 60);
+    }
+
+    /**
+     * Konversi jam (HH:MM:SS) menjadi detik
+     */
+    private function jamKeDetik($jam): int
+    {
+        $bagian = explode(':', (string)$jam);
+        if (count($bagian) < 2) {
+            return 0;
+        }
+        return ((int)$bagian[0]) * 3600 + ((int)$bagian[1]) * 60 + (int)($bagian[2] ?? 0);
+    }
+
+    /**
+     * Cocokkan menit dengan bracket tb_potongan
+     */
+    private function cocokkanPotongan(array $rules, int $menit, bool $capKeMaksimum = false): float
+    {
+        if ($menit < 0 || empty($rules)) {
+            return 0.0;
+        }
+
+        $maksAkhir = null;
+        $nominalMaks = 0.0;
+
+        foreach ($rules as $rule) {
+            $awal = (float)$rule['menit_awal'];
+            $akhir = (float)$rule['menit_akhir'];
+
+            if ($maksAkhir === null || $akhir > $maksAkhir) {
+                $maksAkhir = $akhir;
+            }
+
+            if ($menit >= $awal && $menit <= $akhir) {
+                return (float)$rule['presentase_pot'];
+            }
+        }
+
+        if ($capKeMaksimum) {
+            foreach ($rules as $rule) {
+                if ($maksAkhir !== null && (float)$rule['menit_akhir'] === $maksAkhir) {
+                    $nominalMaks = (float)$rule['presentase_pot'];
+                }
+            }
+        }
+
+        return $nominalMaks;
+    }
 }
