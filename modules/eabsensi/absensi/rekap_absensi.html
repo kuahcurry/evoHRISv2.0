@@ -64,24 +64,31 @@
     color: #748194;
     line-height: 1;
   }
+  .rad-table {
+    border-collapse: collapse;
+  }
   .rad-table th {
     font-size: 0.74rem;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
     font-weight: 700;
-    color: #5e6e82;
-    background-color: #f9fafd;
     vertical-align: middle;
     white-space: nowrap;
-    border-bottom: 2px solid #edf2f9;
-    padding: 0.6rem 0.55rem;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    padding: 0.45rem 0.5rem;
   }
+  /* Warna Header Per Page sesuai Gambar 1 */
+  .rad-thead-p1 th { background-color: #2c4b9e !important; color: #fff !important; }
+  .rad-thead-p2 th { background-color: #2ecc71 !important; color: #fff !important; }
+  .rad-thead-p3 th { background-color: #c9c31e !important; color: #fff !important; }
+  .rad-thead-p4 th { background-color: #d9431d !important; color: #fff !important; }
+  .rad-thead-p5 th { background-color: #a62b9e !important; color: #fff !important; }
+
   .rad-table td {
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     vertical-align: middle;
-    padding: 0.5rem 0.55rem;
+    padding: 0.45rem 0.5rem;
     color: #344050;
-    border-bottom: 1px solid #edf2f9;
+    border: 1px solid #edf2f9;
+    white-space: nowrap;
   }
   .rad-table tbody tr:hover {
     background-color: #f9fafd;
@@ -108,7 +115,7 @@
           <i class="fas fa-file-alt me-2"></i>Rekap Absensi
         </h4>
       </div>
-      <span class="badge bg-soft-primary text-primary rounded-pill px-3 py-2" id="radTotalBadge">0 Baris</span>
+      <span class="badge bg-soft-primary text-primary rounded-pill px-3 py-2" id="radTotalBadge">0 Pegawai</span>
     </div>
 
     <div class="rad-card rad-filter-card p-3 mb-3">
@@ -148,71 +155,34 @@
     </div>
 
     <div class="rad-card">
+      <!-- Navigasi Page Mingguan (1-7, 8-14, 15-21, 22-28, 29-31 + Rekap) -->
+      <div class="d-flex flex-wrap justify-content-between align-items-center px-3 py-2 border-bottom bg-light gap-2">
+        <div class="btn-group btn-group-sm" role="group" id="radWeekPager">
+          <button type="button" class="btn btn-primary" data-page="1">Tgl 1 - 7</button>
+          <button type="button" class="btn btn-outline-secondary" data-page="2">Tgl 8 - 14</button>
+          <button type="button" class="btn btn-outline-secondary" data-page="3">Tgl 15 - 21</button>
+          <button type="button" class="btn btn-outline-secondary" data-page="4">Tgl 22 - 28</button>
+          <button type="button" class="btn btn-outline-secondary" data-page="5">Tgl 29 - 31 &amp; Total</button>
+        </div>
+        <div class="d-flex align-items-center gap-1">
+          <button type="button" class="btn btn-sm btn-outline-secondary px-2" id="radBtnPrevPage" title="Sebelumnya">
+            <i class="fas fa-chevron-left"></i>
+          </button>
+          <span class="fs--2 fw-semibold px-2 text-muted" id="radPageIndicator">Halaman 1 dari 5</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary px-2" id="radBtnNextPage" title="Berikutnya">
+            <i class="fas fa-chevron-right"></i>
+          </button>
+        </div>
+      </div>
+
       <div class="table-responsive">
         <table class="table table-sm table-hover mb-0 rad-table" id="radTable">
-          <thead>
-            <tr>
-              <th rowspan="2" style="width: 48px;" class="text-center">No</th>
-              <th rowspan="2" class="text-center">Nama</th>
-              <th colspan="3">1</th>
-            </tr>
-            <tr>
-                <th style="min-width: 10px">Shift</th>
-                <th style="min-width: 10px">In</th>
-                <th style="min-width: 10px">Out</th>
-            </tr>
-            <tr>
-                <th colspan="3">2</th>
-            </tr>
-            <tr>
-                <th style="min-width: 10px">Shift</th>
-                <th style="min-width: 10px">In</th>
-                <th style="min-width: 10px">Out</th>
-            </tr>
-            <tr>
-                <th colspan="3">3</th>
-            </tr>
-            <tr>
-                <th style="min-width: 10px">Shift</th>
-                <th style="min-width: 10px">In</th>
-                <th style="min-width: 10px">Out</th>
-            </tr>
-            <tr>
-                <th colspan="3">4</th>
-            </tr>
-            <tr>
-                <th style="min-width: 10px">Shift</th>
-                <th style="min-width: 10px">In</th>
-                <th style="min-width: 10px">Out</th>
-            </tr>
-            <tr>
-                <th colspan="3">5</th>
-            </tr>
-            <tr>
-                <th style="min-width: 10px">Shift</th>
-                <th style="min-width: 10px">In</th>
-                <th style="min-width: 10px">Out</th>
-            </tr>
-            <tr>
-                <th colspan="3">6</th>
-            </tr>
-            <tr>
-                <th style="min-width: 10px">Shift</th>
-                <th style="min-width: 10px">In</th>
-                <th style="min-width: 10px">Out</th>
-            </tr>
-            <tr>
-                <th colspan="3">7</th>
-            </tr>
-            <tr>
-                <th style="min-width: 10px">Shift</th>
-                <th style="min-width: 10px">In</th>
-                <th style="min-width: 10px">Out</th>
-            </tr>
+          <thead id="radTableHead" class="rad-thead-p1">
+            <!-- Dirender otomatis sesuai page aktif -->
           </thead>
           <tbody id="radTableBody">
             <tr>
-              <td colspan="23" class="rad-empty">Memuat data rekap absensi...</td>
+              <td colspan="23" class="rad-empty">Pilih Bagian, Tahun, dan Bulan lalu klik Tampilkan.</td>
             </tr>
           </tbody>
         </table>
@@ -249,7 +219,8 @@
     };
 
     let master = { bagian: [], pegawai: [] };
-    let rows = [];  
+    let rows = [];
+    let currentPage = 1; // 1..5 (per kelompok tanggal 7 hari)
     let selTahun = null;
     let selBulan = null;
 
@@ -279,42 +250,47 @@
     const showMsg = (label, type = 'warning') => openDialog({ label, type });
 
     const ctx = window.rekapAbsensiDetailContext || {};
-    const now = new Date();
-
-    const bulanAwal = ctx.mulai || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-    const akhirBulan = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    const bulanAkhir = ctx.sampai || `${akhirBulan.getFullYear()}-${String(akhirBulan.getMonth() + 1).padStart(2, '0')}-${String(akhirBulan.getDate()).padStart(2, '0')}`;
 
     const state = {
-        kd_bagian: ctx.kd_bagian ? String(ctx.kd_bagian) : '-',
-        id_pegawai: '-',
-        bagianLabel: 'Semua Bagian',
-        pegawaiLabel: 'Semua Pegawai',
-        terbatas: false
+      kd_bagian: ctx.kd_bagian ? String(ctx.kd_bagian) : '-',
+      id_pegawai: '-',
+      tahun: '-',
+      bulan: '-',
+      bagianLabel: 'Semua Bagian',
+      pegawaiLabel: 'Semua Pegawai',
+      terbatas: false
     };
 
     const namaBulanIndo = [
-    { text: '--Pilih Bulan--', value: '-' },
-    { text: 'Januari', value: '1' },
-    { text: 'Februari', value: '2' },
-    { text: 'Maret', value: '3' },
-    { text: 'April', value: '4' },
-    { text: 'Mei', value: '5' },
-    { text: 'Juni', value: '6' },
-    { text: 'Juli', value: '7' },
-    { text: 'Agustus', value: '8' },
-    { text: 'September', value: '9' },
-    { text: 'Oktober', value: '10' },
-    { text: 'November', value: '11' },
-    { text: 'Desember', value: '12' }
-  ];
+      { text: '--Pilih Bulan--', value: '-' },
+      { text: 'Januari', value: '1' },
+      { text: 'Februari', value: '2' },
+      { text: 'Maret', value: '3' },
+      { text: 'April', value: '4' },
+      { text: 'Mei', value: '5' },
+      { text: 'Juni', value: '6' },
+      { text: 'Juli', value: '7' },
+      { text: 'Agustus', value: '8' },
+      { text: 'September', value: '9' },
+      { text: 'Oktober', value: '10' },
+      { text: 'November', value: '11' },
+      { text: 'Desember', value: '12' }
+    ];
 
+    const pageConfigs = {
+      1: { days: [1, 2, 3, 4, 5, 6, 7], hasSummary: false, theadClass: 'rad-thead-p1' },
+      2: { days: [8, 9, 10, 11, 12, 13, 14], hasSummary: false, theadClass: 'rad-thead-p2' },
+      3: { days: [15, 16, 17, 18, 19, 20, 21], hasSummary: false, theadClass: 'rad-thead-p3' },
+      4: { days: [22, 23, 24, 25, 26, 27, 28], hasSummary: false, theadClass: 'rad-thead-p4' },
+      5: { days: [29, 30, 31], hasSummary: true, theadClass: 'rad-thead-p5' }
+    };
+
+    const elHead = document.getElementById('radTableHead');
     const elBody = document.getElementById('radTableBody');
     const elTotalBadge = document.getElementById('radTotalBadge');
     const elFooterInfo = document.getElementById('radFooterInfo');
     const elPeriodeInfo = document.getElementById('radPeriodeInfo');
-    const elMulai = document.getElementById('radMulai');
-    const elSampai = document.getElementById('radSampai');
+    const elPageIndicator = document.getElementById('radPageIndicator');
 
     const selBagian = new EvoSelector('radSelBagian', [{ text: 'Semua Bagian', value: '-' }]);
     const selPegawai = new EvoSelector('radSelPegawai', [{ text: 'Semua Pegawai', value: '-' }]);
@@ -322,7 +298,7 @@
     const currYear = new Date().getFullYear();
     const optTahun = [{ text: '--Pilih Tahun--', value: '-' }];
     for (let y = currYear; y >= currYear - 4; y--) {
-    optTahun.push({ text: String(y), value: String(y) });
+      optTahun.push({ text: String(y), value: String(y) });
     }
     selTahun = new EvoSelector('sel_tahun', optTahun);
     selTahun.value = '-';
@@ -348,22 +324,60 @@
     }
 
     function checkFiltersValid() {
-        const kdBagian = (selBagian?.value && selBagian.value !== '-') ? selBagian.value : '';
-        const tahun = (selTahun?.value && selTahun.value !== '-') ? selTahun.value : '';
-        const bulan = (selBulan?.value && selBulan.value !== '-') ? selBulan.value : '';
+      const tahun = (selTahun?.value && selTahun.value !== '-') ? selTahun.value : '';
+      const bulan = (selBulan?.value && selBulan.value !== '-') ? selBulan.value : '';
 
-        if (!kdBagian || !tahun || !bulan) {
-        alert('isi terlebih dahulu');
+      if (!tahun || !bulan) {
+        showMsg('Silakan pilih Tahun dan Bulan terlebih dahulu.', 'warning');
         return false;
-        }
-        return true;
+      }
+      return true;
     }
 
     function getFilterParams() {
-        const kdBagian = (selBagian?.value && selBagian.value !== '-') ? selBagian.value : '';
-        const tahun = (selTahun?.value && selTahun.value !== '-') ? selTahun.value : '';
-        const bulan = (selBulan?.value && selBulan.value !== '-') ? selBulan.value : '';
-        return { kd_bagian: kdBagian, tahun: String(tahun), bulan: String(bulan) };
+      const kdBagian = (selBagian?.value && selBagian.value !== '-') ? selBagian.value : '-';
+      const idPegawai = (selPegawai?.value && selPegawai.value !== '-') ? selPegawai.value : '-';
+      const tahun = (selTahun?.value && selTahun.value !== '-') ? selTahun.value : '';
+      const bulan = (selBulan?.value && selBulan.value !== '-') ? selBulan.value : '';
+      return { kd_bagian: kdBagian, id_pegawai: idPegawai, tahun: String(tahun), bulan: String(bulan) };
+    }
+
+    function renderTableHeader() {
+      const cfg = pageConfigs[currentPage] || pageConfigs[1];
+      elHead.className = cfg.theadClass;
+
+      const topCols = cfg.days.map(d => `<th colspan="3" class="text-center">${d}</th>`).join('');
+      const subCols = cfg.days.map(() => `
+        <th style="min-width: 48px;" class="text-center">Shift</th>
+        <th style="min-width: 52px;" class="text-center">In</th>
+        <th style="min-width: 52px;" class="text-center">Out</th>
+      `).join('');
+
+      const summaryTopCols = cfg.hasSummary ? `
+        <th rowspan="2" class="text-center" style="min-width: 80px;">Total Jam</th>
+        <th rowspan="2" class="text-center" style="min-width: 70px;">Total</th>
+        <th rowspan="2" class="text-center" style="min-width: 80px;">Terlambat</th>
+        <th rowspan="2" class="text-center" style="min-width: 65px;">Izin</th>
+      ` : '';
+
+      elHead.innerHTML = `
+        <tr>
+          <th rowspan="2" style="width: 48px;" class="text-center">No</th>
+          <th rowspan="2" style="min-width: 210px;" class="text-center">Nama</th>
+          ${topCols}
+          ${summaryTopCols}
+        </tr>
+        <tr>
+          ${subCols}
+        </tr>
+      `;
+
+      // Update tombol pager aktif
+      document.querySelectorAll('#radWeekPager button').forEach(btn => {
+        const p = Number(btn.dataset.page);
+        btn.className = p === currentPage ? 'btn btn-primary' : 'btn btn-outline-secondary';
+      });
+      if (elPageIndicator) elPageIndicator.textContent = `Halaman ${currentPage} dari 5`;
     }
 
     async function loadMaster() {
@@ -387,75 +401,92 @@
       }
     }
 
+    function getDayData(row, dayNum) {
+      // Mendukung struktur data per hari baik berupa object harian (row.hari[d] / row.detail[d]) maupun field rata (shift_1, in_1, out_1)
+      const h = (row.hari && row.hari[dayNum]) || (row.detail && row.detail[dayNum]) || (row.tanggal && row.tanggal[dayNum]) || {};
+      return {
+        shift: h.shift ?? row[`shift_${dayNum}`] ?? '-',
+        in: h.in ?? h.jam_datang ?? row[`in_${dayNum}`] ?? '-',
+        out: h.out ?? h.jam_pulang ?? row[`out_${dayNum}`] ?? '-'
+      };
+    }
+
     function renderRows() {
+      renderTableHeader();
+      const cfg = pageConfigs[currentPage] || pageConfigs[1];
+      const totalCols = 2 + (cfg.days.length * 3) + (cfg.hasSummary ? 4 : 0);
+
       if (!rows.length) {
         elBody.innerHTML = `
           <tr>
-            <td colspan="9" class="rad-empty">
+            <td colspan="${totalCols}" class="rad-empty">
               <i class="fas fa-inbox me-1"></i>Tidak ada data absensi pada periode ini.
             </td>
           </tr>`;
-        elFooterInfo.textContent = 'Menampilkan 0 baris';
-        elTotalBadge.textContent = '0 Baris';
+        elFooterInfo.textContent = 'Menampilkan 0 pegawai';
+        elTotalBadge.textContent = '0 Pegawai';
         return;
       }
 
       elBody.innerHTML = rows.map((r, idx) => {
-        let badge = 'bg-soft-secondary text-secondary';
-        const ket = String(r.keterangan || '');
-        if (/^Hadir$/i.test(ket)) badge = 'bg-soft-success text-success';
-        else if (/^Terlambat/i.test(ket)) badge = 'bg-soft-warning text-warning';
-        else if (/^Libur$/i.test(ket)) badge = 'bg-soft-info text-info';
-        else if (/^Alpa$/i.test(ket)) badge = 'bg-soft-danger text-danger';
+        const dayCells = cfg.days.map(d => {
+          const item = getDayData(r, d);
+          return `
+            <td class="text-center">${item.shift || '-'}</td>
+            <td class="text-center">${item.in || '-'}</td>
+            <td class="text-center">${item.out || '-'}</td>
+          `;
+        }).join('');
+
+        const summaryCells = cfg.hasSummary ? `
+          <td class="text-center fw-semibold">${r.total_jam ?? '-'}</td>
+          <td class="text-center fw-semibold">${r.total ?? r.total_hadir ?? '-'}</td>
+          <td class="text-center text-warning fw-semibold">${r.terlambat ?? '-'}</td>
+          <td class="text-center text-info fw-semibold">${r.izin ?? '-'}</td>
+        ` : '';
 
         return `
           <tr>
             <td class="text-center fw-semibold text-muted">${idx + 1}</td>
-            <td class="text-center">${r.hari || '-'}</td>
-            <td class="text-center">${r.tanggal || '-'}</td>
             <td>
-              <div class="fw-semibold">${r.nama || '-'}</div>
-              ${r.nip ? `<div class="fs--2 text-muted">${r.nip}</div>` : ''}
+              <div class="fw-semibold">${r.nama || r.NAMA || '-'}</div>
+              ${(r.nip || r.NIP) ? `<div class="fs--2 text-muted">${r.nip || r.NIP}</div>` : ''}
             </td>
-            <td>${r.bagian || '-'}</td>
-            <td class="text-center">${r.shift || '-'}</td>
-            <td class="text-center">${r.jam_datang || '-'}</td>
-            <td class="text-center">${r.jam_keluar || '-'}</td>
-            <td class="text-center"><span class="badge ${badge}">${ket || '-'}</span></td>
+            ${dayCells}
+            ${summaryCells}
           </tr>`;
       }).join('');
 
-      elFooterInfo.textContent = `Menampilkan ${rows.length} baris${state.terbatas ? ' (dibatasi 5.000 baris pertama, persempit rentang tanggal)' : ''}`;
-      elTotalBadge.textContent = `${rows.length} Baris`;
+      elFooterInfo.textContent = `Menampilkan ${rows.length} pegawai (Tanggal ${cfg.days[0]} - ${cfg.days[cfg.days.length - 1]})`;
+      elTotalBadge.textContent = `${rows.length} Pegawai`;
     }
 
     function buildQuery() {
+      const p = getFilterParams();
       return new URLSearchParams({
-        kd_bagian: state.kd_bagian || '-',
-        id_pegawai: state.id_pegawai || '-',
-        mulai: state.mulai,
-        sampai: state.sampai
+        kd_bagian: p.kd_bagian,
+        id_pegawai: p.id_pegawai,
+        tahun: p.tahun,
+        bulan: p.bulan
       }).toString();
     }
 
     async function loadData() {
-      state.kd_bagian = selBagian.value || '-';
-      state.id_pegawai = selPegawai.value || '-';
-      state.mulai = elMulai.value;
-      state.sampai = elSampai.value;
+      if (!checkFiltersValid()) return;
 
-      if (!state.mulai || !state.sampai) {
-        await showMsg('Tanggal Mulai dan Sampai wajib diisi.', 'warning');
-        return;
-      }
-      if (state.mulai > state.sampai) {
-        await showMsg('Tanggal Mulai tidak boleh melebihi Tanggal Sampai.', 'warning');
-        return;
-      }
+      const params = getFilterParams();
+      state.kd_bagian = params.kd_bagian;
+      state.id_pegawai = params.id_pegawai;
+      state.tahun = params.tahun;
+      state.bulan = params.bulan;
+
+      renderTableHeader();
+      const cfg = pageConfigs[currentPage] || pageConfigs[1];
+      const totalCols = 2 + (cfg.days.length * 3) + (cfg.hasSummary ? 4 : 0);
 
       elBody.innerHTML = `
         <tr>
-          <td colspan="9" class="rad-empty">
+          <td colspan="${totalCols}" class="rad-empty">
             <span class="spinner-border spinner-border-sm me-2"></span>Memuat data rekap absensi...
           </td>
         </tr>`;
@@ -466,14 +497,13 @@
         stopLoader();
 
         const data = res?.data || {};
-        rows = Array.isArray(data.rows) ? data.rows : [];
+        rows = Array.isArray(data.rows) ? data.rows : (Array.isArray(data) ? data : []);
         state.terbatas = !!data.terbatas;
 
         state.bagianLabel = data.bagian || 'Semua Bagian';
         state.pegawaiLabel = data.pegawai || 'Semua Pegawai';
-        elPeriodeInfo.textContent = data.periode_label
-          ? `Periode ${data.periode_label}`
-          : `${state.mulai} s/d ${state.sampai}`;
+        const namaBulan = namaBulanIndo.find(b => b.value === state.bulan)?.text || state.bulan;
+        elPeriodeInfo.textContent = data.periode_label || `Periode ${namaBulan} ${state.tahun}`;
 
         renderRows();
       } catch (err) {
@@ -484,6 +514,12 @@
         renderRows();
         await showMsg('Gagal memuat data rekap absensi.', 'warning');
       }
+    }
+
+    function goToPage(page) {
+      if (page < 1 || page > 5) return;
+      currentPage = page;
+      renderRows();
     }
 
     async function cetak() {
@@ -521,27 +557,29 @@
         return;
       }
 
+      const headerCols = ['No', 'Nama'];
+      for (let d = 1; d <= 31; d++) {
+        headerCols.push(`Tgl ${d} Shift`, `Tgl ${d} In`, `Tgl ${d} Out`);
+      }
+      headerCols.push('Total Jam', 'Total', 'Terlambat', 'Izin');
+
       const lines = [
-        ['REKAP ABSENSI DETAIL'],
+        ['REKAP ABSENSI BULANAN'],
         ['Bagian', state.bagianLabel],
         ['Pegawai', state.pegawaiLabel],
-        ['Periode', `${state.mulai} s/d ${state.sampai}`],
+        ['Periode', `${state.bulan}-${state.tahun}`],
         [],
-        ['No', 'Hari', 'Tanggal', 'Nama', 'Bagian', 'Shift', 'Jam Datang', 'Jam Pulang', 'Keterangan']
+        headerCols
       ];
 
       rows.forEach((r, idx) => {
-        lines.push([
-          idx + 1,
-          r.hari || '-',
-          r.tanggal || '-',
-          r.nama || '-',
-          r.bagian || '-',
-          r.shift || '-',
-          r.jam_datang || '-',
-          r.jam_keluar || '-',
-          r.keterangan || '-'
-        ]);
+        const rowData = [idx + 1, r.nama || r.NAMA || '-'];
+        for (let d = 1; d <= 31; d++) {
+          const item = getDayData(r, d);
+          rowData.push(item.shift || '-', item.in || '-', item.out || '-');
+        }
+        rowData.push(r.total_jam ?? '-', r.total ?? r.total_hadir ?? '-', r.terlambat ?? '-', r.izin ?? '-');
+        lines.push(rowData);
       });
 
       const csv = lines.map(line => line.map(csvCell).join(';')).join('\r\n');
@@ -549,7 +587,7 @@
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `rekap_absensi_detail_${state.mulai}_${state.sampai}.csv`;
+      link.download = `rekap_absensi_${state.tahun}_${state.bulan}.csv`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -562,6 +600,12 @@
     });
     selBagian.on('cleared', () => rebuildPegawai(''));
 
+    document.querySelectorAll('#radWeekPager button').forEach(btn => {
+      btn.addEventListener('click', () => goToPage(Number(btn.dataset.page)));
+    });
+    document.getElementById('radBtnPrevPage')?.addEventListener('click', () => goToPage(currentPage - 1));
+    document.getElementById('radBtnNextPage')?.addEventListener('click', () => goToPage(currentPage + 1));
+
     document.getElementById('radFilterForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
       loadData();
@@ -571,15 +615,14 @@
     document.getElementById('radBtnExport')?.addEventListener('click', exportCsv);
 
     (async function start() {
-      elMulai.value = state.mulai;
-      elSampai.value = state.sampai;
+      renderTableHeader();
       await loadMaster();
-      await loadData();
     })();
 
     const moduleApi = {
       loadData,
       refresh: () => loadData(),
+      goToPage,
       exportCsv,
       cetak
     };
