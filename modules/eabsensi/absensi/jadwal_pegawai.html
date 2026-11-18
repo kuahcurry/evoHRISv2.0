@@ -220,34 +220,54 @@
       </div>
       <div class="card-body p-3">
         <form id="jpFilterForm" autocomplete="off" novalidate>
-          <div class="row g-3 align-items-end">
-            <div class="col-md-4">
-              <label class="form-label form-label-bold">Bagian / Unit :</label>
+          <div class="row g-3 align-items-stretch">
+
+            <!-- 1. Bagian / Unit -->
+            <div class="col-lg-4 col-md-6 d-flex flex-column justify-content-between">
+              <label class="form-label form-label-bold mb-1">Bagian / Unit :</label>
               <div id="jpSelBagian" placeholder="Semua Bagian"></div>
             </div>
-            <div class="col-md-2">
-              <label class="form-label form-label-bold">Bulan :</label>
+
+            <!-- 2. Bulan -->
+            <div class="col-lg-2 col-md-3 col-sm-6 d-flex flex-column justify-content-between">
+              <label class="form-label form-label-bold mb-1">Bulan :</label>
               <div id="jpSelBulan" placeholder="Semua Bulan"></div>
             </div>
-            <div class="col-md-2">
-              <label class="form-label form-label-bold">Tahun :</label>
+
+            <!-- 3. Tahun -->
+            <div class="col-lg-2 col-md-3 col-sm-6 d-flex flex-column justify-content-between">
+              <label class="form-label form-label-bold mb-1">Tahun :</label>
               <div id="jpSelTahun" placeholder="Semua Tahun"></div>
             </div>
-            <div class="col-md-2">
-              <label class="form-label form-label-bold d-block">Data Terhapus :</label>
-              <div class="form-check form-switch mt-1">
-                <input class="form-check-input" type="checkbox" role="switch" id="jpShowDeleted">
-                <label class="form-check-label fs--2" for="jpShowDeleted">Tampilkan</label>
+
+            <!-- 4. Data Terhapus (Label dikunci sejajar atas, switch ditengahkan sejajar kotak dropdown) -->
+            <div class="col-lg-auto col-md-6 d-flex flex-column justify-content-between">
+              <label class="form-label form-label-bold mb-1">Data Terhapus :</label>
+              <div class="d-flex align-items-center" style="height: 34px;">
+                <div class="form-check form-switch m-0 p-0 d-flex align-items-center gap-2">
+                  <input class="form-check-input m-0 float-none" type="checkbox" role="switch" id="jpShowDeleted">
+                  <label class="form-check-label fs--2 mb-0 text-nowrap" for="jpShowDeleted">Tampilkan</label>
+                </div>
               </div>
             </div>
-            <div class="col-md-2 d-flex gap-2">
-              <button type="submit" class="btn btn-sm btn-primary w-100" id="btnJpCari">
+
+            <!-- 5. Tombol Cari & Reset (Tinggi disamakan persis dengan kotak dropdown 34px) -->
+            <div class="col-lg col-md-6 d-flex align-items-end justify-content-lg-end gap-2">
+              <button type="submit" 
+                      class="btn btn-primary px-4 d-inline-flex align-items-center justify-content-center text-nowrap" 
+                      id="btnJpCari"
+                      style="height: 34px;">
                 <i class="fas fa-search me-1"></i> Cari
               </button>
-              <button type="button" class="btn btn-sm btn-outline-secondary" id="btnJpReset" title="Reset filter">
+              <button type="button" 
+                      class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center p-0" 
+                      id="btnJpReset" 
+                      title="Reset filter"
+                      style="height: 34px; width: 34px;">
                 <i class="fas fa-undo"></i>
               </button>
             </div>
+
           </div>
         </form>
       </div>
