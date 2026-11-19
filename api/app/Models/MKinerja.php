@@ -19,6 +19,28 @@ class MKinerja extends Model
     }
 
     /**
+     * Get jabatan list
+     */
+    public function getJabatanList()
+    {
+        return $this->db->table('jabatan')
+            ->select('KD_JABATAN, JABATAN')
+            ->orderBy('KD_JABATAN', 'ASC')
+            ->get()->getResultArray();
+    }
+
+    /**
+     * Get instansi / cabang list
+     */
+    public function getInstansiList()
+    {
+        return $this->db->table('cabang')
+            ->select('cab_id_auto, cab_name')
+            ->orderBy('cab_id_auto', 'ASC')
+            ->get()->getResultArray();
+    }
+
+    /**
      * Get master units of output & time
      */
     public function getMasterSatuan()
@@ -68,7 +90,7 @@ class MKinerja extends Model
     public function getProgramKerja(array $filters = [], int $limit = 50, int $offset = 0)
     {
         $builder = $this->db->table('ekinerja_program_kerja x')
-            ->select('x.ID_KGT, x.DESC_KGT, x.KD_BAGIAN, x.ID_PEGAWAI, x.IS_DELL,
+            ->select('x.ID_KGT, x.DESC_KGT, x.KD_BAGIAN, x.ID_PEGAWAI, x.IS_DELL, x.ID_INSTANSI,
                       b.BAGIAN as nama_bagian, p.NAMA as nama_pegawai, p.NIP')
             ->join('bagian b', 'x.KD_BAGIAN = b.KD_BAGIAN', 'left')
             ->join('pegawai p', 'x.ID_PEGAWAI = CAST(p.ID_PEGAWAI AS CHAR) OR x.ID_PEGAWAI = p.NIP', 'left')
@@ -91,7 +113,7 @@ class MKinerja extends Model
         $countBuilder = clone $builder;
         $total = $countBuilder->countAllResults(false);
 
-        $data = $builder->orderBy('x.ID_KGT', 'DESC')
+        $data = $builder->orderBy('x.ID_KGT', 'ASC')
             ->limit($limit, $offset)
             ->get()->getResultArray();
 
@@ -109,7 +131,7 @@ class MKinerja extends Model
             'KD_BAGIAN'   => !empty($data['KD_BAGIAN']) ? (int) $data['KD_BAGIAN'] : null,
             'ID_PEGAWAI'  => !empty($data['ID_PEGAWAI']) ? (string) $data['ID_PEGAWAI'] : null,
             'IS_DELL'     => 0,
-            'ID_INSTANSI' => '0'
+            'ID_INSTANSI' => isset($data['ID_INSTANSI']) && $data['ID_INSTANSI'] !== '' ? (string) $data['ID_INSTANSI'] : '0'
         ];
 
         if (!empty($id)) {
@@ -134,7 +156,7 @@ class MKinerja extends Model
     public function getTargetSkp(array $filters = [], int $limit = 50, int $offset = 0)
     {
         $builder = $this->db->table('ekinerja_target_skp ts')
-            ->select('ts.id_targetskp, ts.uraian, ts.ak, ts.output,
+            ->select('ts.id_targetskp, ts.uraian, ts.ak, ts.output, ts.kd_jabatan,
                       COALESCE(NULLIF(ts.output_satuan, ""), b.nama_output) as output_satuan,
                       ts.mutu, ts.waktu,
                       COALESCE(NULLIF(ts.waktu_satuan, ""), c.nama_waktu) as waktu_satuan,
@@ -204,6 +226,15 @@ class MKinerja extends Model
             ->limit($limit, $offset)
             ->get()->getResultArray();
 
+        // Join fan-out can produce duplicate targets when legacy identifiers match multiple employees.
+        $seen = [];
+        $data = array_values(array_filter($data, static function ($row) use (&$seen) {
+            $key = (string) ($row['id_targetskp'] ?? '');
+            if ($key === '' || isset($seen[$key])) return false;
+            $seen[$key] = true;
+            return true;
+        }));
+
         return [
             'total'   => $total,
             'summary' => $summary,
@@ -226,7 +257,8 @@ class MKinerja extends Model
             'kd_programkerja' => !empty($data['kd_programkerja']) ? (string) $data['kd_programkerja'] : null,
             'id_output'       => !empty($data['id_output']) ? (int) $data['id_output'] : null,
             'id_waktu'        => !empty($data['id_waktu']) ? (int) $data['id_waktu'] : null,
-            'id_pegawai'      => !empty($data['id_pegawai']) ? (string) $data['id_pegawai'] : '1',
+            'kd_jabatan'      => isset($data['kd_jabatan']) && $data['kd_jabatan'] !== '' ? (string) $data['kd_jabatan'] : null,
+            'id_pegawai'      => isset($data['id_pegawai']) && $data['id_pegawai'] !== '' ? (string) $data['id_pegawai'] : null,
             'status'          => $data['status'] ?? '0'
         ];
 
@@ -238,6 +270,13 @@ class MKinerja extends Model
             $this->db->table('ekinerja_target_skp')->insert($payload);
             return $this->db->insertID();
         }
+    }
+
+    public function deleteTargetSkp(int $id)
+    {
+        return $this->db->table('ekinerja_target_skp')
+            ->where('id_targetskp', $id)
+            ->delete();
     }
 
     public function approveTargetSkp(array $ids, string $status = '1', ?string $catatan = null)
@@ -723,6 +762,521 @@ class MKinerja extends Model
         }
 
         return true;
+    }
+
+    /**
+     * 7. DATA eKINERJA (import / simpan / cetak / rekap)
+     */
+    public function getEkinerjaMaster()
+    {
+        $standar = $this->db->table('master_standar_penilaian')
+            ->orderBy('kd_jabatan', 'ASC')
+            ->orderBy('id_standar_penilaian', 'ASC')
+            ->get()->getResultArray();
+
+        $tahun = $this->db->query(
+            "SELECT DISTINCT CAST(SUBSTRING_INDEX(REPLACE(periode, ' ', ''), '-', -1) AS UNSIGNED) tahun
+             FROM penilaian_ekinerja
+             WHERE periode LIKE '%-%'
+             ORDER BY tahun DESC"
+        )->getResultArray();
+
+        $tahunList = [];
+        foreach ($tahun as $row) {
+            $t = (int) ($row['tahun'] ?? 0);
+            if ($t >= 2000 && $t <= 2200) $tahunList[] = $t;
+        }
+        if (!in_array((int) date('Y'), $tahunList, true)) {
+            array_unshift($tahunList, (int) date('Y'));
+        }
+        $tahunList = array_values(array_unique($tahunList));
+        rsort($tahunList);
+
+        return [
+            'bagian'            => $this->getBagianList(),
+            'standar_penilaian' => $standar,
+            'tahun'             => $tahunList
+        ];
+    }
+
+    /**
+     * Detail nilai eKinerja satu pegawai pada bulan/tahun tertentu
+     */
+    public function getEkinerjaDetail($idPegawai, $bulan, $tahun)
+    {
+        $bulan = (int) $bulan;
+        $tahun = (int) $tahun;
+
+        if ($bulan < 1 || $bulan > 12 || $tahun < 2000) {
+            return ['pegawai' => null, 'rows' => [], 'total_skor' => 0, 'nilai_akhir' => 0, 'predikat' => '-'];
+        }
+
+        $periode = $bulan . '-' . $tahun;
+        $identitas = $this->resolveEkinerjaPegawai((string) $idPegawai);
+        $candidates = array_values(array_unique(array_filter([
+            (string) $idPegawai,
+            $identitas['id_pegawai'] ?? null,
+            $identitas['nip'] ?? null,
+            isset($identitas['nip']) ? str_replace('.', '', (string) $identitas['nip']) : null
+        ], static fn($v) => $v !== null && $v !== '')));
+
+        $in = implode(',', array_fill(0, count($candidates), '?'));
+        $sql = "SELECT pe.id_standar_penilaian, pe.nilai, pe.skor,
+                       sp.standar_penilaian, sp.bobot
+                FROM penilaian_ekinerja pe
+                LEFT JOIN master_standar_penilaian sp
+                       ON sp.id_standar_penilaian = pe.id_standar_penilaian
+                WHERE pe.periode = ?
+                  AND pe.id_standar_penilaian > 0
+                  AND pe.id_pegawai IN ($in)
+                ORDER BY pe.id_standar_penilaian ASC";
+
+        $rows = $this->db->query($sql, array_merge([$periode], $candidates))->getResultArray();
+
+        $total = 0.0;
+        foreach ($rows as &$row) {
+            $total += (float) ($row['skor'] ?? 0);
+        }
+        unset($row);
+
+        $nilaiAkhir = round($total / 5, 2);
+
+        return [
+            'pegawai'     => $identitas,
+            'rows'        => $rows,
+            'total_skor'  => round($total, 2),
+            'nilai_akhir' => $nilaiAkhir,
+            'predikat'    => $this->ekinerjaPredikat($nilaiAkhir)
+        ];
+    }
+
+    /**
+     * Rekap nilai eKinerja per pegawai per bulan dalam satu tahun
+     */
+    public function getEkinerjaRekap($tahun, $kdBagian = null)
+    {
+        $tahun = (int) $tahun;
+        if ($tahun < 2000) {
+            return ['tahun' => $tahun, 'rows' => [], 'total' => 0, 'bagian' => '-'];
+        }
+
+        $sql = "SELECT id_pegawai,
+                       CAST(SUBSTRING_INDEX(REPLACE(periode, ' ', ''), '-', 1) AS UNSIGNED) bulan,
+                       ROUND(SUM(skor), 2) total_skor
+                FROM penilaian_ekinerja
+                WHERE id_standar_penilaian > 0
+                  AND CAST(SUBSTRING_INDEX(REPLACE(periode, ' ', ''), '-', -1) AS UNSIGNED) = ?
+                GROUP BY id_pegawai, bulan
+                ORDER BY id_pegawai ASC";
+        $records = $this->db->query($sql, [$tahun])->getResultArray();
+
+        $bagianMap = [];
+        foreach ($this->getBagianList() as $b) {
+            $bagianMap[(string) $b['KD_BAGIAN']] = $b['BAGIAN'];
+        }
+
+        $bagianFilter = null;
+        if (!empty($kdBagian) && $kdBagian !== 'all' && $kdBagian !== '-') {
+            $bagianFilter = $bagianMap[(string) $kdBagian] ?? null;
+        }
+
+        $rows = [];
+        foreach ($records as $r) {
+            $id = trim((string) $r['id_pegawai']);
+            if ($id === '' || $id === '0') continue;
+            if (!isset($rows[$id])) {
+                $identitas = $this->resolveEkinerjaPegawai($id);
+                $unit = $identitas['bagian'] ?? '-';
+                if ($bagianFilter !== null && strcasecmp((string) $unit, (string) $bagianFilter) !== 0) {
+                    continue;
+                }
+                $rows[$id] = [
+                    'id_pegawai' => $id,
+                    'nip'        => $identitas['nip'] ?? $id,
+                    'nama'       => $identitas['nama'] ?? $id,
+                    'bagian'     => $unit,
+                    'bulan'      => array_fill(1, 12, null)
+                ];
+            }
+
+            $bulan = (int) $r['bulan'];
+            if ($bulan >= 1 && $bulan <= 12) {
+                $rows[$id]['bulan'][$bulan] = round(((float) $r['total_skor']) / 5, 2);
+            }
+        }
+
+        foreach ($rows as &$row) {
+            $nilai = array_values(array_filter($row['bulan'], static fn($v) => $v !== null));
+            $row['jumlah_bulan'] = count($nilai);
+            $row['rata_rata'] = count($nilai) ? round(array_sum($nilai) / count($nilai), 2) : 0;
+            $row['predikat'] = $this->ekinerjaPredikat($row['rata_rata']);
+        }
+        unset($row);
+
+        usort($rows, static fn($a, $b) => strcmp($a['nama'], $b['nama']));
+
+        return [
+            'tahun'  => $tahun,
+            'bagian' => $bagianFilter ?? 'Semua Unit',
+            'rows'   => $rows,
+            'total'  => count($rows)
+        ];
+    }
+
+    /**
+     * Baca berkas import eKinerja menjadi baris pratinjau.
+     *
+     * Mendukung dua format:
+     * 1. Matriks : NIP | (NAMA) | (BULAN) | (TAHUN) | <nama standar penilaian> ...
+     * 2. Panjang : NIP | BULAN | TAHUN | ID_STANDAR_PENILAIAN | NILAI
+     */
+    public function previewEkinerjaImport(string $filePath, string $originalName, $bulan = null, $tahun = null, $idPegawai = null): array
+    {
+        helper('spreadsheet');
+
+        $table = spreadsheet_parse_file($filePath, $originalName);
+        if (count($table) < 2) {
+            throw new \RuntimeException('Berkas kosong atau tidak memiliki baris data.');
+        }
+
+        $rawHeaders = array_shift($table);
+        $map = [];
+        foreach ($rawHeaders as $idx => $header) {
+            $key = spreadsheet_normalize_header($header);
+            if ($key !== '' && !isset($map[$key])) $map[$key] = $idx;
+        }
+        if (!isset($map['nip']) && !isset($map['id_pegawai'])) {
+            throw new \RuntimeException('Kolom NIP wajib ada pada berkas.');
+        }
+
+        $standar = $this->db->table('master_standar_penilaian')
+            ->orderBy('id_standar_penilaian', 'ASC')
+            ->get()->getResultArray();
+
+        $standarById = [];
+        $standarByName = [];
+        foreach ($standar as $s) {
+            $sid = (int) $s['id_standar_penilaian'];
+            $standarById[$sid] = $s;
+            $standarByName[spreadsheet_normalize_header($s['standar_penilaian'])] = $s;
+        }
+
+        $isLong = isset($map['id_standar_penilaian']) && isset($map['nilai']);
+
+        $preview = [];
+        $warnings = [];
+        $namaBulan = $this->namaBulanMap();
+
+        foreach ($table as $index => $row) {
+            $line = $index + 2;
+            $pick = function (array $keys) use ($row, $map) {
+                foreach ($keys as $key) {
+                    if (isset($map[$key]) && isset($row[$map[$key]])) {
+                        $val = trim((string) $row[$map[$key]]);
+                        if ($val !== '') return $val;
+                    }
+                }
+                return '';
+            };
+
+            $rawNip = $pick(['nip', 'id_pegawai', 'nik']);
+            if ($rawNip === '') continue;
+
+            $rowBulan = $this->normalizeBulan($pick(['bulan', 'month']), $namaBulan);
+            $rowTahun = (int) $pick(['tahun', 'year']);
+            if ($rowBulan < 1 || $rowBulan > 12) $rowBulan = (int) $bulan;
+            if ($rowTahun < 2000) $rowTahun = (int) $tahun;
+
+            if ($rowBulan < 1 || $rowBulan > 12 || $rowTahun < 2000) {
+                if (count($warnings) < 20) $warnings[] = "Baris {$line}: Bulan/Tahun tidak valid.";
+                continue;
+            }
+
+            $identitas = $this->resolveEkinerjaPegawai($rawNip);
+            $storeId = (string) ($identitas['id_pegawai'] ?? $rawNip);
+
+            if (!empty($idPegawai) && $idPegawai !== 'all' && $idPegawai !== '-') {
+                $cocok = $storeId === (string) $idPegawai
+                    || $rawNip === (string) $idPegawai
+                    || (($identitas['nip'] ?? null) === (string) $idPegawai);
+                if (!$cocok) continue;
+            }
+
+            if ($isLong) {
+                $sid = (int) $pick(['id_standar_penilaian']);
+                $nilai = (float) str_replace(',', '.', $pick(['nilai']));
+                if (!isset($standarById[$sid])) {
+                    if (count($warnings) < 20) $warnings[] = "Baris {$line}: ID standar penilaian {$sid} tidak dikenal.";
+                    continue;
+                }
+                $key = $storeId . '|' . $rowBulan . '|' . $rowTahun;
+                if (!isset($preview[$key])) {
+                    $preview[$key] = $this->newEkinerjaPreviewRow($identitas, $storeId, $rowBulan, $rowTahun);
+                }
+                $preview[$key]['nilai'][(string) $sid] = $nilai;
+                continue;
+            }
+
+            $nilaiMap = [];
+            foreach ($map as $header => $idx) {
+                if (!isset($standarByName[$header])) continue;
+                $raw = trim((string) ($row[$idx] ?? ''));
+                if ($raw === '') continue;
+                $sid = (int) $standarByName[$header]['id_standar_penilaian'];
+                $nilaiMap[(string) $sid] = (float) str_replace(',', '.', $raw);
+            }
+            if (empty($nilaiMap)) {
+                if (count($warnings) < 20) $warnings[] = "Baris {$line}: tidak ada kolom standar penilaian yang cocok.";
+                continue;
+            }
+
+            $key = $storeId . '|' . $rowBulan . '|' . $rowTahun;
+            if (!isset($preview[$key])) {
+                $preview[$key] = $this->newEkinerjaPreviewRow($identitas, $storeId, $rowBulan, $rowTahun);
+            }
+            foreach ($nilaiMap as $sid => $nilai) {
+                $preview[$key]['nilai'][$sid] = $nilai;
+            }
+        }
+
+        foreach ($preview as &$item) {
+            $total = 0.0;
+            foreach ($item['nilai'] as $sid => $nilai) {
+                $bobot = (float) ($standarById[(int) $sid]['bobot'] ?? 0);
+                $total += $nilai * $bobot;
+            }
+            $item['total_skor'] = round($total, 2);
+            $item['nilai_akhir'] = round($total / 5, 2);
+        }
+        unset($item);
+
+        return [
+            'rows'     => array_values($preview),
+            'total'    => count($preview),
+            'warnings' => $warnings
+        ];
+    }
+
+    /**
+     * Simpan hasil import / input eKinerja ke penilaian_ekinerja
+     */
+    public function simpanEkinerja(array $rows, $bulan, $tahun): array
+    {
+        $standar = $this->db->table('master_standar_penilaian')
+            ->select('id_standar_penilaian, bobot')
+            ->get()->getResultArray();
+        $bobotMap = [];
+        foreach ($standar as $s) {
+            $bobotMap[(int) $s['id_standar_penilaian']] = (float) $s['bobot'];
+        }
+
+        $savedPegawai = 0;
+        $savedBaris = 0;
+
+        foreach ($rows as $row) {
+            $id = (string) ($row['id_pegawai'] ?? $row['nip'] ?? '');
+            $rowBulan = (int) ($row['bulan'] ?? $bulan);
+            $rowTahun = (int) ($row['tahun'] ?? $tahun);
+            $nilai = $row['nilai'] ?? [];
+
+            if ($id === '' || !is_array($nilai)) continue;
+            if ($rowBulan < 1 || $rowBulan > 12 || $rowTahun < 2000) continue;
+
+            $periode = $rowBulan . '-' . $rowTahun;
+            $idPenilaian = $id . '-' . $periode;
+
+            $this->db->table('penilaian_ekinerja')
+                ->where('id_pegawai', $id)
+                ->where('periode', $periode)
+                ->where('id_standar_penilaian >', 0)
+                ->delete();
+
+            $inserted = 0;
+            foreach ($nilai as $sid => $val) {
+                $sid = (int) $sid;
+                if (!isset($bobotMap[$sid])) continue;
+                $val = max(0, min(5, (float) $val));
+                $this->db->table('penilaian_ekinerja')->insert([
+                    'id_penilaian'          => $idPenilaian,
+                    'id_standar_penilaian'  => $sid,
+                    'nilai'                 => (int) round($val),
+                    'skor'                  => round($val * $bobotMap[$sid], 2),
+                    'id_pegawai'            => $id,
+                    'periode'               => $periode
+                ]);
+                $inserted++;
+            }
+
+            if ($inserted > 0) {
+                $savedPegawai++;
+                $savedBaris += $inserted;
+
+                $identitas = $this->resolveEkinerjaPegawai($id);
+                $this->db->table('history_penilaian_ekinerja')->insert([
+                    'id_penilaian' => $idPenilaian,
+                    'waktu_input'  => date('Y-m-d H:i:s'),
+                    'keterangan'   => 'SIMPAN',
+                    'nip'          => $identitas['nip'] ?? $id
+                ]);
+            }
+        }
+
+        return ['pegawai' => $savedPegawai, 'baris' => $savedBaris];
+    }
+
+    /**
+     * Template CSV import eKinerja
+     */
+    public function ekinerjaTemplateCsv($bulan, $tahun, $kdBagian = null): string
+    {
+        $builder = $this->db->table('pegawai')->select('NIP, NAMA')->orderBy('NAMA', 'ASC');
+        $pegawai = $builder->limit(25)->get()->getResultArray();
+
+        $standar = $this->db->table('master_standar_penilaian')
+            ->where('kd_jabatan', 1)
+            ->orderBy('id_standar_penilaian', 'ASC')
+            ->get()->getResultArray();
+
+        $headers = ['NIP', 'NAMA', 'BULAN', 'TAHUN'];
+        foreach ($standar as $s) {
+            $headers[] = $s['standar_penilaian'];
+        }
+
+        $out = implode(';', array_map([$this, 'csvCell'], $headers)) . "\n";
+        foreach ($pegawai as $p) {
+            $line = [$p['NIP'], $p['NAMA'], (int) $bulan, (int) $tahun];
+            foreach ($standar as $s) $line[] = '';
+            $out .= implode(';', array_map([$this, 'csvCell'], $line)) . "\n";
+        }
+        return $out;
+    }
+
+    private function csvCell($value): string
+    {
+        $value = (string) $value;
+        return '"' . str_replace('"', '""', $value) . '"';
+    }
+
+    private function newEkinerjaPreviewRow(array $identitas, string $storeId, int $bulan, int $tahun): array
+    {
+        return [
+            'id_pegawai' => $storeId,
+            'nip'        => $identitas['nip'] ?? $storeId,
+            'nama'       => $identitas['nama'] ?? $storeId,
+            'bagian'     => $identitas['bagian'] ?? '-',
+            'bulan'      => $bulan,
+            'tahun'      => $tahun,
+            'nilai'      => [],
+            'total_skor' => 0,
+            'nilai_akhir' => 0
+        ];
+    }
+
+    /**
+     * Resolusi identitas pegawai dari ID baru / NIP / data mesin lama
+     */
+    public function resolveEkinerjaPegawai(string $key): array
+    {
+        $key = trim($key);
+        if ($key === '') return [];
+
+        $row = $this->db->table('pegawai')
+            ->select('ID_PEGAWAI, NIP, NAMA')
+            ->groupStart()
+                ->where('ID_PEGAWAI', $key)
+                ->orWhere('NIP', $key)
+                ->orWhere('NIP', str_replace('.', '', $key))
+            ->groupEnd()
+            ->get()->getRowArray();
+
+        if ($row) {
+            return [
+                'id_pegawai' => $row['ID_PEGAWAI'],
+                'nip'        => $row['NIP'],
+                'nama'       => $row['NAMA'],
+                'bagian'     => $this->ekinerjaUnitPegawai((string) $row['ID_PEGAWAI'])
+            ];
+        }
+
+        $legacy = $this->db->table('pegawai_id_mesin')
+            ->select('ID_PEGAWAI, NIP, NAMA')
+            ->groupStart()
+                ->where('ID_PEGAWAI', $key)
+                ->orWhere('NIP', $key)
+            ->groupEnd()
+            ->get()->getRowArray();
+
+        if ($legacy) {
+            $grand = $this->db->table('pegawai_grand')
+                ->select('bagian')
+                ->groupStart()
+                    ->where('id_pegawai', $legacy['ID_PEGAWAI'])
+                    ->orWhere('nip', $legacy['NIP'])
+                ->groupEnd()
+                ->get()->getRowArray();
+
+            return [
+                'id_pegawai' => $legacy['ID_PEGAWAI'],
+                'nip'        => $legacy['NIP'],
+                'nama'       => $legacy['NAMA'],
+                'bagian'     => trim((string) ($grand['bagian'] ?? '-'))
+            ];
+        }
+
+        return ['id_pegawai' => $key, 'nip' => $key, 'nama' => $key, 'bagian' => '-'];
+    }
+
+    /**
+     * Unit aktif pegawai dari penempatan terakhir
+     */
+    private function ekinerjaUnitPegawai(string $idPegawai): string
+    {
+        $row = $this->db->query(
+            "SELECT b.BAGIAN
+             FROM detail_penempatan_pegawai dpp
+             LEFT JOIN bagian b ON b.KD_BAGIAN = dpp.KD_BAGIAN
+             WHERE dpp.ID_PEGAWAI = ?
+             ORDER BY dpp.TANGGAL_MULAI DESC, dpp.KD_PENEMPATAN DESC
+             LIMIT 1",
+            [$idPegawai]
+        )->getRowArray();
+
+        return $row['BAGIAN'] ?? '-';
+    }
+
+    private function ekinerjaPredikat(float $nilai): string
+    {
+        if ($nilai >= 91) return 'Sangat Baik';
+        if ($nilai >= 76) return 'Baik';
+        if ($nilai >= 61) return 'Cukup';
+        if ($nilai >= 51) return 'Kurang';
+        return 'Buruk';
+    }
+
+    private function normalizeBulan($raw, array $namaBulan): int
+    {
+        $raw = strtolower(trim((string) $raw));
+        if ($raw === '') return 0;
+        if (is_numeric($raw)) return (int) $raw;
+        return (int) ($namaBulan[$raw] ?? 0);
+    }
+
+    private function namaBulanMap(): array
+    {
+        return [
+            'januari' => 1, 'january' => 1, 'jan' => 1,
+            'februari' => 2, 'february' => 2, 'feb' => 2,
+            'maret' => 3, 'march' => 3, 'mar' => 3,
+            'april' => 4, 'apr' => 4,
+            'mei' => 5, 'may' => 5,
+            'juni' => 6, 'june' => 6, 'jun' => 6,
+            'juli' => 7, 'july' => 7, 'jul' => 7,
+            'agustus' => 8, 'august' => 8, 'agu' => 8, 'aug' => 8,
+            'september' => 9, 'sep' => 9,
+            'oktober' => 10, 'october' => 10, 'okt' => 10, 'oct' => 10,
+            'november' => 11, 'nov' => 11,
+            'desember' => 12, 'december' => 12, 'des' => 12, 'dec' => 12
+        ];
     }
 
     /**

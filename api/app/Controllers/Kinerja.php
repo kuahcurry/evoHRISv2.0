@@ -26,6 +26,8 @@ class Kinerja extends BaseController
 
         return sendResponse(200, [
             'bagian'            => $bagian,
+            'instansi'          => $this->mKinerja->getInstansiList(),
+            'jabatan'           => $this->mKinerja->getJabatanList(),
             'satuan_output'     => $satuan['output'],
             'satuan_waktu'      => $satuan['waktu'],
             'master_perilaku'   => $perilaku,
@@ -112,6 +114,18 @@ class Kinerja extends BaseController
 
         $id = $this->mKinerja->saveTargetSkp($data);
         return sendResponse(200, ['id' => $id], 'Target SKP berhasil disimpan');
+    }
+
+    public function deleteTargetSkp()
+    {
+        $data = $this->request->getJSON(true) ?? $this->request->getPost();
+        $id = (int) ($data['id_targetskp'] ?? 0);
+        if ($id <= 0) {
+            return sendResponse(400, null, 'ID target SKP tidak valid');
+        }
+
+        $this->mKinerja->deleteTargetSkp($id);
+        return sendResponse(200, null, 'Target SKP berhasil dihapus');
     }
 
     public function approveTargetSkp()
@@ -270,5 +284,337 @@ class Kinerja extends BaseController
 
         $this->mKinerja->saveDetailPerilaku($data);
         return sendResponse(200, null, 'Nilai perilaku pegawai berhasil disimpan');
+    }
+
+    /**
+     * Master data halaman Data eKinerja
+     * GET /api/kinerja/ekinerja/master
+     */
+    public function ekinerjaMaster()
+    {
+        return sendResponse(200, $this->mKinerja->getEkinerjaMaster());
+    }
+
+    /**
+     * Detail nilai eKinerja pegawai
+     * GET /api/kinerja/ekinerja/data?tahun=&bulan=&id_pegawai=
+     */
+    public function ekinerjaData()
+    {
+        $tahun = (string) ($this->request->getGet('tahun') ?? '');
+        $bulan = (string) ($this->request->getGet('bulan') ?? '');
+        $idPegawai = (string) ($this->request->getGet('id_pegawai') ?? '');
+
+        if (!preg_match('/^\d{4}$/', $tahun)) {
+            return sendResponse(400, null, 'Tahun wajib dipilih');
+        }
+        if ((int) $bulan < 1 || (int) $bulan > 12) {
+            return sendResponse(400, null, 'Bulan wajib dipilih');
+        }
+        if ($idPegawai === '' || $idPegawai === '-' || $idPegawai === 'all') {
+            return sendResponse(400, null, 'Pegawai wajib dipilih');
+        }
+
+        return sendResponse(200, $this->mKinerja->getEkinerjaDetail($idPegawai, (int) $bulan, (int) $tahun));
+    }
+
+    /**
+     * Pratinjau import eKinerja dari berkas
+     * POST /api/kinerja/ekinerja/import
+     */
+    public function ekinerjaImport()
+    {
+        $file = $this->request->getFile('file_excel')
+            ?: $this->request->getFile('file')
+            ?: $this->request->getFile('ekinerja_file');
+
+        if (!$file || !$file->isValid()) {
+            if (!empty($_FILES['file_excel']['tmp_name']) && is_uploaded_file($_FILES['file_excel']['tmp_name'])) {
+                $filePath = $_FILES['file_excel']['tmp_name'];
+                $origName = $_FILES['file_excel']['name'];
+            } elseif (!empty($_FILES['file']['tmp_name']) && is_uploaded_file($_FILES['file']['tmp_name'])) {
+                $filePath = $_FILES['file']['tmp_name'];
+                $origName = $_FILES['file']['name'];
+            } else {
+                return sendResponse(400, null, 'Berkas eKinerja belum dipilih atau tidak valid.');
+            }
+        } else {
+            $filePath = $file->getTempName();
+            $origName = $file->getClientName();
+        }
+
+        try {
+            $result = $this->mKinerja->previewEkinerjaImport(
+                $filePath,
+                (string) $origName,
+                $this->request->getVar('bulan'),
+                $this->request->getVar('tahun'),
+                $this->request->getVar('id_pegawai')
+            );
+        } catch (\Throwable $e) {
+            return sendResponse(400, null, 'Gagal membaca berkas: ' . $e->getMessage());
+        }
+
+        if (empty($result['rows'])) {
+            return sendResponse(400, $result, $result['warnings'][0] ?? 'Tidak ada data eKinerja yang dapat diimpor.');
+        }
+
+        return sendResponse(200, $result, 'Berkas berhasil dibaca. Periksa pratinjau lalu klik Simpan.');
+    }
+
+    /**
+     * Simpan hasil import / input eKinerja
+     * POST /api/kinerja/ekinerja/simpan
+     */
+    public function ekinerjaSimpan()
+    {
+        $raw = $this->request->getVar('rows');
+        $rows = null;
+        if (is_string($raw)) {
+            $rows = json_decode($raw, true);
+        } elseif (is_array($raw)) {
+            $rows = $raw;
+        }
+        if (!is_array($rows) && $this->request->getJSON(true)) {
+            $json = $this->request->getJSON(true);
+            $rows = $json['rows'] ?? null;
+        }
+
+        if (empty($rows) || !is_array($rows)) {
+            return sendResponse(400, null, 'Tidak ada data eKinerja untuk disimpan.');
+        }
+
+        $bulan = (int) ($this->request->getVar('bulan') ?? 0);
+        $tahun = (int) ($this->request->getVar('tahun') ?? 0);
+
+        $result = $this->mKinerja->simpanEkinerja($rows, $bulan, $tahun);
+        if (empty($result['pegawai'])) {
+            return sendResponse(400, $result, 'Data eKinerja gagal disimpan. Periksa bulan/tahun dan nilai.');
+        }
+
+        return sendResponse(200, $result, "Data eKinerja berhasil disimpan ({$result['pegawai']} pegawai).");
+    }
+
+    /**
+     * Template CSV import eKinerja
+     * GET /api/kinerja/ekinerja/template
+     */
+    public function ekinerjaTemplate()
+    {
+        $bulan = (int) ($this->request->getGet('bulan') ?? date('n'));
+        $tahun = (int) ($this->request->getGet('tahun') ?? date('Y'));
+        $csv = $this->mKinerja->ekinerjaTemplateCsv($bulan, $tahun);
+
+        return $this->response
+            ->setHeader('Content-Type', 'text/csv; charset=UTF-8')
+            ->setHeader('Content-Disposition', 'attachment; filename="template_import_ekinerja.csv"')
+            ->setBody("\xEF\xBB\xBF" . $csv);
+    }
+
+    /**
+     * Cetak data eKinerja per pegawai
+     * GET/POST /api/kinerja/ekinerja/cetak
+     */
+    public function ekinerjaCetak()
+    {
+        helper(['printing']);
+
+        $tahun = (string) ($this->request->getVar('tahun') ?? '');
+        $bulan = (string) ($this->request->getVar('bulan') ?? '');
+        $idPegawai = (string) ($this->request->getVar('id_pegawai') ?? '');
+
+        if (!preg_match('/^\d{4}$/', $tahun)) {
+            return sendResponse(400, ['message' => 'Tahun wajib dipilih']);
+        }
+        if ((int) $bulan < 1 || (int) $bulan > 12) {
+            return sendResponse(400, ['message' => 'Bulan wajib dipilih']);
+        }
+        if ($idPegawai === '' || $idPegawai === '-' || $idPegawai === 'all') {
+            return sendResponse(400, ['message' => 'Pegawai wajib dipilih']);
+        }
+
+        $data = $this->mKinerja->getEkinerjaDetail($idPegawai, (int) $bulan, (int) $tahun);
+        $identitas = $data['pegawai'] ?? [];
+        $rows = $data['rows'] ?? [];
+
+        $rowsHtml = '';
+        $no = 1;
+        foreach ($rows as $r) {
+            $rowsHtml .= '<tr>'
+                . '<td class="c">' . $no++ . '</td>'
+                . '<td>' . htmlspecialchars((string) ($r['standar_penilaian'] ?? '-')) . '</td>'
+                . '<td class="c">' . (int) ($r['nilai'] ?? 0) . '</td>'
+                . '<td class="c">' . htmlspecialchars((string) ($r['bobot'] ?? '0')) . '</td>'
+                . '<td class="c">' . htmlspecialchars((string) ($r['skor'] ?? '0')) . '</td>'
+                . '</tr>';
+        }
+        if ($rowsHtml === '') {
+            $rowsHtml = '<tr><td colspan="5" class="c" style="padding:16px;font-style:italic;">Belum ada nilai eKinerja pada periode ini.</td></tr>';
+        }
+
+        $identitasHtml = '<div class="identitas">'
+            . '<div><span>NIP</span><b>' . htmlspecialchars((string) ($identitas['nip'] ?? '-')) . '</b></div>'
+            . '<div><span>NAMA</span><b>' . htmlspecialchars((string) ($identitas['nama'] ?? '-')) . '</b></div>'
+            . '<div><span>UNIT</span><b>' . htmlspecialchars((string) ($identitas['bagian'] ?? '-')) . '</b></div>'
+            . '<div><span>PERIODE</span><b>' . $this->namaBulanKinerja((int) $bulan) . ' ' . (int) $tahun . '</b></div>'
+            . '</div>';
+
+        $totalHtml = '<div class="total-grid">'
+            . '<div><span>TOTAL SKOR</span><b>' . htmlspecialchars((string) ($data['total_skor'] ?? 0)) . '</b></div>'
+            . '<div><span>NILAI AKHIR</span><b>' . htmlspecialchars((string) ($data['nilai_akhir'] ?? 0)) . '</b></div>'
+            . '<div><span>PREDIKAT</span><b>' . htmlspecialchars((string) ($data['predikat'] ?? '-')) . '</b></div>'
+            . '</div>';
+
+        $namaRsPemerintah = env('app.nama_rs_pemerintah') ?: 'PEMERINTAH KABUPATEN PULAU TALIABU';
+        $namaRs = env('app.nama_rs') ?: 'RSUD BOBONG';
+        $alamatRs = env('app.alamat_rs') ?: 'Jl. Lintas Selatan / Jl. H. M. Taher Mus, Desa Ratahaya, Kecamatan Taliabu Barat, Kabupaten Pulau Taliabu, Maluku Utara';
+        $telpRs = env('app.telp_rs') ?: '(0929) 21100';
+        $kotaRs = env('app.kota_rs') ?: 'Maba';
+
+        $logoPath = ROOTPATH . 'assets/logo_bobong.png';
+        $logoRs = file_exists($logoPath)
+            ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
+            : (env('app.logo_rs') ?: '');
+
+        $tags = [
+            '{nama_rs_pemerintah}', '{nama_rs}', '{alamat_rs}', '{telp_rs}', '{logo_rs}',
+            '{periode_label}', '{identitas_html}', '{table_rows}', '{total_html}',
+            '{kota_cetak}', '{tanggal_cetak}'
+        ];
+        $inputData = [
+            $namaRsPemerintah, $namaRs, $alamatRs, $telpRs, $logoRs,
+            'PERIODE : ' . $this->namaBulanKinerja((int) $bulan) . ' ' . (int) $tahun,
+            $identitasHtml, $rowsHtml, $totalHtml,
+            $kotaRs, tgl_indo(date('Y-m-d'))
+        ];
+
+        $outputName = 'ekinerja_' . preg_replace('/[^A-Za-z0-9]+/', '_', (string) ($identitas['nip'] ?? $idPegawai)) . '_' . date('Ymd_His');
+        $printed = printing('ekinerja/cetak_ekinerja', $tags, $inputData, $outputName, 'pdf', 'portrait', 'html', 'A4');
+
+        return $this->ekinerjaPrintResponse($printed);
+    }
+
+    /**
+     * Rekap tahunan eKinerja per unit
+     * GET /api/kinerja/ekinerja/rekap?tahun=&kd_bagian=
+     */
+    public function ekinerjaRekap()
+    {
+        $tahun = (string) ($this->request->getGet('tahun') ?? '');
+        if (!preg_match('/^\d{4}$/', $tahun)) {
+            return sendResponse(400, null, 'Tahun wajib dipilih');
+        }
+
+        return sendResponse(200, $this->mKinerja->getEkinerjaRekap((int) $tahun, $this->request->getGet('kd_bagian')));
+    }
+
+    /**
+     * Cetak rekap tahunan eKinerja
+     * GET/POST /api/kinerja/ekinerja/rekap/cetak
+     */
+    public function ekinerjaRekapCetak()
+    {
+        helper(['printing']);
+
+        $tahun = (string) ($this->request->getVar('tahun') ?? '');
+        if (!preg_match('/^\d{4}$/', $tahun)) {
+            return sendResponse(400, ['message' => 'Tahun wajib dipilih']);
+        }
+
+        $data = $this->mKinerja->getEkinerjaRekap((int) $tahun, $this->request->getVar('kd_bagian'));
+        $rows = $data['rows'] ?? [];
+
+        $bulanLabels = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
+        $headers = '<tr><th style="width:26px;">NO</th><th style="width:90px;">NIP</th><th>NAMA</th><th style="width:90px;">UNIT</th>';
+        foreach ($bulanLabels as $label) {
+            $headers .= '<th style="width:34px;">' . $label . '</th>';
+        }
+        $headers .= '<th style="width:46px;">RATA-RATA</th><th style="width:60px;">PREDIKAT</th></tr>';
+
+        $rowsHtml = '';
+        $no = 1;
+        foreach ($rows as $r) {
+            $rowsHtml .= '<tr>'
+                . '<td class="c">' . $no++ . '</td>'
+                . '<td class="c">' . htmlspecialchars((string) ($r['nip'] ?? '-')) . '</td>'
+                . '<td>' . htmlspecialchars((string) ($r['nama'] ?? '-')) . '</td>'
+                . '<td>' . htmlspecialchars((string) ($r['bagian'] ?? '-')) . '</td>';
+            for ($i = 1; $i <= 12; $i++) {
+                $val = $r['bulan'][$i] ?? null;
+                $rowsHtml .= '<td class="c">' . ($val === null ? '-' : htmlspecialchars((string) $val)) . '</td>';
+            }
+            $rowsHtml .= '<td class="c fw-bold">' . htmlspecialchars((string) ($r['rata_rata'] ?? 0)) . '</td>'
+                . '<td class="c">' . htmlspecialchars((string) ($r['predikat'] ?? '-')) . '</td>'
+                . '</tr>';
+        }
+        if ($rowsHtml === '') {
+            $rowsHtml = '<tr><td colspan="18" class="c" style="padding:16px;font-style:italic;">Belum ada data eKinerja pada tahun ini.</td></tr>';
+        }
+
+        $namaRsPemerintah = env('app.nama_rs_pemerintah') ?: 'PEMERINTAH KABUPATEN PULAU TALIABU';
+        $namaRs = env('app.nama_rs') ?: 'RSUD BOBONG';
+        $alamatRs = env('app.alamat_rs') ?: 'Jl. Lintas Selatan / Jl. H. M. Taher Mus, Desa Ratahaya, Kecamatan Taliabu Barat, Kabupaten Pulau Taliabu, Maluku Utara';
+        $telpRs = env('app.telp_rs') ?: '(0929) 21100';
+        $kotaRs = env('app.kota_rs') ?: 'Maba';
+
+        $logoPath = ROOTPATH . 'assets/logo_bobong.png';
+        $logoRs = file_exists($logoPath)
+            ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
+            : (env('app.logo_rs') ?: '');
+
+        $tags = [
+            '{nama_rs_pemerintah}', '{nama_rs}', '{alamat_rs}', '{telp_rs}', '{logo_rs}',
+            '{tahun_label}', '{judul_bagian}', '{table_headers}', '{table_rows}',
+            '{kota_cetak}', '{tanggal_cetak}'
+        ];
+        $inputData = [
+            $namaRsPemerintah, $namaRs, $alamatRs, $telpRs, $logoRs,
+            'TAHUN : ' . (int) $tahun,
+            'UNIT : ' . strtoupper((string) ($data['bagian'] ?? 'Semua Unit')),
+            $headers, $rowsHtml,
+            $kotaRs, tgl_indo(date('Y-m-d'))
+        ];
+
+        $outputName = 'rekap_ekinerja_' . preg_replace('/[^A-Za-z0-9]+/', '_', (string) ($data['bagian'] ?? 'semua')) . '_' . date('Ymd_His');
+        $printed = printing('ekinerja/cetak_rekap_ekinerja', $tags, $inputData, $outputName, 'pdf', 'landscape', 'html', 'A4');
+
+        return $this->ekinerjaPrintResponse($printed);
+    }
+
+    private function ekinerjaPrintResponse(array $printed)
+    {
+        $results = $printed['results'] ?? [];
+        $code = $printed['code'] ?? 200;
+
+        if (!empty($results[0]['file'])) {
+            $uri = $this->request->getUri();
+            $rawPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+            $path = !empty($rawPath) ? $rawPath : $uri->getPath();
+            $pos = strpos($path, '/kinerja/');
+            $apiPath = $pos !== false ? substr($path, 0, $pos) : rtrim(dirname($path), '/');
+            $host = $_SERVER['HTTP_HOST'] ?? $uri->getHost();
+            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $fileName = basename((string) parse_url($results[0]['file'], PHP_URL_PATH));
+            if ($fileName !== '') {
+                $results[0]['file'] = $scheme . '://' . $host . $apiPath . '/cetak/' . $fileName;
+            }
+        }
+
+        $isJson = $this->request->isAJAX() || strpos($this->request->getHeaderLine('Accept'), 'application/json') !== false || $this->request->getMethod() === 'post';
+        if (!$isJson && isset($results[0]['file'])) {
+            return redirect()->to($results[0]['file']);
+        }
+
+        return sendResponse($code, $results);
+    }
+
+    private function namaBulanKinerja(int $bulan): string
+    {
+        $nama = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ];
+        return $nama[$bulan] ?? (string) $bulan;
     }
 }

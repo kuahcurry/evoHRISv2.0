@@ -1,701 +1,548 @@
 <template>
-    <style>
-        /* ==========================================
-           DESIGN SYSTEM & VARIABLES
-           ========================================== */
-        :root {
-            --ui-bg: #f8fafc;
-            --ui-surface: #ffffff;
-            --ui-text-main: #0f172a;
-            --ui-text-muted: #64748b;
-            --ui-primary: #4f46e5;
-            --ui-primary-hover: #4338ca;
-            --ui-border: #e2e8f0;
-            
-            --ui-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-            --ui-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.025);
-            --ui-shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -4px rgba(0, 0, 0, 0.025);
-            
-            --ui-radius-md: 0.5rem;
-            --ui-radius-lg: 0.75rem;
-            --ui-radius-xl: 1rem;
-        }
+  <style>
+    :root {
+      --pkj-bg: #f8fafc;
+      --pkj-surface: #ffffff;
+      --pkj-text: #0f172a;
+      --pkj-muted: #64748b;
+      --pkj-primary: #0891b2;
+      --pkj-border: #e2e8f0;
+      --pkj-radius: 0.75rem;
+    }
 
-        .saas-wrapper {
-            background-color: var(--ui-bg);
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            padding: 2.5rem 2rem;
-            min-height: 100vh;
-            color: var(--ui-text-main);
-        }
+    .pkj-wrapper {
+      background-color: var(--pkj-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 2rem;
+      min-height: 100vh;
+      color: var(--pkj-text);
+    }
 
-        /* ==========================================
-           STAT CARDS
-           ========================================== */
-        .stat-card {
-            background: var(--ui-surface);
-            border: 1px solid var(--ui-border);
-            border-radius: var(--ui-radius-xl);
-            padding: 1.5rem;
-            box-shadow: var(--ui-shadow-sm);
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-            height: 100%;
-        }
+    .pkj-card {
+      background: var(--pkj-surface);
+      border: 1px solid var(--pkj-border);
+      border-radius: var(--pkj-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+    }
 
-        .stat-card:hover {
-            transform: translateY(-3px);
-            box-shadow: var(--ui-shadow-lg);
-        }
+    .pkj-card-header {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--pkj-border);
+      background: #f1f5f9;
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #1e293b;
+    }
 
-        .stat-icon {
-            width: 48px;
-            height: 48px;
-            border-radius: var(--ui-radius-lg);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.25rem;
-            flex-shrink: 0;
-        }
-        
-        .icon-primary { background: #eef2ff; color: var(--ui-primary); }
-        .icon-success { background: #dcfce7; color: #16a34a; }
-        .icon-info { background: #e0f2fe; color: #0284c7; }
+    .pkj-card-header i { color: var(--pkj-primary); }
 
-        .stat-value {
-            font-size: 1.85rem;
-            font-weight: 800;
-            line-height: 1.2;
-            letter-spacing: -0.02em;
-            margin-bottom: 0;
-            color: var(--ui-text-main);
-        }
+    .pkj-card-body { padding: 1.25rem; }
 
-        .stat-label {
-            font-size: 0.75rem;
-            font-weight: 700;
-            color: var(--ui-text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            margin-bottom: 0.25rem;
-        }
+    .pkj-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--pkj-muted);
+      margin-bottom: 0.35rem;
+    }
 
-        /* ==========================================
-           UI CARDS & FILTERS
-           ========================================== */
-        .ui-card {
-            background: var(--ui-surface);
-            border: 1px solid var(--ui-border);
-            border-radius: var(--ui-radius-xl);
-            box-shadow: var(--ui-shadow-md);
-            overflow: hidden;
-        }
+    .pkj-input {
+      border-radius: 0.5rem;
+      border: 1px solid var(--pkj-border);
+      padding: 0.5rem 0.85rem;
+      font-size: 0.85rem;
+      background: #f8fafc;
+      width: 100%;
+    }
 
-        .ui-card-header {
-            background: var(--ui-surface);
-            padding: 1.25rem 1.5rem;
-            border-bottom: 1px solid var(--ui-border);
-        }
+    .pkj-input:focus {
+      outline: none;
+      border-color: var(--pkj-primary);
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+      background: #fff;
+    }
 
-        .ui-input {
-            border-radius: var(--ui-radius-md);
-            border: 1px solid var(--ui-border);
-            padding: 0.6rem 1rem;
-            font-size: 0.9rem;
-            transition: all 0.2s ease;
-            background: #f8fafc;
-        }
+    .pkj-btn {
+      border: none;
+      border-radius: 0.5rem;
+      padding: 0.5rem 1.1rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
 
-        .ui-input:focus {
-            border-color: var(--ui-primary);
-            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
-            background: #ffffff;
-        }
+    .pkj-btn-primary { background: #0891b2; color: #fff; }
+    .pkj-btn-primary:hover { background: #0e7490; }
+    .pkj-btn-outline { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+    .pkj-btn-outline:hover { background: #f1f5f9; }
+    .pkj-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
-        /* ==========================================
-           TABLE
-           ========================================== */
-        .ui-table {
-            width: 100%;
-            margin-bottom: 0;
-            border-collapse: separate;
-            border-spacing: 0;
-        }
+    .pkj-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      margin: 0;
+    }
 
-        .ui-table th {
-            background: #f8fafc;
-            color: var(--ui-text-muted);
-            font-size: 0.75rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            padding: 1rem 1.5rem;
-            border-bottom: 1px solid var(--ui-border);
-            white-space: nowrap;
-        }
+    .pkj-table th, .pkj-table td {
+      border-bottom: 1px solid var(--pkj-border);
+      padding: 0.6rem 0.75rem;
+      vertical-align: middle;
+    }
 
-        .ui-table td {
-            padding: 1rem 1.5rem;
-            vertical-align: middle;
-            border-bottom: 1px solid var(--ui-border);
-            color: var(--ui-text-main);
-            font-size: 0.9rem;
-        }
+    .pkj-table thead th {
+      background: #ddf3c2;
+      color: #334155;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      font-weight: 700;
+    }
 
-        .ui-table tbody tr {
-            transition: background 0.2s ease;
-        }
+    .pkj-table tbody tr:hover td { background: #f8fafc; }
 
-        .ui-table tbody tr:hover {
-            background: #f1f5f9;
-        }
+    .pkj-actions {
+      display: flex;
+      gap: 0.35rem;
+      justify-content: center;
+    }
 
-        /* ==========================================
-           BUTTONS
-           ========================================== */
-        .btn-ui-primary {
-            background: var(--ui-primary);
-            color: white;
-            border: none;
-            border-radius: var(--ui-radius-md);
-            font-weight: 600;
-            padding: 0.6rem 1.25rem;
-            box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2);
-            transition: all 0.2s ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
+    .pkj-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 0.4rem;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      cursor: pointer;
+      color: #fff;
+    }
 
-        .btn-ui-primary:hover {
-            background: var(--ui-primary-hover);
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
-            color: white;
-        }
+    .pkj-icon-edit { background: #64748b; }
+    .pkj-icon-edit:hover { background: #475569; }
+    .pkj-icon-delete { background: #ef4444; }
+    .pkj-icon-delete:hover { background: #dc2626; }
 
-        .btn-ui-white {
-            background: var(--ui-surface);
-            border: 1px solid var(--ui-border);
-            color: var(--ui-text-main);
-            border-radius: var(--ui-radius-md);
-            font-weight: 600;
-            padding: 0.6rem 1.25rem;
-            box-shadow: var(--ui-shadow-sm);
-            transition: all 0.2s ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
+    .pkj-empty {
+      padding: 1.5rem;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--pkj-muted);
+    }
 
-        .btn-ui-white:hover {
-            background: #f1f5f9;
-            border-color: #cbd5e1;
-            transform: translateY(-1px);
-            box-shadow: var(--ui-shadow-md);
-            color: var(--ui-text-main);
-        }
+    .pkj-pagination {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.85rem 1.25rem;
+      border-top: 1px solid var(--pkj-border);
+      font-size: 0.78rem;
+      color: var(--pkj-muted);
+      flex-wrap: wrap;
+    }
 
-        /* ==========================================
-           MODAL
-           ========================================== */
-        .ui-modal .modal-content {
-            border: none;
-            border-radius: var(--ui-radius-xl);
-            box-shadow: 0 20px 40px -5px rgba(0, 0, 0, 0.08);
-            overflow: hidden;
-        }
+    .pkj-pagination .pages {
+      display: flex;
+      gap: 0.3rem;
+      flex-wrap: wrap;
+    }
 
-        .ui-modal .modal-header {
-            background: var(--ui-surface);
-            border-bottom: 1px solid var(--ui-border);
-            padding: 1.25rem 1.5rem;
-        }
+    .pkj-page {
+      min-width: 30px;
+      height: 30px;
+      border-radius: 0.4rem;
+      border: 1px solid var(--pkj-border);
+      background: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+    }
 
-        .ui-modal .modal-body {
-            padding: 1.5rem;
-            background: var(--ui-surface);
-        }
+    .pkj-page:hover { background: #f1f5f9; }
+    .pkj-page.active { background: #0891b2; border-color: #0891b2; color: #fff; }
+    .pkj-page:disabled { opacity: 0.5; cursor: not-allowed; }
 
-        .ui-modal .modal-footer {
-            background: var(--ui-bg);
-            border-top: 1px solid var(--ui-border);
-            padding: 1rem 1.5rem;
-        }
-    </style>
+    .pkj-hint {
+      font-size: 0.76rem;
+      color: var(--pkj-muted);
+      margin-top: 0.5rem;
+    }
+  </style>
 
-    <div class="saas-wrapper">
-        
-        <!-- HEADER -->
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
-            <div class="d-flex align-items-center gap-3">
-                <div class="stat-icon" style="width: 56px; height: 56px; background: #eef2ff; color: var(--ui-primary); font-size: 1.5rem;">
-                    <i class="fas fa-clipboard-list"></i>
-                </div>
-                <div>
-                    <h3 class="fw-bold text-dark mb-1">Program Kerja & Kegiatan</h3>
-                    <p class="text-secondary mb-0">Master perencanaan kegiatan rumah sakit sebagai payung program Sasaran Kerja Pegawai (SKP).</p>
-                </div>
-            </div>
+  <div class="pkj-wrapper">
+    <!-- FORM PROGRAM KERJA -->
+    <div class="pkj-card" id="pkjFormCard">
+      <div class="pkj-card-header">
+        <i class="fas fa-bullseye"></i> Program Kerja
+      </div>
+      <div class="pkj-card-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="pkj-label" for="pkjNama">Program Kerja :</label>
+            <input type="text" class="form-control pkj-input" id="pkjNama" placeholder="*Masukkan Jenis kegiatan..." autocomplete="off">
+          </div>
+          <div class="col-md-4">
+            <label class="pkj-label" for="pkjInstansi">Instansi :</label>
+            <select class="form-select pkj-input" id="pkjInstansi"></select>
+          </div>
+          <div class="col-md-4">
+            <label class="pkj-label" for="pkjBagian">Bagian :</label>
+            <select class="form-select pkj-input" id="pkjBagian"></select>
+          </div>
         </div>
 
-        <!-- STAT CARDS -->
-        <div class="row g-4 mb-4">
-            <div class="col-md-4">
-                <div class="stat-card">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="stat-icon icon-primary"><i class="fas fa-tasks"></i></div>
-                        <div>
-                            <div class="stat-label">Total Program</div>
-                            <div class="stat-value" id="card-stat-kgt-total">0</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="stat-card">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="stat-icon icon-success"><i class="fas fa-hospital"></i></div>
-                        <div>
-                            <div class="stat-label">Unit Terlibat</div>
-                            <div class="stat-value" id="card-stat-kgt-unit">0</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="stat-card">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="stat-icon icon-info"><i class="fas fa-check-circle"></i></div>
-                        <div>
-                            <div class="stat-label">Program Aktif</div>
-                            <div class="stat-value" id="card-stat-kgt-active">0</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div class="mt-3 d-flex align-items-center gap-2">
+          <button type="button" class="pkj-btn pkj-btn-primary" id="pkjBtnSimpan">
+            <i class="fas fa-plus"></i> <span id="pkjBtnSimpanLabel">Tambahkan</span>
+          </button>
+          <button type="button" class="pkj-btn pkj-btn-outline d-none" id="pkjBtnBatal">
+            <i class="fas fa-times"></i> Batal
+          </button>
+          <span class="pkj-hint" id="pkjFormHint"></span>
         </div>
-
-        <!-- FILTER & SEARCH CARD -->
-        <div class="ui-card mb-4">
-            <div class="ui-card-header">
-                <div class="row g-3 align-items-center">
-                    <div class="col-lg-4">
-                        <div class="input-group">
-                            <span class="input-group-text bg-light border-end-0 text-muted"><i class="fas fa-search"></i></span>
-                            <input type="text" class="form-control ui-input border-start-0 ps-0" id="search-kegiatan" placeholder="Cari uraian program, unit, atau PIC...">
-                        </div>
-                    </div>
-                    <div class="col-lg-3">
-                        <select class="form-select ui-input" id="filter-bagian-kgt">
-                            <option value="">-- Semua Unit / Bagian --</option>
-                        </select>
-                    </div>
-                    <div class="col-lg-5 d-flex justify-content-lg-end align-items-center gap-2 flex-wrap">
-                        <button type="button" class="btn btn-ui-white py-2" id="btn-refresh-kgt">
-                            <i class="fas fa-sync-alt text-primary"></i> Refresh
-                        </button>
-                        <button type="button" class="btn btn-ui-white py-2" id="btn-filter-kgt">
-                            <i class="fas fa-filter text-primary"></i> Terapkan
-                        </button>
-                        <button type="button" class="btn btn-ui-primary py-2" id="btn-tambah-kgt">
-                            <i class="fas fa-plus"></i> Tambah Program
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- MAIN TABLE CARD -->
-        <div class="ui-card">
-            <div class="ui-card-header d-flex justify-content-between align-items-center border-bottom-0">
-                <h5 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
-                    <i class="fas fa-list text-primary"></i> Daftar Master Program Kerja
-                </h5>
-                <div class="spinner-border spinner-border-sm text-primary d-none" id="loading-kegiatan" role="status"></div>
-            </div>
-            
-            <div class="table-responsive">
-                <table class="ui-table">
-                    <thead>
-                        <tr>
-                            <th class="text-center" style="width: 60px;">No</th>
-                            <th style="width: 250px;">Unit / Bagian</th>
-                            <th>Uraian Program Kerja</th>
-                            <th style="width: 220px;">PIC Pegawai</th>
-                            <th class="text-center" style="width: 120px;">Status</th>
-                            <th class="text-center" style="width: 120px;">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tbody-kegiatan">
-                        <tr>
-                            <td colspan="6" class="text-center py-5 text-muted">
-                                <div class="spinner-border text-primary mb-2" role="status" style="width: 1.5rem; height: 1.5rem;"></div>
-                                <div>Memuat data program kerja...</div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-            
-            <div class="ui-card-header border-top border-bottom-0 d-flex flex-column flex-md-row justify-content-between align-items-center py-3">
-                <div class="small text-muted fw-semibold mb-2 mb-md-0" id="pagination-info-kegiatan">Menampilkan 0 data</div>
-                <ul class="pagination pagination-sm mb-0 shadow-sm" id="pagination-kegiatan"></ul>
-            </div>
-        </div>
-
+      </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- MODAL: FORM PROGRAM KERJA                  -->
-    <!-- ========================================== -->
-    <div class="modal fade ui-modal" id="modal-kegiatan-form" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title fw-bold text-dark d-flex align-items-center gap-2" id="modal-kgt-title">
-                        <i class="fas fa-clipboard-list text-primary"></i> Program Kerja
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                
-                <div class="modal-body">
-                    <input type="hidden" id="modal-kgt-id">
-                    
-                    <div class="mb-4">
-                        <label class="form-label fw-semibold text-secondary small">Unit / Bagian Penanggung Jawab <span class="text-danger">*</span></label>
-                        <select class="form-select ui-input" id="modal-kgt-bagian">
-                            <option value="">-- Pilih Unit / Bagian --</option>
-                        </select>
-                        <div class="form-text small text-muted mt-1">Pilih unit rumah sakit yang membawahi program ini.</div>
-                    </div>
-                    
-                    <div class="mb-0">
-                        <label class="form-label fw-semibold text-secondary small">Uraian Program Kerja <span class="text-danger">*</span></label>
-                        <textarea class="form-control ui-input" id="modal-kgt-desc" rows="4" placeholder="Contoh: Pemeliharaan Perangkat Keras dan Jaringan IT Rumah Sakit..."></textarea>
-                    </div>
-                </div>
-                
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-ui-white" data-bs-dismiss="modal">Batal</button>
-                    <button type="button" class="btn btn-ui-primary" id="btn-save-kgt">
-                        <i class="fas fa-save"></i> Simpan Program
-                    </button>
-                </div>
-            </div>
-        </div>
+    <!-- DAFTAR PROGRAM KERJA -->
+    <div class="pkj-card">
+      <div class="pkj-card-header">
+        <i class="fas fa-list"></i> Daftar Program Kerja
+      </div>
+
+      <div class="table-responsive">
+        <table class="pkj-table">
+          <thead>
+            <tr>
+              <th style="width: 60px;">#</th>
+              <th style="width: 110px;">Kode</th>
+              <th>Kegiatan</th>
+              <th style="width: 110px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="pkjTableBody">
+            <tr><td colspan="4" class="pkj-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data program kerja...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pkj-pagination">
+        <span id="pkjPaginationInfo">Menampilkan 0 data</span>
+        <div class="pages" id="pkjPagination"></div>
+      </div>
     </div>
+  </div>
 </template>
+
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
 
-  let rawKegiatanData = [];
-  let filteredKegiatanData = [];
-  let masterBagian = [];
-  let currentPage = 1;
-  const pageSize = 15;
+  (function initProgramKerjaModule() {
+    const localLoader = new EvoLoader('pkjLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
 
-  const tag = 'kinerja_kegiatan';
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `pkjDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
 
-  const initModule = async () => {
-    await loadMaster();
-    await loadData();
-    bindEvents();
-  };
+    const PAGE_SIZE = 10;
 
-  const loadMaster = async () => {
-    try {
+    const state = {
+      rows: [],
+      page: 1,
+      editId: null
+    };
+
+    const elNama = document.getElementById('pkjNama');
+    const elInstansi = document.getElementById('pkjInstansi');
+    const elBagian = document.getElementById('pkjBagian');
+    const elBtnSimpan = document.getElementById('pkjBtnSimpan');
+    const elBtnSimpanLabel = document.getElementById('pkjBtnSimpanLabel');
+    const elBtnBatal = document.getElementById('pkjBtnBatal');
+    const elFormHint = document.getElementById('pkjFormHint');
+    const elFormCard = document.getElementById('pkjFormCard');
+    const elTableBody = document.getElementById('pkjTableBody');
+    const elPagination = document.getElementById('pkjPagination');
+    const elPaginationInfo = document.getElementById('pkjPaginationInfo');
+
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function fillSelect(el, options, placeholder) {
+      if (!el) return;
+      el.innerHTML = '';
+      if (placeholder) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = placeholder;
+        el.appendChild(opt);
+      }
+      options.forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.text;
+        el.appendChild(o);
+      });
+    }
+
+    async function loadMaster() {
       const res = await httpGet(`${config.api_url}/kinerja/master`);
-      if (res && res.code === 200 && res.data) {
-        masterBagian = res.data.bagian || [];
-        populateBagianSelect();
-      }
-    } catch (e) {
-      console.warn('Master load error:', e);
+      const data = res?.data || {};
+
+      const instansi = (data.instansi || []).map((row) => ({
+        value: String(row.cab_id_auto),
+        text: row.cab_name
+      }));
+      const bagian = (data.bagian || []).map((row) => ({
+        value: String(row.KD_BAGIAN),
+        text: row.BAGIAN
+      }));
+
+      fillSelect(elInstansi, instansi);
+      fillSelect(elBagian, bagian, '~ PILIH ~');
+
+      if (elInstansi && instansi.length) elInstansi.value = instansi[0].value;
     }
-  };
 
-  const populateBagianSelect = () => {
-    const selFilter = document.getElementById('filter-bagian-kgt');
-    const selModal = document.getElementById('modal-kgt-bagian');
-    
-    let htmlFilter = '<option value="">-- Semua Unit / Bagian --</option>';
-    let htmlModal = '<option value="">-- Pilih Unit / Bagian --</option>';
-    
-    masterBagian.forEach(b => {
-      htmlFilter += `<option value="${b.KD_BAGIAN}">${b.BAGIAN}</option>`;
-      htmlModal += `<option value="${b.KD_BAGIAN}">${b.BAGIAN}</option>`;
-    });
+    async function loadData() {
+      elTableBody.innerHTML = '<tr><td colspan="4" class="pkj-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data program kerja...</td></tr>';
 
-    if (selFilter) selFilter.innerHTML = htmlFilter;
-    if (selModal) selModal.innerHTML = htmlModal;
-  };
-
-  const loadData = async () => {
-    const tbody = document.getElementById('tbody-kegiatan');
-    const spinner = document.getElementById('loading-kegiatan');
-    
-    if (spinner) spinner.classList.remove('d-none');
-    if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data Program Kerja...</td></tr>';
-
-    try {
-      const kdBagian = document.getElementById('filter-bagian-kgt')?.value || '';
-      const search = document.getElementById('search-kegiatan')?.value || '';
-
-      let url = `${config.api_url}/kinerja/program-kerja?limit=500`;
-      if (kdBagian) url += `&bagian=${encodeURIComponent(kdBagian)}`;
-      if (search) url += `&search=${encodeURIComponent(search)}`;
-
-      const res = await httpGet(url);
-      if (res && res.code === 200) {
-        const dataObj = res.data;
-        rawKegiatanData = Array.isArray(dataObj) ? dataObj : (dataObj.data || []);
-        filteredKegiatanData = [...rawKegiatanData];
-        
-        updateSummaryCards(dataObj.total || rawKegiatanData.length);
-        currentPage = 1;
+      try {
+        const res = await httpGet(`${config.api_url}/kinerja/program-kerja?limit=1000`);
+        const payload = res?.data || {};
+        state.rows = Array.isArray(payload) ? payload : (payload.data || []);
+        state.page = 1;
         renderTable();
-      } else {
-        if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data program kerja</td></tr>';
-      }
-    } catch (err) {
-      console.error('Error load kegiatan:', err);
-      if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger">Terjadi kesalahan: ${err.message}</td></tr>`;
-    } finally {
-      if (spinner) spinner.classList.add('d-none');
-    }
-  };
-
-  const updateSummaryCards = (totalCount) => {
-    const elTotal = document.getElementById('card-stat-kgt-total');
-    const elUnit = document.getElementById('card-stat-kgt-unit');
-    const elActive = document.getElementById('card-stat-kgt-active');
-
-    const total = totalCount || rawKegiatanData.length;
-    const units = new Set(rawKegiatanData.filter(x => x.nama_bagian).map(x => x.nama_bagian)).size;
-    const active = rawKegiatanData.filter(x => x.IS_DELL === '0' || x.IS_DELL === 0 || !x.IS_DELL).length;
-
-    if (elTotal) elTotal.textContent = total.toLocaleString();
-    if (elUnit) elUnit.textContent = units.toLocaleString();
-    if (elActive) elActive.textContent = active.toLocaleString();
-
-    const badge = document.getElementById('badge-total-kegiatan');
-    if (badge) badge.textContent = `${total} Program Kerja`;
-  };
-
-  const renderTable = () => {
-    const tbody = document.getElementById('tbody-kegiatan');
-    if (!tbody) return;
-
-    if (filteredKegiatanData.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted"><i class="fas fa-folder-open me-2"></i>Tidak ada data program kerja yang cocok</td></tr>';
-      renderPagination(0);
-      return;
-    }
-
-    const start = (currentPage - 1) * pageSize;
-    const end = start + pageSize;
-    const pageRows = filteredKegiatanData.slice(start, end);
-
-    let html = '';
-    pageRows.forEach((row, idx) => {
-      const num = start + idx + 1;
-      const idKgt = row.ID_KGT || '-';
-      const desc = row.DESC_KGT || '-';
-      const bagian = row.nama_bagian || '<span class="text-muted fst-italic">Semua Unit / RS</span>';
-      const pic = row.nama_pegawai ? `${row.nama_pegawai} <div class="text-muted small">${row.NIP || ''}</div>` : '<span class="text-muted">-</span>';
-      const isActive = row.IS_DELL === '0' || row.IS_DELL === 0 || !row.IS_DELL;
-
-      html += `
-        <tr>
-          <td class="text-center text-muted fw-bold">${num}</td>
-          <td>
-            <div class="fw-semibold text-primary">${bagian}</div>
-            <div class="text-muted small">Kode Unit: ${row.KD_BAGIAN || '-'}</div>
-          </td>
-          <td>
-            <div class="fw-medium text-dark">${desc}</div>
-            <div class="text-muted small">ID Program: #${idKgt}</div>
-          </td>
-          <td>${pic}</td>
-          <td class="text-center">
-            ${isActive 
-              ? '<span class="badge bg-soft-success text-success"><i class="fas fa-check-circle me-1"></i>Aktif</span>'
-              : '<span class="badge bg-soft-secondary text-muted"><i class="fas fa-archive me-1"></i>Non-aktif</span>'}
-          </td>
-          <td class="text-center">
-            <button class="btn btn-outline-primary btn-sm btn-edit-kgt me-1" data-id="${idKgt}" title="Edit Program">
-              <i class="fas fa-edit"></i>
-            </button>
-            <button class="btn btn-outline-danger btn-sm btn-delete-kgt" data-id="${idKgt}" data-title="${desc}" title="Hapus Program">
-              <i class="fas fa-trash-alt"></i>
-            </button>
-          </td>
-        </tr>
-      `;
-    });
-
-    tbody.innerHTML = html;
-    renderPagination(filteredKegiatanData.length);
-
-    // Bind row action buttons
-    tbody.querySelectorAll('.btn-edit-kgt').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-id');
-        showModalForm(id);
-      });
-    });
-
-    tbody.querySelectorAll('.btn-delete-kgt').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-id');
-        const desc = btn.getAttribute('data-title');
-        confirmDelete(id, desc);
-      });
-    });
-  };
-
-  const renderPagination = (totalRows) => {
-    const el = document.getElementById('pagination-kegiatan');
-    const info = document.getElementById('pagination-info-kegiatan');
-    if (!el) return;
-
-    const totalPages = Math.ceil(totalRows / pageSize) || 1;
-    const start = totalRows === 0 ? 0 : (currentPage - 1) * pageSize + 1;
-    const end = Math.min(currentPage * pageSize, totalRows);
-
-    if (info) info.textContent = `Menampilkan ${start} - ${end} dari ${totalRows} data`;
-
-    let html = `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${currentPage - 1}">«</a></li>`;
-    for (let p = 1; p <= totalPages; p++) {
-      if (p === 1 || p === totalPages || (p >= currentPage - 2 && p <= currentPage + 2)) {
-        html += `<li class="page-item ${p === currentPage ? 'active' : ''}"><a class="page-link" href="#" data-page="${p}">${p}</a></li>`;
-      } else if (p === currentPage - 3 || p === currentPage + 3) {
-        html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+      } catch (err) {
+        elTableBody.innerHTML = '<tr><td colspan="4" class="pkj-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data program kerja</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        console.error('Error load program kerja:', err);
       }
     }
-    html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${currentPage + 1}">»</a></li>`;
-    el.innerHTML = html;
 
-    el.querySelectorAll('.page-link').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        const p = parseInt(btn.getAttribute('data-page'));
-        if (p && p !== currentPage && p >= 1 && p <= totalPages) {
-          currentPage = p;
+    function renderTable() {
+      const total = state.rows.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = state.rows.slice(start, start + PAGE_SIZE);
+
+      if (!pageRows.length) {
+        elTableBody.innerHTML = '<tr><td colspan="4" class="pkj-empty"><i class="fas fa-folder-open me-2"></i>Tidak ada data program kerja</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        return;
+      }
+
+      elTableBody.innerHTML = pageRows.map((row, idx) => {
+        const no = start + idx + 1;
+        const id = Number(row.ID_KGT);
+        return `<tr>
+          <td>${no}.</td>
+          <td class="fw-semibold">${id}</td>
+          <td>${esc(row.DESC_KGT)}</td>
+          <td>
+            <div class="pkj-actions">
+              <button type="button" class="pkj-icon-btn pkj-icon-edit" data-edit="${id}" title="Edit">
+                <i class="fas fa-pen"></i>
+              </button>
+              <button type="button" class="pkj-icon-btn pkj-icon-delete" data-delete="${id}" title="Hapus">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+
+      elTableBody.querySelectorAll('[data-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => startEdit(Number(btn.dataset.edit)));
+      });
+      elTableBody.querySelectorAll('[data-delete]').forEach((btn) => {
+        btn.addEventListener('click', () => confirmDelete(Number(btn.dataset.delete)));
+      });
+
+      renderPagination(total, totalPages, start, pageRows.length);
+    }
+
+    function renderPagination(total, totalPages, start, shown) {
+      elPaginationInfo.textContent = `Menampilkan ${start + 1} - ${start + shown} dari ${total} program kerja`;
+
+      let html = `<button type="button" class="pkj-page" data-page="prev" ${state.page === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+      for (let i = 1; i <= totalPages; i++) {
+        html += `<button type="button" class="pkj-page ${i === state.page ? 'active' : ''}" data-page="${i}">${i}</button>`;
+      }
+      html += `<button type="button" class="pkj-page" data-page="next" ${state.page === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button>`;
+      elPagination.innerHTML = html;
+
+      elPagination.querySelectorAll('[data-page]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.page;
+          if (target === 'prev') state.page = Math.max(1, state.page - 1);
+          else if (target === 'next') state.page = Math.min(totalPages, state.page + 1);
+          else state.page = Number(target);
           renderTable();
-        }
+        });
       });
-    });
-  };
-
-  const showModalForm = (idKgt = null) => {
-    const modalEl = document.getElementById('modal-kegiatan-form');
-    if (!modalEl || !window.bootstrap) return;
-
-    const titleEl = document.getElementById('modal-kgt-title');
-    const inputId = document.getElementById('modal-kgt-id');
-    const inputDesc = document.getElementById('modal-kgt-desc');
-    const selectBagian = document.getElementById('modal-kgt-bagian');
-
-    if (idKgt) {
-      const item = rawKegiatanData.find(x => x.ID_KGT == idKgt);
-      if (titleEl) titleEl.textContent = 'Edit Program Kerja';
-      if (inputId) inputId.value = item ? item.ID_KGT : '';
-      if (inputDesc) inputDesc.value = item ? item.DESC_KGT : '';
-      if (selectBagian) selectBagian.value = item ? (item.KD_BAGIAN || '') : '';
-    } else {
-      if (titleEl) titleEl.textContent = 'Tambah Program Kerja Baru';
-      if (inputId) inputId.value = '';
-      if (inputDesc) inputDesc.value = '';
-      if (selectBagian) selectBagian.value = '';
     }
 
-    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    modal.show();
-  };
-
-  const saveKegiatan = async () => {
-    const id = document.getElementById('modal-kgt-id')?.value || '';
-    const desc = document.getElementById('modal-kgt-desc')?.value || '';
-    const kdBagian = document.getElementById('modal-kgt-bagian')?.value || '';
-
-    if (!desc.trim()) {
-      alert('Mohon isi uraian Program Kerja.');
-      return;
+    function resetForm() {
+      state.editId = null;
+      elNama.value = '';
+      if (elBagian) elBagian.value = '';
+      elBtnSimpanLabel.textContent = 'Tambahkan';
+      elBtnBatal.classList.add('d-none');
+      elFormHint.textContent = '';
     }
 
-    const btn = document.getElementById('btn-save-kgt');
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Menyimpan...';
+    function startEdit(id) {
+      const row = state.rows.find((r) => Number(r.ID_KGT) === id);
+      if (!row) return;
+
+      state.editId = id;
+      elNama.value = row.DESC_KGT || '';
+      if (elInstansi) elInstansi.value = row.ID_INSTANSI != null ? String(row.ID_INSTANSI) : '';
+      if (elBagian) elBagian.value = row.KD_BAGIAN ? String(row.KD_BAGIAN) : '';
+      elBtnSimpanLabel.textContent = 'Simpan Perubahan';
+      elBtnBatal.classList.remove('d-none');
+      elFormHint.textContent = `Mode edit kode ${id}`;
+      elFormCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    try {
-      const res = await httpPost(`${config.api_url}/kinerja/program-kerja/save`, {
-        ID_KGT: id,
-        DESC_KGT: desc,
-        KD_BAGIAN: kdBagian
+    async function simpan() {
+      const nama = (elNama.value || '').trim();
+      if (!nama) {
+        await showMsg('Program kerja / jenis kegiatan wajib diisi.', 'warning');
+        elNama.focus();
+        return;
+      }
+
+      const payload = {
+        DESC_KGT: nama,
+        ID_INSTANSI: elInstansi?.value || '0',
+        KD_BAGIAN: elBagian?.value || ''
+      };
+      if (state.editId) payload.ID_KGT = state.editId;
+
+      elBtnSimpan.disabled = true;
+      startLoader(state.editId ? 'Menyimpan perubahan...' : 'Menambahkan program kerja...');
+      try {
+        const res = await httpPost(`${config.api_url}/kinerja/program-kerja/save`, payload);
+        if (res?.code !== 200) {
+          await showMsg(res?.message || 'Program kerja gagal disimpan.', 'warning');
+          return;
+        }
+
+        const wasEdit = !!state.editId;
+        resetForm();
+        await loadData();
+        await showMsg(wasEdit ? 'Program kerja berhasil diperbarui.' : 'Program kerja berhasil ditambahkan.', 'success');
+      } catch (err) {
+        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+      } finally {
+        elBtnSimpan.disabled = false;
+        stopLoader();
+      }
+    }
+
+    async function confirmDelete(id) {
+      const row = state.rows.find((r) => Number(r.ID_KGT) === id);
+      const nama = row?.DESC_KGT || `#${id}`;
+
+      const choice = await openDialog({
+        type: 'warning',
+        title: 'Hapus Program Kerja',
+        label: `Hapus program kerja <b>${esc(nama)}</b>? Data yang dihapus tidak akan tampil pada daftar.`,
+        buttons: [
+          { label: 'Batal', class: 'btn-outline-secondary' },
+          { label: 'Hapus', class: 'btn-danger' }
+        ]
       });
 
-      if (res && res.code === 200) {
-        const modalEl = document.getElementById('modal-kegiatan-form');
-        if (modalEl && window.bootstrap) {
-          bootstrap.Modal.getInstance(modalEl)?.hide();
+      if (choice !== 1) return;
+
+      startLoader('Menghapus program kerja...');
+      try {
+        const res = await httpPost(`${config.api_url}/kinerja/program-kerja/delete`, { ID_KGT: id });
+        if (res?.code !== 200) {
+          await showMsg(res?.message || 'Program kerja gagal dihapus.', 'warning');
+          return;
         }
+
+        if (state.editId === id) resetForm();
         await loadData();
-      } else {
-        alert(res?.message || 'Gagal menyimpan program kerja.');
-      }
-    } catch (e) {
-      alert('Terjadi kesalahan saat menyimpan: ' + e.message);
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-save me-1"></i>Simpan Program Kerja';
+        await showMsg('Program kerja berhasil dihapus.', 'success');
+      } catch (err) {
+        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
       }
     }
-  };
 
-  const confirmDelete = async (id, title) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus program kerja "${title}"?`)) return;
-
-    try {
-      const res = await httpPost(`${config.api_url}/kinerja/program-kerja/delete`, { ID_KGT: id });
-      if (res && res.code === 200) {
-        await loadData();
-      } else {
-        alert(res?.message || 'Gagal menghapus program kerja.');
+    elBtnSimpan.addEventListener('click', simpan);
+    elBtnBatal.addEventListener('click', resetForm);
+    elNama.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        simpan();
       }
-    } catch (e) {
-      alert('Terjadi kesalahan: ' + e.message);
-    }
-  };
-
-  const bindEvents = () => {
-    document.getElementById('btn-filter-kgt')?.addEventListener('click', () => loadData());
-    document.getElementById('btn-refresh-kgt')?.addEventListener('click', () => loadData());
-    document.getElementById('btn-tambah-kgt')?.addEventListener('click', () => showModalForm());
-    document.getElementById('btn-save-kgt')?.addEventListener('click', () => saveKegiatan());
-
-    document.getElementById('search-kegiatan')?.addEventListener('input', (e) => {
-      const q = e.target.value.toLowerCase().trim();
-      if (!q) {
-        filteredKegiatanData = [...rawKegiatanData];
-      } else {
-        filteredKegiatanData = rawKegiatanData.filter(r => 
-          (r.DESC_KGT && r.DESC_KGT.toLowerCase().includes(q)) ||
-          (r.nama_bagian && r.nama_bagian.toLowerCase().includes(q)) ||
-          (r.nama_pegawai && r.nama_pegawai.toLowerCase().includes(q))
-        );
-      }
-      currentPage = 1;
-      renderTable();
     });
-  };
 
-  window.kinerja_kegiatan = { loadData, showModalForm };
-  document.kinerja_kegiatan = { loadData };
-
-  initModule();
+    (async () => {
+      startLoader('Memuat master program kerja...');
+      try {
+        await loadMaster();
+        await loadData();
+      } catch (err) {
+        await showMsg('Gagal memuat master program kerja: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    })();
+  })();
 </script>

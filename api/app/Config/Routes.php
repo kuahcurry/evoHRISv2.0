@@ -395,6 +395,7 @@ $routes->post('/kinerja/program-kerja/save', 'Kinerja::saveProgramKerja');
 $routes->post('/kinerja/program-kerja/delete', 'Kinerja::deleteProgramKerja');
 $routes->get('/kinerja/target-skp', 'Kinerja::targetSkp');
 $routes->post('/kinerja/target-skp/save', 'Kinerja::saveTargetSkp');
+$routes->post('/kinerja/target-skp/delete', 'Kinerja::deleteTargetSkp');
 $routes->post('/kinerja/target-skp/approve', 'Kinerja::approveTargetSkp');
 $routes->get('/kinerja/aktifitas', 'Kinerja::aktifitas');
 $routes->post('/kinerja/aktifitas/save', 'Kinerja::saveAktifitas');
@@ -404,6 +405,14 @@ $routes->post('/kinerja/realisasi-skp/save', 'Kinerja::saveRealisasiSkp');
 $routes->get('/kinerja/penilaian', 'Kinerja::penilaian');
 $routes->get('/kinerja/penilaian/perilaku', 'Kinerja::detailPerilaku');
 $routes->post('/kinerja/penilaian/perilaku/save', 'Kinerja::saveDetailPerilaku');
+$routes->get('/kinerja/ekinerja/master', 'Kinerja::ekinerjaMaster');
+$routes->get('/kinerja/ekinerja/data', 'Kinerja::ekinerjaData');
+$routes->post('/kinerja/ekinerja/import', 'Kinerja::ekinerjaImport');
+$routes->post('/kinerja/ekinerja/simpan', 'Kinerja::ekinerjaSimpan');
+$routes->get('/kinerja/ekinerja/template', 'Kinerja::ekinerjaTemplate');
+$routes->match(['get', 'post'], '/kinerja/ekinerja/cetak', 'Kinerja::ekinerjaCetak');
+$routes->get('/kinerja/ekinerja/rekap', 'Kinerja::ekinerjaRekap');
+$routes->match(['get', 'post'], '/kinerja/ekinerja/rekap/cetak', 'Kinerja::ekinerjaRekapCetak');
 
 // ePayroll Modernized Endpoints
 $routes->get('/payroll/master', 'Payroll::getMaster');

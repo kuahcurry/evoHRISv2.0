@@ -1,1003 +1,673 @@
 <template>
   <style>
-    /* ==========================================
-       DESIGN SYSTEM & VARIABLES
-       ========================================== */
     :root {
-      --ui-bg: #f8fafc;
-      --ui-surface: #ffffff;
-      --ui-text-main: #0f172a;
-      --ui-text-muted: #64748b;
-      --ui-primary: #10b981; /* Warna Success/Green */
-      --ui-primary-hover: #059669;
-      --ui-border: #e2e8f0;
-      
-      --ui-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-      --ui-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.025);
-      --ui-shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -4px rgba(0, 0, 0, 0.025);
-      
-      --ui-radius-md: 0.5rem;
-      --ui-radius-lg: 0.75rem;
-      --ui-radius-xl: 1rem;
+      --tskp-bg: #f8fafc;
+      --tskp-surface: #ffffff;
+      --tskp-text: #0f172a;
+      --tskp-muted: #64748b;
+      --tskp-primary: #0891b2;
+      --tskp-border: #e2e8f0;
+      --tskp-radius: 0.75rem;
     }
 
-    .skp-wrapper {
-      background-color: var(--ui-bg);
+    .tskp-wrapper {
+      background-color: var(--tskp-bg);
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      padding: 2.5rem 2rem;
+      padding: 2rem;
       min-height: 100vh;
-      color: var(--ui-text-main);
+      color: var(--tskp-text);
     }
 
-    /* ==========================================
-       STAT CARDS
-       ========================================== */
-    .stat-card {
-      background: var(--ui-surface);
-      border: 1px solid var(--ui-border);
-      border-radius: var(--ui-radius-xl);
-      padding: 1.5rem;
-      box-shadow: var(--ui-shadow-sm);
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
-      height: 100%;
-      position: relative;
+    .tskp-card {
+      background: var(--tskp-surface);
+      border: 1px solid var(--tskp-border);
+      border-radius: var(--tskp-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
       overflow: hidden;
+      margin-bottom: 1.5rem;
     }
 
-    .stat-card:hover {
-      transform: translateY(-3px);
-      box-shadow: var(--ui-shadow-lg);
-    }
-
-    .stat-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: var(--ui-radius-lg);
+    .tskp-card-header {
       display: flex;
       align-items: center;
-      justify-content: center;
-      font-size: 1.25rem;
-      flex-shrink: 0;
-    }
-    
-    .icon-primary { background: #eef2ff; color: #4f46e5; }
-    .icon-success { background: #dcfce7; color: #16a34a; }
-    .icon-warning { background: #fef3c7; color: #d97706; }
-    .icon-danger  { background: #fee2e2; color: #dc2626; }
-
-    .stat-value {
-      font-size: 1.75rem;
-      font-weight: 800;
-      line-height: 1.2;
-      letter-spacing: -0.02em;
-      margin-bottom: 0;
-      color: var(--ui-text-main);
+      gap: 0.6rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--tskp-border);
+      background: #f1f5f9;
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #1e293b;
     }
 
-    .stat-label {
+    .tskp-card-header i { color: var(--tskp-primary); }
+
+    .tskp-card-body { padding: 1.25rem; }
+
+    .tskp-label {
+      display: block;
       font-size: 0.75rem;
       font-weight: 700;
-      color: var(--ui-text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      margin-bottom: 0.25rem;
+      letter-spacing: 0.02em;
+      color: var(--tskp-muted);
+      margin-bottom: 0.3rem;
     }
 
-    /* ==========================================
-       UI CARDS, TABLES & FILTERS
-       ========================================== */
-    .ui-card {
-      background: var(--ui-surface);
-      border: 1px solid var(--ui-border);
-      border-radius: var(--ui-radius-xl);
-      box-shadow: var(--ui-shadow-md);
-      overflow: hidden;
+    .tskp-input {
+      border-radius: 0.5rem;
+      border: 1px solid var(--tskp-border);
+      padding: 0.45rem 0.7rem;
+      font-size: 0.82rem;
+      background: #f8fafc;
+      width: 100%;
     }
 
-    .ui-card-header {
-      background: var(--ui-surface);
-      padding: 1.25rem 1.5rem;
-      border-bottom: 1px solid var(--ui-border);
+    .tskp-input:focus {
+      outline: none;
+      border-color: var(--tskp-primary);
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+      background: #fff;
     }
 
-    .ui-input {
-      border-radius: var(--ui-radius-md);
-      border: 1px solid var(--ui-border);
+    .tskp-btn {
+      border: none;
+      border-radius: 0.5rem;
       padding: 0.5rem 1rem;
       font-size: 0.85rem;
-      transition: all 0.2s ease;
-      background: #f8fafc;
-    }
-
-    .ui-input:focus {
-      border-color: var(--ui-primary);
-      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
-      background: #ffffff;
-    }
-
-    .ui-table {
-      width: 100%;
-      margin-bottom: 0;
-      border-collapse: separate;
-      border-spacing: 0;
-    }
-
-    .ui-table th {
-      background: #f8fafc;
-      color: var(--ui-text-muted);
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      padding: 1rem 1.25rem;
-      border-bottom: 1px solid var(--ui-border);
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
       white-space: nowrap;
     }
 
-    .ui-table td {
-      padding: 1rem 1.25rem;
+    .tskp-btn-primary { background: #0891b2; color: #fff; }
+    .tskp-btn-primary:hover { background: #0e7490; }
+    .tskp-btn-outline { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+    .tskp-btn-outline:hover { background: #f1f5f9; }
+    .tskp-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .tskp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      margin: 0;
+    }
+
+    .tskp-table th, .tskp-table td {
+      border: 1px solid var(--tskp-border);
+      padding: 0.55rem 0.65rem;
       vertical-align: middle;
-      border-bottom: 1px solid var(--ui-border);
-      color: var(--ui-text-main);
-      font-size: 0.85rem;
     }
 
-    .ui-table tbody tr {
-      transition: background 0.2s ease;
+    .tskp-table thead th {
+      background: #ddf3c2;
+      color: #1e293b;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.2;
     }
 
-    .ui-table tbody tr:hover {
-      background: #f1f5f9;
+    .tskp-table thead th.group-title { text-align: left; }
+
+    .tskp-table tbody tr:hover td { background: #f8fafc; }
+
+    .tskp-center { text-align: center; }
+
+    .tskp-actions {
+      display: flex;
+      gap: 0.3rem;
+      justify-content: center;
     }
 
-    /* ==========================================
-       BUTTONS
-       ========================================== */
-    .btn-ui-primary {
-      background: var(--ui-primary);
-      color: white;
+    .tskp-icon-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 0.4rem;
       border: none;
-      border-radius: var(--ui-radius-md);
-      font-weight: 600;
-      padding: 0.5rem 1rem;
-      box-shadow: 0 2px 4px rgba(16, 185, 129, 0.2);
-      transition: all 0.2s ease;
       display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
+      justify-content: center;
+      font-size: 0.72rem;
+      cursor: pointer;
+      color: #fff;
     }
 
-    .btn-ui-primary:hover {
-      background: var(--ui-primary-hover);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
-      color: white;
-    }
+    .tskp-icon-edit { background: #64748b; }
+    .tskp-icon-edit:hover { background: #475569; }
+    .tskp-icon-delete { background: #ef4444; }
+    .tskp-icon-delete:hover { background: #dc2626; }
+    .tskp-icon-approved { color: #16a34a; cursor: default; }
+    .tskp-icon-rejected { color: #dc2626; cursor: default; }
 
-    .btn-ui-white {
-      background: var(--ui-surface);
-      border: 1px solid var(--ui-border);
-      color: var(--ui-text-main);
-      border-radius: var(--ui-radius-md);
-      font-weight: 600;
-      padding: 0.5rem 1rem;
-      box-shadow: var(--ui-shadow-sm);
-      transition: all 0.2s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .btn-ui-white:hover {
-      background: #f1f5f9;
-      border-color: #cbd5e1;
-      transform: translateY(-1px);
-      box-shadow: var(--ui-shadow-md);
-      color: var(--ui-text-main);
-    }
-
-    /* ==========================================
-       MODAL STYLING
-       ========================================== */
-    .ui-modal .modal-content {
-      border: none;
-      border-radius: var(--ui-radius-xl);
-      box-shadow: 0 20px 40px -5px rgba(0, 0, 0, 0.08);
-      overflow: hidden;
-    }
-
-    .ui-modal .modal-header {
-      background: var(--ui-surface);
-      border-bottom: 1px solid var(--ui-border);
-      padding: 1.25rem 1.5rem;
-    }
-
-    .ui-modal .modal-body {
+    .tskp-empty {
       padding: 1.5rem;
-      background: var(--ui-surface);
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--tskp-muted);
     }
 
-    .ui-modal .modal-footer {
-      background: var(--ui-bg);
-      border-top: 1px solid var(--ui-border);
-      padding: 1rem 1.5rem;
+    .tskp-pagination {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.85rem 1.25rem;
+      border-top: 1px solid var(--tskp-border);
+      font-size: 0.78rem;
+      color: var(--tskp-muted);
+      flex-wrap: wrap;
     }
 
-    /* ==========================================
-       BADGES
-       ========================================== */
-    .badge-soft-success { background-color: #dcfce7; color: #16a34a; border: 1px solid #bbf7d0; font-weight: 600; }
-    .badge-soft-warning { background-color: #fef3c7; color: #d97706; border: 1px solid #fde68a; font-weight: 600; }
-    .badge-soft-danger  { background-color: #fee2e2; color: #dc2626; border: 1px solid #fecaca; font-weight: 600; }
+    .tskp-pagination .pages {
+      display: flex;
+      gap: 0.3rem;
+      flex-wrap: wrap;
+    }
+
+    .tskp-page {
+      min-width: 30px;
+      height: 30px;
+      border-radius: 0.4rem;
+      border: 1px solid var(--tskp-border);
+      background: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+    }
+
+    .tskp-page:hover { background: #f1f5f9; }
+    .tskp-page.active { background: #0891b2; border-color: #0891b2; color: #fff; }
+    .tskp-page:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .tskp-hint {
+      font-size: 0.76rem;
+      color: var(--tskp-muted);
+      margin-top: 0.5rem;
+    }
   </style>
 
-  <div class="skp-wrapper">
-    
-    <!-- HEADER -->
-    <div class="d-flex align-items-center gap-3 mb-4">
-      <div class="stat-icon icon-success" style="width: 56px; height: 56px; font-size: 1.5rem; border-radius: var(--ui-radius-lg);">
-        <i class="fas fa-bullseye"></i>
+  <div class="tskp-wrapper">
+    <!-- FORM TARGET SKP -->
+    <div class="tskp-card" id="tskpFormCard">
+      <div class="tskp-card-header">
+        <i class="fas fa-clipboard-list"></i> Target SKP
       </div>
-      <div>
-        <h3 class="fw-bold text-dark mb-1">Sasaran Kerja Pegawai (SKP)</h3>
-        <p class="text-secondary mb-0">Rencana target capaian tahunan tenaga medis, perawat, dan staf administratif rumah sakit.</p>
-      </div>
-    </div>
-
-    <!-- STAT CARDS -->
-    <div class="row g-4 mb-4">
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-primary"><i class="fas fa-bullseye"></i></div>
-            <div>
-              <div class="stat-label">Total Target</div>
-              <div class="stat-value" id="card-stat-target-total">0</div>
-            </div>
+      <div class="tskp-card-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="tskp-label" for="tskpJabatan">Jabatan</label>
+            <select class="form-select tskp-input" id="tskpJabatan"></select>
+          </div>
+          <div class="col-md-4">
+            <label class="tskp-label" for="tskpProgram">Program Kerja</label>
+            <select class="form-select tskp-input" id="tskpProgram"></select>
           </div>
         </div>
-      </div>
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-success"><i class="fas fa-check-circle"></i></div>
-            <div>
-              <div class="stat-label">Disetujui</div>
-              <div class="stat-value" id="card-stat-target-approved">0</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-warning"><i class="fas fa-hourglass-half"></i></div>
-            <div>
-              <div class="stat-label">Menunggu</div>
-              <div class="stat-value" id="card-stat-target-pending">0</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-danger"><i class="fas fa-times-circle"></i></div>
-            <div>
-              <div class="stat-label">Ditolak</div>
-              <div class="stat-value" id="card-stat-target-rejected">0</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
 
-    <!-- FILTER CARD -->
-    <div class="ui-card mb-4">
-      <div class="ui-card-header">
-        <div class="row g-3 align-items-center">
-          
-          <div class="col-lg-3 col-md-6">
-            <div class="input-group">
-              <span class="input-group-text bg-light border-end-0 text-muted"><i class="fas fa-search"></i></span>
-              <input type="text" class="form-control ui-input border-start-0 ps-0" id="search-target" placeholder="Cari nama atau NIP...">
-            </div>
+        <div class="row g-2 align-items-end mt-1">
+          <div class="col-12 col-md-4">
+            <label class="tskp-label" for="tskpUraian">Uraian</label>
+            <input type="text" class="form-control tskp-input" id="tskpUraian" placeholder="*Masukkan Uraian Target..." autocomplete="off">
           </div>
-
-          <div class="col-lg-2 col-md-6">
-            <select class="form-select ui-input" id="filter-tahun-target">
-              <option value="">-- Tahun --</option>
-              <option value="2026">2026</option>
-              <option value="2025">2025</option>
-              <option value="2024">2024</option>
-            </select>
+          <div class="col-6 col-md-1">
+            <label class="tskp-label" for="tskpAk">AK</label>
+            <input type="text" class="form-control tskp-input" id="tskpAk" placeholder="*Angka Kredit...">
           </div>
-
-          <div class="col-lg-2 col-md-6">
-            <select class="form-select ui-input" id="filter-bagian-target">
-              <option value="">-- Semua Unit --</option>
-            </select>
+          <div class="col-6 col-md-1">
+            <label class="tskp-label" for="tskpOutput">Output</label>
+            <input type="text" class="form-control tskp-input" id="tskpOutput" placeholder="*Output Target...">
           </div>
-
-          <div class="col-lg-2 col-md-6">
-            <select class="form-select ui-input" id="filter-status-target">
-              <option value="">-- Status --</option>
-              <option value="1">Disetujui</option>
-              <option value="0">Menunggu</option>
-              <option value="2">Ditolak</option>
-            </select>
+          <div class="col-6 col-md-1">
+            <label class="tskp-label" for="tskpSatuanOutput">Satuan</label>
+            <select class="form-select tskp-input" id="tskpSatuanOutput"></select>
           </div>
-
-          <div class="col-lg-3 col-12 d-flex justify-content-lg-end gap-2">
-            <button type="button" class="btn btn-ui-white" id="btn-refresh-target">
-              <i class="fas fa-sync-alt text-primary"></i> Refresh
-            </button>
-            <button type="button" class="btn btn-ui-primary" id="btn-tambah-target">
-              <i class="fas fa-plus"></i> Tambah SKP
+          <div class="col-6 col-md-1">
+            <label class="tskp-label" for="tskpMutu">Mutu :</label>
+            <input type="text" class="form-control tskp-input" id="tskpMutu" placeholder="*Mutu...">
+          </div>
+          <div class="col-6 col-md-1">
+            <label class="tskp-label" for="tskpWaktu">Waktu :</label>
+            <input type="text" class="form-control tskp-input" id="tskpWaktu" placeholder="*Waktu...">
+          </div>
+          <div class="col-6 col-md-1">
+            <label class="tskp-label" for="tskpSatuanWaktu">Satuan</label>
+            <select class="form-select tskp-input" id="tskpSatuanWaktu"></select>
+          </div>
+          <div class="col-6 col-md-1">
+            <label class="tskp-label" for="tskpBiaya">Biaya :</label>
+            <input type="text" class="form-control tskp-input" id="tskpBiaya" placeholder="*Satuan">
+          </div>
+          <div class="col-6 col-md-1">
+            <button type="button" class="tskp-btn tskp-btn-primary w-100 justify-content-center" id="tskpBtnSave">
+              <i class="fas fa-plus"></i> <span id="tskpBtnSaveLabel">Save</span>
             </button>
           </div>
+        </div>
 
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="tskp-btn tskp-btn-outline mt-2 d-none" id="tskpBtnBatal">
+            <i class="fas fa-times"></i> Batal
+          </button>
+          <span class="tskp-hint" id="tskpFormHint"></span>
         </div>
       </div>
     </div>
 
-    <!-- MAIN TABLE CARD -->
-    <div class="ui-card">
-      <div class="ui-card-header d-flex justify-content-between align-items-center border-bottom-0">
-        <h5 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
-          <i class="fas fa-tasks text-success"></i> Daftar Sasaran Kerja Pegawai
-        </h5>
-        <div class="spinner-border spinner-border-sm text-success d-none" id="loading-target" role="status"></div>
-      </div>
-      
+    <!-- DAFTAR TARGET SKP -->
+    <div class="tskp-card">
       <div class="table-responsive">
-        <table class="ui-table">
+        <table class="tskp-table">
           <thead>
             <tr>
-              <th class="text-center" style="width: 50px;">No</th>
-              <th style="width: 220px;">Pegawai & Unit</th>
-              <th>Uraian Tugas / Target</th>
-              <th class="text-center" style="width: 70px;">AK</th>
-              <th style="width: 130px;">Output</th>
-              <th class="text-center" style="width: 80px;">Mutu</th>
-              <th style="width: 120px;">Waktu</th>
-              <th style="width: 110px;">Biaya</th>
-              <th class="text-center" style="width: 120px;">Status</th>
-              <th class="text-center" style="width: 80px;">Aksi</th>
+              <th rowspan="2" style="width: 60px;">No</th>
+              <th rowspan="2" style="text-align: left;">Uraian</th>
+              <th class="group-title" colspan="4">Target</th>
+              <th rowspan="2" style="width: 90px;">*</th>
+            </tr>
+            <tr>
+              <th style="width: 160px;">Output</th>
+              <th style="width: 110px;">Mutu</th>
+              <th style="width: 140px;">Waktu</th>
+              <th style="width: 120px;">Biaya</th>
             </tr>
           </thead>
-          <tbody id="tbody-target">
-            <tr>
-              <td colspan="10" class="text-center py-5 text-muted">
-                <div class="spinner-border text-success mb-2" role="status" style="width: 1.5rem; height: 1.5rem;"></div>
-                <div>Memuat data target SKP...</div>
-              </td>
-            </tr>
+          <tbody id="tskpTableBody">
+            <tr><td colspan="7" class="tskp-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data target SKP...</td></tr>
           </tbody>
         </table>
       </div>
-      
-      <div class="ui-card-header border-top border-bottom-0 d-flex flex-column flex-md-row justify-content-between align-items-center py-3">
-        <div class="small text-muted fw-semibold mb-2 mb-md-0" id="pagination-info-target">Menampilkan 0 data</div>
-        <ul class="pagination pagination-sm mb-0 shadow-sm" id="pagination-target"></ul>
-      </div>
-    </div>
 
-  </div>
-
-  <!-- ========================================== -->
-  <!-- MODAL DETAIL TARGET SKP                    -->
-  <!-- ========================================== -->
-  <div class="modal fade ui-modal" id="modal-target-detail" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-      <div class="modal-content">
-        
-        <div class="modal-header bg-success bg-opacity-10 border-0">
-          <h5 class="modal-title fw-bold text-success-emphasis d-flex align-items-center gap-2">
-            <i class="fas fa-info-circle"></i> Rincian SKP
-          </h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-
-        <div class="modal-body p-4">
-          <div class="row g-3 mb-4">
-            <div class="col-md-6">
-              <div class="text-muted small text-uppercase fw-semibold mb-1">Nama Pegawai</div>
-              <h5 class="fw-bold text-dark mb-0" id="modal-detail-target-nama">-</h5>
-              <div class="text-secondary small">NIP: <span id="modal-detail-target-nip">-</span></div>
-            </div>
-            <div class="col-md-6">
-              <div class="text-muted small text-uppercase fw-semibold mb-1">Unit Kerja</div>
-              <h6 class="fw-bold text-success mb-0" id="modal-detail-target-bagian">-</h6>
-              <div class="text-secondary small">Tanggal Entri: <span id="modal-detail-target-tgl">-</span></div>
-            </div>
-          </div>
-
-          <div class="bg-light p-4 rounded-3 mb-4 border">
-            <div class="text-muted small text-uppercase fw-semibold mb-1">Program Kerja Induk</div>
-            <div class="fw-semibold text-dark mb-3" id="modal-detail-target-program">-</div>
-            <div class="text-muted small text-uppercase fw-semibold mb-1">Uraian Target / Rencana Kerja</div>
-            <div class="fs-6 fw-bold text-dark" id="modal-detail-target-uraian">-</div>
-          </div>
-
-          <div class="row g-3 text-center">
-            <div class="col-3">
-              <div class="p-3 border rounded-3 bg-white shadow-sm">
-                <div class="text-muted small fw-semibold mb-1">Angka Kredit</div>
-                <h4 class="mb-0 text-primary fw-bold" id="modal-detail-target-ak">0</h4>
-              </div>
-            </div>
-            <div class="col-3">
-              <div class="p-3 border rounded-3 bg-white shadow-sm">
-                <div class="text-muted small fw-semibold mb-1">Output</div>
-                <h4 class="mb-0 text-dark fw-bold" id="modal-detail-target-output">-</h4>
-              </div>
-            </div>
-            <div class="col-3">
-              <div class="p-3 border rounded-3 bg-white shadow-sm">
-                <div class="text-muted small fw-semibold mb-1">Mutu</div>
-                <h4 class="mb-0 text-success fw-bold" id="modal-detail-target-mutu">100%</h4>
-              </div>
-            </div>
-            <div class="col-3">
-              <div class="p-3 border rounded-3 bg-white shadow-sm">
-                <div class="text-muted small fw-semibold mb-1">Waktu</div>
-                <h4 class="mb-0 text-warning fw-bold" id="modal-detail-target-waktu">-</h4>
-              </div>
-            </div>
-          </div>
-
-          <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
-            <div>
-              <span class="text-muted small fw-semibold">Alokasi Biaya: </span>
-              <span class="fw-bold text-dark" id="modal-detail-target-biaya">-</span>
-            </div>
-            <div>
-              <span class="text-muted small fw-semibold me-2">Status Persetujuan: </span>
-              <span id="modal-detail-target-status">-</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ui-white" data-bs-dismiss="modal">Tutup</button>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
-  <!-- ========================================== -->
-  <!-- MODAL FORM TARGET SKP                      -->
-  <!-- ========================================== -->
-  <div class="modal fade ui-modal" id="modal-target-form" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-      <div class="modal-content">
-        
-        <div class="modal-header">
-          <h5 class="modal-title fw-bold text-dark d-flex align-items-center gap-2" id="modal-target-form-title">
-            <i class="fas fa-bullseye text-success"></i> Input Sasaran Kerja Pegawai
-          </h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-
-        <div class="modal-body p-4">
-          <input type="hidden" id="modal-target-id">
-          
-          <div class="row g-4 mb-4">
-            <div class="col-md-6">
-              <label class="form-label fw-semibold text-secondary small">Pegawai Penanggung Jawab <span class="text-danger">*</span></label>
-              <select class="form-select ui-input" id="modal-target-pegawai">
-                <option value="">-- Pilih Pegawai --</option>
-              </select>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label fw-semibold text-secondary small">Program Kerja Induk</label>
-              <select class="form-select ui-input" id="modal-target-program">
-                <option value="0">-- Bukan Bagian dari Program Khusus --</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="mb-4">
-            <label class="form-label fw-semibold text-secondary small">Uraian SKP <span class="text-danger">*</span></label>
-            <textarea class="form-control ui-input" id="modal-target-uraian" rows="3" placeholder="Contoh: Memberikan pelayanan asuhan keperawatan rawat inap..."></textarea>
-          </div>
-
-          <div class="row g-4 mb-4">
-            <div class="col-md-3">
-              <label class="form-label fw-semibold text-secondary small">Angka Kredit (AK)</label>
-              <input type="number" step="0.01" class="form-control ui-input" id="modal-target-ak" value="0">
-            </div>
-            <div class="col-md-3">
-              <label class="form-label fw-semibold text-secondary small">Target Output</label>
-              <input type="number" class="form-control ui-input" id="modal-target-output" value="1">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label fw-semibold text-secondary small">Satuan Output</label>
-              <select class="form-select ui-input" id="modal-target-output-satuan">
-                <option value="">-- Satuan Output --</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="row g-4 mb-0">
-            <div class="col-md-3">
-              <label class="form-label fw-semibold text-secondary small">Mutu (%)</label>
-              <input type="number" class="form-control ui-input" id="modal-target-mutu" value="100">
-            </div>
-            <div class="col-md-3">
-              <label class="form-label fw-semibold text-secondary small">Target Waktu</label>
-              <input type="number" class="form-control ui-input" id="modal-target-waktu" value="12">
-            </div>
-            <div class="col-md-3">
-              <label class="form-label fw-semibold text-secondary small">Satuan Waktu</label>
-              <select class="form-select ui-input" id="modal-target-waktu-satuan">
-                <option value="">-- Satuan Waktu --</option>
-              </select>
-            </div>
-            <div class="col-md-3">
-              <label class="form-label fw-semibold text-secondary small">Estimasi Biaya</label>
-              <input type="number" class="form-control ui-input" id="modal-target-biaya" value="0">
-            </div>
-          </div>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ui-white" data-bs-dismiss="modal">Batal</button>
-          <button type="button" class="btn btn-ui-primary" id="btn-save-target">
-            <i class="fas fa-save"></i> Simpan Target
-          </button>
-        </div>
-
+      <div class="tskp-pagination">
+        <span id="tskpPaginationInfo">Menampilkan 0 data</span>
+        <div class="pages" id="tskpPagination"></div>
       </div>
     </div>
   </div>
 </template>
+
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
 
-  let rawTargetData = [];
-  let filteredTargetData = [];
-  let masterBagian = [];
-  let masterSatuanOutput = [];
-  let masterSatuanWaktu = [];
-  let masterProgramKerja = [];
-  let masterPegawai = [];
-  let currentPage = 1;
-  const pageSize = 15;
-
-  const tag = 'kinerja_target_skp';
-
-  const initModule = async () => {
-    await loadMaster();
-    await loadData();
-    bindEvents();
-  };
-
-  const loadMaster = async () => {
-    try {
-      const res = await httpGet(`${config.api_url}/kinerja/master`);
-      if (res && res.code === 200 && res.data) {
-        masterBagian = res.data.bagian || [];
-        masterSatuanOutput = res.data.satuan_output || [];
-        masterSatuanWaktu = res.data.satuan_waktu || [];
-        populateFilterDropdowns();
-      }
-
-      // Load program kerja for modal dropdown
-      const resPkg = await httpGet(`${config.api_url}/kinerja/program-kerja?limit=200`);
-      if (resPkg && resPkg.code === 200 && resPkg.data) {
-        masterProgramKerja = Array.isArray(resPkg.data) ? resPkg.data : (resPkg.data.data || []);
-        populateProgramKerjaSelect();
-      }
-
-      // Load pegawai for modal dropdown
-      const resPeg = await httpGet(`${config.api_url}/pegawai/list?limit=500`);
-      if (resPeg && resPeg.code === 200 && resPeg.data) {
-        masterPegawai = Array.isArray(resPeg.data) ? resPeg.data : (resPeg.data.data || []);
-        populatePegawaiSelect();
-      }
-    } catch (e) {
-      console.warn('Master load error:', e);
-    }
-  };
-
-  const populateFilterDropdowns = () => {
-    const selBagian = document.getElementById('filter-bagian-target');
-    if (selBagian) {
-      let html = '<option value="">-- Semua Unit / Bagian --</option>';
-      masterBagian.forEach(b => {
-        html += `<option value="${b.KD_BAGIAN}">${b.BAGIAN}</option>`;
-      });
-      selBagian.innerHTML = html;
-    }
-
-    const selOutput = document.getElementById('modal-target-output-satuan');
-    if (selOutput) {
-      let html = '<option value="">-- Satuan Output --</option>';
-      masterSatuanOutput.forEach(s => {
-        html += `<option value="${s.id_output}">${s.nama_output}</option>`;
-      });
-      selOutput.innerHTML = html;
-    }
-
-    const selWaktu = document.getElementById('modal-target-waktu-satuan');
-    if (selWaktu) {
-      let html = '<option value="">-- Satuan Waktu --</option>';
-      masterSatuanWaktu.forEach(w => {
-        html += `<option value="${w.id_waktu}">${w.nama_waktu}</option>`;
-      });
-      selWaktu.innerHTML = html;
-    }
-  };
-
-  const populateProgramKerjaSelect = () => {
-    const sel = document.getElementById('modal-target-program');
-    if (!sel) return;
-    let html = '<option value="0">-- Bukan Bagian dari Program Kerja Khusus --</option>';
-    masterProgramKerja.forEach(p => {
-      html += `<option value="${p.ID_KGT}">${p.DESC_KGT} (${p.nama_bagian || 'Semua Unit'})</option>`;
-    });
-    sel.innerHTML = html;
-  };
-
-  const populatePegawaiSelect = () => {
-    const sel = document.getElementById('modal-target-pegawai');
-    if (!sel) return;
-    let html = '<option value="">-- Pilih Pegawai --</option>';
-    masterPegawai.forEach(p => {
-      const nipStr = p.NIP ? ` (${p.NIP})` : '';
-      html += `<option value="${p.ID_PEGAWAI || p.NIP}">${p.NAMA || p.nama}${nipStr}</option>`;
-    });
-    sel.innerHTML = html;
-  };
-
-  const loadData = async () => {
-    const tbody = document.getElementById('tbody-target');
-    const spinner = document.getElementById('loading-target');
-
-    if (spinner) spinner.classList.remove('d-none');
-    if (tbody) tbody.innerHTML = '<tr><td colspan="10" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data Sasaran Kerja Pegawai...</td></tr>';
-
-    try {
-      const tahun = document.getElementById('filter-tahun-target')?.value || '';
-      const bagian = document.getElementById('filter-bagian-target')?.value || '';
-      const status = document.getElementById('filter-status-target')?.value || '';
-      const search = document.getElementById('search-target')?.value || '';
-
-      let url = `${config.api_url}/kinerja/target-skp?limit=500`;
-      if (tahun) url += `&tahun=${encodeURIComponent(tahun)}`;
-      if (bagian) url += `&bagian=${encodeURIComponent(bagian)}`;
-      if (status) url += `&status=${encodeURIComponent(status)}`;
-      if (search) url += `&search=${encodeURIComponent(search)}`;
-
-      const res = await httpGet(url);
-      if (res && res.code === 200) {
-        const dataObj = res.data;
-        rawTargetData = Array.isArray(dataObj) ? dataObj : (dataObj.data || []);
-        filteredTargetData = [...rawTargetData];
-
-        updateSummaryCards(dataObj.summary, dataObj.total || rawTargetData.length);
-        currentPage = 1;
-        renderTable();
-      } else {
-        if (tbody) tbody.innerHTML = '<tr><td colspan="10" class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat Target SKP</td></tr>';
-      }
-    } catch (err) {
-      console.error('Error load target skp:', err);
-      if (tbody) tbody.innerHTML = `<tr><td colspan="10" class="text-center py-4 text-danger">Terjadi kesalahan: ${err.message}</td></tr>`;
-    } finally {
-      if (spinner) spinner.classList.add('d-none');
-    }
-  };
-
-  const updateSummaryCards = (summary, totalCount) => {
-    const elTotal = document.getElementById('card-stat-target-total');
-    const elApproved = document.getElementById('card-stat-target-approved');
-    const elPending = document.getElementById('card-stat-target-pending');
-    const elRejected = document.getElementById('card-stat-target-rejected');
-
-    if (summary) {
-      if (elTotal) elTotal.textContent = (summary.total_targets || totalCount || 0).toLocaleString();
-      if (elApproved) elApproved.textContent = (summary.approved || 0).toLocaleString();
-      if (elPending) elPending.textContent = (summary.pending || 0).toLocaleString();
-      if (elRejected) elRejected.textContent = (summary.rejected || 0).toLocaleString();
-    } else {
-      const total = totalCount || rawTargetData.length;
-      const approved = rawTargetData.filter(x => x.status === '1' || x.status === 1).length;
-      const rejected = rawTargetData.filter(x => x.status === '2' || x.status === 2).length;
-      const pending = total - approved - rejected;
-
-      if (elTotal) elTotal.textContent = total.toLocaleString();
-      if (elApproved) elApproved.textContent = approved.toLocaleString();
-      if (elPending) elPending.textContent = pending.toLocaleString();
-      if (elRejected) elRejected.textContent = rejected.toLocaleString();
-    }
-
-    const badge = document.getElementById('badge-total-target');
-    if (badge) badge.textContent = `${totalCount || rawTargetData.length} Target SKP`;
-  };
-
-  const getStatusBadge = (status) => {
-    if (status === '1' || status === 1) {
-      return '<span class="badge bg-soft-success text-success"><i class="fas fa-check-circle me-1"></i>Disetujui</span>';
-    } else if (status === '2' || status === 2) {
-      return '<span class="badge bg-soft-danger text-danger"><i class="fas fa-times-circle me-1"></i>Ditolak</span>';
-    } else {
-      return '<span class="badge bg-soft-warning text-warning"><i class="fas fa-clock me-1"></i>Menunggu</span>';
-    }
-  };
-
-  const renderTable = () => {
-    const tbody = document.getElementById('tbody-target');
-    if (!tbody) return;
-
-    if (filteredTargetData.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="10" class="text-center py-4 text-muted"><i class="fas fa-inbox me-2"></i>Tidak ada target SKP yang cocok dengan kriteria</td></tr>';
-      renderPagination(0);
-      return;
-    }
-
-    const start = (currentPage - 1) * pageSize;
-    const end = start + pageSize;
-    const pageRows = filteredTargetData.slice(start, end);
-
-    let html = '';
-    pageRows.forEach((row, idx) => {
-      const num = start + idx + 1;
-      const idTarget = row.id_targetskp || '-';
-      const namaPegawai = row.nama_pegawai || row.id_pegawai || '-';
-      const nip = row.NIP || '-';
-      const bagian = row.nama_bagian || '-';
-      const uraian = row.uraian || '-';
-      const program = row.nama_programkerja ? `<div class="text-muted small fst-italic"><i class="fas fa-project-diagram me-1"></i>${row.nama_programkerja}</div>` : '';
-      const ak = row.ak || '0';
-      const output = `${row.output || '0'} ${row.output_satuan || row.nama_output || ''}`;
-      const mutu = `${row.mutu || '0'}%`;
-      const waktu = `${row.waktu || '0'} ${row.waktu_satuan || row.nama_waktu || ''}`;
-      const biaya = row.biaya && row.biaya !== '0' ? `Rp ${parseInt(row.biaya).toLocaleString()}` : '-';
-      const badge = getStatusBadge(row.status);
-
-      html += `
-        <tr>
-          <td class="text-center text-muted fw-bold">${num}</td>
-          <td>
-            <div class="fw-bold text-dark">${namaPegawai}</div>
-            <div class="text-muted small">NIP: ${nip}</div>
-            <div class="text-primary small">${bagian}</div>
-          </td>
-          <td>
-            <div class="fw-medium text-dark">${uraian}</div>
-            ${program}
-            <div class="text-muted small">ID: #${idTarget}</div>
-          </td>
-          <td class="text-center fw-bold text-info">${ak}</td>
-          <td><span class="badge bg-light text-dark border">${output}</span></td>
-          <td class="text-center fw-semibold">${mutu}</td>
-          <td><span class="badge bg-light text-dark border">${waktu}</span></td>
-          <td class="small text-muted">${biaya}</td>
-          <td class="text-center">${badge}</td>
-          <td class="text-center">
-            <button class="btn btn-outline-info btn-sm btn-detail-target me-1" data-id="${idTarget}" title="Detail Target">
-              <i class="fas fa-eye"></i>
-            </button>
-            <button class="btn btn-outline-primary btn-sm btn-edit-target" data-id="${idTarget}" title="Edit Target">
-              <i class="fas fa-edit"></i>
-            </button>
-          </td>
-        </tr>
-      `;
-    });
-
-    tbody.innerHTML = html;
-    renderPagination(filteredTargetData.length);
-
-    // Bind row action buttons
-    tbody.querySelectorAll('.btn-detail-target').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-id');
-        showDetailModal(id);
-      });
-    });
-
-    tbody.querySelectorAll('.btn-edit-target').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-id');
-        showModalForm(id);
-      });
-    });
-  };
-
-  const renderPagination = (totalRows) => {
-    const el = document.getElementById('pagination-target');
-    const info = document.getElementById('pagination-info-target');
-    if (!el) return;
-
-    const totalPages = Math.ceil(totalRows / pageSize) || 1;
-    const start = totalRows === 0 ? 0 : (currentPage - 1) * pageSize + 1;
-    const end = Math.min(currentPage * pageSize, totalRows);
-
-    if (info) info.textContent = `Menampilkan ${start} - ${end} dari ${totalRows} target`;
-
-    let html = `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${currentPage - 1}">«</a></li>`;
-    for (let p = 1; p <= totalPages; p++) {
-      if (p === 1 || p === totalPages || (p >= currentPage - 2 && p <= currentPage + 2)) {
-        html += `<li class="page-item ${p === currentPage ? 'active' : ''}"><a class="page-link" href="#" data-page="${p}">${p}</a></li>`;
-      } else if (p === currentPage - 3 || p === currentPage + 3) {
-        html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
-      }
-    }
-    html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${currentPage + 1}">»</a></li>`;
-    el.innerHTML = html;
-
-    el.querySelectorAll('.page-link').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        const p = parseInt(btn.getAttribute('data-page'));
-        if (p && p !== currentPage && p >= 1 && p <= totalPages) {
-          currentPage = p;
-          renderTable();
-        }
-      });
-    });
-  };
-
-  const showDetailModal = (id) => {
-    const item = rawTargetData.find(x => x.id_targetskp == id);
-    if (!item) return;
-
-    const modalEl = document.getElementById('modal-target-detail');
-    if (!modalEl || !window.bootstrap) return;
-
-    document.getElementById('modal-detail-target-nama').textContent = item.nama_pegawai || item.id_pegawai || '-';
-    document.getElementById('modal-detail-target-nip').textContent = item.NIP || '-';
-    document.getElementById('modal-detail-target-bagian').textContent = item.nama_bagian || '-';
-    document.getElementById('modal-detail-target-program').textContent = item.nama_programkerja || 'Kegiatan Umum / Tupoksi Rutin';
-    document.getElementById('modal-detail-target-uraian').textContent = item.uraian || '-';
-    document.getElementById('modal-detail-target-ak').textContent = item.ak || '0';
-    document.getElementById('modal-detail-target-output').textContent = `${item.output || '0'} ${item.output_satuan || item.nama_output || ''}`;
-    document.getElementById('modal-detail-target-mutu').textContent = `${item.mutu || '0'}%`;
-    document.getElementById('modal-detail-target-waktu').textContent = `${item.waktu || '0'} ${item.waktu_satuan || item.nama_waktu || ''}`;
-    document.getElementById('modal-detail-target-biaya').textContent = item.biaya && item.biaya !== '0' ? `Rp ${parseInt(item.biaya).toLocaleString()}` : 'Rp 0';
-    document.getElementById('modal-detail-target-tgl').textContent = item.tgl_entri || '-';
-    document.getElementById('modal-detail-target-status').innerHTML = getStatusBadge(item.status);
-
-    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    modal.show();
-  };
-
-  const showModalForm = (id = null) => {
-    const modalEl = document.getElementById('modal-target-form');
-    if (!modalEl || !window.bootstrap) return;
-
-    const titleEl = document.getElementById('modal-target-form-title');
-    const inputId = document.getElementById('modal-target-id');
-    const selPeg = document.getElementById('modal-target-pegawai');
-    const selProg = document.getElementById('modal-target-program');
-    const inputUraian = document.getElementById('modal-target-uraian');
-    const inputAk = document.getElementById('modal-target-ak');
-    const inputOutput = document.getElementById('modal-target-output');
-    const selOutput = document.getElementById('modal-target-output-satuan');
-    const inputMutu = document.getElementById('modal-target-mutu');
-    const inputWaktu = document.getElementById('modal-target-waktu');
-    const selWaktu = document.getElementById('modal-target-waktu-satuan');
-    const inputBiaya = document.getElementById('modal-target-biaya');
-
-    if (id) {
-      const item = rawTargetData.find(x => x.id_targetskp == id);
-      if (titleEl) titleEl.textContent = 'Edit Target SKP';
-      if (inputId) inputId.value = item ? item.id_targetskp : '';
-      if (selPeg) selPeg.value = item ? (item.id_pegawai || '') : '';
-      if (selProg) selProg.value = item ? (item.kd_programkerja || '0') : '0';
-      if (inputUraian) inputUraian.value = item ? item.uraian : '';
-      if (inputAk) inputAk.value = item ? (item.ak || '0') : '0';
-      if (inputOutput) inputOutput.value = item ? (item.output || '0') : '0';
-      if (selOutput) selOutput.value = item ? (item.id_output || '') : '';
-      if (inputMutu) inputMutu.value = item ? (item.mutu || '100') : '100';
-      if (inputWaktu) inputWaktu.value = item ? (item.waktu || '12') : '12';
-      if (selWaktu) selWaktu.value = item ? (item.id_waktu || '1') : '1';
-      if (inputBiaya) inputBiaya.value = item ? (item.biaya || '0') : '0';
-    } else {
-      if (titleEl) titleEl.textContent = 'Tambah Sasaran Kerja Pegawai (SKP) Baru';
-      if (inputId) inputId.value = '';
-      if (selPeg) selPeg.value = '';
-      if (selProg) selProg.value = '0';
-      if (inputUraian) inputUraian.value = '';
-      if (inputAk) inputAk.value = '0';
-      if (inputOutput) inputOutput.value = '1';
-      if (selOutput) selOutput.value = '1';
-      if (inputMutu) inputMutu.value = '100';
-      if (inputWaktu) inputWaktu.value = '12';
-      if (selWaktu) selWaktu.value = '1';
-      if (inputBiaya) inputBiaya.value = '0';
-    }
-
-    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    modal.show();
-  };
-
-  const saveTarget = async () => {
-    const id = document.getElementById('modal-target-id')?.value || '';
-    const peg = document.getElementById('modal-target-pegawai')?.value || '';
-    const uraian = document.getElementById('modal-target-uraian')?.value || '';
-
-    if (!peg) {
-      alert('Pilih Pegawai terlebih dahulu.');
-      return;
-    }
-    if (!uraian.trim()) {
-      alert('Mohon masukkan Uraian Target SKP.');
-      return;
-    }
-
-    const payload = {
-      id_targetskp: id,
-      id_pegawai: peg,
-      kd_programkerja: document.getElementById('modal-target-program')?.value || '0',
-      uraian: uraian,
-      ak: document.getElementById('modal-target-ak')?.value || '0',
-      output: document.getElementById('modal-target-output')?.value || '1',
-      id_output: document.getElementById('modal-target-output-satuan')?.value || '1',
-      mutu: document.getElementById('modal-target-mutu')?.value || '100',
-      waktu: document.getElementById('modal-target-waktu')?.value || '12',
-      id_waktu: document.getElementById('modal-target-waktu-satuan')?.value || '1',
-      biaya: document.getElementById('modal-target-biaya')?.value || '0'
+  (function initTargetSkpModule() {
+    const localLoader = new EvoLoader('tskpLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
     };
 
-    const btn = document.getElementById('btn-save-target');
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Menyimpan...';
-    }
-
-    try {
-      const res = await httpPost(`${config.api_url}/kinerja/target-skp/save`, payload);
-      if (res && res.code === 200) {
-        const modalEl = document.getElementById('modal-target-form');
-        if (modalEl && window.bootstrap) {
-          bootstrap.Modal.getInstance(modalEl)?.hide();
-        }
-        await loadData();
-      } else {
-        alert(res?.message || 'Gagal menyimpan Target SKP.');
-      }
-    } catch (e) {
-      alert('Terjadi kesalahan saat menyimpan: ' + e.message);
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-save me-1"></i>Simpan Target SKP';
-      }
-    }
-  };
-
-  const bindEvents = () => {
-    document.getElementById('btn-filter-target')?.addEventListener('click', () => loadData());
-    document.getElementById('btn-refresh-target')?.addEventListener('click', () => loadData());
-    document.getElementById('btn-tambah-target')?.addEventListener('click', () => showModalForm());
-    document.getElementById('btn-save-target')?.addEventListener('click', () => saveTarget());
-
-    document.getElementById('search-target')?.addEventListener('input', (e) => {
-      const q = e.target.value.toLowerCase().trim();
-      if (!q) {
-        filteredTargetData = [...rawTargetData];
-      } else {
-        filteredTargetData = rawTargetData.filter(r => 
-          (r.uraian && r.uraian.toLowerCase().includes(q)) ||
-          (r.nama_pegawai && r.nama_pegawai.toLowerCase().includes(q)) ||
-          (r.NIP && r.NIP.toLowerCase().includes(q)) ||
-          (r.nama_bagian && r.nama_bagian.toLowerCase().includes(q))
-        );
-      }
-      currentPage = 1;
-      renderTable();
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `tskpDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
     });
-  };
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
 
-  window.kinerja_target_skp = { loadData, showDetailModal, showModalForm };
-  document.kinerja_target_skp = { loadData };
+    const PAGE_SIZE = 10;
 
-  initModule();
+    const state = {
+      rows: [],
+      page: 1,
+      editId: null,
+      outputSatuan: [],
+      waktuSatuan: []
+    };
+
+    const elJabatan = document.getElementById('tskpJabatan');
+    const elProgram = document.getElementById('tskpProgram');
+    const elUraian = document.getElementById('tskpUraian');
+    const elAk = document.getElementById('tskpAk');
+    const elOutput = document.getElementById('tskpOutput');
+    const elSatuanOutput = document.getElementById('tskpSatuanOutput');
+    const elMutu = document.getElementById('tskpMutu');
+    const elWaktu = document.getElementById('tskpWaktu');
+    const elSatuanWaktu = document.getElementById('tskpSatuanWaktu');
+    const elBiaya = document.getElementById('tskpBiaya');
+    const elBtnSave = document.getElementById('tskpBtnSave');
+    const elBtnSaveLabel = document.getElementById('tskpBtnSaveLabel');
+    const elBtnBatal = document.getElementById('tskpBtnBatal');
+    const elFormHint = document.getElementById('tskpFormHint');
+    const elFormCard = document.getElementById('tskpFormCard');
+    const elTableBody = document.getElementById('tskpTableBody');
+    const elPagination = document.getElementById('tskpPagination');
+    const elPaginationInfo = document.getElementById('tskpPaginationInfo');
+
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function fillSelect(el, options, placeholder) {
+      if (!el) return;
+      el.innerHTML = '';
+      if (placeholder) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = placeholder;
+        el.appendChild(opt);
+      }
+      options.forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.text;
+        el.appendChild(o);
+      });
+    }
+
+    async function loadMaster() {
+      const [masterRes, programRes] = await Promise.all([
+        httpGet(`${config.api_url}/kinerja/master`),
+        httpGet(`${config.api_url}/kinerja/program-kerja?limit=1000`)
+      ]);
+
+      const master = masterRes?.data || {};
+      const programPayload = programRes?.data || {};
+      const programs = Array.isArray(programPayload) ? programPayload : (programPayload.data || []);
+
+      const jabatan = (master.jabatan || []).map((row) => ({
+        value: String(row.KD_JABATAN),
+        text: row.JABATAN
+      }));
+      const output = (master.satuan_output || []).map((row) => ({
+        value: String(row.id_output),
+        text: row.nama_output
+      }));
+      const waktu = (master.satuan_waktu || []).map((row) => ({
+        value: String(row.id_waktu),
+        text: row.nama_waktu
+      }));
+
+      state.outputSatuan = output;
+      state.waktuSatuan = waktu;
+
+      fillSelect(elJabatan, jabatan);
+      fillSelect(elProgram, programs.map((row) => ({
+        value: String(row.ID_KGT),
+        text: row.DESC_KGT
+      })), '-Pilih Program Kerja');
+      fillSelect(elSatuanOutput, output, '-Pilih Satuan');
+      fillSelect(elSatuanWaktu, waktu, '-Pilih Satuan');
+
+      if (elJabatan && jabatan.length) elJabatan.value = jabatan[0].value;
+    }
+
+    async function loadData() {
+      elTableBody.innerHTML = '<tr><td colspan="7" class="tskp-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data target SKP...</td></tr>';
+
+      try {
+        const res = await httpGet(`${config.api_url}/kinerja/target-skp?limit=1000`);
+        const payload = res?.data || {};
+        state.rows = Array.isArray(payload) ? payload : (payload.data || []);
+        state.page = 1;
+        renderTable();
+      } catch (err) {
+        elTableBody.innerHTML = '<tr><td colspan="7" class="tskp-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data target SKP</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        console.error('Error load target SKP:', err);
+      }
+    }
+
+    function renderTable() {
+      const total = state.rows.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = state.rows.slice(start, start + PAGE_SIZE);
+
+      if (!pageRows.length) {
+        elTableBody.innerHTML = '<tr><td colspan="7" class="tskp-empty"><i class="fas fa-folder-open me-2"></i>Tidak ada data target SKP</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        return;
+      }
+
+      elTableBody.innerHTML = pageRows.map((row, idx) => {
+        const no = start + idx + 1;
+        const id = Number(row.id_targetskp);
+        const output = `${row.output ?? 0}${row.output_satuan ? ' ' + row.output_satuan : ''}`;
+        const waktu = `${row.waktu ?? 0}${row.waktu_satuan ? ' ' + row.waktu_satuan : ''}`;
+
+        let actions;
+        if (String(row.status) === '1') {
+          actions = '<i class="fas fa-check-circle tskp-icon-approved" title="Disetujui"></i>';
+        } else if (String(row.status) === '2') {
+          actions = '<i class="fas fa-ban tskp-icon-rejected" title="Ditolak"></i>';
+        } else {
+          actions = `<div class="tskp-actions">
+            <button type="button" class="tskp-icon-btn tskp-icon-edit" data-edit="${id}" title="Edit">
+              <i class="fas fa-pen"></i>
+            </button>
+            <button type="button" class="tskp-icon-btn tskp-icon-delete" data-delete="${id}" title="Hapus">
+              <i class="fas fa-trash"></i>
+            </button>
+          </div>`;
+        }
+
+        return `<tr>
+          <td class="tskp-center">${no}.</td>
+          <td>${esc(row.uraian)}</td>
+          <td class="tskp-center">${esc(output.trim())}</td>
+          <td class="tskp-center">${esc(row.mutu ?? '')}</td>
+          <td class="tskp-center">${esc(waktu.trim())}</td>
+          <td class="tskp-center">${esc(row.biaya ?? 0)}</td>
+          <td class="tskp-center">${actions}</td>
+        </tr>`;
+      }).join('');
+
+      elTableBody.querySelectorAll('[data-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => startEdit(Number(btn.dataset.edit)));
+      });
+      elTableBody.querySelectorAll('[data-delete]').forEach((btn) => {
+        btn.addEventListener('click', () => confirmDelete(Number(btn.dataset.delete)));
+      });
+
+      renderPagination(total, totalPages, start, pageRows.length);
+    }
+
+    function renderPagination(total, totalPages, start, shown) {
+      elPaginationInfo.textContent = `Menampilkan ${start + 1} - ${start + shown} dari ${total} target SKP`;
+
+      let html = `<button type="button" class="tskp-page" data-page="prev" ${state.page === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+      for (let i = 1; i <= totalPages; i++) {
+        html += `<button type="button" class="tskp-page ${i === state.page ? 'active' : ''}" data-page="${i}">${i}</button>`;
+      }
+      html += `<button type="button" class="tskp-page" data-page="next" ${state.page === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button>`;
+      elPagination.innerHTML = html;
+
+      elPagination.querySelectorAll('[data-page]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.page;
+          if (target === 'prev') state.page = Math.max(1, state.page - 1);
+          else if (target === 'next') state.page = Math.min(totalPages, state.page + 1);
+          else state.page = Number(target);
+          renderTable();
+        });
+      });
+    }
+
+    function resetForm() {
+      state.editId = null;
+      elUraian.value = '';
+      elAk.value = '';
+      elOutput.value = '';
+      elMutu.value = '';
+      elWaktu.value = '';
+      elBiaya.value = '';
+      if (elJabatan && elJabatan.options.length) elJabatan.selectedIndex = 0;
+      if (elProgram) elProgram.value = '';
+      if (elSatuanOutput) elSatuanOutput.selectedIndex = 0;
+      if (elSatuanWaktu) elSatuanWaktu.selectedIndex = 0;
+      elBtnSaveLabel.textContent = 'Save';
+      elBtnBatal.classList.add('d-none');
+      elFormHint.textContent = '';
+    }
+
+    function startEdit(id) {
+      const row = state.rows.find((r) => Number(r.id_targetskp) === id);
+      if (!row) return;
+
+      state.editId = id;
+      elUraian.value = row.uraian || '';
+      elAk.value = row.ak ?? '';
+      elOutput.value = row.output ?? '';
+      elMutu.value = row.mutu ?? '';
+      elWaktu.value = row.waktu ?? '';
+      elBiaya.value = row.biaya ?? '';
+      if (elJabatan) elJabatan.value = row.kd_jabatan != null ? String(row.kd_jabatan) : '';
+      if (elProgram) elProgram.value = row.kd_programkerja ? String(row.kd_programkerja) : '';
+
+      const idOutput = row.id_output != null ? String(row.id_output) : '';
+      if (elSatuanOutput) {
+        const matchOutput = state.outputSatuan.find((o) => o.text === row.output_satuan);
+        elSatuanOutput.value = idOutput || (matchOutput?.value ?? '');
+      }
+
+      const idWaktu = row.id_waktu != null ? String(row.id_waktu) : '';
+      if (elSatuanWaktu) {
+        const matchWaktu = state.waktuSatuan.find((o) => o.text === row.waktu_satuan);
+        elSatuanWaktu.value = idWaktu || (matchWaktu?.value ?? '');
+      }
+
+      elBtnSaveLabel.textContent = 'Save';
+      elBtnBatal.classList.remove('d-none');
+      elFormHint.textContent = `Mode edit target #${id}`;
+      elFormCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function simpan() {
+      const uraian = (elUraian.value || '').trim();
+      if (!uraian) {
+        await showMsg('Uraian target SKP wajib diisi.', 'warning');
+        elUraian.focus();
+        return;
+      }
+
+      const outputText = (elOutput.value || '').trim();
+      const waktuText = (elWaktu.value || '').trim();
+      if (outputText === '' || waktuText === '') {
+        await showMsg('Output dan Waktu target wajib diisi.', 'warning');
+        return;
+      }
+
+      const satuanOutputRow = state.outputSatuan.find((o) => o.value === elSatuanOutput?.value);
+      const satuanWaktuRow = state.waktuSatuan.find((o) => o.value === elSatuanWaktu?.value);
+
+      const payload = {
+        uraian,
+        ak: elAk.value || '0',
+        output: outputText,
+        output_satuan: satuanOutputRow?.text || '',
+        id_output: elSatuanOutput?.value || '',
+        mutu: elMutu.value || '100',
+        waktu: waktuText,
+        waktu_satuan: satuanWaktuRow?.text || '',
+        id_waktu: elSatuanWaktu?.value || '',
+        biaya: elBiaya.value || '0',
+        kd_jabatan: elJabatan?.value || '',
+        kd_programkerja: elProgram?.value || ''
+      };
+      if (state.editId) payload.id_targetskp = state.editId;
+
+      elBtnSave.disabled = true;
+      startLoader(state.editId ? 'Menyimpan perubahan target...' : 'Menyimpan target SKP...');
+      try {
+        const res = await httpPost(`${config.api_url}/kinerja/target-skp/save`, payload);
+        if (res?.code !== 200) {
+          await showMsg(res?.message || 'Target SKP gagal disimpan.', 'warning');
+          return;
+        }
+
+        const wasEdit = !!state.editId;
+        resetForm();
+        await loadData();
+        await showMsg(wasEdit ? 'Target SKP berhasil diperbarui.' : 'Target SKP berhasil disimpan.', 'success');
+      } catch (err) {
+        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+      } finally {
+        elBtnSave.disabled = false;
+        stopLoader();
+      }
+    }
+
+    async function confirmDelete(id) {
+      const row = state.rows.find((r) => Number(r.id_targetskp) === id);
+      const uraian = row?.uraian || `#${id}`;
+
+      const choice = await openDialog({
+        type: 'warning',
+        title: 'Hapus Target SKP',
+        label: `Hapus target <b>${esc(uraian)}</b>? Data yang berkaitan dengan target ini akan terhapus.`,
+        buttons: [
+          { label: 'Tidak', class: 'btn-outline-secondary' },
+          { label: 'Hapus', class: 'btn-danger' }
+        ]
+      });
+
+      if (choice !== 1) return;
+
+      startLoader('Menghapus target SKP...');
+      try {
+        const res = await httpPost(`${config.api_url}/kinerja/target-skp/delete`, { id_targetskp: id });
+        if (res?.code !== 200) {
+          await showMsg(res?.message || 'Target SKP gagal dihapus.', 'warning');
+          return;
+        }
+
+        if (state.editId === id) resetForm();
+        await loadData();
+        await showMsg('Target SKP berhasil dihapus.', 'success');
+      } catch (err) {
+        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    }
+
+    elBtnSave.addEventListener('click', simpan);
+    elBtnBatal.addEventListener('click', resetForm);
+    elUraian.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        simpan();
+      }
+    });
+
+    (async () => {
+      startLoader('Memuat master target SKP...');
+      try {
+        await loadMaster();
+        await loadData();
+      } catch (err) {
+        await showMsg('Gagal memuat master target SKP: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    })();
+  })();
 </script>
-

@@ -1,0 +1,735 @@
+<template>
+  <style>
+    :root {
+      --eki-bg: #f8fafc;
+      --eki-surface: #ffffff;
+      --eki-text: #0f172a;
+      --eki-muted: #64748b;
+      --eki-primary: #0891b2;
+      --eki-border: #e2e8f0;
+      --eki-radius: 0.75rem;
+    }
+
+    .eki-wrapper {
+      background-color: var(--eki-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 2rem;
+      min-height: 100vh;
+      color: var(--eki-text);
+    }
+
+    .eki-card {
+      background: var(--eki-surface);
+      border: 1px solid var(--eki-border);
+      border-radius: var(--eki-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+    }
+
+    .eki-card-header {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--eki-border);
+      background: #f1f5f9;
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #1e293b;
+    }
+
+    .eki-card-header i { color: var(--eki-primary); }
+
+    .eki-card-body { padding: 1.25rem; }
+
+    .eki-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--eki-muted);
+      margin-bottom: 0.35rem;
+    }
+
+    .eki-input {
+      border-radius: 0.5rem;
+      border: 1px solid var(--eki-border);
+      padding: 0.5rem 0.85rem;
+      font-size: 0.85rem;
+      background: #f8fafc;
+      width: 100%;
+    }
+
+    .eki-input:focus {
+      outline: none;
+      border-color: var(--eki-primary);
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+      background: #fff;
+    }
+
+    .eki-btn {
+      border: none;
+      border-radius: 0.5rem;
+      padding: 0.5rem 1.1rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .eki-btn-primary { background: #0891b2; color: #fff; }
+    .eki-btn-primary:hover { background: #0e7490; }
+    .eki-btn-dark { background: #334155; color: #fff; }
+    .eki-btn-dark:hover { background: #1e293b; }
+    .eki-btn-outline { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+    .eki-btn-outline:hover { background: #f1f5f9; }
+    .eki-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .eki-upload-row {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      flex-wrap: wrap;
+    }
+
+    .eki-file-name {
+      font-size: 0.82rem;
+      color: var(--eki-muted);
+    }
+
+    .eki-preview {
+      margin-top: 1.25rem;
+      border: 1px solid var(--eki-border);
+      border-radius: 0.5rem;
+      overflow: auto;
+      max-height: 460px;
+    }
+
+    .eki-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      margin: 0;
+    }
+
+    .eki-table th, .eki-table td {
+      border-bottom: 1px solid var(--eki-border);
+      padding: 0.45rem 0.6rem;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .eki-table thead th {
+      position: sticky;
+      top: 0;
+      background: #f1f5f9;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: #475569;
+      z-index: 1;
+    }
+
+    .eki-table tbody tr:hover td { background: #f8fafc; }
+
+    .eki-nilai {
+      width: 62px;
+      text-align: center;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.35rem;
+      padding: 0.2rem 0.3rem;
+      font-size: 0.8rem;
+    }
+
+    .eki-badge {
+      display: inline-block;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: #ecfeff;
+      color: #0e7490;
+      border: 1px solid #a5f3fc;
+    }
+
+    .eki-empty {
+      padding: 1.5rem;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--eki-muted);
+    }
+
+    .eki-hint {
+      font-size: 0.76rem;
+      color: var(--eki-muted);
+      margin-top: 0.5rem;
+    }
+  </style>
+
+  <div class="eki-wrapper">
+    <!-- 1. IMPORT / SIMPAN eKINERJA -->
+    <div class="eki-card">
+      <div class="eki-card-header">
+        <i class="fas fa-user-check"></i> eKinerja
+      </div>
+      <div class="eki-card-body">
+        <div class="mb-3">
+          <label class="eki-label">Upload :</label>
+          <div class="eki-upload-row">
+            <input type="file" id="ekiFile" class="form-control form-control-sm" style="max-width: 420px;" accept=".xls,.xlsx,.csv,.txt">
+            <button type="button" class="eki-btn eki-btn-primary" id="ekiBtnImport">
+              <i class="fas fa-file-import"></i> Import
+            </button>
+            <button type="button" class="eki-btn eki-btn-outline" id="ekiBtnTemplate">
+              <i class="fas fa-download"></i> Template
+            </button>
+          </div>
+          <div class="eki-hint">Format: XLSX / XLS / CSV. Kolom wajib <b>NIP</b>, lalu kolom nama standar penilaian (contoh: KEDISIPLINAN) atau format panjang NIP + ID_STANDAR_PENILAIAN + NILAI.</div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="eki-label" for="ekiBulan">Bulan :</label>
+            <select class="form-select eki-input" id="ekiBulan"></select>
+          </div>
+          <div class="col-md-4">
+            <label class="eki-label" for="ekiTahun">Tahun :</label>
+            <select class="form-select eki-input" id="ekiTahun"></select>
+          </div>
+          <div class="col-md-4">
+            <label class="eki-label" for="ekiPegawai">Nama Pegawai :</label>
+            <select class="form-select eki-input" id="ekiPegawai"></select>
+          </div>
+        </div>
+
+        <div class="mt-3">
+          <button type="button" class="eki-btn eki-btn-dark" id="ekiBtnSimpan">
+            <i class="fas fa-save"></i> Simpan
+          </button>
+          <span class="ms-2 eki-hint" id="ekiPreviewInfo"></span>
+        </div>
+
+        <div class="eki-preview" id="ekiPreviewWrap" style="display: none;">
+          <table class="eki-table" id="ekiPreviewTable">
+            <thead id="ekiPreviewHead"></thead>
+            <tbody id="ekiPreviewBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. CETAK DATA eKINERJA -->
+    <div class="eki-card">
+      <div class="eki-card-header">
+        <i class="fas fa-print"></i> Cetak Data eKinerja
+      </div>
+      <div class="eki-card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-4">
+            <label class="eki-label" for="ekiCetakPegawai">PEGAWAI :</label>
+            <select class="form-select eki-input" id="ekiCetakPegawai"></select>
+          </div>
+          <div class="col-md-3">
+            <label class="eki-label" for="ekiCetakTahun">Tahun :</label>
+            <select class="form-select eki-input" id="ekiCetakTahun"></select>
+          </div>
+          <div class="col-md-3">
+            <label class="eki-label" for="ekiCetakBulan">Bulan :</label>
+            <select class="form-select eki-input" id="ekiCetakBulan"></select>
+          </div>
+          <div class="col-md-2 d-flex gap-2">
+            <button type="button" class="eki-btn eki-btn-dark" id="ekiBtnCetak">
+              <i class="fas fa-print"></i> Cetak
+            </button>
+            <button type="button" class="eki-btn eki-btn-outline" id="ekiBtnExportDetail">
+              <i class="fas fa-file-excel"></i> Export Excel
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. CETAK DATA eKINERJA REKAP -->
+    <div class="eki-card">
+      <div class="eki-card-header">
+        <i class="fas fa-table"></i> Cetak Data eKinerja REKAP
+      </div>
+      <div class="eki-card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-4">
+            <label class="eki-label" for="ekiRekapUnit">Unit :</label>
+            <select class="form-select eki-input" id="ekiRekapUnit"></select>
+          </div>
+          <div class="col-md-3">
+            <label class="eki-label" for="ekiRekapTahun">Tahun :</label>
+            <select class="form-select eki-input" id="ekiRekapTahun"></select>
+          </div>
+          <div class="col-md-4 d-flex gap-2">
+            <button type="button" class="eki-btn eki-btn-dark" id="ekiBtnCetakRekap">
+              <i class="fas fa-print"></i> Cetak
+            </button>
+            <button type="button" class="eki-btn eki-btn-outline" id="ekiBtnExportRekap">
+              <i class="fas fa-file-excel"></i> Export Excel
+            </button>
+          </div>
+        </div>
+        <div class="eki-hint" id="ekiRekapInfo"></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  const apiBase = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
+
+  (function initEkinerjaModule() {
+    const localLoader = new EvoLoader('ekiLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `ekiDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
+
+    let master = { standar: [], bagian: [], tahun: [] };
+    let pegawaiList = [];
+    let previewRows = [];
+    let previewColumns = [];
+
+    const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    const elFile = document.getElementById('ekiFile');
+    const elBulan = document.getElementById('ekiBulan');
+    const elTahun = document.getElementById('ekiTahun');
+    const elPegawai = document.getElementById('ekiPegawai');
+    const elPreviewWrap = document.getElementById('ekiPreviewWrap');
+    const elPreviewInfo = document.getElementById('ekiPreviewInfo');
+    const elPreviewHead = document.getElementById('ekiPreviewHead');
+    const elPreviewBody = document.getElementById('ekiPreviewBody');
+
+    const elCetakPegawai = document.getElementById('ekiCetakPegawai');
+    const elCetakTahun = document.getElementById('ekiCetakTahun');
+    const elCetakBulan = document.getElementById('ekiCetakBulan');
+    const elRekapUnit = document.getElementById('ekiRekapUnit');
+    const elRekapTahun = document.getElementById('ekiRekapTahun');
+    const elRekapInfo = document.getElementById('ekiRekapInfo');
+
+    function esc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function fillSelect(el, options, placeholder) {
+      if (!el) return;
+      el.innerHTML = '';
+      if (placeholder) {
+        const opt = document.createElement('option');
+        opt.value = '-';
+        opt.textContent = placeholder;
+        el.appendChild(opt);
+      }
+      options.forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.text;
+        el.appendChild(o);
+      });
+    }
+
+    function tahunOptions() {
+      const current = new Date().getFullYear();
+      const list = new Set([current, current - 1, current - 2]);
+      (master.tahun || []).forEach((t) => list.add(Number(t)));
+      return Array.from(list).filter((t) => t >= 2000).sort((a, b) => b - a)
+        .map((t) => ({ value: String(t), text: String(t) }));
+    }
+
+    function bulanOptions() {
+      return BULAN.map((name, idx) => ({ value: String(idx + 1), text: name }));
+    }
+
+    async function fetchJson(url) {
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      const json = await res.json().catch(() => ({}));
+      return { ok: res.ok, json };
+    }
+
+    async function loadMaster() {
+      const [masterRes, pegawaiRes] = await Promise.all([
+        fetchJson(`${apiBase}/kinerja/ekinerja/master`),
+        fetchJson(`${apiBase}/pegawai/list?limit=1000`)
+      ]);
+
+      if (masterRes.ok && masterRes.json.data) {
+        const d = masterRes.json.data;
+        master = {
+          standar: (d.standar_penilaian || []).map((s) => ({
+            id: String(s.id_standar_penilaian),
+            nama: s.standar_penilaian,
+            bobot: Number(s.bobot || 0),
+            kdJabatan: String(s.kd_jabatan || '')
+          })),
+          bagian: d.bagian || [],
+          tahun: d.tahun || []
+        };
+      }
+
+      if (pegawaiRes.ok && Array.isArray(pegawaiRes.json.data)) {
+        pegawaiList = pegawaiRes.json.data;
+      }
+
+      const pegawaiOptions = pegawaiList
+        .map((p) => ({ value: String(p.ID_PEGAWAI), text: `${p.NAMA} (${p.NIP || '-'})` }))
+        .sort((a, b) => a.text.localeCompare(b.text));
+
+      const unitOptions = (master.bagian || []).map((b) => ({ value: String(b.KD_BAGIAN), text: b.BAGIAN }));
+
+      fillSelect(elBulan, bulanOptions());
+      fillSelect(elTahun, tahunOptions());
+      fillSelect(elPegawai, pegawaiOptions, '-- Semua Pegawai --');
+      fillSelect(elCetakPegawai, pegawaiOptions, '-- Pilih Pegawai --');
+      fillSelect(elCetakTahun, tahunOptions());
+      fillSelect(elCetakBulan, bulanOptions());
+      fillSelect(elRekapUnit, unitOptions, '-- Semua Unit --');
+      fillSelect(elRekapTahun, tahunOptions());
+
+      const now = new Date();
+      if (elBulan) elBulan.value = String(now.getMonth() + 1);
+      if (elTahun) elTahun.value = String(now.getFullYear());
+      if (elCetakTahun) elCetakTahun.value = String(now.getFullYear());
+      if (elCetakBulan) elCetakBulan.value = String(now.getMonth() + 1);
+      if (elRekapTahun) elRekapTahun.value = String(now.getFullYear());
+    }
+
+    function criteriaCols(rows) {
+      const ids = new Set();
+      rows.forEach((r) => Object.keys(r.nilai || {}).forEach((sid) => ids.add(String(sid))));
+      return master.standar
+        .filter((s) => ids.has(s.id))
+        .map((s) => ({ id: s.id, nama: s.nama, bobot: s.bobot }));
+    }
+
+    function renderPreview() {
+      if (!previewRows.length) {
+        elPreviewWrap.style.display = 'none';
+        elPreviewHead.innerHTML = '';
+        elPreviewBody.innerHTML = '';
+        return;
+      }
+
+      previewColumns = criteriaCols(previewRows);
+      elPreviewWrap.style.display = 'block';
+
+      elPreviewHead.innerHTML = `<tr>
+        <th>No</th><th>NIP</th><th>Nama</th><th>Unit</th><th>Periode</th>
+        ${previewColumns.map((c) => `<th title="Bobot ${esc(c.bobot)}">${esc(c.nama)}</th>`).join('')}
+        <th>Total Skor</th><th>Nilai</th>
+      </tr>`;
+
+      elPreviewBody.innerHTML = previewRows.map((r, idx) => {
+        const cells = previewColumns.map((c) => {
+          const val = r.nilai?.[c.id] ?? '';
+          return `<td><input type="number" min="0" max="5" step="1" class="eki-nilai" data-row="${idx}" data-sid="${c.id}" value="${esc(val)}"></td>`;
+        }).join('');
+        return `<tr>
+          <td>${idx + 1}</td>
+          <td>${esc(r.nip)}</td>
+          <td>${esc(r.nama)}</td>
+          <td>${esc(r.bagian || '-')}</td>
+          <td>${esc(BULAN[(r.bulan || 1) - 1])} ${esc(r.tahun)}</td>
+          ${cells}
+          <td class="text-center fw-bold" data-total="${idx}">${esc(r.total_skor ?? 0)}</td>
+          <td class="text-center"><span class="eki-badge" data-akhir="${idx}">${esc(r.nilai_akhir ?? 0)}</span></td>
+        </tr>`;
+      }).join('');
+
+      elPreviewInfo.textContent = `${previewRows.length} baris siap disimpan.`;
+    }
+
+    function recalcPreview() {
+      elPreviewBody.querySelectorAll('input[data-row]').forEach((input) => {
+        const idx = Number(input.dataset.row);
+        const sid = String(input.dataset.sid);
+        if (!previewRows[idx]) return;
+        previewRows[idx].nilai[sid] = Number(input.value || 0);
+
+        let total = 0;
+        Object.entries(previewRows[idx].nilai).forEach(([id, val]) => {
+          const col = previewColumns.find((c) => c.id === String(id));
+          total += Number(val || 0) * Number(col?.bobot || 0);
+        });
+        previewRows[idx].total_skor = Math.round(total * 100) / 100;
+        previewRows[idx].nilai_akhir = Math.round((total / 5) * 100) / 100;
+
+        const totalEl = elPreviewBody.querySelector(`[data-total="${idx}"]`);
+        const akhirEl = elPreviewBody.querySelector(`[data-akhir="${idx}"]`);
+        if (totalEl) totalEl.textContent = previewRows[idx].total_skor;
+        if (akhirEl) akhirEl.textContent = previewRows[idx].nilai_akhir;
+      });
+    }
+
+    async function importFile() {
+      const file = elFile?.files?.[0];
+      if (!file) {
+        await showMsg('Pilih berkas eKinerja terlebih dahulu sebelum Import.', 'warning');
+        return;
+      }
+
+      startLoader('Membaca berkas eKinerja...');
+      try {
+        const fd = new FormData();
+        fd.append('file_excel', file);
+        if (elBulan?.value) fd.append('bulan', elBulan.value);
+        if (elTahun?.value) fd.append('tahun', elTahun.value);
+        if (elPegawai?.value && elPegawai.value !== '-') fd.append('id_pegawai', elPegawai.value);
+
+        const res = await fetch(`${apiBase}/kinerja/ekinerja/import`, {
+          method: 'POST',
+          headers: { Accept: 'application/json' },
+          body: fd
+        });
+        const json = await res.json().catch(() => ({}));
+
+        if (!res.ok || !json.data?.rows?.length) {
+          await showMsg(json.message || json.data?.message || 'Berkas tidak dapat dibaca.', 'warning');
+          return;
+        }
+
+        previewRows = json.data.rows;
+        renderPreview();
+
+        const warn = (json.data.warnings || []).slice(0, 6).join('<br>');
+        await showMsg(
+          `Berhasil membaca <b>${json.data.total} baris</b>. Periksa nilai lalu klik Simpan.${warn ? '<br><br>' + warn : ''}`,
+          'success',
+          'Import eKinerja'
+        );
+      } catch (err) {
+        await showMsg('Gagal import: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    }
+
+    async function simpanPreview() {
+      if (!previewRows.length) {
+        await showMsg('Belum ada data hasil import yang dapat disimpan.', 'warning');
+        return;
+      }
+
+      recalcPreview();
+      const bulan = elBulan?.value || '';
+      const tahun = elTahun?.value || '';
+
+      startLoader('Menyimpan data eKinerja...');
+      try {
+        const body = new URLSearchParams();
+        body.append('bulan', bulan);
+        body.append('tahun', tahun);
+        body.append('rows', JSON.stringify(previewRows));
+
+        const res = await fetch(`${apiBase}/kinerja/ekinerja/simpan`, {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString()
+        });
+        const json = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          await showMsg(json.message || 'Data eKinerja gagal disimpan.', 'warning');
+          return;
+        }
+
+        await showMsg(
+          `Data eKinerja berhasil disimpan untuk <b>${json.data?.pegawai ?? 0} pegawai</b> (${json.data?.baris ?? 0} baris nilai).`,
+          'success'
+        );
+      } catch (err) {
+        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    }
+
+    function downloadCsv(filename, rows) {
+      const content = '\uFEFF' + rows.map((row) => row.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+      const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function openPrint(url) {
+      window.open(url, '_blank', 'noopener');
+    }
+
+    async function cetakDetail() {
+      const id = elCetakPegawai?.value;
+      const tahun = elCetakTahun?.value;
+      const bulan = elCetakBulan?.value;
+      if (!id || id === '-') {
+        await showMsg('Pilih pegawai terlebih dahulu.', 'warning');
+        return;
+      }
+      openPrint(`${apiBase}/kinerja/ekinerja/cetak?tahun=${encodeURIComponent(tahun)}&bulan=${encodeURIComponent(bulan)}&id_pegawai=${encodeURIComponent(id)}`);
+    }
+
+    async function exportDetail() {
+      const id = elCetakPegawai?.value;
+      const tahun = elCetakTahun?.value;
+      const bulan = elCetakBulan?.value;
+      if (!id || id === '-') {
+        await showMsg('Pilih pegawai terlebih dahulu.', 'warning');
+        return;
+      }
+
+      startLoader('Menyiapkan export...');
+      try {
+        const { ok, json } = await fetchJson(`${apiBase}/kinerja/ekinerja/data?tahun=${encodeURIComponent(tahun)}&bulan=${encodeURIComponent(bulan)}&id_pegawai=${encodeURIComponent(id)}`);
+        if (!ok) {
+          await showMsg(json.message || 'Data eKinerja tidak ditemukan.', 'warning');
+          return;
+        }
+
+        const d = json.data || {};
+        const rows = [
+          ['NIP', d.pegawai?.nip || '-'],
+          ['NAMA', d.pegawai?.nama || '-'],
+          ['UNIT', d.pegawai?.bagian || '-'],
+          ['PERIODE', `${BULAN[(Number(bulan) || 1) - 1]} ${tahun}`],
+          [],
+          ['NO', 'STANDAR PENILAIAN', 'NILAI', 'BOBOT', 'SKOR'],
+          ...(d.rows || []).map((r, i) => [i + 1, r.standar_penilaian || '-', r.nilai ?? 0, r.bobot ?? 0, r.skor ?? 0]),
+          [],
+          ['TOTAL SKOR', d.total_skor ?? 0],
+          ['NILAI AKHIR', d.nilai_akhir ?? 0],
+          ['PREDIKAT', d.predikat || '-']
+        ];
+
+        const nama = String(d.pegawai?.nama || 'pegawai').replace(/[^A-Za-z0-9]+/g, '_');
+        downloadCsv(`ekinerja_${nama}_${bulan}_${tahun}.csv`, rows);
+      } catch (err) {
+        await showMsg('Gagal export: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    }
+
+    async function cetakRekap() {
+      const tahun = elRekapTahun?.value;
+      const unit = elRekapUnit?.value || '-';
+      openPrint(`${apiBase}/kinerja/ekinerja/rekap/cetak?tahun=${encodeURIComponent(tahun)}&kd_bagian=${encodeURIComponent(unit)}`);
+    }
+
+    async function exportRekap() {
+      const tahun = elRekapTahun?.value;
+      const unit = elRekapUnit?.value || '-';
+
+      startLoader('Menyiapkan rekap...');
+      try {
+        const { ok, json } = await fetchJson(`${apiBase}/kinerja/ekinerja/rekap?tahun=${encodeURIComponent(tahun)}&kd_bagian=${encodeURIComponent(unit)}`);
+        if (!ok) {
+          await showMsg(json.message || 'Rekap eKinerja tidak ditemukan.', 'warning');
+          return;
+        }
+
+        const d = json.data || {};
+        const rows = [
+          ['REKAP DATA eKINERJA'],
+          ['TAHUN', tahun],
+          ['UNIT', d.bagian || 'Semua Unit'],
+          [],
+          ['NO', 'NIP', 'NAMA', 'UNIT', ...BULAN, 'RATA-RATA', 'PREDIKAT'],
+          ...(d.rows || []).map((r, i) => [
+            i + 1, r.nip, r.nama, r.bagian,
+            ...Array.from({ length: 12 }, (_, m) => r.bulan?.[m + 1] ?? '-'),
+            r.rata_rata ?? 0, r.predikat || '-'
+          ])
+        ];
+
+        downloadCsv(`rekap_ekinerja_${tahun}.csv`, rows);
+        if (elRekapInfo) elRekapInfo.textContent = `${d.total ?? 0} pegawai pada rekap tahun ${tahun}.`;
+      } catch (err) {
+        await showMsg('Gagal export rekap: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    }
+
+    document.getElementById('ekiBtnImport')?.addEventListener('click', importFile);
+    document.getElementById('ekiBtnSimpan')?.addEventListener('click', simpanPreview);
+    document.getElementById('ekiBtnCetak')?.addEventListener('click', cetakDetail);
+    document.getElementById('ekiBtnExportDetail')?.addEventListener('click', exportDetail);
+    document.getElementById('ekiBtnCetakRekap')?.addEventListener('click', cetakRekap);
+    document.getElementById('ekiBtnExportRekap')?.addEventListener('click', exportRekap);
+    document.getElementById('ekiBtnTemplate')?.addEventListener('click', () => {
+      const bulan = elBulan?.value || new Date().getMonth() + 1;
+      const tahun = elTahun?.value || new Date().getFullYear();
+      window.open(`${apiBase}/kinerja/ekinerja/template?bulan=${bulan}&tahun=${tahun}`, '_blank', 'noopener');
+    });
+
+    elPreviewBody?.addEventListener('input', (e) => {
+      if (e.target.matches('input[data-row]')) recalcPreview();
+    });
+
+    elFile?.addEventListener('change', () => {
+      const file = elFile.files?.[0];
+      if (elPreviewInfo) elPreviewInfo.textContent = file ? file.name : '';
+    });
+
+    (async () => {
+      startLoader('Memuat master eKinerja...');
+      try {
+        await loadMaster();
+      } catch (err) {
+        await showMsg('Gagal memuat master eKinerja: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    })();
+  })();
+</script>
