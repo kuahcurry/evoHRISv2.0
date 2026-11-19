@@ -1,0 +1,526 @@
+<style>
+  /* Ruang bawah yang lega agar dropdown tidak terpotong batas bawah kontainer induk */
+  #rekap-absensi-apel-grafik-page {
+    padding-bottom: 240px !important;
+    overflow: visible !important;
+  }
+  .raap-card {
+    border-radius: 0.65rem;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
+    background: #fff;
+    border: 1px solid #edf2f9;
+  }
+  .raap-filter-card {
+    position: relative;
+    z-index: 1050;
+    overflow: visible !important;
+  }
+  .form-label-bold {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #4d5969;
+    margin-bottom: 0.3rem;
+  }
+  div[data-role="selector"] {
+    position: relative;
+    width: 100%;
+    z-index: 1055;
+  }
+  div[data-role="selector"] .dropdown-menu,
+  div[data-role="selector"] ul,
+  div[data-role="selector"] [role="listbox"] {
+    z-index: 1060 !important;
+    max-height: 240px !important;
+    overflow-y: auto !important;
+  }
+  div[data-role="selector"] input.form-control {
+    padding-right: 2.8rem !important;
+    background-color: #fff;
+    cursor: pointer;
+    font-size: 0.85rem;
+    min-height: 34px;
+  }
+  div[data-role="selector"] button.btn-clear {
+    position: absolute !important;
+    top: 50% !important;
+    right: 1.5rem !important;
+    transform: translateY(-50%) !important;
+    border: none !important;
+    background: transparent !important;
+    padding: 0 4px !important;
+    z-index: 5 !important;
+    color: #9da9bb;
+    line-height: 1;
+  }
+  div[data-role="selector"] button.dropdown-toggle {
+    position: absolute !important;
+    top: 50% !important;
+    right: 0.5rem !important;
+    transform: translateY(-50%) !important;
+    border: none !important;
+    background: transparent !important;
+    padding: 0 4px !important;
+    z-index: 5 !important;
+    color: #748194;
+    line-height: 1;
+  }
+  .raap-chart-wrapper {
+    position: relative;
+    width: 100%;
+    min-height: 320px;
+  }
+  .raap-empty {
+    padding: 3rem 1rem;
+    text-align: center;
+    color: #9aa5b5;
+  }
+  .raap-table th {
+    font-size: 0.73rem;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    font-weight: 700;
+    color: #5e6e82;
+    background-color: #f9fafd;
+    vertical-align: middle;
+    white-space: nowrap;
+    border-bottom: 2px solid #edf2f9;
+    padding: 0.55rem 0.55rem;
+  }
+  .raap-table td {
+    font-size: 0.81rem;
+    vertical-align: middle;
+    padding: 0.45rem 0.55rem;
+    color: #344050;
+    border-bottom: 1px solid #edf2f9;
+    white-space: nowrap;
+  }
+</style>
+
+<template>
+  <div class="container-fluid py-3" id="rekap-absensi-apel-grafik-page">
+    <!-- Header & Breadcrumb -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div>
+        <nav aria-label="breadcrumb">
+          <ol class="breadcrumb mb-1 fs--2">
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none">E-Absensi</a></li>
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Absensi</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Rekap Absensi Apel Grafik</li>
+          </ol>
+        </nav>
+        <h4 class="mb-0 text-primary fw-bold">
+          <i class="fas fa-chart-bar me-2"></i>Rekap Apel
+        </h4>
+      </div>
+      <span class="badge bg-soft-primary text-primary rounded-pill px-3 py-2" id="raapTotalBadge">0 Data Apel</span>
+    </div>
+
+    <!-- Filter Card (Sejajar 1 Baris Horizontal) -->
+    <div class="raap-card raap-filter-card p-3 mb-3">
+      <form id="raapFilterForm" autocomplete="off" novalidate>
+        <div class="row g-2 align-items-end">
+          
+          <!-- 1. Bagian -->
+          <div class="col-12 col-md-6 col-xl">
+            <label class="form-label-bold" for="raapSelBagian">BAGIAN :</label>
+            <div id="raapSelBagian" placeholder="Semua Bagian"></div>
+          </div>
+
+          <!-- 2. Pegawai -->
+          <div class="col-12 col-md-6 col-xl">
+            <label class="form-label-bold" for="raapSelPegawai">PEGAWAI :</label>
+            <div id="raapSelPegawai" placeholder="Semua Pegawai"></div>
+          </div>
+
+          <!-- 3. Mulai -->
+          <div class="col-6 col-md-3 col-xl-auto" style="min-width: 150px;">
+            <label class="form-label-bold" for="raapMulai">Mulai :</label>
+            <input type="date" class="form-control form-control-sm" id="raapMulai" style="height: 34px;">
+          </div>
+
+          <!-- 4. Sampai -->
+          <div class="col-6 col-md-3 col-xl-auto" style="min-width: 150px;">
+            <label class="form-label-bold" for="raapSampai">Sampai :</label>
+            <input type="date" class="form-control form-control-sm" id="raapSampai" style="height: 34px;">
+          </div>
+
+          <!-- 5. Tombol Tampilkan (Sejajar Kanan) -->
+          <div class="col-12 col-md-6 col-xl-auto ms-xl-auto">
+            <div class="d-flex flex-nowrap justify-content-md-end align-items-center gap-2">
+              <button type="submit" class="btn btn-sm btn-primary px-4 text-nowrap d-inline-flex align-items-center" id="raapBtnTampilkan" style="height: 34px;">
+                <i class="fas fa-search me-1"></i> Tampilkan
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </form>
+    </div>
+
+    <!-- Card Grafik Rekap Apel -->
+    <div class="raap-card p-3 mb-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center pb-2 mb-3 border-bottom gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <span class="fw-bold text-dark fs--1">Grafik Kehadiran Apel</span>
+          <span class="fs--2 text-muted" id="raapPeriodeInfo"></span>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-3 fs--2">
+          <span class="d-inline-flex align-items-center gap-1">
+            <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #2c7be5;"></span>
+            <span>Hadir Apel (<strong id="raapSumHadir">0</strong>)</span>
+          </span>
+          <span class="d-inline-flex align-items-center gap-1">
+            <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #f5803e;"></span>
+            <span>Terlambat (<strong id="raapSumTerlambat">0</strong>)</span>
+          </span>
+          <span class="d-inline-flex align-items-center gap-1">
+            <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #e63757;"></span>
+            <span>Tidak Apel (<strong id="raapSumTidakApel">0</strong>)</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Area Grafik -->
+      <div class="raap-chart-wrapper d-flex align-items-center justify-content-center" id="raapChartContainer">
+        <div class="raap-empty" id="raapChartPlaceholder">
+          <i class="fas fa-chart-bar fa-2x mb-2 text-300 d-block"></i>
+          Pilih filter lalu klik <strong>Tampilkan</strong> untuk melihat grafik rekap apel.
+        </div>
+        <canvas id="raapChartCanvas" style="display: none; max-height: 340px;"></canvas>
+        <div id="raapFallbackChart" class="w-100" style="display: none;"></div>
+      </div>
+    </div>
+
+    <!-- Card Ringkasan Data Grafik -->
+    <div class="raap-card" id="raapSummaryTableCard" style="display: none;">
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 raap-table">
+          <thead>
+            <tr>
+              <th style="width: 48px;" class="text-center">No</th>
+              <th>Bagian / Tanggal</th>
+              <th style="width: 120px;" class="text-center">Hadir Apel</th>
+              <th style="width: 120px;" class="text-center">Terlambat</th>
+              <th style="width: 120px;" class="text-center">Tidak Apel</th>
+              <th style="width: 130px;" class="text-center">Total</th>
+            </tr>
+          </thead>
+          <tbody id="raapTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet } from './assets/js/core/http.js';
+  import EvoSelector from './components/EvoSelector.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  const apiBase = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
+
+  (function initRekapAbsensiApelGrafikModule() {
+    const localLoader = new EvoLoader('raapLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `raapDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
+
+    const now = new Date();
+    const jumlahHari = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+
+    const state = {
+      kd_bagian: '-',
+      id_pegawai: '-',
+      mulai: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`,
+      sampai: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(jumlahHari).padStart(2, '0')}`
+    };
+
+    const elMulai = document.getElementById('raapMulai');
+    const elSampai = document.getElementById('raapSampai');
+    const elTotalBadge = document.getElementById('raapTotalBadge');
+    const elPeriodeInfo = document.getElementById('raapPeriodeInfo');
+    const elSumHadir = document.getElementById('raapSumHadir');
+    const elSumTerlambat = document.getElementById('raapSumTerlambat');
+    const elSumTidakApel = document.getElementById('raapSumTidakApel');
+    const elPlaceholder = document.getElementById('raapChartPlaceholder');
+    const elCanvas = document.getElementById('raapChartCanvas');
+    const elFallback = document.getElementById('raapFallbackChart');
+    const elTableCard = document.getElementById('raapSummaryTableCard');
+    const elTableBody = document.getElementById('raapTableBody');
+
+    const selBagian = new EvoSelector('raapSelBagian', [{ text: 'Semua Bagian', value: '-' }]);
+    const selPegawai = new EvoSelector('raapSelPegawai', [{ text: 'Semua Pegawai', value: '-' }]);
+
+    let master = { bagian: [], pegawai: [] };
+    let rows = [];
+    let chartInstance = null;
+
+    const fmtAngka = (v) => new Intl.NumberFormat('id-ID').format(Number(v) || 0);
+    const esc = (v) => String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+    function rebuildPegawai(kdBagian) {
+      const semua = master.pegawai || [];
+      const filtered = kdBagian && kdBagian !== '-'
+        ? semua.filter(p => String(p.KD_BAGIAN) === String(kdBagian))
+        : semua;
+      const list = filtered.length > 0 ? filtered : semua;
+
+      const options = list.map(p => {
+        const nip = p.NIP ? ` - ${p.NIP}` : '';
+        return { text: `${p.NAMA || '(tanpa nama)'}${nip}`, value: String(p.ID_PEGAWAI) };
+      });
+
+      selPegawai.clearOptions();
+      selPegawai.addOptions([{ text: 'Semua Pegawai', value: '-' }, ...options]);
+      selPegawai.value = '-';
+    }
+
+    async function loadMaster() {
+      try {
+        const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/master`);
+        master = res?.data || master;
+
+        const bagianOpts = (master.bagian || []).map(b => ({ text: b.BAGIAN, value: String(b.KD_BAGIAN) }));
+        selBagian.clearOptions();
+        selBagian.addOptions([{ text: 'Semua Bagian', value: '-' }, ...bagianOpts]);
+        selBagian.value = '-';
+        rebuildPegawai('');
+      } catch (err) {
+        console.error('Gagal memuat master rekap apel grafik:', err);
+      }
+    }
+
+    function renderFallbackChart(labels, hadirArr, terlambatArr, tidakApelArr) {
+      elCanvas.style.display = 'none';
+      elFallback.style.display = 'block';
+
+      const maxVal = Math.max(1, ...hadirArr, ...terlambatArr, ...tidakApelArr);
+      elFallback.innerHTML = labels.map((lbl, i) => {
+        const wHadir = Math.round((hadirArr[i] / maxVal) * 100);
+        const wTelat = Math.round((terlambatArr[i] / maxVal) * 100);
+        const wTidak = Math.round((tidakApelArr[i] / maxVal) * 100);
+        return `
+          <div class="mb-3">
+            <div class="d-flex justify-content-between fs--2 fw-semibold mb-1">
+              <span>${esc(lbl)}</span>
+              <span class="text-muted">Hadir: ${hadirArr[i]} | Terlambat: ${terlambatArr[i]} | Tidak Apel: ${tidakApelArr[i]}</span>
+            </div>
+            <div class="progress" style="height: 14px; background-color: #f1f5f9;">
+              <div class="progress-bar" style="width: ${wHadir}%; background-color: #2c7be5;" title="Hadir: ${hadirArr[i]}"></div>
+              <div class="progress-bar" style="width: ${wTelat}%; background-color: #f5803e;" title="Terlambat: ${terlambatArr[i]}"></div>
+              <div class="progress-bar" style="width: ${wTidak}%; background-color: #e63757;" title="Tidak Apel: ${tidakApelArr[i]}"></div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderChartAndSummary() {
+      if (chartInstance) {
+        chartInstance.destroy();
+        chartInstance = null;
+      }
+
+      if (!rows.length) {
+        elCanvas.style.display = 'none';
+        elFallback.style.display = 'none';
+        elPlaceholder.style.display = 'block';
+        elPlaceholder.innerHTML = `<i class="fas fa-inbox fa-2x mb-2 text-300 d-block"></i>Tidak ada data apel pada periode ini.`;
+        elTableCard.style.display = 'none';
+        elSumHadir.textContent = '0';
+        elSumTerlambat.textContent = '0';
+        elSumTidakApel.textContent = '0';
+        elTotalBadge.textContent = '0 Data Apel';
+        return;
+      }
+
+      const labels = rows.map(r => r.label || r.bagian || r.tanggal || '-');
+      const hadirArr = rows.map(r => Number(r.hadir ?? r.hadir_apel ?? 0));
+      const terlambatArr = rows.map(r => Number(r.terlambat ?? 0));
+      const tidakApelArr = rows.map(r => Number(r.tidak_apel ?? r.alpa ?? 0));
+
+      const totalHadir = hadirArr.reduce((a, b) => a + b, 0);
+      const totalTerlambat = terlambatArr.reduce((a, b) => a + b, 0);
+      const totalTidakApel = tidakApelArr.reduce((a, b) => a + b, 0);
+
+      elSumHadir.textContent = fmtAngka(totalHadir);
+      elSumTerlambat.textContent = fmtAngka(totalTerlambat);
+      elSumTidakApel.textContent = fmtAngka(totalTidakApel);
+      elTotalBadge.textContent = `${fmtAngka(totalHadir + totalTerlambat + totalTidakApel)} Data Apel`;
+
+      elPlaceholder.style.display = 'none';
+
+      // Gunakan Chart.js jika tersedia pada window, atau fallback bar chart CSS
+      if (typeof window.Chart === 'function') {
+        elFallback.style.display = 'none';
+        elCanvas.style.display = 'block';
+        const ctx2d = elCanvas.getContext('2d');
+        chartInstance = new window.Chart(ctx2d, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Hadir Apel',
+                data: hadirArr,
+                backgroundColor: '#2c7be5',
+                borderRadius: 4
+              },
+              {
+                label: 'Terlambat',
+                data: terlambatArr,
+                backgroundColor: '#f5803e',
+                borderRadius: 4
+              },
+              {
+                label: 'Tidak Apel',
+                data: tidakApelArr,
+                backgroundColor: '#e63757',
+                borderRadius: 4
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false }
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: { precision: 0 }
+              }
+            }
+          }
+        });
+      } else {
+        renderFallbackChart(labels, hadirArr, terlambatArr, tidakApelArr);
+      }
+
+      // Render tabel ringkasan di bawah grafik
+      elTableCard.style.display = 'block';
+      elTableBody.innerHTML = rows.map((r, idx) => {
+        const h = Number(r.hadir ?? r.hadir_apel ?? 0);
+        const t = Number(r.terlambat ?? 0);
+        const a = Number(r.tidak_apel ?? r.alpa ?? 0);
+        return `
+          <tr>
+            <td class="text-center fw-semibold text-muted">${idx + 1}</td>
+            <td class="fw-semibold">${esc(r.label || r.bagian || r.tanggal || '-')}</td>
+            <td class="text-center text-primary fw-semibold">${fmtAngka(h)}</td>
+            <td class="text-center text-warning fw-semibold">${fmtAngka(t)}</td>
+            <td class="text-center text-danger fw-semibold">${fmtAngka(a)}</td>
+            <td class="text-center fw-bold">${fmtAngka(h + t + a)}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    function buildQuery() {
+      return new URLSearchParams({
+        kd_bagian: state.kd_bagian || '-',
+        id_pegawai: state.id_pegawai || '-',
+        mulai: state.mulai,
+        sampai: state.sampai
+      }).toString();
+    }
+
+    async function loadData() {
+      state.kd_bagian = selBagian.value || '-';
+      state.id_pegawai = selPegawai.value || '-';
+      state.mulai = elMulai.value;
+      state.sampai = elSampai.value;
+
+      if (!state.mulai || !state.sampai) {
+        await showMsg('Tanggal Mulai dan Sampai wajib diisi.', 'warning');
+        return;
+      }
+      if (state.mulai > state.sampai) {
+        await showMsg('Tanggal Mulai tidak boleh melebihi Tanggal Sampai.', 'warning');
+        return;
+      }
+
+      startLoader('Memuat grafik rekap apel...');
+      try {
+        const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/rekap-absensi-apel-grafik?${buildQuery()}`);
+        stopLoader();
+
+        const data = res?.data || {};
+        rows = Array.isArray(data.rows) ? data.rows : (Array.isArray(data) ? data : []);
+        elPeriodeInfo.textContent = data.periode_label
+          ? `(${data.periode_label})`
+          : `(${state.mulai} s/d ${state.sampai})`;
+
+        renderChartAndSummary();
+      } catch (err) {
+        stopLoader();
+        console.error('Gagal memuat grafik rekap apel:', err);
+        rows = [];
+        renderChartAndSummary();
+        await showMsg('Gagal memuat data grafik rekap apel.', 'warning');
+      }
+    }
+
+    selBagian.on('selected', (e) => {
+      const value = e?.detail?.value ?? '-';
+      rebuildPegawai(value === '-' ? '' : value);
+    });
+    selBagian.on('cleared', () => rebuildPegawai(''));
+
+    document.getElementById('raapFilterForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      loadData();
+    });
+
+    (async function start() {
+      elMulai.value = state.mulai;
+      elSampai.value = state.sampai;
+      await loadMaster();
+    })();
+
+    const moduleApi = {
+      loadData,
+      refresh: () => loadData()
+    };
+    document.rekap_absensi_apel_grafik = moduleApi;
+    window.rekap_absensi_apel_grafik = moduleApi;
+  })();
+</script>

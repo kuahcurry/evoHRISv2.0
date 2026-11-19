@@ -1,0 +1,351 @@
+<style>
+    #rekap-absensi-struktural-page {
+        padding-bottom: 120px !important;
+    }
+
+    .ras-card {
+        border-radius: 0.65rem;
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
+        background: #fff;
+        border: 1px solid #edf2f9;
+    }
+
+    .form-label-bold {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #4d5969;
+        margin-bottom: 0.3rem;
+    }
+
+    .ras-table {
+        border-collapse: collapse;
+    }
+
+    .ras-table th {
+        font-size: 0.73rem;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        font-weight: 700;
+        color: #5e6e82;
+        background-color: #f9fafd;
+        vertical-align: middle;
+        white-space: nowrap;
+        border-bottom: 2px solid #edf2f9;
+        padding: 0.6rem 0.55rem;
+    }
+
+    .ras-table td {
+        font-size: 0.81rem;
+        vertical-align: middle;
+        padding: 0.48rem 0.55rem;
+        color: #344050;
+        border-bottom: 1px solid #edf2f9;
+        white-space: nowrap;
+    }
+
+    .ras-table tbody tr:hover {
+        background-color: #f9fafd;
+    }
+
+    .ras-empty {
+        padding: 2.5rem 1rem;
+        text-align: center;
+        color: #9aa5b5;
+    }
+</style>
+
+<template>
+    <div class="container-fluid py-3" id="rekap-absensi-struktural-page">
+        <!-- Header & Breadcrumb -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-1 fs--2">
+                        <li class="breadcrumb-item"><a href="#" class="text-decoration-none">E-Absensi</a></li>
+                        <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Absensi</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">Rekap Absensi Struktural</li>
+                    </ol>
+                </nav>
+                <h4 class="mb-0 text-primary fw-bold">
+                    <i class="fas fa-user-tie me-2"></i>Rekap Status Absensi Struktural
+                </h4>
+            </div>
+            <span class="badge bg-soft-primary text-primary rounded-pill px-3 py-2" id="rasTotalBadge">0 Baris</span>
+        </div>
+
+        <!-- Filter Card (Sejajar 1 Baris Horizontal) -->
+        <div class="ras-card p-3 mb-3">
+            <form id="rasFilterForm" autocomplete="off" novalidate>
+                <div class="row g-2 align-items-end">
+
+                    <!-- 1. Mulai -->
+                    <div class="col-6 col-md-4 col-xl-auto" style="min-width: 190px;">
+                        <label class="form-label-bold" for="rasMulai">Mulai :</label>
+                        <input type="date" class="form-control form-control-sm" id="rasMulai" style="height: 34px;">
+                    </div>
+
+                    <!-- 2. Sampai -->
+                    <div class="col-6 col-md-4 col-xl-auto" style="min-width: 190px;">
+                        <label class="form-label-bold" for="rasSampai">Sampai :</label>
+                        <input type="date" class="form-control form-control-sm" id="rasSampai" style="height: 34px;">
+                    </div>
+
+                    <!-- 3. Tombol Aksi (Sejajar 1 Baris Horizontal) -->
+                    <div class="col-12 col-md-4 col-xl-auto">
+                        <div class="d-flex flex-nowrap align-items-center gap-2">
+                            <button type="submit"
+                                class="btn btn-sm btn-primary px-3 text-nowrap d-inline-flex align-items-center"
+                                id="rasBtnTampilkan" style="height: 34px;">
+                                <i class="fas fa-search me-1"></i> Tampilkan
+                            </button>
+                            <button type="button"
+                                class="btn btn-sm btn-outline-primary px-3 text-nowrap d-inline-flex align-items-center"
+                                id="rasBtnCetak" style="height: 34px;">
+                                <i class="fas fa-print me-1"></i> Cetak
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </form>
+        </div>
+
+        <!-- Table Card -->
+        <div class="ras-card">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0 ras-table" id="rasTable">
+                    <thead>
+                        <tr>
+                            <th style="width: 48px;" class="text-center">No</th>
+                            <th style="width: 110px;" class="text-center">Tanggal</th>
+                            <th style="width: 165px;">NIP</th>
+                            <th style="min-width: 190px;">Nama</th>
+                            <th style="min-width: 150px;">Bagian</th>
+                            <th style="width: 120px;" class="text-center">Shift</th>
+                            <th style="width: 105px;" class="text-center">Jam Masuk</th>
+                            <th style="width: 105px;" class="text-center">Jam Pulang</th>
+                            <th style="width: 135px;" class="text-center">Jumlah Jam Absen</th>
+                            <th style="width: 135px;" class="text-center">Jumlah Jam Kerja</th>
+                            <th style="width: 125px;" class="text-center">Selisih Jam</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rasTableBody">
+                        <tr>
+                            <td colspan="11" class="ras-empty">Memuat data rekap status absensi struktural...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center px-3 py-2 border-top">
+                <span class="fs--2 text-muted" id="rasFooterInfo">Belum ada data ditampilkan.</span>
+                <span class="fs--2 text-muted" id="rasPeriodeInfo"></span>
+            </div>
+        </div>
+    </div>
+</template>
+
+<script type="module" defer>
+    import { httpGet } from './assets/js/core/http.js';
+    import EvoLoader from './components/EvoLoader.js';
+    import EvoDialog from './components/EvoDialog.js';
+
+    const apiBase = (typeof config !== 'undefined' && config.api_url)
+        ? config.api_url
+        : (window.location.pathname.includes('/evoHRIS_v2.1')
+            ? `${window.location.origin}/evoHRIS_v2.1/api`
+            : `${window.location.origin}/api`);
+
+    (function initRekapAbsensiStrukturalModule() {
+        const localLoader = new EvoLoader('rasLocalLoader');
+        const startLoader = (label = 'Memuat data...') => {
+            if (typeof window.showLoader === 'function') window.showLoader();
+            else localLoader.show({ label });
+        };
+        const stopLoader = () => {
+            if (typeof window.hideLoader === 'function') window.hideLoader();
+            else localLoader.hide();
+        };
+
+        let dialogSeq = 0;
+        const openDialog = (params) => new Promise((resolve) => {
+            const id = `rasDialog${++dialogSeq}`;
+            const instance = new EvoDialog(id);
+            const closeWith = (index) => {
+                instance.close();
+                setTimeout(() => {
+                    const el = document.getElementById(id);
+                    if (el) el.remove();
+                }, 400);
+                resolve(index);
+            };
+            const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+                ...btn,
+                onClick: () => closeWith(idx)
+            }));
+            instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+                type: params.type || 'info',
+                title: params.title,
+                label: params.label,
+                buttons
+            });
+        });
+        const showMsg = (label, type = 'warning') => openDialog({ label, type });
+
+        const now = new Date();
+        const jumlahHari = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+
+        const state = {
+            mulai: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`,
+            sampai: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(jumlahHari).padStart(2, '0')}`
+        };
+
+        const elBody = document.getElementById('rasTableBody');
+        const elTotalBadge = document.getElementById('rasTotalBadge');
+        const elFooterInfo = document.getElementById('rasFooterInfo');
+        const elPeriodeInfo = document.getElementById('rasPeriodeInfo');
+        const elMulai = document.getElementById('rasMulai');
+        const elSampai = document.getElementById('rasSampai');
+
+        let rows = [];
+
+        const esc = (v) => String(v ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+
+        function renderRows() {
+            if (!rows.length) {
+                elBody.innerHTML = `
+          <tr>
+            <td colspan="11" class="ras-empty">
+              <i class="fas fa-inbox me-1"></i>Tidak ada data status absensi struktural pada periode ini.
+            </td>
+          </tr>`;
+                elFooterInfo.textContent = 'Menampilkan 0 baris';
+                elTotalBadge.textContent = '0 Baris';
+                return;
+            }
+
+            elBody.innerHTML = rows.map((r, idx) => {
+                const selisih = String(r.selisih_jam ?? '-');
+                const isMinus = selisih.startsWith('-');
+                const selisihClass = selisih === '-' || selisih === '00:00:00'
+                    ? 'text-muted'
+                    : (isMinus ? 'text-danger fw-semibold' : 'text-success fw-semibold');
+
+                return `
+          <tr>
+            <td class="text-center fw-semibold text-muted">${idx + 1}</td>
+            <td class="text-center">${esc(r.tanggal || '-')}</td>
+            <td class="text-muted">${esc(r.nip || '-')}</td>
+            <td class="fw-semibold">${esc(r.nama || '-')}</td>
+            <td>${esc(r.bagian || r.unit || '-')}</td>
+            <td class="text-center">${esc(r.shift || '-')}</td>
+            <td class="text-center font-monospace">${esc(r.jam_masuk || r.jam_datang || '-')}</td>
+            <td class="text-center font-monospace">${esc(r.jam_pulang || r.jam_keluar || '-')}</td>
+            <td class="text-center font-monospace">${esc(r.jumlah_jam_absen || '-')}</td>
+            <td class="text-center font-monospace">${esc(r.jumlah_jam_kerja || '-')}</td>
+            <td class="text-center font-monospace ${selisihClass}">${esc(selisih)}</td>
+          </tr>`;
+            }).join('');
+
+            elFooterInfo.textContent = `Menampilkan ${rows.length} baris`;
+            elTotalBadge.textContent = `${rows.length} Baris`;
+        }
+
+        function buildQuery() {
+            return new URLSearchParams({
+                mulai: state.mulai,
+                sampai: state.sampai
+            }).toString();
+        }
+
+        async function loadData() {
+            state.mulai = elMulai.value;
+            state.sampai = elSampai.value;
+
+            if (!state.mulai || !state.sampai) {
+                await showMsg('Tanggal Mulai dan Sampai wajib diisi.', 'warning');
+                return;
+            }
+            if (state.mulai > state.sampai) {
+                await showMsg('Tanggal Mulai tidak boleh melebihi Tanggal Sampai.', 'warning');
+                return;
+            }
+
+            elBody.innerHTML = `
+        <tr>
+          <td colspan="11" class="ras-empty">
+            <span class="spinner-border spinner-border-sm me-2"></span>Memuat data rekap status absensi struktural...
+          </td>
+        </tr>`;
+
+            startLoader('Memuat rekap absensi struktural...');
+            try {
+                const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/rekap-absensi-struktural?${buildQuery()}`);
+                stopLoader();
+
+                const data = res?.data || {};
+                rows = Array.isArray(data.rows) ? data.rows : (Array.isArray(data) ? data : []);
+
+                elPeriodeInfo.textContent = data.periode_label
+                    ? `Periode ${data.periode_label}`
+                    : `${state.mulai} s/d ${state.sampai}`;
+
+                renderRows();
+            } catch (err) {
+                stopLoader();
+                console.error('Gagal memuat rekap absensi struktural:', err);
+                rows = [];
+                renderRows();
+                await showMsg('Gagal memuat data rekap absensi struktural.', 'warning');
+            }
+        }
+
+        async function cetak() {
+            if (!rows.length) {
+                await showMsg('Tidak ada data untuk dicetak. Klik Tampilkan terlebih dahulu.', 'warning');
+                return;
+            }
+
+            startLoader('Menyiapkan dokumen cetak...');
+            try {
+                const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/rekap-absensi-struktural/cetak?${buildQuery()}`);
+                stopLoader();
+
+                const file = res?.data?.[0]?.file;
+                if (res && Number(res.code) === 200 && file) {
+                    window.open(file, '_blank');
+                } else {
+                    await showMsg(res?.data?.message || res?.message || 'Gagal membuat dokumen cetak.', 'warning');
+                }
+            } catch (err) {
+                stopLoader();
+                console.error('Gagal mencetak rekap absensi struktural:', err);
+                await showMsg('Terjadi kesalahan saat menyiapkan dokumen cetak.', 'warning');
+            }
+        }
+
+        document.getElementById('rasFilterForm')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            loadData();
+        });
+
+        document.getElementById('rasBtnCetak')?.addEventListener('click', cetak);
+
+        (async function start() {
+            elMulai.value = state.mulai;
+            elSampai.value = state.sampai;
+            await loadData();
+        })();
+
+        const moduleApi = {
+            loadData,
+            refresh: () => loadData(),
+            cetak
+        };
+        document.rekap_absensi_struktural = moduleApi;
+        window.rekap_absensi_struktural = moduleApi;
+    })();
+</script>
