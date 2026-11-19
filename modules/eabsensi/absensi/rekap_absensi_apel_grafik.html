@@ -384,7 +384,7 @@
       elSumHadir.textContent = fmtAngka(totalHadir);
       elSumTerlambat.textContent = fmtAngka(totalTerlambat);
       elSumTidakApel.textContent = fmtAngka(totalTidakApel);
-      elTotalBadge.textContent = `${fmtAngka(totalHadir + totalTerlambat + totalTidakApel)} Data Apel`;
+      elTotalBadge.textContent = `${fmtAngka(totalHadir + totalTidakApel)} Data Apel`;
 
       elPlaceholder.style.display = 'none';
 
@@ -449,7 +449,7 @@
             <td class="text-center text-primary fw-semibold">${fmtAngka(h)}</td>
             <td class="text-center text-warning fw-semibold">${fmtAngka(t)}</td>
             <td class="text-center text-danger fw-semibold">${fmtAngka(a)}</td>
-            <td class="text-center fw-bold">${fmtAngka(h + t + a)}</td>
+            <td class="text-center fw-bold">${fmtAngka(h + a)}</td>
           </tr>`;
       }).join('');
     }

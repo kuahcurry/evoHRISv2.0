@@ -383,6 +383,9 @@ $routes->get('/absensi/jadwal-pegawai/rekap-absensi', 'Absensi::getJadwalPegawai
 $routes->match(['get', 'post'], '/absensi/jadwal-pegawai/rekap-absensi/cetak', 'Absensi::cetakRekapAbsensiDetail');
 $routes->get('/absensi/jadwal-pegawai/rekap-kehadiran', 'Absensi::getJadwalPegawaiRekapKehadiran');
 $routes->match(['get', 'post'], '/absensi/jadwal-pegawai/rekap-kehadiran/cetak', 'Absensi::cetakRekapKehadiran');
+$routes->get('/absensi/jadwal-pegawai/rekap-best-performance', 'Absensi::getJadwalPegawaiRekapBestPerformance');
+$routes->match(['get', 'post'], '/absensi/jadwal-pegawai/rekap-best-performance/cetak', 'Absensi::cetakRekapBestPerformance');
+$routes->get('/absensi/jadwal-pegawai/rekap-absensi-apel-grafik', 'Absensi::getJadwalPegawaiRekapAbsensiApelGrafik');
 
 // eKinerja Modernized Endpoints
 $routes->get('/kinerja/master', 'Kinerja::getMaster');

@@ -1240,6 +1240,33 @@ class Absensi extends BaseController
      */
     public function getJadwalPegawaiRekapAbsensi()
     {
+        $tahun = (string) ($this->request->getVar('tahun') ?? '');
+        $bulan = (string) ($this->request->getVar('bulan') ?? '');
+
+        // Halaman Rekap Absensi (matriks mingguan) mengirim tahun/bulan,
+        // sedangkan halaman Rekap Absensi Detail mengirim mulai/sampai.
+        if ($tahun !== '' || $bulan !== '') {
+            [$params, $error] = $this->rekapAbsensiBulananRequest();
+            if ($error) {
+                return sendResponse(400, null, $error);
+            }
+
+            $data = $this->mAbsensi->getJadwalPegawaiRekapAbsensiBulanan(
+                $params['kd_bagian'],
+                $params['id_pegawai'],
+                $params['tahun'],
+                $params['bulan']
+            );
+
+            $data['bagian'] = $this->namaBagianFilter($params['kd_bagian']);
+            $data['pegawai'] = $this->namaPegawaiFilter($params['id_pegawai']);
+            $data['tahun'] = $params['tahun'];
+            $data['bulan'] = $params['bulan'];
+            $data['periode_label'] = $this->namaBulan((int) $params['bulan']) . ' ' . $params['tahun'];
+
+            return sendResponse(200, $data);
+        }
+
         [$params, $error] = $this->rekapAbsensiRequest();
         if ($error) {
             return sendResponse(400, null, $error);
@@ -1268,6 +1295,12 @@ class Absensi extends BaseController
     public function cetakRekapAbsensiDetail()
     {
         helper(['printing']);
+
+        $tahun = (string) ($this->request->getVar('tahun') ?? '');
+        $bulan = (string) ($this->request->getVar('bulan') ?? '');
+        if ($tahun !== '' || $bulan !== '') {
+            return $this->cetakRekapAbsensiBulanan();
+        }
 
         [$params, $error] = $this->rekapAbsensiRequest();
         if ($error) {
@@ -1538,6 +1571,368 @@ class Absensi extends BaseController
         }
 
         return sendResponse($code, $results);
+    }
+
+    /**
+     * Cetak rekap absensi bulanan (matriks mingguan 1..31)
+     */
+    private function cetakRekapAbsensiBulanan()
+    {
+        [$params, $error] = $this->rekapAbsensiBulananRequest();
+        if ($error) {
+            return sendResponse(400, ['message' => $error]);
+        }
+
+        $data = $this->mAbsensi->getJadwalPegawaiRekapAbsensiBulanan(
+            $params['kd_bagian'],
+            $params['id_pegawai'],
+            $params['tahun'],
+            $params['bulan']
+        );
+        $rows = $data['rows'] ?? [];
+
+        $namaBagian = $this->namaBagianFilter($params['kd_bagian']);
+        $namaPegawai = $this->namaPegawaiFilter($params['id_pegawai']);
+        $periodeLabel = $this->namaBulan((int) $params['bulan']) . ' ' . $params['tahun'];
+
+        $start = sprintf('%04d-%02d-01', $params['tahun'], $params['bulan']);
+        $jumlahHari = (int) date('t', strtotime($start));
+
+        $halaman = [
+            [range(1, 7), false],
+            [range(8, 14), false],
+            [range(15, 21), false],
+            [range(22, 28), false],
+            [[29, 30, 31], true]
+        ];
+
+        $sections = '';
+        foreach ($halaman as $cfg) {
+            [$days, $hasSummary] = $cfg;
+            $days = array_values(array_filter($days, static fn($d) => $d <= $jumlahHari));
+            if (empty($days)) {
+                continue;
+            }
+
+            $judul = 'TANGGAL ' . $days[0] . ' S/D ' . $days[count($days) - 1];
+            if ($hasSummary) $judul .= ' & TOTAL';
+
+            $colspan = 2 + (count($days) * 3) + ($hasSummary ? 4 : 0);
+
+            $thead = '<tr>'
+                . '<th rowspan="2" style="width:24px;">NO</th>'
+                . '<th rowspan="2" style="min-width:120px;">NAMA</th>';
+            foreach ($days as $d) {
+                $thead .= '<th colspan="3">' . $d . '</th>';
+            }
+            if ($hasSummary) {
+                $thead .= '<th rowspan="2" style="width:52px;">TOTAL JAM</th>'
+                    . '<th rowspan="2" style="width:46px;">TOTAL</th>'
+                    . '<th rowspan="2" style="width:52px;">TERLAMBAT</th>'
+                    . '<th rowspan="2" style="width:40px;">IZIN</th>';
+            }
+            $thead .= '</tr><tr>';
+            foreach ($days as $d) {
+                $thead .= '<th style="width:32px;">SHIFT</th><th style="width:42px;">IN</th><th style="width:42px;">OUT</th>';
+            }
+            $thead .= '</tr>';
+
+            if (empty($rows)) {
+                $tbody = '<tr><td colspan="' . $colspan . '" class="c" style="padding:14px;font-style:italic;">Tidak ada data absensi pada periode ini.</td></tr>';
+            } else {
+                $tbody = '';
+                $no = 1;
+                foreach ($rows as $r) {
+                    $tbody .= '<tr>'
+                        . '<td class="c">' . $no++ . '</td>'
+                        . '<td>' . htmlspecialchars($r['nama'] ?? '-') . '</td>';
+
+                    foreach ($days as $d) {
+                        $h = $r['hari'][$d] ?? ['shift' => '-', 'in' => '-', 'out' => '-'];
+                        $tbody .= '<td class="c">' . htmlspecialchars((string) ($h['shift'] ?? '-')) . '</td>'
+                            . '<td class="c">' . htmlspecialchars((string) ($h['in'] ?? '-')) . '</td>'
+                            . '<td class="c">' . htmlspecialchars((string) ($h['out'] ?? '-')) . '</td>';
+                    }
+
+                    if ($hasSummary) {
+                        $tbody .= '<td class="c">' . htmlspecialchars((string) ($r['total_jam'] ?? '-')) . '</td>'
+                            . '<td class="c">' . htmlspecialchars((string) ($r['total'] ?? '-')) . '</td>'
+                            . '<td class="c">' . htmlspecialchars((string) ($r['terlambat'] ?? '0')) . '</td>'
+                            . '<td class="c">' . htmlspecialchars((string) ($r['izin'] ?? '0')) . '</td>';
+                    }
+
+                    $tbody .= '</tr>';
+                }
+            }
+
+            $sections .= '<div class="section">'
+                . '<div class="section-title">' . $judul . '</div>'
+                . '<table class="rekap-table"><thead>' . $thead . '</thead><tbody>' . $tbody . '</tbody></table>'
+                . '</div>';
+        }
+
+        $namaRsPemerintah = env('app.nama_rs_pemerintah') ?: 'PEMERINTAH KABUPATEN PULAU TALIABU';
+        $namaRs = env('app.nama_rs') ?: 'RSUD BOBONG';
+        $alamatRs = env('app.alamat_rs') ?: 'Jl. Lintas Selatan / Jl. H. M. Taher Mus, Desa Ratahaya, Kecamatan Taliabu Barat, Kabupaten Pulau Taliabu, Maluku Utara';
+        $telpRs = env('app.telp_rs') ?: '(0929) 21100';
+        $kotaRs = env('app.kota_rs') ?: 'Maba';
+
+        $logoPath = ROOTPATH . 'assets/logo_bobong.png';
+        $logoRs = file_exists($logoPath)
+            ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
+            : (env('app.logo_rs') ?: '');
+
+        $tags = [
+            '{nama_rs_pemerintah}', '{nama_rs}', '{alamat_rs}', '{telp_rs}', '{logo_rs}',
+            '{periode_label}', '{judul_bagian}', '{judul_pegawai}',
+            '{table_sections}',
+            '{kota_cetak}', '{tanggal_cetak}'
+        ];
+
+        $inputData = [
+            $namaRsPemerintah, $namaRs, $alamatRs, $telpRs, $logoRs,
+            'PERIODE : ' . $periodeLabel,
+            'BAGIAN : ' . strtoupper($namaBagian),
+            'PEGAWAI : ' . ($namaPegawai === 'Semua Pegawai' ? $namaPegawai : strtoupper($namaPegawai)),
+            $sections,
+            $kotaRs, tgl_indo(date('Y-m-d'))
+        ];
+
+        $outputName = 'rekap_absensi_' . preg_replace('/[^A-Za-z0-9]+/', '_', $namaBagian) . '_' . date('Ymd_His');
+
+        $printed = printing('eabsensi/cetak_rekap_absensi', $tags, $inputData, $outputName, 'pdf', 'landscape', 'html', 'A4');
+
+        $results = $printed['results'] ?? [];
+        $code = $printed['code'] ?? 200;
+
+        if (!empty($results[0]['file'])) {
+            $uri = $this->request->getUri();
+            $rawPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+            $path = !empty($rawPath) ? $rawPath : $uri->getPath();
+            $pos = strpos($path, '/absensi/');
+            $apiPath = $pos !== false ? substr($path, 0, $pos) : rtrim(dirname($path), '/');
+            $host = $_SERVER['HTTP_HOST'] ?? $uri->getHost();
+            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $fileName = basename((string) parse_url($results[0]['file'], PHP_URL_PATH));
+            if ($fileName !== '') {
+                $results[0]['file'] = $scheme . '://' . $host . $apiPath . '/cetak/' . $fileName;
+            }
+        }
+
+        $isJson = $this->request->isAJAX() || strpos($this->request->getHeaderLine('Accept'), 'application/json') !== false || $this->request->getMethod() === 'post';
+        if (!$isJson && isset($results[0]['file'])) {
+            return redirect()->to($results[0]['file']);
+        }
+
+        return sendResponse($code, $results);
+    }
+
+    /**
+     * Data rekap best performance per pegawai
+     * GET /api/absensi/jadwal-pegawai/rekap-best-performance
+     */
+    public function getJadwalPegawaiRekapBestPerformance()
+    {
+        [$params, $error] = $this->rekapAbsensiRequest();
+        if ($error) {
+            return sendResponse(400, null, $error);
+        }
+
+        $data = $this->mAbsensi->getJadwalPegawaiRekapBestPerformance(
+            $params['kd_bagian'],
+            $params['id_pegawai'],
+            $params['mulai'],
+            $params['sampai']
+        );
+
+        $data['bagian'] = $this->namaBagianFilter($params['kd_bagian']);
+        $data['pegawai'] = $this->namaPegawaiFilter($params['id_pegawai']);
+        $data['mulai'] = $params['mulai'];
+        $data['sampai'] = $params['sampai'];
+        $data['periode_label'] = date('d-m-Y', strtotime($params['mulai'])) . ' s/d ' . date('d-m-Y', strtotime($params['sampai']));
+
+        return sendResponse(200, $data);
+    }
+
+    /**
+     * Cetak rekap best performance
+     * GET/POST /api/absensi/jadwal-pegawai/rekap-best-performance/cetak
+     */
+    public function cetakRekapBestPerformance()
+    {
+        helper(['printing']);
+
+        [$params, $error] = $this->rekapAbsensiRequest();
+        if ($error) {
+            return sendResponse(400, ['message' => $error]);
+        }
+
+        $data = $this->mAbsensi->getJadwalPegawaiRekapBestPerformance(
+            $params['kd_bagian'],
+            $params['id_pegawai'],
+            $params['mulai'],
+            $params['sampai']
+        );
+        $rows = $data['rows'] ?? [];
+
+        $namaBagian = $this->namaBagianFilter($params['kd_bagian']);
+        $namaPegawai = $this->namaPegawaiFilter($params['id_pegawai']);
+        $periodeLabel = date('d-m-Y', strtotime($params['mulai'])) . ' s/d ' . date('d-m-Y', strtotime($params['sampai']));
+
+        $tableHeaders = '<tr>'
+            . '<th style="width:26px;">NO</th>'
+            . '<th style="width:120px;">TANGGAL</th>'
+            . '<th style="width:80px;">NIP</th>'
+            . '<th>NAMA</th>'
+            . '<th style="width:110px;">BAGIAN</th>'
+            . '<th style="width:50px;">TOTAL HARI</th>'
+            . '<th style="width:58px;">TERLAMBAT</th>'
+            . '<th style="width:58px;">TEPAT WAKTU</th>'
+            . '<th style="width:78px;">TOTAL JAM KERJA STANDARD</th>'
+            . '<th style="width:78px;">TOTAL JAM KERJA REALISASI</th>'
+            . '<th style="width:70px;">TOTAL SELISIH JAM</th>'
+            . '</tr>';
+
+        $tableRows = '';
+        $no = 1;
+        foreach ($rows as $r) {
+            $tableRows .= '<tr>'
+                . '<td class="c">' . $no++ . '</td>'
+                . '<td class="c">' . htmlspecialchars($r['tanggal'] ?? '-') . '</td>'
+                . '<td class="c">' . htmlspecialchars($r['nip'] ?? '-') . '</td>'
+                . '<td>' . htmlspecialchars($r['nama'] ?? '-') . '</td>'
+                . '<td>' . htmlspecialchars($r['bagian'] ?? '-') . '</td>'
+                . '<td class="c">' . (int) ($r['total_hari'] ?? 0) . '</td>'
+                . '<td class="c">' . (int) ($r['terlambat'] ?? 0) . '</td>'
+                . '<td class="c">' . (int) ($r['tepat_waktu'] ?? 0) . '</td>'
+                . '<td class="c">' . htmlspecialchars($r['total_jam_kerja_standard'] ?? '00:00') . '</td>'
+                . '<td class="c">' . htmlspecialchars($r['total_jam_kerja_realisasi'] ?? '00:00') . '</td>'
+                . '<td class="c">' . htmlspecialchars($r['total_selisih_jam'] ?? '00:00') . '</td>'
+                . '</tr>';
+        }
+        if (empty($rows)) {
+            $tableRows = '<tr><td colspan="11" class="c" style="padding:18px;font-style:italic;">Tidak ada data best performance pada periode ini.</td></tr>';
+        }
+
+        $namaRsPemerintah = env('app.nama_rs_pemerintah') ?: 'PEMERINTAH KABUPATEN PULAU TALIABU';
+        $namaRs = env('app.nama_rs') ?: 'RSUD BOBONG';
+        $alamatRs = env('app.alamat_rs') ?: 'Jl. Lintas Selatan / Jl. H. M. Taher Mus, Desa Ratahaya, Kecamatan Taliabu Barat, Kabupaten Pulau Taliabu, Maluku Utara';
+        $telpRs = env('app.telp_rs') ?: '(0929) 21100';
+        $kotaRs = env('app.kota_rs') ?: 'Maba';
+
+        $logoPath = ROOTPATH . 'assets/logo_bobong.png';
+        $logoRs = file_exists($logoPath)
+            ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
+            : (env('app.logo_rs') ?: '');
+
+        $tags = [
+            '{nama_rs_pemerintah}', '{nama_rs}', '{alamat_rs}', '{telp_rs}', '{logo_rs}',
+            '{periode_label}', '{judul_bagian}', '{judul_pegawai}',
+            '{table_headers}', '{table_rows}',
+            '{kota_cetak}', '{tanggal_cetak}'
+        ];
+
+        $inputData = [
+            $namaRsPemerintah, $namaRs, $alamatRs, $telpRs, $logoRs,
+            'PERIODE : ' . $periodeLabel,
+            'BAGIAN : ' . strtoupper($namaBagian),
+            'PEGAWAI : ' . ($namaPegawai === 'Semua Pegawai' ? $namaPegawai : strtoupper($namaPegawai)),
+            $tableHeaders, $tableRows,
+            $kotaRs, tgl_indo(date('Y-m-d'))
+        ];
+
+        $outputName = 'rekap_best_performance_' . preg_replace('/[^A-Za-z0-9]+/', '_', $namaBagian) . '_' . date('Ymd_His');
+
+        $printed = printing('eabsensi/cetak_rekap_best_performance', $tags, $inputData, $outputName, 'pdf', 'landscape', 'html', 'A4');
+
+        $results = $printed['results'] ?? [];
+        $code = $printed['code'] ?? 200;
+
+        if (!empty($results[0]['file'])) {
+            $uri = $this->request->getUri();
+            $rawPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+            $path = !empty($rawPath) ? $rawPath : $uri->getPath();
+            $pos = strpos($path, '/absensi/');
+            $apiPath = $pos !== false ? substr($path, 0, $pos) : rtrim(dirname($path), '/');
+            $host = $_SERVER['HTTP_HOST'] ?? $uri->getHost();
+            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $fileName = basename((string) parse_url($results[0]['file'], PHP_URL_PATH));
+            if ($fileName !== '') {
+                $results[0]['file'] = $scheme . '://' . $host . $apiPath . '/cetak/' . $fileName;
+            }
+        }
+
+        $isJson = $this->request->isAJAX() || strpos($this->request->getHeaderLine('Accept'), 'application/json') !== false || $this->request->getMethod() === 'post';
+        if (!$isJson && isset($results[0]['file'])) {
+            return redirect()->to($results[0]['file']);
+        }
+
+        return sendResponse($code, $results);
+    }
+
+    /**
+     * Data grafik rekap absensi apel per tanggal
+     * GET /api/absensi/jadwal-pegawai/rekap-absensi-apel-grafik
+     */
+    public function getJadwalPegawaiRekapAbsensiApelGrafik()
+    {
+        [$params, $error] = $this->rekapAbsensiRequest();
+        if ($error) {
+            return sendResponse(400, null, $error);
+        }
+
+        $data = $this->mAbsensi->getJadwalPegawaiRekapAbsensiApelGrafik(
+            $params['kd_bagian'],
+            $params['id_pegawai'],
+            $params['mulai'],
+            $params['sampai']
+        );
+
+        $data['bagian'] = $this->namaBagianFilter($params['kd_bagian']);
+        $data['pegawai'] = $this->namaPegawaiFilter($params['id_pegawai']);
+        $data['mulai'] = $params['mulai'];
+        $data['sampai'] = $params['sampai'];
+        $data['periode_label'] = date('d-m-Y', strtotime($params['mulai'])) . ' s/d ' . date('d-m-Y', strtotime($params['sampai']));
+
+        return sendResponse(200, $data);
+    }
+
+    /**
+     * Parameter filter rekap absensi bulanan (Bagian / Pegawai / Tahun / Bulan)
+     */
+    private function rekapAbsensiBulananRequest()
+    {
+        $kdBagian = $this->request->getVar('kd_bagian');
+        $idPegawai = $this->request->getVar('id_pegawai');
+        $tahun = (string) ($this->request->getVar('tahun') ?? '');
+        $bulan = (string) ($this->request->getVar('bulan') ?? '');
+
+        if (!preg_match('/^\d{4}$/', $tahun)) {
+            return [null, 'Tahun wajib dipilih'];
+        }
+        if (!preg_match('/^\d{1,2}$/', $bulan) || (int) $bulan < 1 || (int) $bulan > 12) {
+            return [null, 'Bulan wajib dipilih'];
+        }
+
+        return [[
+            'kd_bagian' => $kdBagian,
+            'id_pegawai' => $idPegawai,
+            'tahun' => (int) $tahun,
+            'bulan' => (int) $bulan
+        ], null];
+    }
+
+    /**
+     * Nama bulan dalam bahasa Indonesia
+     */
+    private function namaBulan(int $bulan): string
+    {
+        $nama = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ];
+        return $nama[$bulan] ?? (string) $bulan;
     }
 
     /**
