@@ -1,0 +1,694 @@
+<template>
+  <style>
+    :root {
+      --pa-bg: #f8fafc;
+      --pa-surface: #ffffff;
+      --pa-text: #0f172a;
+      --pa-muted: #64748b;
+      --pa-primary: #0891b2;
+      --pa-border: #cbd5e1;
+      --pa-line: #e2e8f0;
+      --pa-header: #5c5c5c;
+      --pa-radius: 0.5rem;
+    }
+
+    .pa-wrapper {
+      background-color: var(--pa-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 2rem;
+      min-height: 100vh;
+      color: var(--pa-text);
+    }
+
+    .pa-card {
+      background: var(--pa-surface);
+      border: 1px solid var(--pa-border);
+      border-radius: var(--pa-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+    }
+
+    .pa-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.75rem 1.25rem;
+      background: var(--pa-header);
+      color: #ffffff;
+    }
+
+    .pa-card-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin: 0;
+    }
+
+    .pa-collapse-btn {
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      width: 28px;
+      height: 28px;
+      border-radius: 0.3rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .pa-collapse-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .pa-collapse-btn[aria-expanded="true"] .pa-icon-plus { display: none; }
+    .pa-collapse-btn[aria-expanded="false"] .pa-icon-minus { display: none; }
+
+    .pa-filters {
+      display: flex;
+      align-items: flex-end;
+      gap: 1.25rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--pa-line);
+      background: #ffffff;
+      flex-wrap: wrap;
+    }
+
+    .pa-filter-group {
+      min-width: 220px;
+      flex: 0 1 260px;
+    }
+
+    .pa-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.35rem;
+    }
+
+    .pa-select {
+      width: 100%;
+      border-radius: 0.45rem;
+      border: 1px solid var(--pa-border);
+      padding: 0.42rem 0.65rem;
+      font-size: 0.8rem;
+      background-color: #ffffff;
+      color: #334155;
+    }
+
+    .pa-select:focus {
+      outline: none;
+      border-color: var(--pa-primary);
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+    }
+
+    .pa-table-wrap {
+      padding: 0.75rem 1rem 0;
+    }
+
+    .pa-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      margin: 0;
+    }
+
+    .pa-table th,
+    .pa-table td {
+      border: 1px solid var(--pa-line);
+      padding: 0.55rem 0.65rem;
+      vertical-align: middle;
+    }
+
+    .pa-table thead th {
+      background: #f8fafc;
+      color: #1e293b;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-align: left;
+      line-height: 1.25;
+    }
+
+    .pa-table tbody tr:hover td { background: #f8fafc; }
+
+    .pa-center { text-align: center !important; }
+
+    .pa-sub {
+      margin-top: 0.22rem;
+      font-size: 0.73rem;
+      color: var(--pa-muted);
+      line-height: 1.3;
+    }
+
+    .pa-actions {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+    }
+
+    .pa-act-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 0.38rem;
+      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pa-act-approve {
+      background: #ecfdf5;
+      border-color: #86efac;
+      color: #16a34a;
+    }
+
+    .pa-act-approve:hover {
+      background: #16a34a;
+      border-color: #16a34a;
+      color: #ffffff;
+    }
+
+    .pa-act-reject {
+      background: #fef2f2;
+      border-color: #fca5a5;
+      color: #dc2626;
+    }
+
+    .pa-act-reject:hover {
+      background: #dc2626;
+      border-color: #dc2626;
+      color: #ffffff;
+    }
+
+    .pa-act-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .pa-status-ok { color: #16a34a; font-size: 1.05rem; }
+    .pa-status-reject { color: #dc2626; font-size: 1.05rem; }
+
+    .pa-empty {
+      padding: 1.5rem;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--pa-muted);
+    }
+
+    .pa-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.85rem 1.25rem;
+      border-top: 1px solid var(--pa-line);
+      margin-top: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .pa-pagination-info {
+      font-size: 0.78rem;
+      color: var(--pa-muted);
+    }
+
+    .pa-pages {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-wrap: nowrap;
+    }
+
+    .pa-page {
+      min-width: 30px;
+      height: 30px;
+      padding: 0 0.45rem;
+      border-radius: 0.4rem;
+      border: 1px solid var(--pa-line);
+      background: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .pa-page:hover { background: #f1f5f9; }
+    .pa-page.active { background: var(--pa-primary); border-color: var(--pa-primary); color: #fff; }
+    .pa-page:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .pa-page-ellipsis {
+      min-width: 26px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #94a3b8;
+      user-select: none;
+    }
+  </style>
+
+  <div class="pa-wrapper">
+    <div class="pa-card">
+      <div class="pa-card-header">
+        <div class="pa-card-title">
+          <i class="fas fa-user-tie"></i> Penilaian Aktifitas
+        </div>
+        <button type="button" class="pa-collapse-btn" id="paBtnCollapse" title="Ciutkan / Perluas" aria-expanded="true">
+          <span class="pa-icon-minus"><i class="fas fa-minus"></i></span>
+          <span class="pa-icon-plus"><i class="fas fa-plus"></i></span>
+        </button>
+      </div>
+
+      <div id="paCardBody">
+        <div class="pa-filters">
+          <div class="pa-filter-group">
+            <label class="pa-label" for="paFilterTahun">Tahun :</label>
+            <select class="pa-select" id="paFilterTahun">
+              <option value="">--Pilih Tahun--</option>
+            </select>
+          </div>
+          <div class="pa-filter-group">
+            <label class="pa-label" for="paFilterBulan">Bulan :</label>
+            <select class="pa-select" id="paFilterBulan">
+              <option value="">--Pilih Bulan--</option>
+            </select>
+          </div>
+          <div class="pa-filter-group">
+            <label class="pa-label" for="paFilterPegawai">PEGAWAI :</label>
+            <select class="pa-select" id="paFilterPegawai">
+              <option value="">--Pilih Pegawai--</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pa-table-wrap">
+          <div class="table-responsive">
+            <table class="pa-table">
+              <thead>
+                <tr>
+                  <th class="pa-center" style="width: 50px;">#</th>
+                  <th style="width: 115px;">Tanggal</th>
+                  <th style="min-width: 220px;">Aktifitas</th>
+                  <th class="pa-center" style="width: 130px;">Output</th>
+                  <th class="pa-center" style="width: 105px;">Jam Mulai</th>
+                  <th class="pa-center" style="width: 110px;">Jam Selesai</th>
+                  <th class="pa-center" style="width: 120px;">Durasi(Menit)</th>
+                  <th class="pa-center" style="width: 95px;"></th>
+                </tr>
+              </thead>
+              <tbody id="paTableBody">
+                <tr><td colspan="8" class="pa-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data aktifitas...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="pa-footer">
+          <span class="pa-pagination-info" id="paPaginationInfo">Menampilkan 0 data</span>
+          <div class="pa-pages" id="paPagination"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  (function initPenilaianAktifitasModule() {
+    const localLoader = new EvoLoader('paLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `paDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
+
+    // Prevent sidebar-menu.html from triggering a duplicate concurrent loadData().
+    delete window.kinerja_penilaian_aktifitas;
+    delete document.kinerja_penilaian_aktifitas;
+
+    const PAGE_SIZE = 10;
+    const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    const state = {
+      rows: [],
+      page: 1,
+      tahun: '',
+      bulan: '',
+      pegawai: '',
+      isLoading: false
+    };
+
+    const elTahun = document.getElementById('paFilterTahun');
+    const elBulan = document.getElementById('paFilterBulan');
+    const elPegawai = document.getElementById('paFilterPegawai');
+    const elTbody = document.getElementById('paTableBody');
+    const elPagination = document.getElementById('paPagination');
+    const elPaginationInfo = document.getElementById('paPaginationInfo');
+    const elBtnCollapse = document.getElementById('paBtnCollapse');
+    const elCardBody = document.getElementById('paCardBody');
+
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const pad = (n) => String(n).padStart(2, '0');
+    const cleanUnit = (v) => {
+      const s = String(v ?? '').trim();
+      return (!s || s === '0' || s.toLowerCase() === 'null') ? '' : s;
+    };
+
+    function formatTanggal(value) {
+      if (!value || String(value).startsWith('0000')) return '-';
+      const d = new Date(String(value).replace(' ', 'T'));
+      if (Number.isNaN(d.getTime())) return String(value);
+      return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+    }
+
+    function formatJam(value) {
+      if (!value || String(value).startsWith('0000')) return '-';
+      const raw = String(value);
+      const timePart = raw.includes(' ') ? raw.split(' ')[1] : raw;
+      if (!timePart || timePart.startsWith('00:00:00')) return '-';
+      return timePart.slice(0, 5);
+    }
+
+    function durasiMenit(mulai, selesai) {
+      if (!mulai || !selesai || String(mulai).startsWith('0000') || String(selesai).startsWith('0000')) return 0;
+      const a = new Date(String(mulai).replace(' ', 'T'));
+      const b = new Date(String(selesai).replace(' ', 'T'));
+      if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return 0;
+      const diff = Math.round((b - a) / 60000);
+      return diff > 0 ? diff : 0;
+    }
+
+    function buildFilterOptions() {
+      const years = [...new Set(state.rows
+        .map((r) => String(r.tgl_aktifitas || '').slice(0, 4))
+        .filter((y) => /^\d{4}$/.test(y) && y !== '0000'))]
+        .sort((a, b) => Number(b) - Number(a));
+
+      const selectedYear = (state.tahun && years.includes(state.tahun)) ? state.tahun : '';
+      elTahun.innerHTML = '<option value="">--Pilih Tahun--</option>' +
+        years.map((y) => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
+      elTahun.value = selectedYear;
+      state.tahun = selectedYear;
+
+      elBulan.innerHTML = '<option value="">--Pilih Bulan--</option>' +
+        BULAN.map((name, idx) => `<option value="${pad(idx + 1)}">${esc(name)}</option>`).join('');
+      elBulan.value = state.bulan;
+
+      buildPegawaiOptions();
+    }
+
+    function buildPegawaiOptions() {
+      const source = state.rows.filter((r) => {
+        const tanggal = String(r.tgl_aktifitas || '');
+        if (state.tahun && tanggal.slice(0, 4) !== state.tahun) return false;
+        if (state.bulan && tanggal.slice(5, 7) !== state.bulan) return false;
+        return true;
+      });
+
+      const map = new Map();
+      source.forEach((r) => {
+        const id = String(r.id_pegawai ?? '').trim();
+        if (!id) return;
+        const nama = String(r.nama_pegawai ?? id).trim() || id;
+        if (!map.has(id)) map.set(id, nama);
+      });
+
+      const list = [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], 'id'));
+      const selected = (state.pegawai && map.has(state.pegawai)) ? state.pegawai : '';
+
+      elPegawai.innerHTML = '<option value="">--Pilih Pegawai--</option>' +
+        list.map(([id, nama]) => `<option value="${esc(id)}">${esc(nama)}</option>`).join('');
+      elPegawai.value = selected;
+      state.pegawai = selected;
+    }
+
+    function filteredRows() {
+      return state.rows.filter((r) => {
+        const tanggal = String(r.tgl_aktifitas || '');
+        if (state.tahun && tanggal.slice(0, 4) !== state.tahun) return false;
+        if (state.bulan && tanggal.slice(5, 7) !== state.bulan) return false;
+        if (state.pegawai && String(r.id_pegawai ?? '').trim() !== state.pegawai) return false;
+        return true;
+      });
+    }
+
+    function getPageItems(current, total) {
+      if (total <= 5) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+      }
+      const items = [1];
+      const start = Math.max(2, current - 1);
+      const end = Math.min(total - 1, current + 1);
+      if (start > 2) items.push('...');
+      for (let i = start; i <= end; i++) items.push(i);
+      if (end < total - 1) items.push('...');
+      items.push(total);
+      return items;
+    }
+
+    function render() {
+      const rows = filteredRows();
+      const total = rows.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = rows.slice(start, start + PAGE_SIZE);
+
+      if (!pageRows.length) {
+        elTbody.innerHTML = '<tr><td colspan="8" class="pa-empty"><i class="fas fa-folder-open me-2"></i>Tidak ada data aktifitas</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        return;
+      }
+
+      elTbody.innerHTML = pageRows.map((row, idx) => {
+        const no = start + idx + 1;
+        const id = Number(row.id_aktifitas);
+        const unit = cleanUnit(row.aktifitas_output_satuan);
+        const output = `${row.aktifitas_output ?? ''}${unit ? ' ' + unit : ''}`.trim();
+        const durasi = row.durasi_menit != null ? Number(row.durasi_menit) : durasiMenit(row.jam_mulai, row.jam_selesai);
+
+        const subPegawai = !state.pegawai && row.nama_pegawai
+          ? `<div class="pa-sub">${esc(row.nama_pegawai)}</div>`
+          : '';
+        const catatan = (row.catatan || '').trim();
+        const subCatatan = catatan
+          ? `<div class="pa-sub">${esc(catatan)}</div>`
+          : '';
+
+        let actionCell;
+        if (String(row.aktifitas_status) === '1') {
+          actionCell = '<i class="fas fa-check-circle pa-status-ok" title="Disetujui"></i>';
+        } else if (String(row.aktifitas_status) === '2') {
+          actionCell = '<i class="fas fa-ban pa-status-reject" title="Ditolak"></i>';
+        } else {
+          actionCell = `<div class="pa-actions">
+            <button type="button" class="pa-act-btn pa-act-approve" data-approve="${id}" title="Setujui Aktifitas">
+              <i class="fas fa-check"></i>
+            </button>
+            <button type="button" class="pa-act-btn pa-act-reject" data-reject="${id}" title="Tolak Aktifitas">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>`;
+        }
+
+        return `<tr>
+          <td class="pa-center">${no}.</td>
+          <td>${esc(formatTanggal(row.tgl_aktifitas))}</td>
+          <td>${esc((row.aktifitas || '-').trim())}${subPegawai}${subCatatan}</td>
+          <td class="pa-center">${esc(output || '-')}</td>
+          <td class="pa-center">${esc(formatJam(row.jam_mulai))}</td>
+          <td class="pa-center">${esc(formatJam(row.jam_selesai))}</td>
+          <td class="pa-center">${durasi}</td>
+          <td class="pa-center">${actionCell}</td>
+        </tr>`;
+      }).join('');
+
+      renderPagination(total, totalPages, start, pageRows.length);
+    }
+
+    function renderPagination(total, totalPages, start, shown) {
+      elPaginationInfo.textContent = `Menampilkan ${start + 1} - ${start + shown} dari ${total} aktifitas`;
+
+      const pageItems = getPageItems(state.page, totalPages);
+      let html = `<button type="button" class="pa-page" data-page="prev" ${state.page === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+      for (const item of pageItems) {
+        if (item === '...') {
+          html += '<span class="pa-page-ellipsis" aria-hidden="true">...</span>';
+        } else {
+          html += `<button type="button" class="pa-page ${item === state.page ? 'active' : ''}" data-page="${item}">${item}</button>`;
+        }
+      }
+      html += `<button type="button" class="pa-page" data-page="next" ${state.page === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button>`;
+      elPagination.innerHTML = html;
+
+      elPagination.querySelectorAll('[data-page]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.page;
+          if (target === 'prev') state.page = Math.max(1, state.page - 1);
+          else if (target === 'next') state.page = Math.min(totalPages, state.page + 1);
+          else state.page = Number(target);
+          render();
+        });
+      });
+    }
+
+    async function loadData(resetPage = true) {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      elTbody.innerHTML = '<tr><td colspan="8" class="pa-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data aktifitas...</td></tr>';
+      try {
+        const res = await httpGet(`${config.api_url}/kinerja/aktifitas?limit=1000`);
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal memuat data aktifitas');
+        }
+        const payload = res.data || {};
+        state.rows = Array.isArray(payload) ? payload : (payload.data || []);
+
+        buildFilterOptions();
+        if (resetPage) state.page = 1;
+        render();
+      } catch (err) {
+        console.error('Error load penilaian aktifitas:', err);
+        elTbody.innerHTML = '<tr><td colspan="8" class="pa-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data aktifitas</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+      } finally {
+        state.isLoading = false;
+      }
+    }
+
+    async function handleApproval(id, status) {
+      const row = state.rows.find((r) => Number(r.id_aktifitas) === id);
+      const labelAktifitas = row?.aktifitas ? `<b>${esc(row.aktifitas.trim())}</b>` : `#${id}`;
+      const isApprove = status === '1';
+
+      const choice = await openDialog({
+        type: isApprove ? 'info' : 'warning',
+        title: isApprove ? 'Setujui Aktifitas' : 'Tolak Aktifitas',
+        label: isApprove
+          ? `Setujui aktifitas ${labelAktifitas}?`
+          : `Tolak aktifitas ${labelAktifitas}?`,
+        buttons: [
+          { label: 'Batal', class: 'btn-outline-secondary' },
+          { label: isApprove ? 'Setujui' : 'Tolak', class: isApprove ? 'btn-primary' : 'btn-danger' }
+        ]
+      });
+
+      if (choice !== 1) return;
+
+      startLoader(isApprove ? 'Menyetujui aktifitas...' : 'Menolak aktifitas...');
+      try {
+        const res = await httpPost(`${config.api_url}/kinerja/aktifitas/approve`, {
+          id_aktifitas: id,
+          status
+        });
+        if (res?.code !== 200) {
+          await showMsg(res?.message || 'Gagal memperbarui status aktifitas.', 'warning');
+          return;
+        }
+
+        await loadData(false);
+        await showMsg(
+          res?.message || (isApprove ? 'Aktifitas berhasil disetujui.' : 'Aktifitas ditolak.'),
+          'success'
+        );
+      } catch (err) {
+        await showMsg('Terjadi kesalahan: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    }
+
+    elTahun.addEventListener('change', () => {
+      state.tahun = elTahun.value;
+      state.page = 1;
+      buildPegawaiOptions();
+      render();
+    });
+
+    elBulan.addEventListener('change', () => {
+      state.bulan = elBulan.value;
+      state.page = 1;
+      buildPegawaiOptions();
+      render();
+    });
+
+    elPegawai.addEventListener('change', () => {
+      state.pegawai = elPegawai.value;
+      state.page = 1;
+      render();
+    });
+
+    elTbody.addEventListener('click', (e) => {
+      const approveBtn = e.target.closest('[data-approve]');
+      if (approveBtn) {
+        handleApproval(Number(approveBtn.dataset.approve), '1');
+        return;
+      }
+      const rejectBtn = e.target.closest('[data-reject]');
+      if (rejectBtn) {
+        handleApproval(Number(rejectBtn.dataset.reject), '2');
+      }
+    });
+
+    elBtnCollapse?.addEventListener('click', () => {
+      if (!elCardBody) return;
+      const collapsed = elCardBody.classList.toggle('d-none');
+      elBtnCollapse.setAttribute('aria-expanded', String(!collapsed));
+    });
+
+    (async () => {
+      startLoader('Memuat data aktifitas...');
+      try {
+        await loadData();
+      } catch (err) {
+        await showMsg('Gagal memuat data aktifitas: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    })();
+  })();
+</script>

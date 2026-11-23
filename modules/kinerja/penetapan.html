@@ -1,791 +1,709 @@
 <template>
   <style>
-    /* ==========================================
-       DESIGN SYSTEM & VARIABLES
-       ========================================== */
     :root {
-      --ui-bg: #f8fafc;
-      --ui-surface: #ffffff;
-      --ui-text-main: #0f172a;
-      --ui-text-muted: #64748b;
-      --ui-primary: #0284c7; /* Warna Info/Blue */
-      --ui-primary-hover: #0369a1;
-      --ui-border: #e2e8f0;
-      
-      --ui-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-      --ui-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.025);
-      --ui-shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -4px rgba(0, 0, 0, 0.025);
-      
-      --ui-radius-md: 0.5rem;
-      --ui-radius-lg: 0.75rem;
-      --ui-radius-xl: 1rem;
+      --pen-bg: #f8fafc;
+      --pen-surface: #ffffff;
+      --pen-text: #0f172a;
+      --pen-muted: #64748b;
+      --pen-primary: #0891b2;
+      --pen-border: #cbd5e1;
+      --pen-line: #e2e8f0;
+      --pen-header: #5c5c5c;
+      --pen-radius: 0.5rem;
     }
 
-    .penetapan-wrapper {
-      background-color: var(--ui-bg);
+    .pen-wrapper {
+      background-color: var(--pen-bg);
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      padding: 2.5rem 2rem;
+      padding: 2rem;
       min-height: 100vh;
-      color: var(--ui-text-main);
+      color: var(--pen-text);
     }
 
-    /* ==========================================
-       STAT CARDS
-       ========================================== */
-    .stat-card {
-      background: var(--ui-surface);
-      border: 1px solid var(--ui-border);
-      border-radius: var(--ui-radius-xl);
-      padding: 1.5rem;
-      box-shadow: var(--ui-shadow-sm);
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
-      height: 100%;
-    }
-
-    .stat-card:hover {
-      transform: translateY(-3px);
-      box-shadow: var(--ui-shadow-lg);
-    }
-
-    .stat-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: var(--ui-radius-lg);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.25rem;
-      flex-shrink: 0;
-    }
-    
-    .icon-warning { background: #fef3c7; color: #d97706; }
-    .icon-success { background: #dcfce7; color: #16a34a; }
-    .icon-danger  { background: #fee2e2; color: #dc2626; }
-    .icon-primary { background: #e0f2fe; color: #0284c7; }
-
-    .stat-value {
-      font-size: 1.75rem;
-      font-weight: 800;
-      line-height: 1.2;
-      letter-spacing: -0.02em;
-      margin-bottom: 0;
-      color: var(--ui-text-main);
-    }
-
-    .stat-label {
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--ui-text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      margin-bottom: 0.25rem;
-    }
-
-    /* ==========================================
-       UI CARDS & TABLES
-       ========================================== */
-    .ui-card {
-      background: var(--ui-surface);
-      border: 1px solid var(--ui-border);
-      border-radius: var(--ui-radius-xl);
-      box-shadow: var(--ui-shadow-md);
+    .pen-card {
+      background: var(--pen-surface);
+      border: 1px solid var(--pen-border);
+      border-radius: var(--pen-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
       overflow: hidden;
     }
 
-    .ui-card-header {
-      background: var(--ui-surface);
-      padding: 1.25rem 1.5rem;
-      border-bottom: 1px solid var(--ui-border);
+    .pen-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.75rem 1.25rem;
+      background: var(--pen-header);
+      color: #ffffff;
     }
 
-    .ui-input {
-      border-radius: var(--ui-radius-md);
-      border: 1px solid var(--ui-border);
-      padding: 0.5rem 1rem;
-      font-size: 0.85rem;
-      transition: all 0.2s ease;
-      background: #f8fafc;
+    .pen-card-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin: 0;
     }
 
-    .ui-input:focus {
-      border-color: var(--ui-primary);
-      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
-      background: #ffffff;
+    .pen-collapse-btn {
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      width: 28px;
+      height: 28px;
+      border-radius: 0.3rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease;
     }
 
-    .ui-table {
-      width: 100%;
-      margin-bottom: 0;
-      border-collapse: separate;
-      border-spacing: 0;
-    }
+    .pen-collapse-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .pen-collapse-btn[aria-expanded="true"] .pen-icon-plus { display: none; }
+    .pen-collapse-btn[aria-expanded="false"] .pen-icon-minus { display: none; }
 
-    .ui-table th {
-      background: #f8fafc;
-      color: var(--ui-text-muted);
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
+    .pen-filters {
+      display: flex;
+      align-items: flex-end;
+      gap: 1.25rem;
       padding: 1rem 1.25rem;
-      border-bottom: 1px solid var(--ui-border);
+      border-bottom: 1px solid var(--pen-line);
+      background: #ffffff;
+      flex-wrap: wrap;
+    }
+
+    .pen-filter-group {
+      min-width: 240px;
+      flex: 0 1 280px;
+    }
+
+    .pen-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.35rem;
+    }
+
+    .pen-select {
+      width: 100%;
+      border-radius: 0.45rem;
+      border: 1px solid var(--pen-border);
+      padding: 0.42rem 0.65rem;
+      font-size: 0.8rem;
+      background-color: #ffffff;
+      color: #334155;
+    }
+
+    .pen-select:focus {
+      outline: none;
+      border-color: var(--pen-primary);
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+    }
+
+    .pen-table-wrap {
+      padding: 0.75rem 1rem 0;
+    }
+
+    .pen-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      margin: 0;
+    }
+
+    .pen-table th,
+    .pen-table td {
+      border: 1px solid var(--pen-line);
+      padding: 0.55rem 0.65rem;
+      vertical-align: middle;
+    }
+
+    .pen-table thead th {
+      background: #f8fafc;
+      color: #1e293b;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    .pen-table tbody tr:hover td { background: #f8fafc; }
+
+    .pen-center { text-align: center; }
+    .pen-right { text-align: right; }
+
+    .pen-uraian {
+      min-width: 260px;
+      white-space: pre-wrap;
+      line-height: 1.35;
+    }
+
+    .pen-pegawai-sub {
+      margin-top: 0.25rem;
+      font-size: 0.73rem;
+      color: var(--pen-muted);
+      white-space: normal;
+    }
+
+    .pen-th-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .pen-check {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--pen-primary);
+      cursor: pointer;
+      vertical-align: middle;
+    }
+
+    .pen-status-ok { color: #16a34a; font-size: 1.05rem; }
+    .pen-status-reject { color: #dc2626; font-size: 1.05rem; }
+
+    .pen-empty {
+      padding: 1.5rem;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--pen-muted);
+    }
+
+    .pen-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.85rem 1.25rem;
+      border-top: 1px solid var(--pen-line);
+      margin-top: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .pen-pagination-info {
+      font-size: 0.78rem;
+      color: var(--pen-muted);
+    }
+
+    .pen-pages {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-wrap: nowrap;
+    }
+
+    .pen-page {
+      min-width: 30px;
+      height: 30px;
+      padding: 0 0.45rem;
+      border-radius: 0.4rem;
+      border: 1px solid var(--pen-line);
+      background: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .pen-page:hover { background: #f1f5f9; }
+    .pen-page.active { background: var(--pen-primary); border-color: var(--pen-primary); color: #fff; }
+    .pen-page:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .pen-page-ellipsis {
+      min-width: 26px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #94a3b8;
+      user-select: none;
+    }
+
+    .pen-actions-bar {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.85rem;
+      flex-wrap: wrap;
+    }
+
+    .pen-btn {
+      border: none;
+      border-radius: 0.38rem;
+      padding: 0.45rem 0.95rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      color: #ffffff;
+      transition: filter 0.15s ease, opacity 0.15s ease;
       white-space: nowrap;
     }
 
-    .ui-table td {
-      padding: 1rem 1.25rem;
-      vertical-align: middle;
-      border-bottom: 1px solid var(--ui-border);
-      color: var(--ui-text-main);
-      font-size: 0.85rem;
-    }
-
-    .ui-table tbody tr {
-      transition: background 0.2s ease;
-    }
-
-    .ui-table tbody tr:hover {
-      background: #f1f5f9;
-    }
-
-    /* ==========================================
-       BUTTONS
-       ========================================== */
-    .btn-ui-primary {
-      background: var(--ui-primary);
-      color: white;
-      border: none;
-      border-radius: var(--ui-radius-md);
-      font-weight: 600;
-      padding: 0.5rem 1rem;
-      box-shadow: 0 2px 4px rgba(2, 132, 199, 0.2);
-      transition: all 0.2s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .btn-ui-primary:hover {
-      background: var(--ui-primary-hover);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);
-      color: white;
-    }
-
-    .btn-ui-white {
-      background: var(--ui-surface);
-      border: 1px solid var(--ui-border);
-      color: var(--ui-text-main);
-      border-radius: var(--ui-radius-md);
-      font-weight: 600;
-      padding: 0.5rem 1rem;
-      box-shadow: var(--ui-shadow-sm);
-      transition: all 0.2s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .btn-ui-white:hover {
-      background: #f1f5f9;
-      border-color: #cbd5e1;
-      transform: translateY(-1px);
-      box-shadow: var(--ui-shadow-md);
-      color: var(--ui-text-main);
-    }
-
-    /* ==========================================
-       MODAL STYLING
-       ========================================== */
-    .ui-modal .modal-content {
-      border: none;
-      border-radius: var(--ui-radius-xl);
-      box-shadow: 0 20px 40px -5px rgba(0, 0, 0, 0.08);
-      overflow: hidden;
-    }
-
-    .ui-modal .modal-header {
-      background: var(--ui-surface);
-      border-bottom: 1px solid var(--ui-border);
-      padding: 1.25rem 1.5rem;
-    }
-
-    .ui-modal .modal-body {
-      padding: 1.5rem;
-      background: var(--ui-surface);
-    }
-
-    .ui-modal .modal-footer {
-      background: var(--ui-bg);
-      border-top: 1px solid var(--ui-border);
-      padding: 1rem 1.5rem;
-    }
-
-    /* Custom Checkbox */
-    .form-check-input {
-      width: 1.1rem;
-      height: 1.1rem;
-      border-radius: 0.25rem;
-      border: 1.5px solid #cbd5e1;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .form-check-input:checked {
-      background-color: var(--ui-primary);
-      border-color: var(--ui-primary);
-    }
+    .pen-btn:hover { filter: brightness(0.92); }
+    .pen-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .pen-btn-danger { background: #d93829; }
+    .pen-btn-dark { background: #5c5c5c; }
   </style>
 
-  <div class="penetapan-wrapper">
-    
-    <!-- HEADER -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
-      <div class="d-flex align-items-center gap-3">
-        <div class="stat-icon icon-primary" style="width: 56px; height: 56px; font-size: 1.5rem; border-radius: var(--ui-radius-lg);">
-          <i class="fas fa-check-double"></i>
+  <div class="pen-wrapper">
+    <div class="pen-card">
+      <div class="pen-card-header">
+        <div class="pen-card-title">
+          <i class="fas fa-user-tie"></i> Penetapan Target
         </div>
-        <div>
-          <h3 class="fw-bold text-dark mb-1">Penetapan & Approval Target SKP</h3>
-          <p class="text-secondary mb-0">Verifikasi dan penetapan resmi Sasaran Kerja Pegawai oleh Atasan Langsung / Pejabat Penilai.</p>
-        </div>
-      </div>
-      
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle px-3 py-2 rounded-pill fw-semibold" id="badge-total-penetapan">Memuat...</span>
-        <button class="btn btn-ui-white" id="btn-refresh-penetapan">
-          <i class="fas fa-sync-alt text-primary"></i> Refresh
-        </button>
-        <button class="btn btn-ui-primary" id="btn-bulk-approve" disabled>
-          <i class="fas fa-check-circle"></i> Tetapkan Terpilih (<span id="selected-count-penetapan">0</span>)
+        <button type="button" class="pen-collapse-btn" id="penBtnCollapse" title="Ciutkan / Perluas" aria-expanded="true">
+          <span class="pen-icon-minus"><i class="fas fa-minus"></i></span>
+          <span class="pen-icon-plus"><i class="fas fa-plus"></i></span>
         </button>
       </div>
-    </div>
 
-    <!-- STAT CARDS -->
-    <div class="row g-4 mb-4">
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-warning"><i class="fas fa-clock"></i></div>
-            <div>
-              <div class="stat-label">Menunggu Verifikasi</div>
-              <div class="stat-value" id="card-stat-pen-pending">0</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-success"><i class="fas fa-check-circle"></i></div>
-            <div>
-              <div class="stat-label">Telah Ditetapkan</div>
-              <div class="stat-value" id="card-stat-pen-approved">0</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-danger"><i class="fas fa-times-circle"></i></div>
-            <div>
-              <div class="stat-label">Target Ditolak</div>
-              <div class="stat-value" id="card-stat-pen-rejected">0</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-primary"><i class="fas fa-clipboard-check"></i></div>
-            <div>
-              <div class="stat-label">Total Pengajuan</div>
-              <div class="stat-value" id="card-stat-pen-total">0</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- FILTER CARD -->
-    <div class="ui-card mb-4">
-      <div class="ui-card-header">
-        <div class="row g-3 align-items-center">
-          <div class="col-md-4">
-            <div class="input-group">
-              <span class="input-group-text bg-light border-end-0 text-muted"><i class="fas fa-search"></i></span>
-              <input type="text" class="form-control ui-input border-start-0 ps-0" id="search-penetapan" placeholder="Cari nama pegawai, NIP, atau uraian...">
-            </div>
-          </div>
-          <div class="col-md-3">
-            <select class="form-select ui-input" id="filter-bagian-penetapan">
-              <option value="">-- Semua Unit / Bagian --</option>
+      <div id="penCardBody">
+        <div class="pen-filters">
+          <div class="pen-filter-group">
+            <label class="pen-label" for="penFilterTahun">Tahun :</label>
+            <select class="pen-select" id="penFilterTahun">
+              <option value="">--Pilih Tahun--</option>
             </select>
           </div>
-          <div class="col-md-3">
-            <select class="form-select ui-input" id="filter-status-penetapan">
-              <option value="" selected>-- Semua Status --</option>
-              <option value="0">Menunggu Approval / Verifikasi</option>
-              <option value="1">Telah Ditetapkan / Disetujui</option>
-              <option value="2">Ditolak</option>
+          <div class="pen-filter-group">
+            <label class="pen-label" for="penFilterPegawai">PEGAWAI :</label>
+            <select class="pen-select" id="penFilterPegawai">
+              <option value="">--Pilih Pegawai--</option>
             </select>
           </div>
-          <div class="col-md-2">
-            <button class="btn btn-ui-white w-100 justify-content-center" id="btn-filter-penetapan">
-              <i class="fas fa-filter text-primary"></i> Filter
-            </button>
+        </div>
+
+        <div class="pen-table-wrap">
+          <div class="table-responsive">
+            <table class="pen-table">
+              <thead>
+                <tr>
+                  <th rowspan="2" style="width: 55px;">No</th>
+                  <th rowspan="2" style="min-width: 280px;">Uraian</th>
+                  <th colspan="4">Target</th>
+                  <th rowspan="2" style="width: 105px;">
+                    <label class="pen-th-action" title="Pilih semua target menunggu di halaman ini">
+                      <span>Action</span>
+                      <input type="checkbox" class="pen-check" id="penCheckAll">
+                    </label>
+                  </th>
+                </tr>
+                <tr>
+                  <th style="width: 120px;">Output</th>
+                  <th style="width: 90px;">Mutu</th>
+                  <th style="width: 120px;">Waktu</th>
+                  <th style="width: 110px;">Biaya</th>
+                </tr>
+              </thead>
+              <tbody id="penTableBody">
+                <tr><td colspan="7" class="pen-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data penetapan target...</td></tr>
+              </tbody>
+            </table>
           </div>
+        </div>
+
+        <div class="pen-footer">
+          <span class="pen-pagination-info" id="penPaginationInfo">Menampilkan 0 data</span>
+          <div class="pen-pages" id="penPagination"></div>
         </div>
       </div>
     </div>
 
-    <!-- MAIN TABLE CARD -->
-    <div class="ui-card">
-      <div class="ui-card-header d-flex justify-content-between align-items-center border-bottom-0">
-        <h5 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
-          <i class="fas fa-tasks text-info"></i> Antrean Penetapan SKP
-        </h5>
-        <div class="spinner-border spinner-border-sm text-info d-none" id="loading-penetapan" role="status"></div>
-      </div>
-      
-      <div class="table-responsive">
-        <table class="ui-table">
-          <thead>
-            <tr>
-              <th class="text-center" style="width: 50px;">
-                <input type="checkbox" class="form-check-input" id="check-all-penetapan" title="Pilih Semua di Halaman Ini">
-              </th>
-              <th class="text-center" style="width: 50px;">No</th>
-              <th style="width: 220px;">Pegawai & Unit</th>
-              <th>Uraian Target Kerja</th>
-              <th class="text-center" style="width: 70px;">AK</th>
-              <th style="width: 130px;">Target Output</th>
-              <th style="width: 120px;">Target Waktu</th>
-              <th class="text-center" style="width: 140px;">Status</th>
-              <th class="text-center" style="width: 110px;">Aksi</th>
-            </tr>
-          </thead>
-          <tbody id="tbody-penetapan">
-            <tr>
-              <td colspan="9" class="text-center py-5 text-muted">
-                <div class="spinner-border text-info mb-2" role="status" style="width: 1.5rem; height: 1.5rem;"></div>
-                <div>Memuat data antrean SKP...</div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      
-      <div class="ui-card-header border-top border-bottom-0 d-flex flex-column flex-md-row justify-content-between align-items-center py-3">
-        <div class="small text-muted fw-semibold mb-2 mb-md-0" id="pagination-info-penetapan">Menampilkan 0 data</div>
-        <ul class="pagination pagination-sm mb-0 shadow-sm" id="pagination-penetapan"></ul>
-      </div>
-    </div>
-
-  </div>
-
-  <!-- ========================================== -->
-  <!-- MODAL TOLAK TARGET SKP                     -->
-  <!-- ========================================== -->
-  <div class="modal fade ui-modal" id="modal-reject-penetapan" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        
-        <div class="modal-header bg-danger bg-opacity-10 border-0">
-          <h5 class="modal-title fw-bold text-danger d-flex align-items-center gap-2">
-            <i class="fas fa-times-circle"></i> Tolak Sasaran Kerja Pegawai
-          </h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-
-        <div class="modal-body p-4">
-          <input type="hidden" id="modal-reject-ids">
-          
-          <div class="alert alert-danger bg-danger bg-opacity-10 border-danger-subtle py-2 px-3 small mb-4 rounded-3">
-            Pastikan Anda memberikan alasan yang jelas agar pegawai dapat segera melakukan perbaikan.
-          </div>
-
-          <div class="mb-0">
-            <label class="form-label fw-semibold text-secondary small">Alasan Penolakan / Catatan Perbaikan <span class="text-danger">*</span></label>
-            <textarea class="form-control ui-input" id="modal-reject-notes" rows="4" placeholder="Masukkan alasan penolakan dan poin revisi..."></textarea>
-          </div>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ui-white" data-bs-dismiss="modal">Batal</button>
-          <button type="button" class="btn btn-danger fw-semibold shadow-sm" id="btn-confirm-reject">
-            <i class="fas fa-ban"></i> Tolak Target SKP
-          </button>
-        </div>
-
-      </div>
+    <div class="pen-actions-bar">
+      <button type="button" class="pen-btn pen-btn-danger" id="penBtnBatal">
+        Batal Target <i class="fas fa-edit"></i>
+      </button>
+      <button type="button" class="pen-btn pen-btn-dark" id="penBtnKonfirmasi">
+        Konfirmasi <i class="fas fa-edit"></i>
+      </button>
     </div>
   </div>
 </template>
+
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
 
-  let rawPenetapanData = [];
-  let filteredPenetapanData = [];
-  let masterBagian = [];
-  let selectedIds = new Set();
-  let currentPage = 1;
-  const pageSize = 15;
+  (function initPenetapanModule() {
+    const localLoader = new EvoLoader('penLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
 
-  const tag = 'kinerja_penetapan';
-
-  const initModule = async () => {
-    await loadMaster();
-    await loadData();
-    bindEvents();
-  };
-
-  const loadMaster = async () => {
-    try {
-      const res = await httpGet(`${config.api_url}/kinerja/master`);
-      if (res && res.code === 200 && res.data) {
-        masterBagian = res.data.bagian || [];
-        populateBagianSelect();
-      }
-    } catch (e) {
-      console.warn('Master load error:', e);
-    }
-  };
-
-  const populateBagianSelect = () => {
-    const selBagian = document.getElementById('filter-bagian-penetapan');
-    if (!selBagian) return;
-    let html = '<option value="">-- Semua Unit / Bagian --</option>';
-    masterBagian.forEach(b => {
-      html += `<option value="${b.KD_BAGIAN}">${b.BAGIAN}</option>`;
-    });
-    selBagian.innerHTML = html;
-  };
-
-  const loadData = async () => {
-    const tbody = document.getElementById('tbody-penetapan');
-    const spinner = document.getElementById('loading-penetapan');
-
-    if (spinner) spinner.classList.remove('d-none');
-    if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data verifikasi & penetapan target SKP...</td></tr>';
-
-    try {
-      const bagian = document.getElementById('filter-bagian-penetapan')?.value || '';
-      const status = document.getElementById('filter-status-penetapan')?.value || '';
-      const search = document.getElementById('search-penetapan')?.value || '';
-
-      let url = `${config.api_url}/kinerja/target-skp?limit=500`;
-      if (bagian) url += `&bagian=${encodeURIComponent(bagian)}`;
-      if (status !== '') url += `&status=${encodeURIComponent(status)}`;
-      if (search) url += `&search=${encodeURIComponent(search)}`;
-
-      const res = await httpGet(url);
-      if (res && res.code === 200) {
-        const dataObj = res.data;
-        rawPenetapanData = Array.isArray(dataObj) ? dataObj : (dataObj.data || []);
-        filteredPenetapanData = [...rawPenetapanData];
-        selectedIds.clear();
-        updateSelectAllState();
-
-        updateSummaryCards(dataObj.summary, dataObj.total || rawPenetapanData.length);
-        currentPage = 1;
-        renderTable();
-      } else {
-        if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data penetapan SKP</td></tr>';
-      }
-    } catch (err) {
-      console.error('Error load penetapan:', err);
-      if (tbody) tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-danger">Terjadi kesalahan: ${err.message}</td></tr>`;
-    } finally {
-      if (spinner) spinner.classList.add('d-none');
-    }
-  };
-
-  const updateSummaryCards = (summary, totalCount) => {
-    const elPending = document.getElementById('card-stat-pen-pending');
-    const elApproved = document.getElementById('card-stat-pen-approved');
-    const elRejected = document.getElementById('card-stat-pen-rejected');
-    const elTotal = document.getElementById('card-stat-pen-total');
-
-    if (summary) {
-      if (elPending) elPending.textContent = (summary.pending || 0).toLocaleString();
-      if (elApproved) elApproved.textContent = (summary.approved || 0).toLocaleString();
-      if (elRejected) elRejected.textContent = (summary.rejected || 0).toLocaleString();
-      if (elTotal) elTotal.textContent = (summary.total_targets || totalCount || 0).toLocaleString();
-    } else {
-      const total = totalCount || rawPenetapanData.length;
-      const approved = rawPenetapanData.filter(x => x.status === '1' || x.status === 1).length;
-      const rejected = rawPenetapanData.filter(x => x.status === '2' || x.status === 2).length;
-      const pending = total - approved - rejected;
-
-      if (elPending) elPending.textContent = pending.toLocaleString();
-      if (elApproved) elApproved.textContent = approved.toLocaleString();
-      if (elRejected) elRejected.textContent = rejected.toLocaleString();
-      if (elTotal) elTotal.textContent = total.toLocaleString();
-    }
-
-    const badge = document.getElementById('badge-total-penetapan');
-    if (badge) badge.textContent = `${totalCount || rawPenetapanData.length} Pengajuan`;
-  };
-
-  const getStatusBadge = (status) => {
-    if (status === '1' || status === 1) {
-      return '<span class="badge bg-soft-success text-success"><i class="fas fa-check-circle me-1"></i>Ditetapkan / Disetujui</span>';
-    } else if (status === '2' || status === 2) {
-      return '<span class="badge bg-soft-danger text-danger"><i class="fas fa-times-circle me-1"></i>Ditolak</span>';
-    } else {
-      return '<span class="badge bg-soft-warning text-warning"><i class="fas fa-hourglass-half me-1"></i>Menunggu Verifikasi</span>';
-    }
-  };
-
-  const isFinalized = (status) => status === '1' || status === 1 || status === '2' || status === 2;
-
-  const renderTable = () => {
-    const tbody = document.getElementById('tbody-penetapan');
-    if (!tbody) return;
-
-    if (filteredPenetapanData.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-muted"><i class="fas fa-check-circle me-2"></i>Tidak ada antrean penetapan target SKP</td></tr>';
-      renderPagination(0);
-      return;
-    }
-
-    const start = (currentPage - 1) * pageSize;
-    const end = start + pageSize;
-    const pageRows = filteredPenetapanData.slice(start, end);
-
-    let html = '';
-    pageRows.forEach((row, idx) => {
-      const num = start + idx + 1;
-      const idTarget = row.id_targetskp || '';
-      const namaPegawai = row.nama_pegawai || row.id_pegawai || '-';
-      const nip = row.NIP || '-';
-      const bagian = row.nama_bagian || '-';
-      const uraian = row.uraian || '-';
-      const program = row.nama_programkerja ? `<div class="text-muted small fst-italic"><i class="fas fa-project-diagram me-1"></i>${row.nama_programkerja}</div>` : '';
-      const output = `${row.output || '0'} ${row.output_satuan || row.nama_output || ''}`;
-      const waktu = `${row.waktu || '0'} ${row.waktu_satuan || row.nama_waktu || ''}`;
-      const isLocked = isFinalized(row.status);
-      const isChecked = selectedIds.has(idTarget);
-
-      html += `
-        <tr>
-          <td class="text-center">
-            <input type="checkbox" class="form-check-input check-row-pen" value="${idTarget}" ${isChecked ? 'checked' : ''} ${isLocked ? 'disabled' : ''}>
-          </td>
-          <td class="text-center text-muted fw-bold">${num}</td>
-          <td>
-            <div class="fw-bold text-dark">${namaPegawai}</div>
-            <div class="text-muted small">NIP: ${nip}</div>
-            <div class="text-primary small">${bagian}</div>
-          </td>
-          <td>
-            <div class="fw-medium text-dark">${uraian}</div>
-            ${program}
-            <div class="text-muted small">Tgl Entri: ${row.tgl_entri || '-'}</div>
-          </td>
-          <td class="text-center fw-bold text-info">${row.ak || '0'}</td>
-          <td><span class="badge bg-light text-dark border">${output}</span></td>
-          <td><span class="badge bg-light text-dark border">${waktu}</span></td>
-          <td class="text-center">${getStatusBadge(row.status)}</td>
-          <td class="text-center">
-            ${isLocked
-              ? `<span class="text-muted small"><i class="fas fa-lock me-1"></i>Dikunci</span>`
-              : `
-                <div class="btn-group btn-group-sm">
-                  <button class="btn btn-outline-success btn-approve-single" data-id="${idTarget}" title="Setujui Target">
-                    <i class="fas fa-check"></i>
-                  </button>
-                  <button class="btn btn-outline-danger btn-reject-single" data-id="${idTarget}" title="Tolak Target">
-                    <i class="fas fa-times"></i>
-                  </button>
-                </div>
-              `}
-          </td>
-        </tr>
-      `;
-    });
-
-    tbody.innerHTML = html;
-    renderPagination(filteredPenetapanData.length);
-    updateBulkButtonState();
-
-    // Bind row check boxes
-    tbody.querySelectorAll('.check-row-pen').forEach(chk => {
-      chk.addEventListener('change', (e) => {
-        const id = e.target.value;
-        if (e.target.checked) {
-          selectedIds.add(id);
-        } else {
-          selectedIds.delete(id);
-        }
-        updateSelectAllState();
-        updateBulkButtonState();
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `penDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
       });
     });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
 
-    // Bind approve / reject buttons
-    tbody.querySelectorAll('.btn-approve-single').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-id');
-        executeApproval([id], 1);
-      });
-    });
+    // Prevent sidebar-menu.html from triggering a duplicate concurrent loadData().
+    delete window.kinerja_penetapan;
+    delete document.kinerja_penetapan;
 
-    tbody.querySelectorAll('.btn-reject-single').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-id');
-        promptRejectModal([id]);
-      });
-    });
-  };
+    const PAGE_SIZE = 10;
+    const state = {
+      rows: [],
+      page: 1,
+      tahun: '',
+      pegawai: '',
+      selected: new Set(),
+      isLoading: false
+    };
 
-  const renderPagination = (totalRows) => {
-    const el = document.getElementById('pagination-penetapan');
-    const info = document.getElementById('pagination-info-penetapan');
-    if (!el) return;
+    const elTahun = document.getElementById('penFilterTahun');
+    const elPegawai = document.getElementById('penFilterPegawai');
+    const elTbody = document.getElementById('penTableBody');
+    const elCheckAll = document.getElementById('penCheckAll');
+    const elPagination = document.getElementById('penPagination');
+    const elPaginationInfo = document.getElementById('penPaginationInfo');
+    const elBtnBatal = document.getElementById('penBtnBatal');
+    const elBtnKonfirmasi = document.getElementById('penBtnKonfirmasi');
+    const elBtnCollapse = document.getElementById('penBtnCollapse');
+    const elCardBody = document.getElementById('penCardBody');
 
-    const totalPages = Math.ceil(totalRows / pageSize) || 1;
-    const start = totalRows === 0 ? 0 : (currentPage - 1) * pageSize + 1;
-    const end = Math.min(currentPage * pageSize, totalRows);
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const cleanUnit = (v) => {
+      const s = String(v ?? '').trim();
+      return (!s || s === '0' || s.toLowerCase() === 'null') ? '' : s;
+    };
+    const isPending = (row) => {
+      const s = String(row?.status ?? '').trim();
+      return s !== '1' && s !== '2';
+    };
 
-    if (info) info.textContent = `Menampilkan ${start} - ${end} dari ${totalRows} data`;
+    function buildYearOptions() {
+      const years = [...new Set(state.rows
+        .map((r) => String(r.tgl_entri || '').slice(0, 4))
+        .filter((y) => /^\d{4}$/.test(y) && y !== '0000'))]
+        .sort((a, b) => Number(b) - Number(a));
 
-    let html = `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${currentPage - 1}">«</a></li>`;
-    for (let p = 1; p <= totalPages; p++) {
-      if (p === 1 || p === totalPages || (p >= currentPage - 2 && p <= currentPage + 2)) {
-        html += `<li class="page-item ${p === currentPage ? 'active' : ''}"><a class="page-link" href="#" data-page="${p}">${p}</a></li>`;
-      } else if (p === currentPage - 3 || p === currentPage + 3) {
-        html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
-      }
+      const prev = state.tahun;
+      const selected = (prev && years.includes(prev)) ? prev : '';
+
+      elTahun.innerHTML = '<option value="">--Pilih Tahun--</option>' +
+        years.map((y) => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
+      elTahun.value = selected;
+      state.tahun = selected;
     }
-    html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${currentPage + 1}">»</a></li>`;
-    el.innerHTML = html;
 
-    el.querySelectorAll('.page-link').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        const p = parseInt(btn.getAttribute('data-page'));
-        if (p && p !== currentPage && p >= 1 && p <= totalPages) {
-          currentPage = p;
-          renderTable();
-        }
+    function buildPegawaiOptions() {
+      const source = state.tahun
+        ? state.rows.filter((r) => String(r.tgl_entri || '').slice(0, 4) === state.tahun)
+        : state.rows;
+
+      const map = new Map();
+      source.forEach((r) => {
+        const id = String(r.id_pegawai ?? '').trim();
+        if (!id) return;
+        const nama = String(r.nama_pegawai ?? id).trim() || id;
+        if (!map.has(id)) map.set(id, nama);
       });
-    });
-  };
 
-  const updateSelectAllState = () => {
-    const selectAll = document.getElementById('check-all-penetapan');
-    if (!selectAll) return;
-    const pendingOnPage = filteredPenetapanData.filter(x => !isFinalized(x.status));
-    if (pendingOnPage.length === 0) {
-      selectAll.checked = false;
-      selectAll.disabled = true;
-    } else {
-      selectAll.disabled = false;
-      selectAll.checked = pendingOnPage.every(x => selectedIds.has(x.id_targetskp));
+      const list = [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], 'id'));
+      const selected = (state.pegawai && map.has(state.pegawai)) ? state.pegawai : '';
+
+      elPegawai.innerHTML = '<option value="">--Pilih Pegawai--</option>' +
+        list.map(([id, nama]) => `<option value="${esc(id)}">${esc(nama)}</option>`).join('');
+      elPegawai.value = selected;
+      state.pegawai = selected;
     }
-  };
 
-  const updateBulkButtonState = () => {
-    const btnApprove = document.getElementById('btn-bulk-approve');
-    const badgeCount = document.getElementById('selected-count-penetapan');
-    const count = selectedIds.size;
-    if (badgeCount) badgeCount.textContent = count;
-    if (btnApprove) btnApprove.disabled = (count === 0);
-  };
-
-  const executeApproval = async (ids, status, catatan = '') => {
-    if (!ids || ids.length === 0) return false;
-
-    const actionText = status === 1 ? 'menyetujui & menetapkan' : 'menolak';
-    if (!confirm(`Konfirmasi: Apakah Anda yakin ingin ${actionText} ${ids.length} target SKP ini?`)) return false;
-
-    try {
-      const res = await httpPost(`${config.api_url}/kinerja/target-skp/approve`, {
-        ids: ids,
-        status: status,
-        catatan: catatan
-      });
-
-      if (res && res.code === 200) {
-        selectedIds.clear();
-        await loadData();
+    function filteredRows() {
+      return state.rows.filter((r) => {
+        if (state.tahun && String(r.tgl_entri || '').slice(0, 4) !== state.tahun) return false;
+        if (state.pegawai && String(r.id_pegawai ?? '').trim() !== state.pegawai) return false;
         return true;
-      } else {
-        alert(res?.message || 'Gagal memproses approval.');
-      }
-    } catch (e) {
-      alert('Terjadi kesalahan: ' + e.message);
+      });
     }
-    return false;
-  };
 
-  const promptRejectModal = (ids) => {
-    const modalEl = document.getElementById('modal-reject-penetapan');
-    if (!modalEl || !window.bootstrap) return;
-
-    document.getElementById('modal-reject-ids').value = JSON.stringify(ids);
-    document.getElementById('modal-reject-notes').value = '';
-    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    modal.show();
-  };
-
-  const bindEvents = () => {
-    document.getElementById('btn-filter-penetapan')?.addEventListener('click', () => loadData());
-    document.getElementById('btn-refresh-penetapan')?.addEventListener('click', () => loadData());
-
-    document.getElementById('check-all-penetapan')?.addEventListener('change', (e) => {
-      const pendingRows = filteredPenetapanData.filter(x => !isFinalized(x.status));
-      if (e.target.checked) {
-        pendingRows.forEach(r => selectedIds.add(r.id_targetskp));
-      } else {
-        pendingRows.forEach(r => selectedIds.delete(r.id_targetskp));
+    function getPageItems(current, total) {
+      if (total <= 5) {
+        return Array.from({ length: total }, (_, i) => i + 1);
       }
-      renderTable();
-    });
+      const items = [1];
+      const start = Math.max(2, current - 1);
+      const end = Math.min(total - 1, current + 1);
+      if (start > 2) items.push('...');
+      for (let i = start; i <= end; i++) items.push(i);
+      if (end < total - 1) items.push('...');
+      items.push(total);
+      return items;
+    }
 
-    document.getElementById('btn-bulk-approve')?.addEventListener('click', () => {
-      const ids = Array.from(selectedIds);
-      executeApproval(ids, 1);
-    });
+    function syncCheckAll(pageRows) {
+      if (!elCheckAll) return;
+      const pending = pageRows.filter(isPending);
+      if (!pending.length) {
+        elCheckAll.checked = false;
+        elCheckAll.disabled = true;
+        return;
+      }
+      elCheckAll.disabled = false;
+      elCheckAll.checked = pending.every((r) => state.selected.has(String(r.id_targetskp)));
+    }
 
-    document.getElementById('btn-confirm-reject')?.addEventListener('click', async () => {
-      const idsStr = document.getElementById('modal-reject-ids')?.value;
-      const notes = document.getElementById('modal-reject-notes')?.value || '';
-      try {
-        const ids = JSON.parse(idsStr);
-        const succeeded = await executeApproval(ids, 2, notes);
-        const modalEl = document.getElementById('modal-reject-penetapan');
-        if (succeeded && modalEl && window.bootstrap) {
-          bootstrap.Modal.getInstance(modalEl)?.hide();
+    function render() {
+      const rows = filteredRows();
+      const total = rows.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = rows.slice(start, start + PAGE_SIZE);
+
+      if (!pageRows.length) {
+        elTbody.innerHTML = '<tr><td colspan="7" class="pen-empty"><i class="fas fa-folder-open me-2"></i>Tidak ada data target SKP</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        syncCheckAll([]);
+        return;
+      }
+
+      elTbody.innerHTML = pageRows.map((row, idx) => {
+        const no = start + idx + 1;
+        const id = String(row.id_targetskp ?? '');
+        const unitOut = cleanUnit(row.output_satuan);
+        const unitWkt = cleanUnit(row.waktu_satuan);
+        const output = `${row.output ?? 0}${unitOut ? ' ' + unitOut : ''}`.trim();
+        const waktu = `${row.waktu ?? 0}${unitWkt ? ' ' + unitWkt : ''}`.trim();
+        const biayaNum = Number(row.biaya || 0);
+        const biaya = Number.isFinite(biayaNum) ? biayaNum.toLocaleString('id-ID') : esc(row.biaya ?? 0);
+
+        let actionCell;
+        if (String(row.status) === '1') {
+          actionCell = '<i class="fas fa-check-circle pen-status-ok" title="Disetujui / Ditetapkan"></i>';
+        } else if (String(row.status) === '2') {
+          actionCell = `<i class="fas fa-ban pen-status-reject" title="${esc(row.status_tolak || 'Ditolak / Dibatalkan')}"></i>`;
+        } else {
+          const checked = state.selected.has(id) ? 'checked' : '';
+          actionCell = `<input type="checkbox" class="pen-check" data-id="${esc(id)}" ${checked} title="Pilih target">`;
         }
+
+        const subPegawai = !state.pegawai && row.nama_pegawai
+          ? `<div class="pen-pegawai-sub">${esc(row.nama_pegawai)}</div>`
+          : '';
+
+        return `<tr>
+          <td class="pen-center">${no}.</td>
+          <td class="pen-uraian">${esc((row.uraian || '-').trim())}${subPegawai}</td>
+          <td class="pen-center">${esc(output)}</td>
+          <td class="pen-center">${esc(row.mutu ?? '-')}</td>
+          <td class="pen-center">${esc(waktu)}</td>
+          <td class="pen-right">${esc(biaya)}</td>
+          <td class="pen-center">${actionCell}</td>
+        </tr>`;
+      }).join('');
+
+      syncCheckAll(pageRows);
+      renderPagination(total, totalPages, start, pageRows.length);
+    }
+
+    function renderPagination(total, totalPages, start, shown) {
+      elPaginationInfo.textContent = `Menampilkan ${start + 1} - ${start + shown} dari ${total} target`;
+
+      const pageItems = getPageItems(state.page, totalPages);
+      let html = `<button type="button" class="pen-page" data-page="prev" ${state.page === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+      for (const item of pageItems) {
+        if (item === '...') {
+          html += '<span class="pen-page-ellipsis" aria-hidden="true">...</span>';
+        } else {
+          html += `<button type="button" class="pen-page ${item === state.page ? 'active' : ''}" data-page="${item}">${item}</button>`;
+        }
+      }
+      html += `<button type="button" class="pen-page" data-page="next" ${state.page === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button>`;
+      elPagination.innerHTML = html;
+
+      elPagination.querySelectorAll('[data-page]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.page;
+          if (target === 'prev') state.page = Math.max(1, state.page - 1);
+          else if (target === 'next') state.page = Math.min(totalPages, state.page + 1);
+          else state.page = Number(target);
+          render();
+        });
+      });
+    }
+
+    async function loadData(resetPage = true) {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      elTbody.innerHTML = '<tr><td colspan="7" class="pen-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data penetapan target...</td></tr>';
+      try {
+        const res = await httpGet(`${config.api_url}/kinerja/target-skp?limit=1000`);
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal memuat data penetapan target');
+        }
+        const payload = res.data || {};
+        state.rows = Array.isArray(payload) ? payload : (payload.data || []);
+
+        buildYearOptions();
+        buildPegawaiOptions();
+        if (resetPage) state.page = 1;
+        render();
       } catch (err) {
-        console.error(err);
+        console.error('Error load penetapan:', err);
+        elTbody.innerHTML = '<tr><td colspan="7" class="pen-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data penetapan target</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        syncCheckAll([]);
+      } finally {
+        state.isLoading = false;
       }
-    });
+    }
 
-    document.getElementById('search-penetapan')?.addEventListener('input', (e) => {
-      const q = e.target.value.toLowerCase().trim();
-      if (!q) {
-        filteredPenetapanData = [...rawPenetapanData];
-      } else {
-        filteredPenetapanData = rawPenetapanData.filter(r => 
-          (r.uraian && r.uraian.toLowerCase().includes(q)) ||
-          (r.nama_pegawai && r.nama_pegawai.toLowerCase().includes(q)) ||
-          (r.NIP && r.NIP.toLowerCase().includes(q)) ||
-          (r.nama_bagian && r.nama_bagian.toLowerCase().includes(q))
+    async function submitApproval(status) {
+      const ids = [...state.selected].map((id) => Number(id)).filter((id) => id > 0);
+      if (!ids.length) {
+        await showMsg(
+          status === '1'
+            ? 'Pilih minimal satu target SKP untuk dikonfirmasi.'
+            : 'Pilih minimal satu target SKP untuk dibatalkan.',
+          'warning'
         );
+        return;
       }
-      currentPage = 1;
-      renderTable();
+
+      const isApprove = status === '1';
+      const choice = await openDialog({
+        type: isApprove ? 'info' : 'warning',
+        title: isApprove ? 'Konfirmasi Target SKP' : 'Batal Target SKP',
+        label: isApprove
+          ? `Konfirmasi penetapan <b>${ids.length}</b> target SKP terpilih?`
+          : `Batalkan / tolak <b>${ids.length}</b> target SKP terpilih?`,
+        buttons: [
+          { label: 'Batal', class: 'btn-outline-secondary' },
+          { label: isApprove ? 'Konfirmasi' : 'Batal Target', class: isApprove ? 'btn-primary' : 'btn-danger' }
+        ]
+      });
+
+      if (choice !== 1) return;
+
+      elBtnBatal.disabled = true;
+      elBtnKonfirmasi.disabled = true;
+      startLoader(isApprove ? 'Mengonfirmasi target SKP...' : 'Membatalkan target SKP...');
+      try {
+        const payload = { ids, status };
+        if (!isApprove) payload.catatan = 'Dibatalkan oleh atasan';
+
+        const res = await httpPost(`${config.api_url}/kinerja/target-skp/approve`, payload);
+        if (res?.code !== 200) {
+          await showMsg(res?.message || 'Gagal memperbarui status target SKP.', 'warning');
+          return;
+        }
+
+        state.selected.clear();
+        await loadData(false);
+        await showMsg(
+          res?.message || (isApprove ? 'Target SKP berhasil dikonfirmasi.' : 'Target SKP berhasil dibatalkan.'),
+          'success'
+        );
+      } catch (err) {
+        await showMsg('Terjadi kesalahan: ' + (err?.message || err), 'warning');
+      } finally {
+        elBtnBatal.disabled = false;
+        elBtnKonfirmasi.disabled = false;
+        stopLoader();
+      }
+    }
+
+    elTahun.addEventListener('change', () => {
+      state.tahun = elTahun.value;
+      state.selected.clear();
+      state.page = 1;
+      buildPegawaiOptions();
+      render();
     });
-  };
 
-  window.kinerja_penetapan = { loadData, executeApproval };
-  document.kinerja_penetapan = { loadData };
+    elPegawai.addEventListener('change', () => {
+      state.pegawai = elPegawai.value;
+      state.selected.clear();
+      state.page = 1;
+      render();
+    });
 
-  initModule();
+    elTbody.addEventListener('change', (e) => {
+      const chk = e.target.closest('.pen-check[data-id]');
+      if (!chk) return;
+      const id = String(chk.dataset.id);
+      if (chk.checked) state.selected.add(id);
+      else state.selected.delete(id);
+
+      const rows = filteredRows();
+      const start = (state.page - 1) * PAGE_SIZE;
+      syncCheckAll(rows.slice(start, start + PAGE_SIZE));
+    });
+
+    elCheckAll?.addEventListener('change', () => {
+      const rows = filteredRows();
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = rows.slice(start, start + PAGE_SIZE).filter(isPending);
+      pageRows.forEach((r) => {
+        const id = String(r.id_targetskp);
+        if (elCheckAll.checked) state.selected.add(id);
+        else state.selected.delete(id);
+      });
+      render();
+    });
+
+    elBtnCollapse?.addEventListener('click', () => {
+      if (!elCardBody) return;
+      const collapsed = elCardBody.classList.toggle('d-none');
+      elBtnCollapse.setAttribute('aria-expanded', String(!collapsed));
+    });
+
+    elBtnKonfirmasi.addEventListener('click', () => submitApproval('1'));
+    elBtnBatal.addEventListener('click', () => submitApproval('2'));
+
+    (async () => {
+      startLoader('Memuat data penetapan target...');
+      try {
+        await loadData();
+      } catch (err) {
+        await showMsg('Gagal memuat data penetapan target: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    })();
+  })();
 </script>

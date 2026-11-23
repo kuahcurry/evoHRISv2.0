@@ -157,9 +157,9 @@ class MKinerja extends Model
     {
         $builder = $this->db->table('ekinerja_target_skp ts')
             ->select('ts.id_targetskp, ts.uraian, ts.ak, ts.output, ts.kd_jabatan,
-                      COALESCE(NULLIF(ts.output_satuan, ""), b.nama_output) as output_satuan,
+                      COALESCE(NULLIF(NULLIF(NULLIF(ts.output_satuan, ""), "0"), "null"), b.nama_output) as output_satuan,
                       ts.mutu, ts.waktu,
-                      COALESCE(NULLIF(ts.waktu_satuan, ""), c.nama_waktu) as waktu_satuan,
+                      COALESCE(NULLIF(NULLIF(NULLIF(ts.waktu_satuan, ""), "0"), "null"), c.nama_waktu) as waktu_satuan,
                       ts.biaya, ts.status, ts.id_pegawai, ts.tgl_entri, ts.tgl_approve, ts.tgl_reject,
                       ts.status_tolak, ts.kd_programkerja, ts.id_output, ts.id_waktu,
                       pk.DESC_KGT as nama_programkerja,
@@ -234,6 +234,10 @@ class MKinerja extends Model
             $seen[$key] = true;
             return true;
         }));
+
+        if ($offset === 0 && count($data) < $limit) {
+            $total = count($data);
+        }
 
         return [
             'total'   => $total,
@@ -310,7 +314,7 @@ class MKinerja extends Model
     {
         $builder = $this->db->table('ekinerja_aktifitas ea')
             ->select('ea.id_aktifitas, ea.aktifitas, ea.aktifitas_output,
-                      COALESCE(NULLIF(ea.aktifitas_output_satuan, ""), b.nama_output) as aktifitas_output_satuan,
+                      COALESCE(NULLIF(NULLIF(NULLIF(ea.aktifitas_output_satuan, ""), "0"), "null"), b.nama_output) as aktifitas_output_satuan,
                       ea.jam_mulai, ea.jam_selesai, ea.id_target, ea.id_pegawai,
                       ea.aktifitas_status, ea.aktifitas_approve, ea.tgl_aktifitas,
                       ea.tgl_aktifitas_approve, ea.catatan, ea.id_output,
@@ -389,6 +393,19 @@ class MKinerja extends Model
             ->limit($limit, $offset)
             ->get()->getResultArray();
 
+        // Join fan-out can produce duplicate activities when legacy identifiers match multiple employees.
+        $seen = [];
+        $data = array_values(array_filter($data, static function ($row) use (&$seen) {
+            $key = (string) ($row['id_aktifitas'] ?? '');
+            if ($key === '' || isset($seen[$key])) return false;
+            $seen[$key] = true;
+            return true;
+        }));
+
+        if ($offset === 0 && count($data) < $limit) {
+            $total = count($data);
+        }
+
         // Calculate duration for each record
         foreach ($data as &$row) {
             if (!empty($row['jam_mulai']) && !empty($row['jam_selesai'])) {
@@ -417,7 +434,7 @@ class MKinerja extends Model
             'jam_mulai'               => $data['jam_mulai'] ?? date('Y-m-d H:i:s'),
             'jam_selesai'             => $data['jam_selesai'] ?? date('Y-m-d H:i:s'),
             'id_target'               => !empty($data['id_target']) ? (int) $data['id_target'] : null,
-            'id_pegawai'              => !empty($data['id_pegawai']) ? (string) $data['id_pegawai'] : '1',
+            'id_pegawai'              => isset($data['id_pegawai']) && $data['id_pegawai'] !== '' ? (string) $data['id_pegawai'] : null,
             'aktifitas_status'        => $data['aktifitas_status'] ?? '0',
             'tgl_aktifitas'           => $data['tgl_aktifitas'] ?? date('Y-m-d H:i:s'),
             'catatan'                 => $data['catatan'] ?? null,
@@ -457,14 +474,16 @@ class MKinerja extends Model
     {
         $builder = $this->db->table('ekinerja_realisasi_skp r')
             ->select('r.id_realisasiskp, r.id_target, r.ak as realisasi_ak, r.output as realisasi_output,
-                      COALESCE(NULLIF(r.output_satuan, ""), b.nama_output) as output_satuan,
+                      COALESCE(NULLIF(NULLIF(NULLIF(r.output_satuan, ""), "0"), "null"), b.nama_output) as output_satuan,
                       r.mutu as realisasi_mutu, r.waktu as realisasi_waktu,
-                      COALESCE(NULLIF(r.waktu_satuan, ""), c.nama_waktu) as waktu_satuan,
+                      COALESCE(NULLIF(NULLIF(NULLIF(r.waktu_satuan, ""), "0"), "null"), c.nama_waktu) as waktu_satuan,
                       r.biaya as realisasi_biaya, r.status as realisasi_status, r.tgl_entri,
                       r.tgl_approve, r.status_tolak, r.id_pegawai,
                       ts.uraian as nama_target_skp, ts.output as target_output,
                       ts.mutu as target_mutu, ts.waktu as target_waktu, ts.biaya as target_biaya,
                       ts.ak as target_ak,
+                      COALESCE(NULLIF(NULLIF(NULLIF(ts.output_satuan, ""), "0"), "null"), bo.nama_output) as target_output_satuan,
+                      COALESCE(NULLIF(NULLIF(NULLIF(ts.waktu_satuan, ""), "0"), "null"), cw.nama_waktu) as target_waktu_satuan,
                       COALESCE(p.NAMA, pim.NAMA, pg.nama, r.id_pegawai) as nama_pegawai,
                       COALESCE(p.NIP, pim.NIP, pg.nip, r.id_pegawai) as NIP,
                       COALESCE(bg.BAGIAN, pg.bagian, "-") as nama_bagian,
@@ -472,10 +491,12 @@ class MKinerja extends Model
             ->join('ekinerja_target_skp ts', 'r.id_target = ts.id_targetskp', 'left')
             ->join('m_satuan_output b', 'r.id_output = b.id_output', 'left')
             ->join('m_satuan_waktu c', 'r.id_waktu = c.id_waktu', 'left')
+            ->join('m_satuan_output bo', 'ts.id_output = bo.id_output', 'left')
+            ->join('m_satuan_waktu cw', 'ts.id_waktu = cw.id_waktu', 'left')
             ->join('pegawai p', 'r.id_pegawai = p.NIP OR r.id_pegawai = p.ID_PEGAWAI OR REPLACE(r.id_pegawai, ".", "") = p.NIP', 'left')
             ->join('pegawai_id_mesin pim', 'r.id_pegawai = pim.ID_PEGAWAI OR r.id_pegawai = pim.NIP OR REPLACE(r.id_pegawai, ".", "") = pim.NIP', 'left')
             ->join('pegawai_grand pg', 'r.id_pegawai = pg.nip OR r.id_pegawai = pg.id_pegawai', 'left')
-            ->join('detail_penempatan_pegawai dpp', 'dpp.ID_PEGAWAI = p.ID_PEGAWAI', 'left')
+            ->join('(SELECT * FROM detail_penempatan_pegawai WHERE KD_PENEMPATAN IN (SELECT MAX(KD_PENEMPATAN) FROM detail_penempatan_pegawai GROUP BY ID_PEGAWAI)) dpp', 'dpp.ID_PEGAWAI = p.ID_PEGAWAI', 'left')
             ->join('bagian bg', 'dpp.KD_BAGIAN = bg.KD_BAGIAN', 'left');
 
         if (!empty($filters['tahun'])) {
@@ -513,6 +534,19 @@ class MKinerja extends Model
         $data = $builder->orderBy('r.id_realisasiskp', 'DESC')
             ->limit($limit, $offset)
             ->get()->getResultArray();
+
+        // Join fan-out can produce duplicate realisasi when legacy identifiers match multiple employees.
+        $seen = [];
+        $data = array_values(array_filter($data, static function ($row) use (&$seen) {
+            $key = (string) ($row['id_realisasiskp'] ?? '');
+            if ($key === '' || isset($seen[$key])) return false;
+            $seen[$key] = true;
+            return true;
+        }));
+
+        if ($offset === 0 && count($data) < $limit) {
+            $total = count($data);
+        }
 
         $sumCapaian = 0;
         $countEvaluated = 0;
@@ -576,6 +610,43 @@ class MKinerja extends Model
         ];
     }
 
+    /**
+     * Batch update realisasi rows (inline "Proses" on the Tugas Pokok table).
+     * Only drafts (status not approved) are updated, matching legacy behaviour.
+     */
+    public function saveRealisasiSkpBatch(array $rows): int
+    {
+        $updated = 0;
+
+        foreach ($rows as $row) {
+            $id = (int) ($row['id_realisasiskp'] ?? 0);
+            if ($id <= 0) continue;
+
+            $exists = $this->db->table('ekinerja_realisasi_skp')
+                ->where('id_realisasiskp', $id)
+                ->groupStart()
+                    ->where('status IS NULL')
+                    ->orWhere('status !=', '1')
+                ->groupEnd()
+                ->groupStart()
+                    ->where('status_tolak IS NULL')
+                    ->orWhere('status_tolak !=', '1')
+                ->groupEnd()
+                ->countAllResults();
+            if (!$exists) continue;
+
+            $this->db->table('ekinerja_realisasi_skp')->where('id_realisasiskp', $id)->update([
+                'output' => isset($row['output']) ? (int) $row['output'] : 0,
+                'mutu'   => isset($row['mutu']) ? (string) $row['mutu'] : '100',
+                'waktu'  => isset($row['waktu']) ? (int) $row['waktu'] : 1,
+                'biaya'  => isset($row['biaya']) ? (float) $row['biaya'] : 0,
+            ]);
+            $updated++;
+        }
+
+        return $updated;
+    }
+
     public function saveRealisasiSkp(array $data)
     {
         $id = $data['id_realisasiskp'] ?? null;
@@ -600,6 +671,35 @@ class MKinerja extends Model
             $this->db->table('ekinerja_realisasi_skp')->insert($payload);
             return $this->db->insertID();
         }
+    }
+
+    public function approveRealisasiSkp(array $ids, string $status = '1')
+    {
+        if ($status === '1') {
+            $update = [
+                'status'       => '1',
+                'tgl_approve'  => date('Y-m-d H:i:s'),
+                'status_tolak' => null
+            ];
+        } else {
+            $update = [
+                'status'       => '0',
+                'tgl_approve'  => null,
+                'status_tolak' => '1'
+            ];
+        }
+
+        return $this->db->table('ekinerja_realisasi_skp')
+            ->whereIn('id_realisasiskp', $ids)
+            ->groupStart()
+                ->where('status IS NULL')
+                ->orWhere('status !=', '1')
+            ->groupEnd()
+            ->groupStart()
+                ->where('status_tolak IS NULL')
+                ->orWhere('status_tolak !=', '1')
+            ->groupEnd()
+            ->update($update);
     }
 
     /**
@@ -727,15 +827,23 @@ class MKinerja extends Model
             ->get()->getResultArray();
     }
 
-    public function saveDetailPerilaku(array $data)
+    public function saveDetailPerilaku(array $data): int
     {
-        $idPegawai = $data['id_pegawai'];
-        $tahun = $data['tahun'] ?? date('Y');
+        $idPegawai = (string) $data['id_pegawai'];
+        $tahun = (string) ($data['tahun'] ?? date('Y'));
         $scores = $data['perilaku_scores'] ?? [];
+        if (is_string($scores)) {
+            $decoded = json_decode($scores, true);
+            $scores = is_array($decoded) ? $decoded : [];
+        }
+        $saved = 0;
 
         foreach ($scores as $item) {
+            if (!is_array($item)) continue;
             $idPerilaku = (int) ($item['id_perilaku'] ?? 0);
-            $nilai = (float) ($item['nilai'] ?? 0);
+            if ($idPerilaku <= 0 || !isset($item['nilai']) || $item['nilai'] === '') continue;
+
+            $nilai = max(0, min(100, (float) $item['nilai']));
 
             $existing = $this->db->table('ekinerja_detail_perilaku')
                 ->where('id_pegawai', $idPegawai)
@@ -759,9 +867,10 @@ class MKinerja extends Model
                     'nilai'       => $nilai
                 ]);
             }
+            $saved++;
         }
 
-        return true;
+        return $saved;
     }
 
     /**
@@ -1293,6 +1402,20 @@ class MKinerja extends Model
         $totalRealisasi = $this->db->table('ekinerja_realisasi_skp')->countAllResults();
         $totalPenilaian = $this->db->table('penilaian_ekinerja')->countAllResults();
 
+        $bulan = (int) date('n');
+        $tahun = (int) date('Y');
+        $namaBulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][$bulan] ?? '';
+
+        $aktifitasBulan = $this->db->table('ekinerja_aktifitas')
+            ->where('YEAR(tgl_aktifitas)', $tahun)
+            ->where('MONTH(tgl_aktifitas)', $bulan)
+            ->countAllResults();
+
+        $capaianTarget = $totalTarget > 0
+            ? round(($totalRealisasi / $totalTarget) * 100, 1)
+            : 0;
+
         return [
             'total_program'    => $totalProgram,
             'total_target'     => $totalTarget,
@@ -1300,7 +1423,12 @@ class MKinerja extends Model
             'target_pending'   => $targetPending,
             'total_aktifitas'  => $totalAktifitas,
             'total_realisasi'  => $totalRealisasi,
-            'total_penilaian'  => $totalPenilaian
+            'total_penilaian'  => $totalPenilaian,
+            'capaian_target'   => $capaianTarget,
+            'aktifitas_bulan'  => $aktifitasBulan,
+            'bulan'            => $bulan,
+            'nama_bulan'       => $namaBulan,
+            'tahun'            => $tahun,
         ];
     }
 }

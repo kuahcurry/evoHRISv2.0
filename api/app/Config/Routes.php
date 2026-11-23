@@ -402,6 +402,7 @@ $routes->post('/kinerja/aktifitas/save', 'Kinerja::saveAktifitas');
 $routes->post('/kinerja/aktifitas/approve', 'Kinerja::approveAktifitas');
 $routes->get('/kinerja/realisasi-skp', 'Kinerja::realisasiSkp');
 $routes->post('/kinerja/realisasi-skp/save', 'Kinerja::saveRealisasiSkp');
+$routes->post('/kinerja/realisasi-skp/approve', 'Kinerja::approveRealisasiSkp');
 $routes->get('/kinerja/penilaian', 'Kinerja::penilaian');
 $routes->get('/kinerja/penilaian/perilaku', 'Kinerja::detailPerilaku');
 $routes->post('/kinerja/penilaian/perilaku/save', 'Kinerja::saveDetailPerilaku');

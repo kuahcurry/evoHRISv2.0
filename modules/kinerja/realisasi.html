@@ -1,532 +1,322 @@
 <template>
   <style>
-    /* ==========================================
-       DESIGN SYSTEM & VARIABLES
-       ========================================== */
     :root {
-      --ui-bg: #f8fafc;
-      --ui-surface: #ffffff;
-      --ui-text-main: #0f172a;
-      --ui-text-muted: #64748b;
-      --ui-primary: #4f46e5; /* Warna Indigo/Blue */
-      --ui-primary-hover: #4338ca;
-      --ui-border: #e2e8f0;
-      
-      --ui-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-      --ui-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.025);
-      --ui-shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -4px rgba(0, 0, 0, 0.025);
-      
-      --ui-radius-md: 0.5rem;
-      --ui-radius-lg: 0.75rem;
-      --ui-radius-xl: 1rem;
+      --real-bg: #f8fafc;
+      --real-surface: #ffffff;
+      --real-text: #0f172a;
+      --real-muted: #64748b;
+      --real-primary: #0891b2;
+      --real-border: #e2e8f0;
+      --real-head: #d7f4ab;
+      --real-radius: 0.75rem;
     }
 
-    .realisasi-wrapper {
-      background-color: var(--ui-bg);
+    .real-wrapper {
+      background-color: var(--real-bg);
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      padding: 2.5rem 2rem;
+      padding: 2rem;
       min-height: 100vh;
-      color: var(--ui-text-main);
+      color: var(--real-text);
     }
 
-    /* ==========================================
-       STAT CARDS
-       ========================================== */
-    .stat-card {
-      background: var(--ui-surface);
-      border: 1px solid var(--ui-border);
-      border-radius: var(--ui-radius-xl);
-      padding: 1.5rem;
-      box-shadow: var(--ui-shadow-sm);
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
-      height: 100%;
-    }
-
-    .stat-card:hover {
-      transform: translateY(-3px);
-      box-shadow: var(--ui-shadow-lg);
-    }
-
-    .stat-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: var(--ui-radius-lg);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.25rem;
-      flex-shrink: 0;
-    }
-    
-    .icon-primary { background: #eef2ff; color: #4f46e5; }
-    .icon-info    { background: #e0f2fe; color: #0284c7; }
-    .icon-success { background: #dcfce7; color: #16a34a; }
-    .icon-warning { background: #fef3c7; color: #d97706; }
-
-    .stat-value {
-      font-size: 1.75rem;
-      font-weight: 800;
-      line-height: 1.2;
-      letter-spacing: -0.02em;
-      margin-bottom: 0;
-      color: var(--ui-text-main);
-    }
-
-    .stat-label {
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--ui-text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      margin-bottom: 0.25rem;
-    }
-
-    /* ==========================================
-       UI CARDS & TABLES
-       ========================================== */
-    .ui-card {
-      background: var(--ui-surface);
-      border: 1px solid var(--ui-border);
-      border-radius: var(--ui-radius-xl);
-      box-shadow: var(--ui-shadow-md);
+    .real-card {
+      background: var(--real-surface);
+      border: 1px solid var(--real-border);
+      border-top: 3px solid #d0a711;
+      border-radius: var(--real-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
       overflow: hidden;
     }
 
-    .ui-card-header {
-      background: var(--ui-surface);
-      padding: 1.25rem 1.5rem;
-      border-bottom: 1px solid var(--ui-border);
+    .real-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.95rem 1.25rem;
+      border-bottom: 1px solid var(--real-border);
+      background: #fff;
+      flex-wrap: wrap;
     }
 
-    .ui-input {
-      border-radius: var(--ui-radius-md);
-      border: 1px solid var(--ui-border);
-      padding: 0.5rem 1rem;
-      font-size: 0.85rem;
-      transition: all 0.2s ease;
-      background: #f8fafc;
-    }
-
-    .ui-input:focus {
-      border-color: var(--ui-primary);
-      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
-      background: #ffffff;
-    }
-
-    .ui-table {
-      width: 100%;
-      margin-bottom: 0;
-      border-collapse: separate;
-      border-spacing: 0;
-    }
-
-    .ui-table th {
-      background: #f8fafc;
-      color: var(--ui-text-muted);
-      font-size: 0.75rem;
+    .real-card-title {
+      font-size: 1.02rem;
       font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      padding: 1rem 1.25rem;
-      border-bottom: 1px solid var(--ui-border);
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .real-card-title i { color: #d0a711; }
+
+    .real-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .real-year-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--real-muted);
+      margin: 0;
+    }
+
+    .real-select {
+      border-radius: 0.5rem;
+      border: 1px solid var(--real-border);
+      padding: 0.35rem 1.6rem 0.35rem 0.6rem;
+      font-size: 0.8rem;
+      background-color: #f8fafc;
+      color: #334155;
+      min-width: 110px;
+    }
+
+    .real-select:focus {
+      outline: none;
+      border-color: var(--real-primary);
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+    }
+
+    .real-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      margin: 0;
+    }
+
+    .real-table th,
+    .real-table td {
+      border: 1px solid #e8eef3;
+      padding: 0.5rem 0.6rem;
+      vertical-align: middle;
+    }
+
+    .real-table thead th {
+      background: var(--real-head);
+      color: #1e293b;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    .real-table tbody tr:hover td { background: #fbfdf7; }
+
+    .real-center { text-align: center; }
+
+    .real-uraian {
+      min-width: 260px;
+      white-space: pre-wrap;
+      line-height: 1.35;
+    }
+
+    .real-cell {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      justify-content: center;
+    }
+
+    .real-input {
+      width: 100%;
+      max-width: 90px;
+      border-radius: 0.4rem;
+      border: 1px solid #cbd5e1;
+      padding: 0.3rem 0.45rem;
+      font-size: 0.8rem;
+      text-align: center;
+      background: #fff;
+      color: #0f172a;
+    }
+
+    .real-input:focus {
+      outline: none;
+      border-color: var(--real-primary);
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+    }
+
+    .real-input[readonly] {
+      background: #f1f5f9;
+      color: #334155;
+      font-weight: 600;
+    }
+
+    .real-input:disabled {
+      background: #f8fafc;
+      color: #94a3b8;
+    }
+
+    .real-unit {
+      font-size: 0.72rem;
+      color: var(--real-muted);
       white-space: nowrap;
     }
 
-    .ui-table td {
-      padding: 1rem 1.25rem;
-      vertical-align: middle;
-      border-bottom: 1px solid var(--ui-border);
-      color: var(--ui-text-main);
-      font-size: 0.85rem;
-    }
+    .real-status-ok { color: #16a34a; font-size: 1.05rem; }
+    .real-status-reject { color: #dc2626; font-size: 1.05rem; }
 
-    .ui-table tbody tr {
-      transition: background 0.2s ease;
-    }
-
-    .ui-table tbody tr:hover {
-      background: #f1f5f9;
-    }
-
-    /* ==========================================
-       BUTTONS
-       ========================================== */
-    .btn-ui-primary {
-      background: var(--ui-primary);
-      color: white;
-      border: none;
-      border-radius: var(--ui-radius-md);
-      font-weight: 600;
-      padding: 0.5rem 1rem;
-      box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2);
-      transition: all 0.2s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .btn-ui-primary:hover {
-      background: var(--ui-primary-hover);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
-      color: white;
-    }
-
-    .btn-ui-white {
-      background: var(--ui-surface);
-      border: 1px solid var(--ui-border);
-      color: var(--ui-text-main);
-      border-radius: var(--ui-radius-md);
-      font-weight: 600;
-      padding: 0.5rem 1rem;
-      box-shadow: var(--ui-shadow-sm);
-      transition: all 0.2s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .btn-ui-white:hover {
-      background: #f1f5f9;
-      border-color: #cbd5e1;
-      transform: translateY(-1px);
-      box-shadow: var(--ui-shadow-md);
-      color: var(--ui-text-main);
-    }
-
-    /* ==========================================
-       MODAL STYLING
-       ========================================== */
-    .ui-modal .modal-content {
-      border: none;
-      border-radius: var(--ui-radius-xl);
-      box-shadow: 0 20px 40px -5px rgba(0, 0, 0, 0.08);
-      overflow: hidden;
-    }
-
-    .ui-modal .modal-header {
-      background: var(--ui-surface);
-      border-bottom: 1px solid var(--ui-border);
-      padding: 1.25rem 1.5rem;
-    }
-
-    .ui-modal .modal-body {
+    .real-empty {
       padding: 1.5rem;
-      background: var(--ui-surface);
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--real-muted);
     }
 
-    .ui-modal .modal-footer {
-      background: var(--ui-bg);
-      border-top: 1px solid var(--ui-border);
-      padding: 1rem 1.5rem;
+    .real-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.85rem 1.25rem;
+      border-top: 1px solid var(--real-border);
+      flex-wrap: wrap;
     }
 
-    /* ==========================================
-       MISC (Predikat & Capaian)
-       ========================================== */
-    .score-badge {
-      font-size: 1rem;
-      padding: 0.4rem 0.8rem;
+    .real-pagination-wrap {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .real-pagination-info {
+      font-size: 0.78rem;
+      color: var(--real-muted);
+    }
+
+    .real-pages {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-wrap: nowrap;
+    }
+
+    .real-page {
+      min-width: 30px;
+      height: 30px;
+      padding: 0 0.45rem;
+      border-radius: 0.4rem;
+      border: 1px solid var(--real-border);
+      background: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .real-page:hover { background: #f1f5f9; }
+    .real-page.active { background: var(--real-primary); border-color: var(--real-primary); color: #fff; }
+    .real-page:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .real-page-ellipsis {
+      min-width: 26px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #94a3b8;
+      user-select: none;
+    }
+
+    .real-btn {
+      border: none;
       border-radius: 0.5rem;
-      font-weight: 800;
+      padding: 0.45rem 1.05rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
     }
-    .bg-score-excellent { background: #dcfce7; color: #16a34a; }
-    .bg-score-good      { background: #e0f2fe; color: #0284c7; }
-    .bg-score-fair      { background: #fef3c7; color: #d97706; }
-    .bg-score-poor      { background: #fee2e2; color: #dc2626; }
+
+    .real-btn-primary { background: #64748b; color: #fff; }
+    .real-btn-primary:hover { background: #475569; }
+    .real-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .real-collapse-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--real-muted);
+      width: 28px;
+      height: 28px;
+      border-radius: 0.4rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .real-collapse-btn:hover {
+      background: #f1f5f9;
+      color: var(--real-text);
+    }
+
+    .real-collapse-btn[aria-expanded="true"] .real-icon-plus { display: none; }
+    .real-collapse-btn[aria-expanded="false"] .real-icon-minus { display: none; }
   </style>
 
-  <div class="realisasi-wrapper">
-    
-    <!-- HEADER -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
-      <div class="d-flex align-items-center gap-3">
-        <div class="stat-icon icon-primary" style="width: 56px; height: 56px; font-size: 1.5rem; border-radius: var(--ui-radius-lg);">
-          <i class="fas fa-chart-line"></i>
+  <div class="real-wrapper">
+    <div class="real-card">
+      <div class="real-card-header">
+        <div class="real-card-title">
+          <i class="fas fa-briefcase"></i> I. Tugas Pokok
         </div>
-        <div>
-          <h3 class="fw-bold text-dark mb-1">Capaian & Realisasi SKP</h3>
-          <p class="text-secondary mb-0">Evaluasi pencapaian target kerja pegawai, perhitungan efisiensi output, kualitas mutu, dan waktu.</p>
-        </div>
-      </div>
-      
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle px-3 py-2 rounded-pill fw-semibold" id="badge-total-realisasi">Memuat...</span>
-        <button class="btn btn-ui-white" id="btn-refresh-realisasi">
-          <i class="fas fa-sync-alt text-primary"></i> Refresh
-        </button>
-        <button class="btn btn-ui-primary" id="btn-tambah-realisasi">
-          <i class="fas fa-plus"></i> Input Realisasi
-        </button>
-      </div>
-    </div>
-
-    <!-- STAT CARDS -->
-    <div class="row g-4 mb-4">
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-primary"><i class="fas fa-percentage"></i></div>
-            <div>
-              <div class="stat-label">Rata-rata Capaian</div>
-              <div class="stat-value" id="card-stat-real-avg">0%</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-info"><i class="fas fa-tasks"></i></div>
-            <div>
-              <div class="stat-label">Total Terlapor</div>
-              <div class="stat-value" id="card-stat-real-total">0</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-success"><i class="fas fa-medal"></i></div>
-            <div>
-              <div class="stat-label">Predikat Baik</div>
-              <div class="stat-value" id="card-stat-real-good">0</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-warning"><i class="fas fa-hourglass-half"></i></div>
-            <div>
-              <div class="stat-label">Menunggu Review</div>
-              <div class="stat-value" id="card-stat-real-pending">0</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- FILTER CARD -->
-    <div class="ui-card mb-4">
-      <div class="ui-card-header">
-        <div class="row g-3 align-items-center">
-          <div class="col-md-4">
-            <div class="input-group">
-              <span class="input-group-text bg-light border-end-0 text-muted"><i class="fas fa-search"></i></span>
-              <input type="text" class="form-control ui-input border-start-0 ps-0" id="search-realisasi" placeholder="Cari nama, NIP, atau target SKP...">
-            </div>
-          </div>
-          <div class="col-md-3">
-            <select class="form-select ui-input" id="filter-tahun-realisasi">
-              <option value="">-- Semua Tahun --</option>
-              <option value="2026">2026</option>
-              <option value="2025">2025</option>
-              <option value="2024">2024</option>
-            </select>
-          </div>
-          <div class="col-md-3">
-            <select class="form-select ui-input" id="filter-bagian-realisasi">
-              <option value="">-- Semua Unit / Bagian --</option>
-            </select>
-          </div>
-          <div class="col-md-2">
-            <button class="btn btn-ui-white w-100 justify-content-center" id="btn-filter-realisasi">
-              <i class="fas fa-filter text-primary"></i> Filter
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- MAIN TABLE CARD -->
-    <div class="ui-card">
-      <div class="ui-card-header d-flex justify-content-between align-items-center border-bottom-0">
-        <h5 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
-          <i class="fas fa-chart-bar text-primary"></i> Laporan Capaian Realisasi
-        </h5>
-        <div class="spinner-border spinner-border-sm text-primary d-none" id="loading-realisasi" role="status"></div>
-      </div>
-      
-      <div class="table-responsive">
-        <table class="ui-table">
-          <thead>
-            <tr>
-              <th class="text-center" style="width: 50px;">No</th>
-              <th style="width: 210px;">Pegawai & Unit</th>
-              <th>Target SKP</th>
-              <th style="width: 140px;">Target (Out/Mutu/Wkt)</th>
-              <th style="width: 140px;">Realisasi</th>
-              <th class="text-center" style="width: 110px;">Capaian SKP</th>
-              <th class="text-center" style="width: 110px;">Predikat</th>
-              <th class="text-center" style="width: 100px;">Status</th>
-              <th class="text-center" style="width: 80px;">Aksi</th>
-            </tr>
-          </thead>
-          <tbody id="tbody-realisasi">
-            <tr>
-              <td colspan="9" class="text-center py-5 text-muted">
-                <div class="spinner-border text-primary mb-2" role="status" style="width: 1.5rem; height: 1.5rem;"></div>
-                <div>Memuat data realisasi...</div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      
-      <div class="ui-card-header border-top border-bottom-0 d-flex flex-column flex-md-row justify-content-between align-items-center py-3">
-        <div class="small text-muted fw-semibold mb-2 mb-md-0" id="pagination-info-realisasi">Menampilkan 0 data</div>
-        <ul class="pagination pagination-sm mb-0 shadow-sm" id="pagination-realisasi"></ul>
-      </div>
-    </div>
-
-  </div>
-
-  <!-- ========================================== -->
-  <!-- MODAL DETAIL REALISASI SKP                 -->
-  <!-- ========================================== -->
-  <div class="modal fade ui-modal" id="modal-realisasi-detail" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-      <div class="modal-content">
-        
-        <div class="modal-header bg-primary bg-opacity-10 border-0">
-          <h5 class="modal-title fw-bold text-primary d-flex align-items-center gap-2">
-            <i class="fas fa-calculator"></i> Rincian & Formula Capaian
-          </h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-
-        <div class="modal-body p-4">
-          
-          <div class="row g-3 mb-4">
-            <div class="col-md-6">
-              <div class="text-muted small text-uppercase fw-semibold mb-1">Pegawai</div>
-              <h5 class="fw-bold text-dark mb-0" id="modal-detail-real-nama">-</h5>
-              <div class="text-secondary small">NIP: <span id="modal-detail-real-nip">-</span></div>
-            </div>
-            <div class="col-md-6">
-              <div class="text-muted small text-uppercase fw-semibold mb-1">Unit Kerja</div>
-              <h6 class="fw-bold text-primary mb-0" id="modal-detail-real-bagian">-</h6>
-            </div>
-          </div>
-
-          <div class="bg-light p-4 rounded-3 mb-4 border">
-            <div class="text-muted small text-uppercase fw-semibold mb-1">Sasaran Kerja Pegawai</div>
-            <div class="fs-6 fw-bold text-dark" id="modal-detail-real-target">-</div>
-          </div>
-
-          <div class="table-responsive mb-4">
-            <table class="table table-bordered text-center align-middle rounded-3 overflow-hidden">
-              <thead class="bg-light">
-                <tr>
-                  <th class="text-start">Aspek Penilaian</th>
-                  <th>Target</th>
-                  <th>Realisasi</th>
-                  <th>Nilai Aspek</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td class="text-start fw-semibold text-secondary"><i class="fas fa-boxes me-2 text-info"></i>Kuantitas / Output</td>
-                  <td id="modal-detail-real-tgt-out">0</td>
-                  <td id="modal-detail-real-act-out">0</td>
-                  <td class="fw-bold text-primary" id="modal-detail-real-calc-out">0%</td>
-                </tr>
-                <tr>
-                  <td class="text-start fw-semibold text-secondary"><i class="fas fa-award me-2 text-success"></i>Kualitas / Mutu</td>
-                  <td id="modal-detail-real-tgt-mutu">100%</td>
-                  <td id="modal-detail-real-act-mutu">0%</td>
-                  <td class="fw-bold text-success" id="modal-detail-real-calc-mutu">0%</td>
-                </tr>
-                <tr>
-                  <td class="text-start fw-semibold text-secondary"><i class="fas fa-clock me-2 text-warning"></i>Waktu Pelaksanaan</td>
-                  <td id="modal-detail-real-tgt-waktu">0</td>
-                  <td id="modal-detail-real-act-waktu">0</td>
-                  <td class="fw-bold text-warning" id="modal-detail-real-calc-waktu">0%</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div class="bg-primary bg-opacity-10 p-4 rounded-4 text-center border border-primary-subtle">
-            <div class="row align-items-center">
-              <div class="col-6 border-end border-primary-subtle">
-                <div class="text-secondary small fw-semibold mb-1">Nilai Akhir</div>
-                <h2 class="fw-bold text-primary mb-0" id="modal-detail-real-score">0%</h2>
-              </div>
-              <div class="col-6">
-                <div class="text-secondary small fw-semibold mb-1">Predikat</div>
-                <h3 class="fw-bold text-dark mb-0" id="modal-detail-real-predikat">-</h3>
-              </div>
-            </div>
-          </div>
-
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ui-white" data-bs-dismiss="modal">Tutup</button>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
-  <!-- ========================================== -->
-  <!-- MODAL FORM INPUT REALISASI                 -->
-  <!-- ========================================== -->
-  <div class="modal fade ui-modal" id="modal-realisasi-form" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-      <div class="modal-content">
-        
-        <div class="modal-header">
-          <h5 class="modal-title fw-bold text-dark d-flex align-items-center gap-2">
-            <i class="fas fa-edit text-primary"></i> Input Capaian Realisasi
-          </h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-
-        <div class="modal-body p-4">
-          
-          <div class="mb-4">
-            <label class="form-label fw-semibold text-secondary small">Pilih Target SKP <span class="text-danger">*</span></label>
-            <select class="form-select ui-input" id="modal-real-target">
-              <option value="">-- Pilih Target SKP Pegawai --</option>
-            </select>
-          </div>
-
-          <div class="row g-4 mb-4">
-            <div class="col-md-6">
-              <label class="form-label fw-semibold text-secondary small">Realisasi Output <span class="text-danger">*</span></label>
-              <input type="number" class="form-control ui-input" id="modal-real-output" value="1">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label fw-semibold text-secondary small">Realisasi Mutu (%) <span class="text-danger">*</span></label>
-              <input type="number" class="form-control ui-input" id="modal-real-mutu" value="100">
-            </div>
-          </div>
-
-          <div class="row g-4 mb-0">
-            <div class="col-md-6">
-              <label class="form-label fw-semibold text-secondary small">Realisasi Waktu <span class="text-danger">*</span></label>
-              <input type="number" class="form-control ui-input" id="modal-real-waktu" value="1">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label fw-semibold text-secondary small">Anggaran Biaya (Rp)</label>
-              <input type="number" class="form-control ui-input" id="modal-real-biaya" value="0">
-            </div>
-          </div>
-
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ui-white" data-bs-dismiss="modal">Batal</button>
-          <button type="button" class="btn btn-ui-primary" id="btn-save-realisasi">
-            <i class="fas fa-save"></i> Simpan Realisasi
+        <div class="real-header-actions">
+          <label class="real-year-label" for="realFilterTahun">Tahun :</label>
+          <select class="real-select" id="realFilterTahun"></select>
+          <button type="button" class="real-collapse-btn" id="realBtnCollapse" title="Ciutkan / Perluas" aria-expanded="true">
+            <span class="real-icon-minus"><i class="fas fa-minus"></i></span>
+            <span class="real-icon-plus"><i class="fas fa-plus"></i></span>
           </button>
         </div>
+      </div>
 
+      <div id="realCardBody">
+        <div class="table-responsive">
+          <table class="real-table">
+            <thead>
+              <tr>
+                <th rowspan="2" style="width: 55px;">No</th>
+                <th rowspan="2" style="width: 300px;">Uraian</th>
+                <th colspan="4">Realisasi</th>
+                <th rowspan="2" style="width: 110px;">Perhitungan</th>
+                <th rowspan="2" style="width: 110px;">Capaian SKP</th>
+                <th rowspan="2" style="width: 60px;">*</th>
+              </tr>
+              <tr>
+                <th style="width: 120px;">Output</th>
+                <th style="width: 100px;">Mutu</th>
+                <th style="width: 120px;">Waktu</th>
+                <th style="width: 110px;">Biaya</th>
+              </tr>
+            </thead>
+            <tbody id="realTableBody">
+              <tr><td colspan="9" class="real-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data realisasi SKP...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="real-footer">
+          <div class="real-pagination-wrap">
+            <span class="real-pagination-info" id="realPaginationInfo">Menampilkan 0 data</span>
+            <div class="real-pages" id="realPagination"></div>
+          </div>
+          <button type="button" class="real-btn real-btn-primary" id="realBtnProses">
+            Proses <i class="fas fa-save"></i>
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -534,342 +324,341 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
 
-  let rawRealisasiData = [];
-  let filteredRealisasiData = [];
-  let masterBagian = [];
-  let masterTargetSkp = [];
-  let currentPage = 1;
-  const pageSize = 15;
-
-  const tag = 'kinerja_realisasi';
-
-  const initModule = async () => {
-    await loadMaster();
-    await loadData();
-    bindEvents();
-  };
-
-  const loadMaster = async () => {
-    try {
-      const res = await httpGet(`${config.api_url}/kinerja/master`);
-      if (res && res.code === 200 && res.data) {
-        masterBagian = res.data.bagian || [];
-        populateBagianSelect();
-      }
-
-      const resTarget = await httpGet(`${config.api_url}/kinerja/target-skp?limit=500`);
-      if (resTarget && resTarget.code === 200 && resTarget.data) {
-        masterTargetSkp = Array.isArray(resTarget.data) ? resTarget.data : (resTarget.data.data || []);
-        populateTargetSelect();
-      }
-    } catch (e) {
-      console.warn('Master load error:', e);
-    }
-  };
-
-  const populateBagianSelect = () => {
-    const sel = document.getElementById('filter-bagian-realisasi');
-    if (!sel) return;
-    let html = '<option value="">-- Semua Unit / Bagian --</option>';
-    masterBagian.forEach(b => {
-      html += `<option value="${b.KD_BAGIAN}">${b.BAGIAN}</option>`;
-    });
-    sel.innerHTML = html;
-  };
-
-  const populateTargetSelect = () => {
-    const sel = document.getElementById('modal-real-target');
-    if (!sel) return;
-    let html = '<option value="">-- Pilih Target SKP Pegawai --</option>';
-    masterTargetSkp.forEach(t => {
-      html += `<option value="${t.id_targetskp}">${t.uraian} (${t.nama_pegawai || 'Pegawai'})</option>`;
-    });
-    sel.innerHTML = html;
-  };
-
-  const loadData = async () => {
-    const tbody = document.getElementById('tbody-realisasi');
-    const spinner = document.getElementById('loading-realisasi');
-
-    if (spinner) spinner.classList.remove('d-none');
-    if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data Capaian Realisasi SKP...</td></tr>';
-
-    try {
-      const tahun = document.getElementById('filter-tahun-realisasi')?.value || '';
-      const bagian = document.getElementById('filter-bagian-realisasi')?.value || '';
-      const search = document.getElementById('search-realisasi')?.value || '';
-
-      let url = `${config.api_url}/kinerja/realisasi-skp?limit=500`;
-      if (tahun) url += `&tahun=${encodeURIComponent(tahun)}`;
-      if (bagian) url += `&bagian=${encodeURIComponent(bagian)}`;
-      if (search) url += `&search=${encodeURIComponent(search)}`;
-
-      const res = await httpGet(url);
-      if (res && res.code === 200) {
-        const dataObj = res.data;
-        rawRealisasiData = Array.isArray(dataObj) ? dataObj : (dataObj.data || []);
-        filteredRealisasiData = [...rawRealisasiData];
-
-        updateSummaryCards(dataObj.summary, dataObj.total || rawRealisasiData.length);
-        currentPage = 1;
-        renderTable();
-      } else {
-        if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat realisasi SKP</td></tr>';
-      }
-    } catch (err) {
-      console.error('Error load realisasi:', err);
-      if (tbody) tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-danger">Terjadi kesalahan: ${err.message}</td></tr>`;
-    } finally {
-      if (spinner) spinner.classList.add('d-none');
-    }
-  };
-
-  const updateSummaryCards = (summary, totalCount) => {
-    const elAvg = document.getElementById('card-stat-real-avg');
-    const elTotal = document.getElementById('card-stat-real-total');
-    const elGood = document.getElementById('card-stat-real-good');
-    const elPending = document.getElementById('card-stat-real-pending');
-
-    const total = (summary && summary.total_realisasi) ? summary.total_realisasi : (totalCount || rawRealisasiData.length);
-    const avg = (summary && summary.avg_capaian) ? summary.avg_capaian : 0;
-    const good = rawRealisasiData.filter(x => (x.capaian_skp || 0) >= 76).length;
-    const pending = rawRealisasiData.filter(x => !x.realisasi_status || x.realisasi_status === '0').length;
-
-    if (elAvg) elAvg.textContent = `${parseFloat(avg).toFixed(1)}%`;
-    if (elTotal) elTotal.textContent = parseInt(total).toLocaleString();
-    if (elGood) elGood.textContent = good.toLocaleString();
-    if (elPending) elPending.textContent = pending.toLocaleString();
-
-    const badge = document.getElementById('badge-total-realisasi');
-    if (badge) badge.textContent = `${total} Realisasi SKP`;
-  };
-
-  const renderTable = () => {
-    const tbody = document.getElementById('tbody-realisasi');
-    if (!tbody) return;
-
-    if (filteredRealisasiData.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-muted"><i class="fas fa-folder-open me-2"></i>Tidak ada data realisasi SKP yang cocok</td></tr>';
-      renderPagination(0);
-      return;
-    }
-
-    const start = (currentPage - 1) * pageSize;
-    const end = start + pageSize;
-    const pageRows = filteredRealisasiData.slice(start, end);
-
-    let html = '';
-    pageRows.forEach((row, idx) => {
-      const num = start + idx + 1;
-      const idReal = row.id_realisasiskp || '';
-      const namaPegawai = row.nama_pegawai || row.id_pegawai || '-';
-      const nip = row.NIP || '-';
-      const bagian = row.nama_bagian || '-';
-      const targetSkp = row.nama_target_skp || 'Target SKP #' + (row.id_target || '-');
-      
-      const targetOut = `${row.target_output || '0'} / ${row.target_mutu || '100'}% / ${row.target_waktu || '0'}`;
-      const realOut = `${row.realisasi_output || '0'} / ${row.realisasi_mutu || '0'}% / ${row.realisasi_waktu || '0'}`;
-      
-      const capaian = parseFloat(row.capaian_skp || 0).toFixed(1);
-      const kat = row.kategori_capaian || (capaian >= 91 ? 'Sangat Baik' : (capaian >= 76 ? 'Baik' : (capaian >= 61 ? 'Cukup' : 'Kurang')));
-      const badgeClass = capaian >= 91 ? 'bg-soft-success text-success' : (capaian >= 76 ? 'bg-soft-primary text-primary' : (capaian >= 61 ? 'bg-soft-warning text-warning' : 'bg-soft-danger text-danger'));
-
-      html += `
-        <tr>
-          <td class="text-center text-muted fw-bold">${num}</td>
-          <td>
-            <div class="fw-bold text-dark">${namaPegawai}</div>
-            <div class="text-muted small">NIP: ${nip}</div>
-            <div class="text-primary small">${bagian}</div>
-          </td>
-          <td>
-            <div class="fw-semibold text-dark">${targetSkp}</div>
-            <div class="text-muted small">Tgl Lapor: ${(row.tgl_entri || '').split(' ')[0]}</div>
-          </td>
-          <td class="small">
-            <span class="badge bg-light text-dark border">${targetOut}</span>
-            <div class="text-muted" style="font-size: 0.72rem;">Output / Mutu / Waktu</div>
-          </td>
-          <td class="small">
-            <span class="badge bg-light text-primary border">${realOut}</span>
-            <div class="text-muted" style="font-size: 0.72rem;">Output / Mutu / Waktu</div>
-          </td>
-          <td class="text-center">
-            <div class="fw-bold fs-6 text-dark">${capaian}%</div>
-            <div class="progress" style="height: 5px;">
-              <div class="progress-bar ${capaian >= 76 ? 'bg-success' : 'bg-warning'}" style="width: ${Math.min(100, capaian)}%"></div>
-            </div>
-          </td>
-          <td class="text-center">
-            <span class="badge ${badgeClass} px-2 py-1">${kat}</span>
-          </td>
-          <td class="text-center">
-            ${row.realisasi_status === '1' || row.realisasi_status === 1 
-              ? '<span class="badge bg-soft-success text-success"><i class="fas fa-check-circle me-1"></i>Disetujui</span>' 
-              : '<span class="badge bg-soft-warning text-warning"><i class="fas fa-clock me-1"></i>Draft</span>'}
-          </td>
-          <td class="text-center">
-            <button class="btn btn-outline-primary btn-sm btn-detail-real" data-id="${idReal}" title="Rincian Perhitungan">
-              <i class="fas fa-calculator"></i>
-            </button>
-          </td>
-        </tr>
-      `;
-    });
-
-    tbody.innerHTML = html;
-    renderPagination(filteredRealisasiData.length);
-
-    tbody.querySelectorAll('.btn-detail-real').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-id');
-        showDetailModal(id);
-      });
-    });
-  };
-
-  const renderPagination = (totalRows) => {
-    const el = document.getElementById('pagination-realisasi');
-    const info = document.getElementById('pagination-info-realisasi');
-    if (!el) return;
-
-    const totalPages = Math.ceil(totalRows / pageSize) || 1;
-    const start = totalRows === 0 ? 0 : (currentPage - 1) * pageSize + 1;
-    const end = Math.min(currentPage * pageSize, totalRows);
-
-    if (info) info.textContent = `Menampilkan ${start} - ${end} dari ${totalRows} data`;
-
-    let html = `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${currentPage - 1}">«</a></li>`;
-    for (let p = 1; p <= totalPages; p++) {
-      if (p === 1 || p === totalPages || (p >= currentPage - 2 && p <= currentPage + 2)) {
-        html += `<li class="page-item ${p === currentPage ? 'active' : ''}"><a class="page-link" href="#" data-page="${p}">${p}</a></li>`;
-      } else if (p === currentPage - 3 || p === currentPage + 3) {
-        html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
-      }
-    }
-    html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${currentPage + 1}">»</a></li>`;
-    el.innerHTML = html;
-
-    el.querySelectorAll('.page-link').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        const p = parseInt(btn.getAttribute('data-page'));
-        if (p && p !== currentPage && p >= 1 && p <= totalPages) {
-          currentPage = p;
-          renderTable();
-        }
-      });
-    });
-  };
-
-  const showDetailModal = (id) => {
-    const item = rawRealisasiData.find(x => x.id_realisasiskp == id);
-    if (!item) return;
-
-    const modalEl = document.getElementById('modal-realisasi-detail');
-    if (!modalEl || !window.bootstrap) return;
-
-    document.getElementById('modal-detail-real-nama').textContent = item.nama_pegawai || item.id_pegawai || '-';
-    document.getElementById('modal-detail-real-nip').textContent = item.NIP || '-';
-    document.getElementById('modal-detail-real-bagian').textContent = item.nama_bagian || '-';
-    document.getElementById('modal-detail-real-target').textContent = item.nama_target_skp || '-';
-
-    document.getElementById('modal-detail-real-tgt-out').textContent = item.target_output || '0';
-    document.getElementById('modal-detail-real-act-out').textContent = item.realisasi_output || '0';
-    document.getElementById('modal-detail-real-calc-out').textContent = `${parseFloat(item.hitung_output || 0).toFixed(1)}%`;
-
-    document.getElementById('modal-detail-real-tgt-mutu').textContent = `${item.target_mutu || '100'}%`;
-    document.getElementById('modal-detail-real-act-mutu').textContent = `${item.realisasi_mutu || '0'}%`;
-    document.getElementById('modal-detail-real-calc-mutu').textContent = `${parseFloat(item.hitung_mutu || 0).toFixed(1)}%`;
-
-    document.getElementById('modal-detail-real-tgt-waktu').textContent = item.target_waktu || '0';
-    document.getElementById('modal-detail-real-act-waktu').textContent = item.realisasi_waktu || '0';
-    document.getElementById('modal-detail-real-calc-waktu').textContent = `${parseFloat(item.hitung_waktu || 0).toFixed(1)}%`;
-
-    const capaian = parseFloat(item.capaian_skp || 0).toFixed(1);
-    document.getElementById('modal-detail-real-score').textContent = `${capaian}%`;
-    document.getElementById('modal-detail-real-predikat').textContent = item.kategori_capaian || (capaian >= 76 ? 'Baik' : 'Kurang');
-
-    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    modal.show();
-  };
-
-  const showModalForm = () => {
-    const modalEl = document.getElementById('modal-realisasi-form');
-    if (!modalEl || !window.bootstrap) return;
-
-    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    modal.show();
-  };
-
-  const saveRealisasi = async () => {
-    const targetId = document.getElementById('modal-real-target')?.value;
-    if (!targetId) {
-      alert('Pilih Target SKP yang hendak dilaporkan realisasinya.');
-      return;
-    }
-
-    const payload = {
-      id_target: targetId,
-      realisasi_output: document.getElementById('modal-real-output')?.value || '1',
-      realisasi_mutu: document.getElementById('modal-real-mutu')?.value || '100',
-      realisasi_waktu: document.getElementById('modal-real-waktu')?.value || '1',
-      realisasi_biaya: document.getElementById('modal-real-biaya')?.value || '0'
+  (function initRealisasiModule() {
+    const localLoader = new EvoLoader('realLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
     };
 
-    const btn = document.getElementById('btn-save-realisasi');
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Menyimpan...';
-    }
-
-    try {
-      const res = await httpPost(`${config.api_url}/kinerja/realisasi-skp/save`, payload);
-      if (res && res.code === 200) {
-        const modalEl = document.getElementById('modal-realisasi-form');
-        if (modalEl && window.bootstrap) {
-          bootstrap.Modal.getInstance(modalEl)?.hide();
-        }
-        await loadData();
-      } else {
-        alert(res?.message || 'Gagal menyimpan Realisasi SKP.');
-      }
-    } catch (e) {
-      alert('Terjadi kesalahan: ' + e.message);
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-save me-1"></i>Simpan Realisasi SKP';
-      }
-    }
-  };
-
-  const bindEvents = () => {
-    document.getElementById('btn-filter-realisasi')?.addEventListener('click', () => loadData());
-    document.getElementById('btn-refresh-realisasi')?.addEventListener('click', () => loadData());
-    document.getElementById('btn-tambah-realisasi')?.addEventListener('click', () => showModalForm());
-    document.getElementById('btn-save-realisasi')?.addEventListener('click', () => saveRealisasi());
-
-    document.getElementById('search-realisasi')?.addEventListener('input', (e) => {
-      const q = e.target.value.toLowerCase().trim();
-      if (!q) {
-        filteredRealisasiData = [...rawRealisasiData];
-      } else {
-        filteredRealisasiData = rawRealisasiData.filter(r => 
-          (r.nama_target_skp && r.nama_target_skp.toLowerCase().includes(q)) ||
-          (r.nama_pegawai && r.nama_pegawai.toLowerCase().includes(q)) ||
-          (r.NIP && r.NIP.toLowerCase().includes(q)) ||
-          (r.nama_bagian && r.nama_bagian.toLowerCase().includes(q))
-        );
-      }
-      currentPage = 1;
-      renderTable();
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `realDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
     });
-  };
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
 
-  window.kinerja_realisasi = { loadData, showDetailModal, showModalForm };
-  document.kinerja_realisasi = { loadData };
+    delete window.kinerja_realisasi;
+    delete document.kinerja_realisasi;
 
-  initModule();
+    const PAGE_SIZE = 10;
+    const state = {
+      rows: [],
+      page: 1,
+      tahun: '',
+      tahunInitialized: false,
+      isLoading: false
+    };
+
+    const elTahun = document.getElementById('realFilterTahun');
+    const elTbody = document.getElementById('realTableBody');
+    const elPagination = document.getElementById('realPagination');
+    const elPaginationInfo = document.getElementById('realPaginationInfo');
+    const elBtnProses = document.getElementById('realBtnProses');
+    const elBtnCollapse = document.getElementById('realBtnCollapse');
+    const elCardBody = document.getElementById('realCardBody');
+
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const toNum = (v, fallback = 0) => {
+      const n = parseFloat(String(v ?? '').replace(',', '.'));
+      return Number.isFinite(n) ? n : fallback;
+    };
+    const fmt2 = (v) => (Math.round(toNum(v) * 100) / 100).toFixed(2);
+    const cleanUnit = (v) => {
+      const s = String(v ?? '').trim();
+      return (!s || s === '0' || s.toLowerCase() === 'null') ? '' : s;
+    };
+
+    function buildYearOptions() {
+      const years = [...new Set(state.rows
+        .map((r) => String(r.tgl_entri || '').slice(0, 4))
+        .filter((y) => y && y !== '0000'))]
+        .sort((a, b) => Number(b) - Number(a));
+
+      const currentYear = String(new Date().getFullYear());
+      let selected;
+      if (!state.tahunInitialized) {
+        selected = years.includes(currentYear) ? currentYear : (years[0] || '');
+        state.tahunInitialized = true;
+      } else if (state.tahun === '' || years.includes(state.tahun)) {
+        selected = state.tahun;
+      } else {
+        selected = years.includes(currentYear) ? currentYear : (years[0] || '');
+      }
+
+      elTahun.innerHTML = '<option value="">-- Semua Tahun --</option>' +
+        years.map((y) => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
+      elTahun.value = selected;
+      state.tahun = selected;
+    }
+
+    function filteredRows() {
+      if (!state.tahun) return state.rows;
+      return state.rows.filter((r) => String(r.tgl_entri || '').slice(0, 4) === state.tahun);
+    }
+
+    function calcRow(row) {
+      const rawOut = toNum(row.target_output, 1);
+      const tgtOut = rawOut > 0 ? rawOut : 1;
+      const rawMutu = toNum(row.target_mutu, 100);
+      const tgtMutu = rawMutu > 0 ? rawMutu : 100;
+      const rawWkt = toNum(row.target_waktu, 1);
+      const tgtWkt = rawWkt > 0 ? rawWkt : 1;
+
+      const hitungOut = (toNum(row._output) / tgtOut) * 100;
+      const hitungMutu = (toNum(row._mutu) / tgtMutu) * 100;
+      const hitungWaktu = (((1.76 * tgtWkt) - toNum(row._waktu)) / tgtWkt) * 100;
+
+      const perhitungan = hitungOut + hitungMutu + hitungWaktu;
+      const capaian = perhitungan / 3;
+      return { perhitungan, capaian };
+    }
+
+    function rowMarkup(row, index, locked) {
+      const { perhitungan, capaian } = calcRow(row);
+      const statusIcon = String(row.realisasi_status) === '1'
+        ? '<i class="fas fa-check-circle real-status-ok" title="Disetujui"></i>'
+        : (String(row.status_tolak) === '1'
+          ? '<i class="fas fa-ban real-status-reject" title="Ditolak"></i>'
+          : '');
+      const dis = locked ? 'disabled' : '';
+      const unitOutput = cleanUnit(row.target_output_satuan) || cleanUnit(row.output_satuan);
+      const unitWaktu = cleanUnit(row.target_waktu_satuan) || cleanUnit(row.waktu_satuan);
+
+      return `<tr data-id="${esc(row.id_realisasiskp)}">
+        <td class="real-center">${index}.</td>
+        <td class="real-uraian">${esc((row.nama_target_skp || '-').trim())}</td>
+        <td class="real-center">
+          <div class="real-cell">
+            <input type="text" inputmode="decimal" class="real-input" data-field="output" value="${esc(row._output)}" ${dis}>
+            <span class="real-unit">${esc(unitOutput)}</span>
+          </div>
+        </td>
+        <td class="real-center">
+          <input type="text" inputmode="decimal" class="real-input" data-field="mutu" value="${esc(row._mutu)}" ${dis}>
+        </td>
+        <td class="real-center">
+          <div class="real-cell">
+            <input type="text" inputmode="decimal" class="real-input" data-field="waktu" value="${esc(row._waktu)}" ${dis}>
+            <span class="real-unit">${esc(unitWaktu)}</span>
+          </div>
+        </td>
+        <td class="real-center">
+          <input type="text" inputmode="decimal" class="real-input" data-field="biaya" value="${esc(row._biaya)}" ${dis}>
+        </td>
+        <td class="real-center">
+          <input type="text" class="real-input" data-field="perhitungan" value="${fmt2(perhitungan)}" readonly tabindex="-1">
+        </td>
+        <td class="real-center">
+          <input type="text" class="real-input" data-field="capaian" value="${fmt2(capaian)}" readonly tabindex="-1">
+        </td>
+        <td class="real-center">${statusIcon}</td>
+      </tr>`;
+    }
+
+    function render() {
+      const rows = filteredRows();
+      const total = rows.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = rows.slice(start, start + PAGE_SIZE);
+
+      if (!pageRows.length) {
+        elTbody.innerHTML = '<tr><td colspan="9" class="real-empty"><i class="fas fa-folder-open me-2"></i>Tidak ada data realisasi SKP</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        return;
+      }
+
+      elTbody.innerHTML = pageRows.map((row, idx) => {
+        const locked = String(row.realisasi_status) === '1' || String(row.status_tolak) === '1';
+        return rowMarkup(row, start + idx + 1, locked);
+      }).join('');
+
+      renderPagination(total, totalPages, start, pageRows.length);
+    }
+
+    function getPageItems(current, total) {
+      if (total <= 5) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+      }
+      const items = [1];
+      const start = Math.max(2, current - 1);
+      const end = Math.min(total - 1, current + 1);
+      if (start > 2) items.push('...');
+      for (let i = start; i <= end; i++) items.push(i);
+      if (end < total - 1) items.push('...');
+      items.push(total);
+      return items;
+    }
+
+    function renderPagination(total, totalPages, start, shown) {
+      elPaginationInfo.textContent = `Menampilkan ${start + 1} - ${start + shown} dari ${total} realisasi`;
+
+      const pageItems = getPageItems(state.page, totalPages);
+      let html = `<button type="button" class="real-page" data-page="prev" ${state.page === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+      for (const item of pageItems) {
+        if (item === '...') {
+          html += '<span class="real-page-ellipsis" aria-hidden="true">...</span>';
+        } else {
+          html += `<button type="button" class="real-page ${item === state.page ? 'active' : ''}" data-page="${item}">${item}</button>`;
+        }
+      }
+      html += `<button type="button" class="real-page" data-page="next" ${state.page === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button>`;
+      elPagination.innerHTML = html;
+
+      elPagination.querySelectorAll('[data-page]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.page;
+          if (target === 'prev') state.page = Math.max(1, state.page - 1);
+          else if (target === 'next') state.page = Math.min(totalPages, state.page + 1);
+          else state.page = Number(target);
+          render();
+        });
+      });
+    }
+
+    async function loadData(resetPage = true) {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      elTbody.innerHTML = '<tr><td colspan="9" class="real-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data realisasi SKP...</td></tr>';
+      try {
+        const res = await httpGet(`${config.api_url}/kinerja/realisasi-skp?limit=1000`);
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal memuat data realisasi SKP');
+        }
+        const payload = res.data || {};
+        const rows = Array.isArray(payload) ? payload : (payload.data || []);
+
+        state.rows = rows.map((row) => ({
+          ...row,
+          _output: row.realisasi_output ?? 0,
+          _mutu: row.realisasi_mutu ?? 0,
+          _waktu: row.realisasi_waktu ?? 0,
+          _biaya: row.realisasi_biaya ?? 0,
+          _dirty: false
+        }));
+
+        buildYearOptions();
+        if (resetPage) state.page = 1;
+        render();
+      } catch (err) {
+        console.error('Error load realisasi:', err);
+        elTbody.innerHTML = '<tr><td colspan="9" class="real-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data realisasi SKP</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+      } finally {
+        state.isLoading = false;
+      }
+    }
+
+    elTbody.addEventListener('input', (e) => {
+      const input = e.target.closest('[data-field]');
+      if (!input) return;
+      const field = input.dataset.field;
+      if (!['output', 'mutu', 'waktu', 'biaya'].includes(field)) return;
+
+      const tr = input.closest('tr');
+      const row = state.rows.find((r) => String(r.id_realisasiskp) === String(tr.dataset.id));
+      if (!row) return;
+
+      row[`_${field}`] = input.value;
+      row._dirty = true;
+
+      const { perhitungan, capaian } = calcRow(row);
+      const elHit = tr.querySelector('[data-field="perhitungan"]');
+      const elCap = tr.querySelector('[data-field="capaian"]');
+      if (elHit) elHit.value = fmt2(perhitungan);
+      if (elCap) elCap.value = fmt2(capaian);
+    });
+
+    elTahun.addEventListener('change', () => {
+      state.tahun = elTahun.value;
+      state.page = 1;
+      render();
+    });
+
+    elBtnCollapse?.addEventListener('click', () => {
+      if (!elCardBody) return;
+      const collapsed = elCardBody.classList.toggle('d-none');
+      elBtnCollapse.setAttribute('aria-expanded', String(!collapsed));
+    });
+
+    elBtnProses.addEventListener('click', async () => {
+      const dirty = state.rows.filter((r) => r._dirty);
+      if (!dirty.length) {
+        await showMsg('Tidak ada perubahan realisasi untuk diproses.', 'info');
+        return;
+      }
+
+      const rows = dirty.map((r) => ({
+        id_realisasiskp: r.id_realisasiskp,
+        output: toNum(r._output),
+        mutu: toNum(r._mutu),
+        waktu: toNum(r._waktu),
+        biaya: toNum(r._biaya)
+      }));
+
+      elBtnProses.disabled = true;
+      startLoader('Memproses realisasi SKP...');
+      try {
+        const res = await httpPost(`${config.api_url}/kinerja/realisasi-skp/save`, { rows });
+        if (res?.code !== 200) {
+          await showMsg(res?.message || 'Realisasi SKP gagal diproses.', 'warning');
+          return;
+        }
+
+        const updated = Number(res?.data?.updated ?? rows.length);
+        await loadData(false);
+        if (updated > 0) {
+          await showMsg(`${updated} realisasi SKP berhasil diproses.`, 'success');
+        } else {
+          await showMsg('Tidak ada data realisasi yang dapat diproses (data sudah disetujui/ditolak).', 'warning');
+        }
+      } catch (err) {
+        await showMsg('Gagal memproses: ' + (err?.message || err), 'warning');
+      } finally {
+        elBtnProses.disabled = false;
+        stopLoader();
+      }
+    });
+
+    (async () => {
+      startLoader('Memuat data realisasi SKP...');
+      try {
+        await loadData();
+      } catch (err) {
+        await showMsg('Gagal memuat data realisasi SKP: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    })();
+  })();
 </script>

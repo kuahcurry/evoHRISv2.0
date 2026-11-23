@@ -1,0 +1,270 @@
+<template>
+  <style>
+    :root {
+      --dsh-bg: #f8fafc;
+      --dsh-text: #0f172a;
+      --dsh-muted: #64748b;
+      --dsh-border: #e2e8f0;
+      --dsh-primary: #0891b2;
+    }
+
+    .dsh-wrapper {
+      background-color: var(--dsh-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 2rem;
+      min-height: 100vh;
+      color: var(--dsh-text);
+    }
+
+    .dsh-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .dsh-title {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .dsh-title i { color: var(--dsh-primary); }
+
+    .dsh-subtitle {
+      margin: 0.2rem 0 0;
+      font-size: 0.8rem;
+      color: var(--dsh-muted);
+    }
+
+    .dsh-refresh {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      border-radius: 0.5rem;
+      padding: 0.45rem 0.9rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .dsh-refresh:hover { background: #f1f5f9; }
+    .dsh-refresh:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .dsh-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+
+    @media (max-width: 1199.98px) {
+      .dsh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 575.98px) {
+      .dsh-grid { grid-template-columns: 1fr; }
+    }
+
+    .dsh-stat {
+      position: relative;
+      overflow: hidden;
+      border-radius: 0.65rem;
+      padding: 1.35rem 1.5rem 1.25rem;
+      min-height: 165px;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      box-shadow: 0 6px 14px -6px rgba(15, 23, 42, 0.35);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .dsh-stat:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 22px -10px rgba(15, 23, 42, 0.45);
+    }
+
+    .dsh-stat-value {
+      font-size: 2.6rem;
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.45rem;
+      position: relative;
+      z-index: 2;
+    }
+
+    .dsh-stat-label {
+      font-size: 0.98rem;
+      font-weight: 500;
+      opacity: 0.95;
+      position: relative;
+      z-index: 2;
+      max-width: 78%;
+      line-height: 1.3;
+    }
+
+    .dsh-stat-icon {
+      position: absolute;
+      right: 1.1rem;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 5.6rem;
+      line-height: 1;
+      opacity: 0.28;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .dsh-stat-blue   { background: linear-gradient(135deg, #3a72a8 0%, #316395 55%, #274f78 100%); }
+    .dsh-stat-red    { background: linear-gradient(135deg, #ad2a2a 0%, #951e1e 55%, #7a1616 100%); }
+    .dsh-stat-yellow { background: linear-gradient(135deg, #dfb722 0%, #d0a711 55%, #b08d0a 100%); }
+
+    .dsh-stat-suffix {
+      font-size: 1.4rem;
+      font-weight: 600;
+      margin-left: 0.15rem;
+    }
+
+    .dsh-stat-loading {
+      display: inline-block;
+      width: 2.4rem;
+      height: 2.4rem;
+      border-radius: 0.4rem;
+      background: rgba(255, 255, 255, 0.25);
+      animation: dsh-pulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes dsh-pulse {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 0.75; }
+    }
+
+    .dsh-footer {
+      margin-top: 1.25rem;
+      font-size: 0.76rem;
+      color: var(--dsh-muted);
+    }
+  </style>
+
+  <div class="dsh-wrapper">
+    <div class="dsh-header">
+      <div>
+        <h2 class="dsh-title"><i class="fas fa-chart-pie"></i> Dashboard eKinerja</h2>
+        <p class="dsh-subtitle" id="dshPeriode">Ringkasan capaian kinerja pegawai</p>
+      </div>
+      <button type="button" class="dsh-refresh" id="dshRefresh">
+        <i class="fas fa-sync-alt"></i> Muat Ulang
+      </button>
+    </div>
+
+    <div class="dsh-grid">
+      <div class="dsh-stat dsh-stat-blue">
+        <div class="dsh-stat-value" id="dshTarget"><span class="dsh-stat-loading"></span></div>
+        <div class="dsh-stat-label">Target</div>
+        <i class="fas fa-file-alt dsh-stat-icon"></i>
+      </div>
+
+      <div class="dsh-stat dsh-stat-red">
+        <div class="dsh-stat-value" id="dshRealisasi"><span class="dsh-stat-loading"></span></div>
+        <div class="dsh-stat-label">Realisasi</div>
+        <i class="fas fa-chart-bar dsh-stat-icon"></i>
+      </div>
+
+      <div class="dsh-stat dsh-stat-yellow">
+        <div class="dsh-stat-value" id="dshCapaianTarget"><span class="dsh-stat-loading"></span></div>
+        <div class="dsh-stat-label">Capaian Target</div>
+        <i class="fas fa-signal dsh-stat-icon"></i>
+      </div>
+
+      <div class="dsh-stat dsh-stat-yellow">
+        <div class="dsh-stat-value" id="dshAktifitas"><span class="dsh-stat-loading"></span></div>
+        <div class="dsh-stat-label" id="dshAktifitasLabel">Capaian Aktifitas Bulan</div>
+        <i class="fas fa-sign-out-alt dsh-stat-icon"></i>
+      </div>
+    </div>
+
+    <div class="dsh-footer" id="dshUpdated"></div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet } from './assets/js/core/http.js';
+
+  (function initDashboardModule() {
+    const elTarget = document.getElementById('dshTarget');
+    const elRealisasi = document.getElementById('dshRealisasi');
+    const elCapaianTarget = document.getElementById('dshCapaianTarget');
+    const elAktifitas = document.getElementById('dshAktifitas');
+    const elAktifitasLabel = document.getElementById('dshAktifitasLabel');
+    const elPeriode = document.getElementById('dshPeriode');
+    const elUpdated = document.getElementById('dshUpdated');
+    const elRefresh = document.getElementById('dshRefresh');
+
+    const num = (value) => {
+      const n = Number(value ?? 0);
+      return Number.isFinite(n) ? n.toLocaleString('id-ID') : '0';
+    };
+
+    const setValue = (el, text, suffix = '') => {
+      if (!el) return;
+      el.innerHTML = suffix
+        ? `${text}<span class="dsh-stat-suffix">${suffix}</span>`
+        : text;
+    };
+
+    async function loadDashboard() {
+      elRefresh.disabled = true;
+      elRefresh.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memuat...';
+      elTarget.innerHTML = '<span class="dsh-stat-loading"></span>';
+      elRealisasi.innerHTML = '<span class="dsh-stat-loading"></span>';
+      elCapaianTarget.innerHTML = '<span class="dsh-stat-loading"></span>';
+      elAktifitas.innerHTML = '<span class="dsh-stat-loading"></span>';
+
+      try {
+        const res = await httpGet(`${config.api_url}/kinerja/summary`);
+        const data = res?.data || {};
+
+        setValue(elTarget, num(data.total_target));
+        setValue(elRealisasi, num(data.total_realisasi));
+        setValue(elCapaianTarget, num(data.capaian_target), '%');
+        setValue(elAktifitas, num(data.aktifitas_bulan));
+
+        if (elAktifitasLabel) {
+          elAktifitasLabel.textContent = `Capaian Aktifitas Bulan ${data.nama_bulan || ''}`.trim();
+        }
+        if (elPeriode) {
+          elPeriode.textContent = data.tahun
+            ? `Ringkasan capaian kinerja pegawai periode ${data.nama_bulan || ''} ${data.tahun}`.trim()
+            : 'Ringkasan capaian kinerja pegawai';
+        }
+        if (elUpdated) {
+          elUpdated.textContent = `Diperbarui: ${new Date().toLocaleString('id-ID')}`;
+        }
+      } catch (err) {
+        console.error('Gagal memuat dashboard kinerja:', err);
+        setValue(elTarget, '-');
+        setValue(elRealisasi, '-');
+        setValue(elCapaianTarget, '-');
+        setValue(elAktifitas, '-');
+        if (elUpdated) elUpdated.textContent = 'Gagal memuat data dashboard. Silakan coba lagi.';
+      } finally {
+        elRefresh.disabled = false;
+        elRefresh.innerHTML = '<i class="fas fa-sync-alt"></i> Muat Ulang';
+      }
+    }
+
+    elRefresh.addEventListener('click', loadDashboard);
+    loadDashboard();
+  })();
+</script>

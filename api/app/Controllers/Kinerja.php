@@ -212,6 +212,10 @@ class Kinerja extends BaseController
             return sendResponse(400, null, 'ID aktifitas tidak valid');
         }
 
+        if (!in_array($status, ['1', '2'], true)) {
+            return sendResponse(400, null, 'Status approval tidak valid');
+        }
+
         $this->mKinerja->approveAktifitas($id, $status, $catatan);
         $msg = ($status === '1') ? 'Aktifitas berhasil disetujui' : 'Aktifitas ditolak';
         return sendResponse(200, null, $msg);
@@ -240,12 +244,61 @@ class Kinerja extends BaseController
     public function saveRealisasiSkp()
     {
         $data = $this->request->getJSON(true) ?? $this->request->getPost();
+
+        // Batch mode: inline "Proses" from the Tugas Pokok table.
+        $rows = $data['rows'] ?? null;
+        if (is_string($rows)) {
+            $rows = json_decode($rows, true);
+        }
+        if (is_array($rows)) {
+            $updated = $this->mKinerja->saveRealisasiSkpBatch($rows);
+            return sendResponse(200, ['updated' => $updated], 'Realisasi SKP berhasil diproses');
+        }
+
         if (empty($data['id_target'])) {
             return sendResponse(400, null, 'Target SKP rujukan wajib dipilih');
         }
 
         $id = $this->mKinerja->saveRealisasiSkp($data);
         return sendResponse(200, ['id' => $id], 'Realisasi SKP berhasil disimpan');
+    }
+
+    public function approveRealisasiSkp()
+    {
+        $data = $this->request->getJSON(true) ?? $this->request->getPost();
+        $requestedIds = $data['ids'] ?? ($data['id_realisasiskp'] ?? []);
+        if (is_string($requestedIds)) {
+            $decodedIds = json_decode($requestedIds, true);
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decodedIds)) {
+                $requestedIds = $decodedIds;
+            }
+        }
+        $requestedIds = is_array($requestedIds) ? $requestedIds : [$requestedIds];
+        $status = (string) ($data['status'] ?? '1');
+        $ids = [];
+
+        foreach ($requestedIds as $requestedId) {
+            $id = filter_var($requestedId, FILTER_VALIDATE_INT);
+            if ($id === false || $id <= 0) {
+                return sendResponse(400, null, 'ID realisasi SKP tidak valid');
+            }
+            $ids[] = $id;
+        }
+
+        if (empty($ids)) {
+            return sendResponse(400, null, 'ID realisasi SKP tidak valid');
+        }
+
+        if (!in_array($status, ['1', '2'], true)) {
+            return sendResponse(400, null, 'Status approval tidak valid');
+        }
+
+        if (!$this->mKinerja->approveRealisasiSkp(array_values(array_unique($ids)), $status)) {
+            return sendResponse(500, null, 'Gagal memperbarui status realisasi SKP');
+        }
+
+        $msg = ($status === '1') ? 'Realisasi SKP berhasil dikonfirmasi' : 'Realisasi SKP berhasil dibatalkan';
+        return sendResponse(200, null, $msg);
     }
 
     /**
@@ -268,8 +321,12 @@ class Kinerja extends BaseController
 
     public function detailPerilaku()
     {
-        $idPegawai = $this->request->getGet('id_pegawai') ?? '1';
-        $tahun = $this->request->getGet('tahun') ?? date('Y');
+        $idPegawai = trim((string) ($this->request->getGet('id_pegawai') ?? ''));
+        $tahun = trim((string) ($this->request->getGet('tahun') ?? date('Y')));
+
+        if ($idPegawai === '') {
+            return sendResponse(200, []);
+        }
 
         $result = $this->mKinerja->getDetailPerilaku($idPegawai, $tahun);
         return sendResponse(200, $result);
@@ -278,12 +335,34 @@ class Kinerja extends BaseController
     public function saveDetailPerilaku()
     {
         $data = $this->request->getJSON(true) ?? $this->request->getPost();
-        if (empty($data['id_pegawai'])) {
+        $idPegawai = trim((string) ($data['id_pegawai'] ?? ''));
+        if ($idPegawai === '') {
             return sendResponse(400, null, 'ID Pegawai wajib diisi');
         }
 
-        $this->mKinerja->saveDetailPerilaku($data);
-        return sendResponse(200, null, 'Nilai perilaku pegawai berhasil disimpan');
+        $tahun = trim((string) ($data['tahun'] ?? date('Y')));
+        if (!preg_match('/^\d{4}$/', $tahun)) {
+            return sendResponse(400, null, 'Tahun tidak valid');
+        }
+
+        $scores = $data['perilaku_scores'] ?? [];
+        if (is_string($scores)) {
+            $decoded = json_decode($scores, true);
+            if (json_last_error() === JSON_ERROR_NONE) {
+                $scores = $decoded;
+            }
+        }
+
+        if (!is_array($scores) || empty($scores)) {
+            return sendResponse(400, null, 'Nilai perilaku wajib diisi');
+        }
+
+        $data['id_pegawai'] = $idPegawai;
+        $data['tahun'] = $tahun;
+        $data['perilaku_scores'] = $scores;
+
+        $saved = $this->mKinerja->saveDetailPerilaku($data);
+        return sendResponse(200, ['saved' => $saved], 'Nilai perilaku pegawai berhasil disimpan');
     }
 
     /**

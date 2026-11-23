@@ -1,532 +1,330 @@
 <template>
   <style>
-    /* ==========================================
-       DESIGN SYSTEM & VARIABLES
-       ========================================== */
     :root {
-      --ui-bg: #f8fafc;
-      --ui-surface: #ffffff;
-      --ui-text-main: #0f172a;
-      --ui-text-muted: #64748b;
-      --ui-primary: #d97706; /* Warna Warning/Gold */
-      --ui-primary-hover: #b45309;
-      --ui-border: #e2e8f0;
-      
-      --ui-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-      --ui-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.025);
-      --ui-shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -4px rgba(0, 0, 0, 0.025);
-      
-      --ui-radius-md: 0.5rem;
-      --ui-radius-lg: 0.75rem;
-      --ui-radius-xl: 1rem;
+      --akt-bg: #f8fafc;
+      --akt-surface: #ffffff;
+      --akt-text: #0f172a;
+      --akt-muted: #64748b;
+      --akt-primary: #0891b2;
+      --akt-border: #e2e8f0;
+      --akt-radius: 0.75rem;
     }
 
-    .logbook-wrapper {
-      background-color: var(--ui-bg);
+    .akt-wrapper {
+      background-color: var(--akt-bg);
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      padding: 2.5rem 2rem;
+      padding: 2rem;
       min-height: 100vh;
-      color: var(--ui-text-main);
+      color: var(--akt-text);
     }
 
-    /* ==========================================
-       STAT CARDS
-       ========================================== */
-    .stat-card {
-      background: var(--ui-surface);
-      border: 1px solid var(--ui-border);
-      border-radius: var(--ui-radius-xl);
-      padding: 1.5rem;
-      box-shadow: var(--ui-shadow-sm);
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
-      height: 100%;
+    .akt-card {
+      background: var(--akt-surface);
+      border: 1px solid var(--akt-border);
+      border-radius: var(--akt-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+      margin-bottom: 1.5rem;
     }
 
-    .stat-card:hover {
-      transform: translateY(-3px);
-      box-shadow: var(--ui-shadow-lg);
-    }
-
-    .stat-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: var(--ui-radius-lg);
+    .akt-card-header {
       display: flex;
       align-items: center;
-      justify-content: center;
-      font-size: 1.25rem;
-      flex-shrink: 0;
-    }
-    
-    .icon-warning { background: #fef3c7; color: #d97706; }
-    .icon-primary { background: #e0f2fe; color: #0284c7; }
-    .icon-success { background: #dcfce7; color: #16a34a; }
-    .icon-secondary { background: #f1f5f9; color: #64748b; }
-
-    .stat-value {
-      font-size: 1.75rem;
-      font-weight: 800;
-      line-height: 1.2;
-      letter-spacing: -0.02em;
-      margin-bottom: 0;
-      color: var(--ui-text-main);
-    }
-
-    .stat-label {
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--ui-text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      margin-bottom: 0.25rem;
-    }
-
-    /* ==========================================
-       UI CARDS & TABLES
-       ========================================== */
-    .ui-card {
-      background: var(--ui-surface);
-      border: 1px solid var(--ui-border);
-      border-radius: var(--ui-radius-xl);
-      box-shadow: var(--ui-shadow-md);
-      overflow: hidden;
-    }
-
-    .ui-card-header {
-      background: var(--ui-surface);
-      padding: 1.25rem 1.5rem;
-      border-bottom: 1px solid var(--ui-border);
-    }
-
-    .ui-input {
-      border-radius: var(--ui-radius-md);
-      border: 1px solid var(--ui-border);
-      padding: 0.5rem 1rem;
-      font-size: 0.85rem;
-      transition: all 0.2s ease;
-      background: #f8fafc;
-    }
-
-    .ui-input:focus {
-      border-color: var(--ui-primary);
-      box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.15);
-      background: #ffffff;
-    }
-
-    .ui-table {
-      width: 100%;
-      margin-bottom: 0;
-      border-collapse: separate;
-      border-spacing: 0;
-    }
-
-    .ui-table th {
-      background: #f8fafc;
-      color: var(--ui-text-muted);
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
+      gap: 0.6rem;
       padding: 1rem 1.25rem;
-      border-bottom: 1px solid var(--ui-border);
+      border-bottom: 1px solid var(--akt-border);
+      background: #f1f5f9;
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #1e293b;
+    }
+
+    .akt-card-header i { color: var(--akt-primary); }
+
+    .akt-card-body { padding: 1.25rem; }
+
+    .akt-label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.3rem;
+    }
+
+    .akt-input {
+      border-radius: 0.5rem;
+      border: 1px solid var(--akt-border);
+      padding: 0.45rem 0.7rem;
+      font-size: 0.82rem;
+      background: #f8fafc;
+      width: 100%;
+    }
+
+    .akt-input:focus {
+      outline: none;
+      border-color: var(--akt-primary);
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+      background: #fff;
+    }
+
+    .akt-btn {
+      border: none;
+      border-radius: 0.5rem;
+      padding: 0.5rem 1.1rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
       white-space: nowrap;
     }
 
-    .ui-table td {
+    .akt-btn-primary { background: #0891b2; color: #fff; }
+    .akt-btn-primary:hover { background: #0e7490; }
+    .akt-btn-outline { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+    .akt-btn-outline:hover { background: #f1f5f9; }
+    .akt-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .akt-filter-row {
+      display: flex;
+      justify-content: flex-end;
+      gap: 1rem;
       padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--akt-border);
+      flex-wrap: wrap;
+    }
+
+    .akt-filter {
+      min-width: 200px;
+    }
+
+    .akt-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      margin: 0;
+    }
+
+    .akt-table th, .akt-table td {
+      border-bottom: 1px solid var(--akt-border);
+      padding: 0.55rem 0.7rem;
       vertical-align: middle;
-      border-bottom: 1px solid var(--ui-border);
-      color: var(--ui-text-main);
-      font-size: 0.85rem;
     }
 
-    .ui-table tbody tr {
-      transition: background 0.2s ease;
+    .akt-table thead th {
+      background: #ddf3c2;
+      color: #1e293b;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-align: left;
+      line-height: 1.2;
     }
 
-    .ui-table tbody tr:hover {
-      background: #f1f5f9;
-    }
+    .akt-table tbody tr:hover td { background: #f8fafc; }
 
-    /* ==========================================
-       BUTTONS
-       ========================================== */
-    .btn-ui-primary {
-      background: var(--ui-primary);
-      color: white;
-      border: none;
-      border-radius: var(--ui-radius-md);
-      font-weight: 600;
-      padding: 0.5rem 1rem;
-      box-shadow: 0 2px 4px rgba(217, 119, 6, 0.2);
-      transition: all 0.2s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
+    .akt-center { text-align: center; }
 
-    .btn-ui-primary:hover {
-      background: var(--ui-primary-hover);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(217, 119, 6, 0.3);
-      color: white;
-    }
-
-    .btn-ui-white {
-      background: var(--ui-surface);
-      border: 1px solid var(--ui-border);
-      color: var(--ui-text-main);
-      border-radius: var(--ui-radius-md);
-      font-weight: 600;
-      padding: 0.5rem 1rem;
-      box-shadow: var(--ui-shadow-sm);
-      transition: all 0.2s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .btn-ui-white:hover {
-      background: #f1f5f9;
-      border-color: #cbd5e1;
-      transform: translateY(-1px);
-      box-shadow: var(--ui-shadow-md);
-      color: var(--ui-text-main);
-    }
-
-    /* ==========================================
-       MODAL STYLING
-       ========================================== */
-    .ui-modal .modal-content {
-      border: none;
-      border-radius: var(--ui-radius-xl);
-      box-shadow: 0 20px 40px -5px rgba(0, 0, 0, 0.08);
-      overflow: hidden;
-    }
-
-    .ui-modal .modal-header {
-      background: var(--ui-surface);
-      border-bottom: 1px solid var(--ui-border);
-      padding: 1.25rem 1.5rem;
-    }
-
-    .ui-modal .modal-body {
+    .akt-empty {
       padding: 1.5rem;
-      background: var(--ui-surface);
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--akt-muted);
     }
 
-    .ui-modal .modal-footer {
-      background: var(--ui-bg);
-      border-top: 1px solid var(--ui-border);
-      padding: 1rem 1.5rem;
+    .akt-pagination {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.85rem 1.25rem;
+      border-top: 1px solid var(--akt-border);
+      font-size: 0.78rem;
+      color: var(--akt-muted);
+      flex-wrap: wrap;
+    }
+
+    .akt-pagination .pages {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-wrap: nowrap;
+    }
+
+    .akt-page {
+      min-width: 30px;
+      height: 30px;
+      padding: 0 0.45rem;
+      border-radius: 0.4rem;
+      border: 1px solid var(--akt-border);
+      background: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .akt-page:hover { background: #f1f5f9; }
+    .akt-page.active { background: #0891b2; border-color: #0891b2; color: #fff; }
+    .akt-page:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .akt-page-ellipsis {
+      min-width: 26px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #94a3b8;
+      user-select: none;
+    }
+
+    .akt-hint {
+      font-size: 0.76rem;
+      color: var(--akt-muted);
+      margin-top: 0.5rem;
+    }
+
+    .akt-relasi {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .akt-relasi input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: #0891b2;
+      cursor: pointer;
+      flex-shrink: 0;
     }
   </style>
 
-  <div class="logbook-wrapper">
-    
-    <!-- HEADER -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
-      <div class="d-flex align-items-center gap-3">
-        <div class="stat-icon icon-warning" style="width: 56px; height: 56px; font-size: 1.5rem; border-radius: var(--ui-radius-lg);">
-          <i class="fas fa-book-reader"></i>
-        </div>
-        <div>
-          <h3 class="fw-bold text-dark mb-1">Logbook & Catatan Aktifitas Harian</h3>
-          <p class="text-secondary mb-0">Pencatatan real-time log pekerjaan harian, asuhan medis, administrasi, dan durasi kerja staf.</p>
-        </div>
+  <div class="akt-wrapper">
+    <!-- FORM AKTIVITAS -->
+    <div class="akt-card">
+      <div class="akt-card-header">
+        <i class="fas fa-calendar-day"></i> Aktivitas
       </div>
-      
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <span class="badge bg-warning bg-opacity-10 text-warning border border-warning-subtle px-3 py-2 rounded-pill fw-semibold" id="badge-total-aktifitas">Memuat...</span>
-        <button class="btn btn-ui-white" id="btn-refresh-aktifitas">
-          <i class="fas fa-sync-alt text-warning"></i> Refresh
-        </button>
-        <button class="btn btn-ui-primary" id="btn-tambah-aktifitas">
-          <i class="fas fa-plus"></i> Catat Aktifitas
-        </button>
-      </div>
-    </div>
+      <div class="akt-card-body">
+        <div class="row g-3 align-items-center">
+          <div class="col-md-2">
+            <label class="akt-label" for="aktTanggal">Tanggal</label>
+          </div>
+          <div class="col-md-6">
+            <input type="date" class="form-control akt-input" id="aktTanggal">
+          </div>
+        </div>
 
-    <!-- STAT CARDS -->
-    <div class="row g-4 mb-4">
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-warning"><i class="fas fa-clipboard-list"></i></div>
-            <div>
-              <div class="stat-label">Total Aktifitas</div>
-              <div class="stat-value" id="card-stat-akt-total">0</div>
-            </div>
+        <div class="row g-3 align-items-center mt-1">
+          <div class="col-md-2">
+            <label class="akt-label" for="aktAktivitas">Aktivitas</label>
+          </div>
+          <div class="col-md-6">
+            <input type="text" class="form-control akt-input" id="aktAktivitas" placeholder="*Masukkan Jenis kegiatan..." autocomplete="off">
           </div>
         </div>
-      </div>
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-primary"><i class="fas fa-business-time"></i></div>
-            <div>
-              <div class="stat-label">Total Jam Kerja</div>
-              <div class="stat-value" id="card-stat-akt-hours">0 <span class="fs-6 fw-normal text-muted">Jam</span></div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-success"><i class="fas fa-check-circle"></i></div>
-            <div>
-              <div class="stat-label">Telah Disetujui</div>
-              <div class="stat-value" id="card-stat-akt-approved">0</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-6 col-md-3">
-        <div class="stat-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon icon-secondary"><i class="fas fa-hourglass-half"></i></div>
-            <div>
-              <div class="stat-label">Menunggu Review</div>
-              <div class="stat-value" id="card-stat-akt-pending">0</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
 
-    <!-- FILTER CARD -->
-    <div class="ui-card mb-4">
-      <div class="ui-card-header">
-        <div class="row g-2 align-items-center">
-          <div class="col-lg-3 col-md-6">
-            <div class="input-group">
-              <span class="input-group-text bg-light border-end-0 text-muted"><i class="fas fa-search"></i></span>
-              <input type="text" class="form-control ui-input border-start-0 ps-0" id="search-aktifitas" placeholder="Cari nama, kegiatan, catatan...">
+        <div class="row g-3 align-items-center mt-1">
+          <div class="col-md-2">
+            <label class="akt-label" for="aktCatatan">Catatan</label>
+          </div>
+          <div class="col-md-6">
+            <input type="text" class="form-control akt-input" id="aktCatatan" placeholder="*Masukkan Jenis kegiatan..." autocomplete="off">
+          </div>
+        </div>
+
+        <div class="row g-3 align-items-center mt-1">
+          <div class="col-md-2">
+            <label class="akt-label">Relasi Target</label>
+          </div>
+          <div class="col-md-6">
+            <div class="akt-relasi">
+              <input type="checkbox" id="aktRelasiTarget" checked title="Hubungkan aktifitas dengan target SKP">
+              <select class="form-select akt-input" id="aktTarget"></select>
             </div>
           </div>
-          <div class="col-lg-2 col-md-6">
-            <input type="date" class="form-control ui-input" id="filter-tgl-mulai" title="Tanggal Mulai">
+        </div>
+
+        <div class="row g-3 align-items-center mt-1">
+          <div class="col-md-2">
+            <label class="akt-label" for="aktOutput">Nilai Aktivitas</label>
           </div>
-          <div class="col-lg-2 col-md-6">
-            <input type="date" class="form-control ui-input" id="filter-tgl-selesai" title="Tanggal Selesai">
+          <div class="col-md-2">
+            <input type="text" class="form-control akt-input" id="aktOutput" placeholder="Output">
           </div>
-          <div class="col-lg-2 col-md-6">
-            <select class="form-select ui-input" id="filter-bagian-aktifitas">
-              <option value="">-- Semua Unit --</option>
-            </select>
+          <div class="col-md-4">
+            <select class="form-select akt-input" id="aktSatuanOutput"></select>
           </div>
-          <div class="col-lg-2 col-md-6">
-            <select class="form-select ui-input" id="filter-status-aktifitas">
-              <option value="">-- Status --</option>
-              <option value="1">Disetujui</option>
-              <option value="0">Menunggu</option>
-              <option value="2">Ditolak</option>
-            </select>
+        </div>
+
+        <div class="row g-3 align-items-center mt-1">
+          <div class="col-md-2">
+            <label class="akt-label">Durasi</label>
           </div>
-          <div class="col-lg-1 col-md-6">
-            <button class="btn btn-ui-primary w-100 justify-content-center" id="btn-filter-aktifitas">
-              <i class="fas fa-filter"></i>
+          <div class="col-md-2">
+            <input type="time" class="form-control akt-input" id="aktJamMulai">
+          </div>
+          <div class="col-md-2">
+            <input type="time" class="form-control akt-input" id="aktJamSelesai">
+          </div>
+        </div>
+
+        <div class="row mt-3">
+          <div class="col-md-2"></div>
+          <div class="col-md-6 d-flex align-items-center gap-2">
+            <button type="button" class="akt-btn akt-btn-primary" id="aktBtnSimpan">
+              <i class="fas fa-save"></i> <span id="aktBtnSimpanLabel">Simpan</span>
             </button>
+            <button type="button" class="akt-btn akt-btn-outline d-none" id="aktBtnBatal">
+              <i class="fas fa-times"></i> Batal
+            </button>
+            <span class="akt-hint" id="aktFormHint"></span>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- MAIN TABLE CARD -->
-    <div class="ui-card">
-      <div class="ui-card-header d-flex justify-content-between align-items-center border-bottom-0">
-        <h5 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
-          <i class="fas fa-book text-warning"></i> Riwayat Logbook Harian
-        </h5>
-        <div class="spinner-border spinner-border-sm text-warning d-none" id="loading-aktifitas" role="status"></div>
+    <!-- DAFTAR AKTIVITAS -->
+    <div class="akt-card">
+      <div class="akt-filter-row">
+        <div class="akt-filter">
+          <label class="akt-label" for="aktFilterTahun">Tahun :</label>
+          <select class="form-select akt-input" id="aktFilterTahun"></select>
+        </div>
+        <div class="akt-filter">
+          <label class="akt-label" for="aktFilterBulan">Bulan :</label>
+          <select class="form-select akt-input" id="aktFilterBulan"></select>
+        </div>
       </div>
-      
+
       <div class="table-responsive">
-        <table class="ui-table">
+        <table class="akt-table">
           <thead>
             <tr>
-              <th class="text-center" style="width: 50px;">No</th>
-              <th style="width: 130px;">Waktu & Jam</th>
-              <th style="width: 220px;">Pegawai & Unit</th>
-              <th>Aktifitas / Tindakan</th>
-              <th style="width: 110px;">Output</th>
-              <th class="text-center" style="width: 90px;">Durasi</th>
-              <th style="width: 140px;">Catatan</th>
-              <th class="text-center" style="width: 110px;">Status</th>
-              <th class="text-center" style="width: 100px;">Aksi</th>
+              <th style="width: 55px;">#</th>
+              <th style="width: 140px;">Tanggal</th>
+              <th>Aktifitas</th>
+              <th style="width: 150px;">Output</th>
+              <th style="width: 120px;">Jam Mulai</th>
+              <th style="width: 120px;">Jam Selesai</th>
+              <th style="width: 150px;">Durasi(Menit)</th>
             </tr>
           </thead>
-          <tbody id="tbody-aktifitas">
-            <tr>
-              <td colspan="9" class="text-center py-5 text-muted">
-                <div class="spinner-border text-warning mb-2" role="status" style="width: 1.5rem; height: 1.5rem;"></div>
-                <div>Memuat data logbook...</div>
-              </td>
-            </tr>
+          <tbody id="aktTableBody">
+            <tr><td colspan="7" class="akt-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data aktifitas...</td></tr>
           </tbody>
         </table>
       </div>
-      
-      <div class="ui-card-header border-top border-bottom-0 d-flex flex-column flex-md-row justify-content-between align-items-center py-3">
-        <div class="small text-muted fw-semibold mb-2 mb-md-0" id="pagination-info-aktifitas">Menampilkan 0 data</div>
-        <ul class="pagination pagination-sm mb-0 shadow-sm" id="pagination-aktifitas"></ul>
-      </div>
-    </div>
 
-  </div>
-
-  <!-- ========================================== -->
-  <!-- MODAL DETAIL AKTIFITAS                     -->
-  <!-- ========================================== -->
-  <div class="modal fade ui-modal" id="modal-aktifitas-detail" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-      <div class="modal-content">
-        
-        <div class="modal-header bg-warning bg-opacity-10 border-0">
-          <h5 class="modal-title fw-bold text-warning-emphasis d-flex align-items-center gap-2">
-            <i class="fas fa-clipboard-check"></i> Rincian Catatan Aktifitas
-          </h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-
-        <div class="modal-body p-4">
-          <div class="row g-3 mb-4">
-            <div class="col-md-6">
-              <div class="text-muted small text-uppercase fw-semibold mb-1">Pegawai</div>
-              <h5 class="fw-bold text-dark mb-0" id="modal-detail-akt-nama">-</h5>
-              <div class="text-secondary small">NIP: <span id="modal-detail-akt-nip">-</span></div>
-            </div>
-            <div class="col-md-6">
-              <div class="text-muted small text-uppercase fw-semibold mb-1">Unit Kerja</div>
-              <h6 class="fw-bold text-warning mb-0" id="modal-detail-akt-bagian">-</h6>
-              <div class="text-secondary small">Tanggal: <span id="modal-detail-akt-tgl">-</span></div>
-            </div>
-          </div>
-
-          <div class="bg-light p-4 rounded-3 mb-4 border">
-            <div class="text-muted small text-uppercase fw-semibold mb-1">Kaitan Target SKP</div>
-            <div class="fw-semibold text-dark mb-3" id="modal-detail-akt-target">-</div>
-            <div class="text-muted small text-uppercase fw-semibold mb-1">Uraian Aktifitas / Tindakan Medis</div>
-            <div class="fs-6 fw-bold text-dark" id="modal-detail-akt-uraian">-</div>
-          </div>
-
-          <div class="row g-3 text-center mb-4">
-            <div class="col-4">
-              <div class="p-3 border rounded-3 bg-white shadow-sm">
-                <div class="text-muted small fw-semibold mb-1">Jam Kerja</div>
-                <h6 class="mb-0 text-dark fw-bold" id="modal-detail-akt-jam">-</h6>
-              </div>
-            </div>
-            <div class="col-4">
-              <div class="p-3 border rounded-3 bg-white shadow-sm">
-                <div class="text-muted small fw-semibold mb-1">Total Durasi</div>
-                <h5 class="mb-0 text-warning fw-bold" id="modal-detail-akt-durasi">-</h5>
-              </div>
-            </div>
-            <div class="col-4">
-              <div class="p-3 border rounded-3 bg-white shadow-sm">
-                <div class="text-muted small fw-semibold mb-1">Volume Output</div>
-                <h5 class="mb-0 text-primary fw-bold" id="modal-detail-akt-output">-</h5>
-              </div>
-            </div>
-          </div>
-
-          <div class="mb-4">
-            <div class="text-muted small text-uppercase fw-semibold mb-1">Catatan Tambahan</div>
-            <div class="p-3 border rounded-3 bg-light text-dark small" id="modal-detail-akt-catatan">-</div>
-          </div>
-
-          <div class="d-flex justify-content-between align-items-center pt-3 border-top">
-            <span class="text-muted small fw-semibold">Status Verifikasi Atasan:</span>
-            <span id="modal-detail-akt-status">-</span>
-          </div>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ui-white" data-bs-dismiss="modal">Tutup</button>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
-  <!-- ========================================== -->
-  <!-- MODAL FORM INPUT AKTIFITAS                 -->
-  <!-- ========================================== -->
-  <div class="modal fade ui-modal" id="modal-aktifitas-form" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-      <div class="modal-content">
-        
-        <div class="modal-header">
-          <h5 class="modal-title fw-bold text-dark d-flex align-items-center gap-2">
-            <i class="fas fa-edit text-warning"></i> Catat Aktifitas Harian
-          </h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-
-        <div class="modal-body p-4">
-          <div class="row g-4 mb-4">
-            <div class="col-md-6">
-              <label class="form-label fw-semibold text-secondary small">Pegawai Pelaksana <span class="text-danger">*</span></label>
-              <select class="form-select ui-input" id="modal-akt-pegawai">
-                <option value="">-- Pilih Pegawai --</option>
-              </select>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label fw-semibold text-secondary small">Target SKP Terkait</label>
-              <select class="form-select ui-input" id="modal-akt-target">
-                <option value="0">-- Kegiatan Non-Target --</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="row g-4 mb-4">
-            <div class="col-md-4">
-              <label class="form-label fw-semibold text-secondary small">Tanggal <span class="text-danger">*</span></label>
-              <input type="date" class="form-control ui-input" id="modal-akt-tgl">
-            </div>
-            <div class="col-md-4">
-              <label class="form-label fw-semibold text-secondary small">Jam Mulai</label>
-              <input type="time" class="form-control ui-input" id="modal-akt-jam-mulai" value="08:00">
-            </div>
-            <div class="col-md-4">
-              <label class="form-label fw-semibold text-secondary small">Jam Selesai</label>
-              <input type="time" class="form-control ui-input" id="modal-akt-jam-selesai" value="09:00">
-            </div>
-          </div>
-
-          <div class="mb-4">
-            <label class="form-label fw-semibold text-secondary small">Uraian Aktifitas <span class="text-danger">*</span></label>
-            <textarea class="form-control ui-input" id="modal-akt-uraian" rows="3" placeholder="Contoh: Melakukan pemasangan infus dan observasi TTV pasien..."></textarea>
-          </div>
-
-          <div class="row g-4 mb-4">
-            <div class="col-md-6">
-              <label class="form-label fw-semibold text-secondary small">Volume / Output</label>
-              <input type="number" class="form-control ui-input" id="modal-akt-output" value="1">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label fw-semibold text-secondary small">Satuan Output</label>
-              <select class="form-select ui-input" id="modal-akt-satuan">
-                <option value="">-- Satuan Output --</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="mb-0">
-            <label class="form-label fw-semibold text-secondary small">Catatan Hasil / Keterangan</label>
-            <input type="text" class="form-control ui-input" id="modal-akt-catatan" placeholder="Contoh: Tindakan berjalan lancar, kondisi pasien stabil">
-          </div>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ui-white" data-bs-dismiss="modal">Batal</button>
-          <button type="button" class="btn btn-ui-primary" id="btn-save-aktifitas">
-            <i class="fas fa-save"></i> Simpan Log
-          </button>
-        </div>
-
+      <div class="akt-pagination">
+        <span id="aktPaginationInfo">Menampilkan 0 data</span>
+        <div class="pages" id="aktPagination"></div>
       </div>
     </div>
   </div>
@@ -534,452 +332,374 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
 
-  let rawAktifitasData = [];
-  let filteredAktifitasData = [];
-  let masterBagian = [];
-  let masterSatuanOutput = [];
-  let masterPegawai = [];
-  let masterTargetSkp = [];
-  let currentPage = 1;
-  const pageSize = 15;
-
-  const tag = 'kinerja_aktifitas';
-
-  const initModule = async () => {
-    await loadMaster();
-    await loadData();
-    bindEvents();
-  };
-
-  const loadMaster = async () => {
-    try {
-      const res = await httpGet(`${config.api_url}/kinerja/master`);
-      if (res && res.code === 200 && res.data) {
-        masterBagian = res.data.bagian || [];
-        masterSatuanOutput = res.data.satuan_output || [];
-        populateFilterDropdowns();
-      }
-
-      // Load pegawai for modal dropdown
-      const resPeg = await httpGet(`${config.api_url}/pegawai/list?limit=500`);
-      if (resPeg && resPeg.code === 200 && resPeg.data) {
-        masterPegawai = Array.isArray(resPeg.data) ? resPeg.data : (resPeg.data.data || []);
-        populatePegawaiSelect();
-      }
-
-      // Load target SKP for modal dropdown
-      const resTarget = await httpGet(`${config.api_url}/kinerja/target-skp?limit=500`);
-      if (resTarget && resTarget.code === 200 && resTarget.data) {
-        masterTargetSkp = Array.isArray(resTarget.data) ? resTarget.data : (resTarget.data.data || []);
-        populateTargetSkpSelect();
-      }
-    } catch (e) {
-      console.warn('Master load error:', e);
-    }
-  };
-
-  const populateFilterDropdowns = () => {
-    const selBagian = document.getElementById('filter-bagian-aktifitas');
-    if (selBagian) {
-      let html = '<option value="">-- Semua Unit / Bagian --</option>';
-      masterBagian.forEach(b => {
-        html += `<option value="${b.KD_BAGIAN}">${b.BAGIAN}</option>`;
-      });
-      selBagian.innerHTML = html;
-    }
-
-    const selOutput = document.getElementById('modal-akt-satuan');
-    if (selOutput) {
-      let html = '<option value="">-- Satuan Output --</option>';
-      masterSatuanOutput.forEach(s => {
-        html += `<option value="${s.id_output}">${s.nama_output}</option>`;
-      });
-      selOutput.innerHTML = html;
-    }
-  };
-
-  const populatePegawaiSelect = () => {
-    const sel = document.getElementById('modal-akt-pegawai');
-    if (!sel) return;
-    let html = '<option value="">-- Pilih Pegawai --</option>';
-    masterPegawai.forEach(p => {
-      const nipStr = p.NIP ? ` (${p.NIP})` : '';
-      html += `<option value="${p.ID_PEGAWAI || p.NIP}">${p.NAMA || p.nama}${nipStr}</option>`;
-    });
-    sel.innerHTML = html;
-  };
-
-  const populateTargetSkpSelect = (pegId = null) => {
-    const sel = document.getElementById('modal-akt-target');
-    if (!sel) return;
-    let html = '<option value="0">-- Kegiatan Non-Target / Rutin Umum --</option>';
-    let targets = masterTargetSkp;
-    if (pegId) {
-      targets = masterTargetSkp.filter(t => t.id_pegawai == pegId || (t.NIP && t.NIP == pegId));
-      if (targets.length === 0) targets = masterTargetSkp; // Fallback to all if none match strictly
-    }
-    targets.forEach(t => {
-      html += `<option value="${t.id_targetskp}">${t.uraian} (${t.nama_pegawai || 'SKP'})</option>`;
-    });
-    sel.innerHTML = html;
-  };
-
-  const loadData = async () => {
-    const tbody = document.getElementById('tbody-aktifitas');
-    const spinner = document.getElementById('loading-aktifitas');
-
-    if (spinner) spinner.classList.remove('d-none');
-    if (tbody) tbody.innerHTML = '<tr><td colspan="10" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data Logbook Catatan Aktifitas...</td></tr>';
-
-    try {
-      const tglMulai = document.getElementById('filter-tgl-mulai')?.value || '';
-      const tglSelesai = document.getElementById('filter-tgl-selesai')?.value || '';
-      const bagian = document.getElementById('filter-bagian-aktifitas')?.value || '';
-      const status = document.getElementById('filter-status-aktifitas')?.value || '';
-      const search = document.getElementById('search-aktifitas')?.value || '';
-
-      let url = `${config.api_url}/kinerja/aktifitas?limit=500`;
-      if (tglMulai) url += `&tgl_mulai=${encodeURIComponent(tglMulai)}`;
-      if (tglSelesai) url += `&tgl_selesai=${encodeURIComponent(tglSelesai)}`;
-      if (bagian) url += `&bagian=${encodeURIComponent(bagian)}`;
-      if (status !== '') url += `&status=${encodeURIComponent(status)}`;
-      if (search) url += `&search=${encodeURIComponent(search)}`;
-
-      const res = await httpGet(url);
-      if (res && res.code === 200) {
-        const dataObj = res.data;
-        rawAktifitasData = Array.isArray(dataObj) ? dataObj : (dataObj.data || []);
-        filteredAktifitasData = [...rawAktifitasData];
-
-        updateSummaryCards(dataObj.summary, dataObj.total || rawAktifitasData.length);
-        currentPage = 1;
-        renderTable();
-      } else {
-        if (tbody) tbody.innerHTML = '<tr><td colspan="10" class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat logbook aktifitas</td></tr>';
-      }
-    } catch (err) {
-      console.error('Error load aktifitas:', err);
-      if (tbody) tbody.innerHTML = `<tr><td colspan="10" class="text-center py-4 text-danger">Terjadi kesalahan: ${err.message}</td></tr>`;
-    } finally {
-      if (spinner) spinner.classList.add('d-none');
-    }
-  };
-
-  const updateSummaryCards = (summary, totalCount) => {
-    const elTotal = document.getElementById('card-stat-akt-total');
-    const elHours = document.getElementById('card-stat-akt-hours');
-    const elApproved = document.getElementById('card-stat-akt-approved');
-    const elPending = document.getElementById('card-stat-akt-pending');
-
-    const total = (summary && summary.total_aktifitas) ? summary.total_aktifitas : (totalCount || rawAktifitasData.length);
-    const approved = (summary && summary.approved) ? summary.approved : rawAktifitasData.filter(x => x.aktifitas_status === '1' || x.aktifitas_status === 1).length;
-    const pending = (summary && summary.pending) ? summary.pending : rawAktifitasData.filter(x => x.aktifitas_status !== '1' && x.aktifitas_status !== 1).length;
-
-    // Calculate total hours from minutes
-    let totalMinutes = 0;
-    rawAktifitasData.forEach(r => {
-      totalMinutes += parseInt(r.durasi_menit || 0) || 0;
-    });
-    const totalHours = (totalMinutes / 60).toFixed(1);
-
-    if (elTotal) elTotal.textContent = parseInt(total).toLocaleString();
-    if (elHours) elHours.textContent = `${totalHours} Jam`;
-    if (elApproved) elApproved.textContent = parseInt(approved).toLocaleString();
-    if (elPending) elPending.textContent = parseInt(pending).toLocaleString();
-
-    const badge = document.getElementById('badge-total-aktifitas');
-    if (badge) badge.textContent = `${total} Log Aktifitas`;
-  };
-
-  const getStatusBadge = (status) => {
-    if (status === '1' || status === 1) {
-      return '<span class="badge bg-soft-success text-success"><i class="fas fa-check-circle me-1"></i>Disetujui</span>';
-    } else if (status === '2' || status === 2) {
-      return '<span class="badge bg-soft-danger text-danger"><i class="fas fa-times-circle me-1"></i>Ditolak</span>';
-    } else {
-      return '<span class="badge bg-soft-warning text-warning"><i class="fas fa-hourglass-half me-1"></i>Menunggu</span>';
-    }
-  };
-
-  const renderTable = () => {
-    const tbody = document.getElementById('tbody-aktifitas');
-    if (!tbody) return;
-
-    if (filteredAktifitasData.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="10" class="text-center py-4 text-muted"><i class="fas fa-clipboard me-2"></i>Tidak ada catatan aktifitas harian</td></tr>';
-      renderPagination(0);
-      return;
-    }
-
-    const start = (currentPage - 1) * pageSize;
-    const end = start + pageSize;
-    const pageRows = filteredAktifitasData.slice(start, end);
-
-    let html = '';
-    pageRows.forEach((row, idx) => {
-      const num = start + idx + 1;
-      const idAkt = row.id_aktifitas || '';
-      const namaPegawai = row.nama_pegawai || row.id_pegawai || '-';
-      const nip = row.NIP || '-';
-      const bagian = row.nama_bagian || '-';
-      const aktifitas = row.aktifitas || '-';
-      const targetSkp = row.nama_target_skp ? `<div class="text-muted small fst-italic"><i class="fas fa-crosshairs me-1"></i>SKP: ${row.nama_target_skp}</div>` : '';
-      const tgl = (row.tgl_aktifitas || '').split(' ')[0] || '-';
-      const jamMulai = (row.jam_mulai || '').split(' ')[1] || row.jam_mulai || '-';
-      const jamSelesai = (row.jam_selesai || '').split(' ')[1] || row.jam_selesai || '-';
-      const output = `${row.aktifitas_output || '0'} ${row.aktifitas_output_satuan || row.nama_output || ''}`;
-      const durasi = row.durasi_menit ? `${row.durasi_menit} Menit` : '-';
-      const catatan = row.catatan || '-';
-      const badge = getStatusBadge(row.aktifitas_status);
-      const isApproved = row.aktifitas_status === '1' || row.aktifitas_status === 1;
-
-      html += `
-        <tr>
-          <td class="text-center text-muted fw-bold">${num}</td>
-          <td>
-            <div class="fw-bold text-dark">${tgl}</div>
-            <div class="text-muted small"><i class="far fa-clock me-1"></i>${jamMulai} - ${jamSelesai}</div>
-          </td>
-          <td>
-            <div class="fw-bold text-dark">${namaPegawai}</div>
-            <div class="text-muted small">NIP: ${nip}</div>
-            <div class="text-primary small">${bagian}</div>
-          </td>
-          <td>
-            <div class="fw-semibold text-dark">${aktifitas}</div>
-            ${targetSkp}
-          </td>
-          <td><span class="badge bg-light text-dark border">${output}</span></td>
-          <td class="text-center fw-semibold text-primary">${durasi}</td>
-          <td><div class="small text-muted text-truncate" style="max-width: 150px;" title="${catatan}">${catatan}</div></td>
-          <td class="text-center">${badge}</td>
-          <td class="text-center">
-            ${isApproved 
-              ? `<button class="btn btn-outline-info btn-sm btn-detail-akt" data-id="${idAkt}" title="Lihat Rincian"><i class="fas fa-eye"></i></button>` 
-              : `
-                <div class="btn-group btn-group-sm">
-                  <button class="btn btn-outline-success btn-approve-akt" data-id="${idAkt}" title="Setujui Aktifitas">
-                    <i class="fas fa-check"></i>
-                  </button>
-                  <button class="btn btn-outline-danger btn-reject-akt" data-id="${idAkt}" title="Tolak Aktifitas">
-                    <i class="fas fa-times"></i>
-                  </button>
-                  <button class="btn btn-outline-info btn-detail-akt" data-id="${idAkt}" title="Lihat Rincian">
-                    <i class="fas fa-eye"></i>
-                  </button>
-                </div>
-              `}
-          </td>
-        </tr>
-      `;
-    });
-
-    tbody.innerHTML = html;
-    renderPagination(filteredAktifitasData.length);
-
-    // Bind row action buttons
-    tbody.querySelectorAll('.btn-detail-akt').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-id');
-        showDetailModal(id);
-      });
-    });
-
-    tbody.querySelectorAll('.btn-approve-akt').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-id');
-        approveAktifitas(id, 1);
-      });
-    });
-
-    tbody.querySelectorAll('.btn-reject-akt').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-id');
-        approveAktifitas(id, 2);
-      });
-    });
-  };
-
-  const renderPagination = (totalRows) => {
-    const el = document.getElementById('pagination-aktifitas');
-    const info = document.getElementById('pagination-info-aktifitas');
-    if (!el) return;
-
-    const totalPages = Math.ceil(totalRows / pageSize) || 1;
-    const start = totalRows === 0 ? 0 : (currentPage - 1) * pageSize + 1;
-    const end = Math.min(currentPage * pageSize, totalRows);
-
-    if (info) info.textContent = `Menampilkan ${start} - ${end} dari ${totalRows} data`;
-
-    let html = `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${currentPage - 1}">«</a></li>`;
-    for (let p = 1; p <= totalPages; p++) {
-      if (p === 1 || p === totalPages || (p >= currentPage - 2 && p <= currentPage + 2)) {
-        html += `<li class="page-item ${p === currentPage ? 'active' : ''}"><a class="page-link" href="#" data-page="${p}">${p}</a></li>`;
-      } else if (p === currentPage - 3 || p === currentPage + 3) {
-        html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
-      }
-    }
-    html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${currentPage + 1}">»</a></li>`;
-    el.innerHTML = html;
-
-    el.querySelectorAll('.page-link').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        const p = parseInt(btn.getAttribute('data-page'));
-        if (p && p !== currentPage && p >= 1 && p <= totalPages) {
-          currentPage = p;
-          renderTable();
-        }
-      });
-    });
-  };
-
-  const showDetailModal = (id) => {
-    const item = rawAktifitasData.find(x => x.id_aktifitas == id);
-    if (!item) return;
-
-    const modalEl = document.getElementById('modal-aktifitas-detail');
-    if (!modalEl || !window.bootstrap) return;
-
-    document.getElementById('modal-detail-akt-nama').textContent = item.nama_pegawai || item.id_pegawai || '-';
-    document.getElementById('modal-detail-akt-nip').textContent = item.NIP || '-';
-    document.getElementById('modal-detail-akt-bagian').textContent = item.nama_bagian || '-';
-    document.getElementById('modal-detail-akt-tgl').textContent = item.tgl_aktifitas || '-';
-    document.getElementById('modal-detail-akt-jam').textContent = `${item.jam_mulai || '-'} s/d ${item.jam_selesai || '-'}`;
-    document.getElementById('modal-detail-akt-durasi').textContent = `${item.durasi_menit || '0'} Menit`;
-    document.getElementById('modal-detail-akt-target').textContent = item.nama_target_skp || 'Kegiatan Rutin / Non-SKP';
-    document.getElementById('modal-detail-akt-uraian').textContent = item.aktifitas || '-';
-    document.getElementById('modal-detail-akt-output').textContent = `${item.aktifitas_output || '0'} ${item.aktifitas_output_satuan || item.nama_output || ''}`;
-    document.getElementById('modal-detail-akt-catatan').textContent = item.catatan || '-';
-    document.getElementById('modal-detail-akt-status').innerHTML = getStatusBadge(item.aktifitas_status);
-
-    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    modal.show();
-  };
-
-  const showModalForm = () => {
-    const modalEl = document.getElementById('modal-aktifitas-form');
-    if (!modalEl || !window.bootstrap) return;
-
-    // Set today default
-    const today = new Date().toISOString().split('T')[0];
-    const tglInput = document.getElementById('modal-akt-tgl');
-    if (tglInput) tglInput.value = today;
-
-    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    modal.show();
-  };
-
-  const saveAktifitas = async () => {
-    const peg = document.getElementById('modal-akt-pegawai')?.value;
-    const tgl = document.getElementById('modal-akt-tgl')?.value;
-    const uraian = document.getElementById('modal-akt-uraian')?.value;
-
-    if (!peg) {
-      alert('Pilih Pegawai terlebih dahulu.');
-      return;
-    }
-    if (!tgl) {
-      alert('Pilih Tanggal pelaksanaan aktifitas.');
-      return;
-    }
-    if (!uraian || !uraian.trim()) {
-      alert('Masukkan uraian tindakan / aktifitas kerja.');
-      return;
-    }
-
-    const payload = {
-      id_pegawai: peg,
-      id_target: document.getElementById('modal-akt-target')?.value || '0',
-      tgl_aktifitas: tgl,
-      jam_mulai: document.getElementById('modal-akt-jam-mulai')?.value || '08:00',
-      jam_selesai: document.getElementById('modal-akt-jam-selesai')?.value || '09:00',
-      aktifitas: uraian,
-      aktifitas_output: document.getElementById('modal-akt-output')?.value || '1',
-      id_output: document.getElementById('modal-akt-satuan')?.value || '1',
-      catatan: document.getElementById('modal-akt-catatan')?.value || ''
+  (function initAktivitasModule() {
+    const localLoader = new EvoLoader('aktLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
     };
 
-    const btn = document.getElementById('btn-save-aktifitas');
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Menyimpan...';
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `aktDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
+
+    const PAGE_SIZE = 10;
+    const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    const state = {
+      rows: [],
+      filtered: [],
+      page: 1,
+      editId: null,
+      targets: [],
+      tahunOptions: []
+    };
+
+    const elTanggal = document.getElementById('aktTanggal');
+    const elAktivitas = document.getElementById('aktAktivitas');
+    const elCatatan = document.getElementById('aktCatatan');
+    const elRelasi = document.getElementById('aktRelasiTarget');
+    const elTarget = document.getElementById('aktTarget');
+    const elOutput = document.getElementById('aktOutput');
+    const elSatuanOutput = document.getElementById('aktSatuanOutput');
+    const elJamMulai = document.getElementById('aktJamMulai');
+    const elJamSelesai = document.getElementById('aktJamSelesai');
+    const elBtnSimpan = document.getElementById('aktBtnSimpan');
+    const elBtnSimpanLabel = document.getElementById('aktBtnSimpanLabel');
+    const elBtnBatal = document.getElementById('aktBtnBatal');
+    const elFormHint = document.getElementById('aktFormHint');
+    const elTableBody = document.getElementById('aktTableBody');
+    const elPagination = document.getElementById('aktPagination');
+    const elPaginationInfo = document.getElementById('aktPaginationInfo');
+    const elFilterTahun = document.getElementById('aktFilterTahun');
+    const elFilterBulan = document.getElementById('aktFilterBulan');
+
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function fillSelect(el, options, placeholder) {
+      if (!el) return;
+      el.innerHTML = '';
+      if (placeholder) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = placeholder;
+        el.appendChild(opt);
+      }
+      options.forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.text;
+        el.appendChild(o);
+      });
     }
 
-    try {
-      const res = await httpPost(`${config.api_url}/kinerja/aktifitas/save`, payload);
-      if (res && res.code === 200) {
-        const modalEl = document.getElementById('modal-aktifitas-form');
-        if (modalEl && window.bootstrap) {
-          bootstrap.Modal.getInstance(modalEl)?.hide();
-        }
-        await loadData();
-      } else {
-        alert(res?.message || 'Gagal mencatat aktifitas.');
+    function pad(n) { return String(n).padStart(2, '0'); }
+
+    function formatTanggal(value) {
+      if (!value) return '-';
+      const d = new Date(String(value).replace(' ', 'T'));
+      if (Number.isNaN(d.getTime())) return String(value);
+      return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+    }
+
+    function formatJam(value) {
+      if (!value) return '-';
+      const raw = String(value);
+      const timePart = raw.includes(' ') ? raw.split(' ')[1] : raw;
+      if (!timePart || timePart.startsWith('00:00:00')) return '-';
+      return timePart.slice(0, 5);
+    }
+
+    function durasiMenit(mulai, selesai) {
+      if (!mulai || !selesai) return 0;
+      const a = new Date(String(mulai).replace(' ', 'T'));
+      const b = new Date(String(selesai).replace(' ', 'T'));
+      if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return 0;
+      const diff = Math.round((b - a) / 60000);
+      return diff > 0 ? diff : 0;
+    }
+
+    async function loadMaster() {
+      const [masterRes, targetRes] = await Promise.all([
+        httpGet(`${config.api_url}/kinerja/master`),
+        httpGet(`${config.api_url}/kinerja/target-skp?limit=1000`)
+      ]);
+
+      const master = masterRes?.data || {};
+      const output = (master.satuan_output || []).map((row) => ({
+        value: String(row.id_output),
+        text: row.nama_output
+      }));
+
+      const targetPayload = targetRes?.data || {};
+      state.targets = Array.isArray(targetPayload) ? targetPayload : (targetPayload.data || []);
+
+      fillSelect(elSatuanOutput, output, '~ PILIH ~');
+      fillSelect(elTarget, state.targets.map((row) => ({
+        value: String(row.id_targetskp),
+        text: row.uraian || `Target #${row.id_targetskp}`
+      })), '~ PILIH ~');
+
+      if (elTanggal) {
+        const now = new Date();
+        elTanggal.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
       }
-    } catch (e) {
-      alert('Terjadi kesalahan: ' + e.message);
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-save me-1"></i>Simpan Log Aktifitas';
+      if (elJamMulai) elJamMulai.value = '08:00';
+      if (elJamSelesai) elJamSelesai.value = '09:00';
+
+      syncRelasi();
+      buildFilterOptions();
+    }
+
+    function buildFilterOptions() {
+      const years = [...new Set(state.rows.map((r) => String(r.tgl_aktifitas || '').slice(0, 4)).filter((y) => y && y !== '0000'))]
+        .sort((a, b) => Number(b) - Number(a));
+      state.tahunOptions = years;
+
+      const prevYear = elFilterTahun.value;
+      const prevBulan = elFilterBulan.value;
+      fillSelect(elFilterTahun, years.map((y) => ({ value: y, text: y })), '--Pilih Tahun--');
+      fillSelect(elFilterBulan, BULAN.map((name, idx) => ({ value: pad(idx + 1), text: name })), '--Pilih Bulan--');
+      if (prevYear) elFilterTahun.value = prevYear;
+      if (prevBulan) elFilterBulan.value = prevBulan;
+    }
+
+    function syncRelasi() {
+      const checked = !!elRelasi?.checked;
+      if (elTarget) {
+        elTarget.disabled = !checked;
+        elTarget.value = checked ? elTarget.value : '';
       }
     }
-  };
 
-  const approveAktifitas = async (id, status) => {
-    const actionText = status === 1 ? 'menyetujui' : 'menolak';
-    if (!confirm(`Konfirmasi: Apakah Anda ingin ${actionText} catatan aktifitas ini?`)) return;
+    async function loadData() {
+      elTableBody.innerHTML = '<tr><td colspan="7" class="akt-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data aktifitas...</td></tr>';
 
-    try {
-      const res = await httpPost(`${config.api_url}/kinerja/aktifitas/approve`, {
-        id_aktifitas: id,
-        status: status
+      try {
+        const res = await httpGet(`${config.api_url}/kinerja/aktifitas?limit=1000`);
+        const payload = res?.data || {};
+        state.rows = Array.isArray(payload) ? payload : (payload.data || []);
+        buildFilterOptions();
+        applyFilter();
+      } catch (err) {
+        elTableBody.innerHTML = '<tr><td colspan="7" class="akt-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data aktifitas</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        console.error('Error load aktifitas:', err);
+      }
+    }
+
+    function applyFilter() {
+      const tahun = elFilterTahun?.value || '';
+      const bulan = elFilterBulan?.value || '';
+
+      state.filtered = state.rows.filter((row) => {
+        const tanggal = String(row.tgl_aktifitas || '');
+        if (tahun && tanggal.slice(0, 4) !== tahun) return false;
+        if (bulan && tanggal.slice(5, 7) !== bulan) return false;
+        return true;
       });
 
-      if (res && res.code === 200) {
-        await loadData();
-      } else {
-        alert(res?.message || 'Gagal memproses status aktifitas.');
-      }
-    } catch (e) {
-      alert('Terjadi kesalahan: ' + e.message);
-    }
-  };
-
-  const bindEvents = () => {
-    document.getElementById('btn-filter-aktifitas')?.addEventListener('click', () => loadData());
-    document.getElementById('btn-refresh-aktifitas')?.addEventListener('click', () => loadData());
-    document.getElementById('btn-tambah-aktifitas')?.addEventListener('click', () => showModalForm());
-    document.getElementById('btn-save-aktifitas')?.addEventListener('click', () => saveAktifitas());
-
-    // When pegawai selected in modal, filter target SKP
-    document.getElementById('modal-akt-pegawai')?.addEventListener('change', (e) => {
-      populateTargetSkpSelect(e.target.value);
-    });
-
-    document.getElementById('search-aktifitas')?.addEventListener('input', (e) => {
-      const q = e.target.value.toLowerCase().trim();
-      if (!q) {
-        filteredAktifitasData = [...rawAktifitasData];
-      } else {
-        filteredAktifitasData = rawAktifitasData.filter(r => 
-          (r.aktifitas && r.aktifitas.toLowerCase().includes(q)) ||
-          (r.nama_pegawai && r.nama_pegawai.toLowerCase().includes(q)) ||
-          (r.NIP && r.NIP.toLowerCase().includes(q)) ||
-          (r.nama_bagian && r.nama_bagian.toLowerCase().includes(q)) ||
-          (r.catatan && r.catatan.toLowerCase().includes(q))
-        );
-      }
-      currentPage = 1;
+      state.page = 1;
       renderTable();
+    }
+
+    function renderTable() {
+      const total = state.filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = state.filtered.slice(start, start + PAGE_SIZE);
+
+      if (!pageRows.length) {
+        elTableBody.innerHTML = '<tr><td colspan="7" class="akt-empty"><i class="fas fa-folder-open me-2"></i>Tidak ada data aktifitas</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        return;
+      }
+
+      elTableBody.innerHTML = pageRows.map((row, idx) => {
+        const no = start + idx + 1;
+        const output = `${row.aktifitas_output ?? ''}${row.aktifitas_output_satuan ? ' ' + row.aktifitas_output_satuan : ''}`.trim();
+        const durasi = row.durasi_menit != null ? Number(row.durasi_menit) : durasiMenit(row.jam_mulai, row.jam_selesai);
+
+        return `<tr>
+          <td class="akt-center">${no}.</td>
+          <td>${esc(formatTanggal(row.tgl_aktifitas))}</td>
+          <td>${esc(row.aktifitas)}</td>
+          <td class="akt-center">${esc(output || '-')}</td>
+          <td class="akt-center">${esc(formatJam(row.jam_mulai))}</td>
+          <td class="akt-center">${esc(formatJam(row.jam_selesai))}</td>
+          <td class="akt-center">${durasi}</td>
+        </tr>`;
+      }).join('');
+
+      renderPagination(total, totalPages, start, pageRows.length);
+    }
+
+    function getPageItems(current, total) {
+      if (total <= 5) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+      }
+      const items = [1];
+      const start = Math.max(2, current - 1);
+      const end = Math.min(total - 1, current + 1);
+      if (start > 2) items.push('...');
+      for (let i = start; i <= end; i++) items.push(i);
+      if (end < total - 1) items.push('...');
+      items.push(total);
+      return items;
+    }
+
+    function renderPagination(total, totalPages, start, shown) {
+      elPaginationInfo.textContent = `Menampilkan ${start + 1} - ${start + shown} dari ${total} aktifitas`;
+
+      const pageItems = getPageItems(state.page, totalPages);
+      let html = `<button type="button" class="akt-page" data-page="prev" ${state.page === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+      for (const item of pageItems) {
+        if (item === '...') {
+          html += '<span class="akt-page-ellipsis" aria-hidden="true">...</span>';
+        } else {
+          html += `<button type="button" class="akt-page ${item === state.page ? 'active' : ''}" data-page="${item}">${item}</button>`;
+        }
+      }
+      html += `<button type="button" class="akt-page" data-page="next" ${state.page === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button>`;
+      elPagination.innerHTML = html;
+
+      elPagination.querySelectorAll('[data-page]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.page;
+          if (target === 'prev') state.page = Math.max(1, state.page - 1);
+          else if (target === 'next') state.page = Math.min(totalPages, state.page + 1);
+          else state.page = Number(target);
+          renderTable();
+        });
+      });
+    }
+
+    function resetForm() {
+      state.editId = null;
+      elAktivitas.value = '';
+      elCatatan.value = '';
+      elOutput.value = '';
+      elSatuanOutput.selectedIndex = 0;
+      if (elRelasi) elRelasi.checked = true;
+      syncRelasi();
+      if (elTarget) elTarget.selectedIndex = 0;
+      elJamMulai.value = '08:00';
+      elJamSelesai.value = '09:00';
+      elBtnSimpanLabel.textContent = 'Simpan';
+      elBtnBatal.classList.add('d-none');
+      elFormHint.textContent = '';
+    }
+
+    async function simpan() {
+      const tanggal = elTanggal.value || '';
+      if (!tanggal) {
+        await showMsg('Tanggal aktivitas wajib diisi.', 'warning');
+        elTanggal.focus();
+        return;
+      }
+
+      const aktivitas = (elAktivitas.value || '').trim();
+      if (!aktivitas) {
+        await showMsg('Aktivitas / jenis kegiatan wajib diisi.', 'warning');
+        elAktivitas.focus();
+        return;
+      }
+
+      const jamMulai = elJamMulai.value || '00:00';
+      const jamSelesai = elJamSelesai.value || '00:00';
+      const satuanRow = [...(elSatuanOutput?.options || [])].find((o) => o.value === elSatuanOutput.value);
+      const targetId = elRelasi?.checked ? (elTarget?.value || '') : '';
+      const targetRow = state.targets.find((t) => String(t.id_targetskp) === String(targetId));
+
+      const payload = {
+        tgl_aktifitas: `${tanggal} 00:00:00`,
+        aktifitas: aktivitas,
+        catatan: elCatatan.value || '',
+        id_target: targetId,
+        aktifitas_output: elOutput.value || '',
+        id_output: elSatuanOutput?.value || '',
+        aktifitas_output_satuan: (satuanRow && satuanRow.value) ? satuanRow.text : '',
+        jam_mulai: `${tanggal} ${jamMulai}:00`,
+        jam_selesai: `${tanggal} ${jamSelesai}:00`
+      };
+      if (targetRow?.id_pegawai) payload.id_pegawai = targetRow.id_pegawai;
+      if (state.editId) payload.id_aktifitas = state.editId;
+
+      elBtnSimpan.disabled = true;
+      startLoader('Menyimpan aktivitas...');
+      try {
+        const res = await httpPost(`${config.api_url}/kinerja/aktifitas/save`, payload);
+        if (res?.code !== 200) {
+          await showMsg(res?.message || 'Aktivitas gagal disimpan.', 'warning');
+          return;
+        }
+
+        const wasEdit = !!state.editId;
+        resetForm();
+        await loadData();
+        await showMsg(wasEdit ? 'Aktivitas berhasil diperbarui.' : 'Aktivitas berhasil disimpan.', 'success');
+      } catch (err) {
+        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+      } finally {
+        elBtnSimpan.disabled = false;
+        stopLoader();
+      }
+    }
+
+    elBtnSimpan.addEventListener('click', simpan);
+    elBtnBatal.addEventListener('click', resetForm);
+    elRelasi.addEventListener('change', syncRelasi);
+    elFilterTahun.addEventListener('change', applyFilter);
+    elFilterBulan.addEventListener('change', applyFilter);
+    elAktivitas.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        simpan();
+      }
     });
-  };
 
-  window.kinerja_aktifitas = { loadData, showDetailModal, showModalForm };
-  document.kinerja_aktifitas = { loadData };
-
-  initModule();
+    (async () => {
+      startLoader('Memuat data aktifitas...');
+      try {
+        await loadMaster();
+        await loadData();
+      } catch (err) {
+        await showMsg('Gagal memuat data aktifitas: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    })();
+  })();
 </script>
-
