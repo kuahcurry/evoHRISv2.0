@@ -1,0 +1,564 @@
+<template>
+  <style>
+    :root {
+      --ls-bg: #f8fafc;
+      --ls-surface: #ffffff;
+      --ls-text: #0f172a;
+      --ls-muted: #64748b;
+      --ls-primary: #0891b2;
+      --ls-border: #e2e8f0;
+      --ls-head: #d7f4ab;
+      --ls-radius: 0.75rem;
+    }
+
+    .ls-wrapper {
+      background-color: var(--ls-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 2rem;
+      min-height: 100vh;
+      color: var(--ls-text);
+    }
+
+    .ls-card {
+      background: var(--ls-surface);
+      border: 1px solid var(--ls-border);
+      border-top: 3px solid #d0a711;
+      border-radius: var(--ls-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+    }
+
+    .ls-toolbar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--ls-border);
+      background: #ffffff;
+      flex-wrap: wrap;
+    }
+
+    .ls-filters {
+      display: flex;
+      align-items: flex-end;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .ls-filter-group {
+      min-width: 195px;
+    }
+
+    .ls-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--ls-muted);
+      margin-bottom: 0.3rem;
+    }
+
+    .ls-select {
+      width: 100%;
+      border-radius: 0.45rem;
+      border: 1px solid #cbd5e1;
+      padding: 0.4rem 0.65rem;
+      font-size: 0.8rem;
+      background-color: #ffffff;
+      color: #334155;
+    }
+
+    .ls-select:focus {
+      outline: none;
+      border-color: var(--ls-primary);
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+    }
+
+    .ls-btn {
+      border: none;
+      border-radius: 0.45rem;
+      padding: 0.48rem 1rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      color: #ffffff;
+      background: #5c5c5c;
+      transition: filter 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .ls-btn:hover { filter: brightness(0.9); }
+    .ls-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .ls-body {
+      padding: 1rem 1.25rem 0;
+    }
+
+    .ls-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      margin: 0;
+    }
+
+    .ls-table th,
+    .ls-table td {
+      border: 1px solid #e2e8f0;
+      padding: 0.48rem 0.55rem;
+      vertical-align: middle;
+    }
+
+    .ls-table thead th {
+      background: var(--ls-head);
+      color: #1e293b;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    .ls-table tbody tr:hover td { background: #fbfdf7; }
+
+    .ls-center { text-align: center; }
+    .ls-right { text-align: right; }
+
+    .ls-kegiatan {
+      min-width: 210px;
+      white-space: pre-wrap;
+      line-height: 1.35;
+    }
+
+    .ls-sub {
+      margin-top: 0.2rem;
+      font-size: 0.72rem;
+      color: var(--ls-muted);
+      white-space: normal;
+    }
+
+    .ls-summary-row td {
+      background: #f8fafc;
+      font-weight: 700;
+      color: #1e293b;
+      padding: 0.65rem 0.75rem;
+    }
+
+    .ls-predikat {
+      display: block;
+      margin-top: 0.15rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ls-muted);
+    }
+
+    .ls-empty {
+      padding: 1.5rem;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--ls-muted);
+    }
+
+    .ls-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.85rem 1.25rem;
+      border-top: 1px solid var(--ls-border);
+      margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .ls-pagination-info {
+      font-size: 0.78rem;
+      color: var(--ls-muted);
+    }
+
+    .ls-pages {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-wrap: nowrap;
+    }
+
+    .ls-page {
+      min-width: 30px;
+      height: 30px;
+      padding: 0 0.45rem;
+      border-radius: 0.4rem;
+      border: 1px solid var(--ls-border);
+      background: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .ls-page:hover { background: #f1f5f9; }
+    .ls-page.active { background: var(--ls-primary); border-color: var(--ls-primary); color: #fff; }
+    .ls-page:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .ls-page-ellipsis {
+      min-width: 26px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #94a3b8;
+      user-select: none;
+    }
+  </style>
+
+  <div class="ls-wrapper">
+    <div class="ls-card">
+      <div class="ls-toolbar">
+        <div class="ls-filters">
+          <div class="ls-filter-group">
+            <label class="ls-label" for="lsFilterTahun">Tahun :</label>
+            <select class="ls-select" id="lsFilterTahun">
+              <option value="">--Pilih Tahun--</option>
+            </select>
+          </div>
+          <div class="ls-filter-group" style="min-width: 240px;">
+            <label class="ls-label" for="lsFilterPegawai">Pegawai :</label>
+            <select class="ls-select" id="lsFilterPegawai">
+              <option value="">--Pilih Pegawai--</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="button" class="ls-btn" id="lsBtnCetak">
+          <i class="fas fa-print"></i> Cetak
+        </button>
+      </div>
+
+      <div class="ls-body">
+        <div class="table-responsive">
+          <table class="ls-table">
+            <thead>
+              <tr>
+                <th rowspan="2" style="width: 45px;">No</th>
+                <th rowspan="2" style="min-width: 210px;">Kegiatan</th>
+                <th colspan="5">Target</th>
+                <th colspan="5">Realisasi</th>
+                <th rowspan="2" style="width: 90px;">Perhitungan</th>
+                <th rowspan="2" style="width: 105px;">Capaian</th>
+              </tr>
+              <tr>
+                <th style="width: 48px;">AK</th>
+                <th style="width: 92px;">Output</th>
+                <th style="width: 56px;">Mutu</th>
+                <th style="width: 82px;">Waktu</th>
+                <th style="width: 82px;">Biaya</th>
+                <th style="width: 48px;">AK</th>
+                <th style="width: 92px;">Output</th>
+                <th style="width: 56px;">Mutu</th>
+                <th style="width: 82px;">Waktu</th>
+                <th style="width: 82px;">Biaya</th>
+              </tr>
+            </thead>
+            <tbody id="lsTableBody">
+              <tr><td colspan="14" class="ls-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat laporan SKP...</td></tr>
+            </tbody>
+            <tfoot id="lsTableFoot">
+              <tr class="ls-summary-row">
+                <td colspan="13" class="ls-center">NILAI CAPAIAN SKP</td>
+                <td class="ls-center">0.00</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="ls-footer">
+        <span class="ls-pagination-info" id="lsPaginationInfo">Menampilkan 0 data</span>
+        <div class="ls-pages" id="lsPagination"></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  (function initLaporanSkpModule() {
+    const localLoader = new EvoLoader('lsLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `lsDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
+
+    // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
+    delete window.kinerja_laporan_skp;
+    delete document.kinerja_laporan_skp;
+
+    const PAGE_SIZE = 10;
+    const state = {
+      rows: [],
+      total: 0,
+      nilaiCapaian: 0,
+      predikat: '-',
+      page: 1,
+      tahun: '',
+      pegawai: '',
+      optionsBuilt: false,
+      allYears: [],
+      allEmployees: [],
+      isLoading: false
+    };
+
+    const elTahun = document.getElementById('lsFilterTahun');
+    const elPegawai = document.getElementById('lsFilterPegawai');
+    const elBtnCetak = document.getElementById('lsBtnCetak');
+    const elTableBody = document.getElementById('lsTableBody');
+    const elTableFoot = document.getElementById('lsTableFoot');
+    const elPagination = document.getElementById('lsPagination');
+    const elPaginationInfo = document.getElementById('lsPaginationInfo');
+
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const cleanUnit = (v) => {
+      const s = String(v ?? '').trim();
+      return (!s || s === '0' || s.toLowerCase() === 'null') ? '' : s;
+    };
+    const fmt2 = (v) => {
+      const n = parseFloat(String(v ?? 0).replace(',', '.'));
+      return (Math.round((Number.isFinite(n) ? n : 0) * 100) / 100).toFixed(2);
+    };
+    const fmtMoney = (v) => {
+      const n = Number(v || 0);
+      return Number.isFinite(n) ? n.toLocaleString('id-ID') : esc(v ?? 0);
+    };
+
+    function buildOptionsOnce(rows) {
+      if (state.optionsBuilt) return;
+      state.optionsBuilt = true;
+
+      state.allYears = [...new Set(rows
+        .map((r) => String(r.tgl_entri || '').slice(0, 4))
+        .filter((y) => /^\d{4}$/.test(y) && y !== '0000'))]
+        .sort((a, b) => Number(b) - Number(a));
+
+      const map = new Map();
+      rows.forEach((r) => {
+        const id = String(r.id_pegawai ?? '').trim();
+        if (!id) return;
+        const nama = String(r.nama_pegawai ?? id).trim() || id;
+        if (!map.has(id)) map.set(id, nama);
+      });
+      state.allEmployees = [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], 'id'));
+
+      elTahun.innerHTML = '<option value="">--Pilih Tahun--</option>' +
+        state.allYears.map((y) => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
+      elPegawai.innerHTML = '<option value="">--Pilih Pegawai--</option>' +
+        state.allEmployees.map(([id, nama]) => `<option value="${esc(id)}">${esc(nama)}</option>`).join('');
+    }
+
+    function getPageItems(current, total) {
+      if (total <= 5) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+      }
+      const items = [1];
+      const start = Math.max(2, current - 1);
+      const end = Math.min(total - 1, current + 1);
+      if (start > 2) items.push('...');
+      for (let i = start; i <= end; i++) items.push(i);
+      if (end < total - 1) items.push('...');
+      items.push(total);
+      return items;
+    }
+
+    function renderSummaryFoot() {
+      const predikatHtml = (state.total > 0 && state.predikat && state.predikat !== '-')
+        ? `<span class="ls-predikat">${esc(state.predikat)}</span>`
+        : '';
+
+      elTableFoot.innerHTML = `<tr class="ls-summary-row">
+        <td colspan="13" class="ls-center">NILAI CAPAIAN SKP</td>
+        <td class="ls-center">${fmt2(state.nilaiCapaian)}${predikatHtml}</td>
+      </tr>`;
+    }
+
+    function renderTable() {
+      const total = state.rows.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = state.rows.slice(start, start + PAGE_SIZE);
+
+      if (!pageRows.length) {
+        elTableBody.innerHTML = '<tr><td colspan="14" class="ls-empty"><i class="fas fa-folder-open me-2"></i>Tidak ada data realisasi SKP</td></tr>';
+        renderSummaryFoot();
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        return;
+      }
+
+      elTableBody.innerHTML = pageRows.map((row, idx) => {
+        const no = start + idx + 1;
+        const unitOut = cleanUnit(row.target_output_satuan) || cleanUnit(row.output_satuan);
+        const unitWkt = cleanUnit(row.target_waktu_satuan) || cleanUnit(row.waktu_satuan);
+
+        const tgtOut = `${row.target_output ?? 0}${unitOut ? ' ' + unitOut : ''}`.trim();
+        const relOut = `${row.realisasi_output ?? 0}${unitOut ? ' ' + unitOut : ''}`.trim();
+        const tgtWkt = `${row.target_waktu ?? 0}${unitWkt ? ' ' + unitWkt : ''}`.trim();
+        const relWkt = `${row.realisasi_waktu ?? 0}${unitWkt ? ' ' + unitWkt : ''}`.trim();
+
+        const subPegawai = !state.pegawai && row.nama_pegawai
+          ? `<div class="ls-sub">${esc(row.nama_pegawai)}</div>`
+          : '';
+
+        return `<tr>
+          <td class="ls-center">${no}.</td>
+          <td class="ls-kegiatan">${esc((row.nama_target_skp || '-').trim() || '-')}${subPegawai}</td>
+          <td class="ls-center">${esc(row.target_ak ?? 0)}</td>
+          <td class="ls-center">${esc(tgtOut)}</td>
+          <td class="ls-center">${esc(row.target_mutu ?? 0)}</td>
+          <td class="ls-center">${esc(tgtWkt)}</td>
+          <td class="ls-right">${fmtMoney(row.target_biaya)}</td>
+          <td class="ls-center">${esc(row.realisasi_ak ?? 0)}</td>
+          <td class="ls-center">${esc(relOut)}</td>
+          <td class="ls-center">${esc(row.realisasi_mutu ?? 0)}</td>
+          <td class="ls-center">${esc(relWkt)}</td>
+          <td class="ls-right">${fmtMoney(row.realisasi_biaya)}</td>
+          <td class="ls-center">${fmt2(row.penghitungan)}</td>
+          <td class="ls-center">${fmt2(row.capaian_skp)}</td>
+        </tr>`;
+      }).join('');
+
+      renderSummaryFoot();
+      renderPagination(total, totalPages, start, pageRows.length);
+    }
+
+    function renderPagination(total, totalPages, start, shown) {
+      elPaginationInfo.textContent = `Menampilkan ${start + 1} - ${start + shown} dari ${total} realisasi SKP`;
+
+      const pageItems = getPageItems(state.page, totalPages);
+      let html = `<button type="button" class="ls-page" data-page="prev" ${state.page === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+      for (const item of pageItems) {
+        if (item === '...') {
+          html += '<span class="ls-page-ellipsis" aria-hidden="true">...</span>';
+        } else {
+          html += `<button type="button" class="ls-page ${item === state.page ? 'active' : ''}" data-page="${item}">${item}</button>`;
+        }
+      }
+      html += `<button type="button" class="ls-page" data-page="next" ${state.page === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button>`;
+      elPagination.innerHTML = html;
+
+      elPagination.querySelectorAll('[data-page]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.page;
+          if (target === 'prev') state.page = Math.max(1, state.page - 1);
+          else if (target === 'next') state.page = Math.min(totalPages, state.page + 1);
+          else state.page = Number(target);
+          renderTable();
+        });
+      });
+    }
+
+    async function loadData(resetPage = true) {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      elTableBody.innerHTML = '<tr><td colspan="14" class="ls-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat laporan SKP...</td></tr>';
+      try {
+        const params = {};
+        if (state.tahun) params.tahun = state.tahun;
+        if (state.pegawai) params.id_pegawai = state.pegawai;
+
+        const res = await httpGet(`${config.api_url}/kinerja/laporan-skp`, params);
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal memuat laporan SKP');
+        }
+
+        const payload = res.data || {};
+        state.rows = Array.isArray(payload.data) ? payload.data : [];
+        state.total = Number(payload.total ?? state.rows.length);
+        state.nilaiCapaian = Number(payload.nilai_capaian_skp ?? 0);
+        state.predikat = String(payload.predikat ?? '-');
+
+        buildOptionsOnce(state.rows);
+        if (resetPage) state.page = 1;
+        renderTable();
+      } catch (err) {
+        console.error('Error load laporan SKP:', err);
+        state.rows = [];
+        state.total = 0;
+        state.nilaiCapaian = 0;
+        state.predikat = '-';
+        elTableBody.innerHTML = '<tr><td colspan="14" class="ls-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat laporan SKP</td></tr>';
+        renderSummaryFoot();
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+      } finally {
+        state.isLoading = false;
+      }
+    }
+
+    function onFilterChange() {
+      state.tahun = elTahun.value;
+      state.pegawai = elPegawai.value;
+      loadData(true);
+    }
+
+    elTahun.addEventListener('change', onFilterChange);
+    elPegawai.addEventListener('change', onFilterChange);
+
+    elBtnCetak.addEventListener('click', () => {
+      const q = new URLSearchParams();
+      if (state.tahun) q.set('tahun', state.tahun);
+      if (state.pegawai) q.set('id_pegawai', state.pegawai);
+      const qs = q.toString();
+      const url = `${config.api_url}/kinerja/laporan-skp/cetak${qs ? '?' + qs : ''}`;
+      window.open(url, '_blank', 'noopener');
+    });
+
+    (async () => {
+      startLoader('Memuat laporan SKP...');
+      try {
+        await loadData();
+      } catch (err) {
+        await showMsg('Gagal memuat laporan SKP: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    })();
+  })();
+</script>

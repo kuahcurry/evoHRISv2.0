@@ -222,6 +222,159 @@ class Kinerja extends BaseController
     }
 
     /**
+     * 3B. LAPORAN AKTIFITAS & CETAK
+     * GET /api/kinerja/laporan-aktifitas
+     */
+    public function laporanAktifitas()
+    {
+        $filters = [
+            'tahun'      => $this->request->getGet('tahun'),
+            'bulan'      => $this->request->getGet('bulan'),
+            'id_pegawai' => $this->request->getGet('id_pegawai')
+        ];
+
+        $result = $this->mKinerja->getLaporanAktifitas($filters);
+        return sendResponse(200, $result);
+    }
+
+    /**
+     * GET/POST /api/kinerja/laporan-aktifitas/cetak
+     */
+    public function laporanAktifitasCetak()
+    {
+        helper(['printing']);
+
+        $tahun = trim((string) ($this->request->getVar('tahun') ?? ''));
+        $bulan = trim((string) ($this->request->getVar('bulan') ?? ''));
+        $idPegawai = trim((string) ($this->request->getVar('id_pegawai') ?? ''));
+
+        $data = $this->mKinerja->getLaporanAktifitas([
+            'tahun'      => $tahun,
+            'bulan'      => $bulan,
+            'id_pegawai' => $idPegawai,
+        ]);
+
+        $penilai = $data['penilai'] ?? [];
+        $pegawai = $data['pegawai'] ?? [];
+        $rows = $data['data'] ?? [];
+        $totalDurasi = (int) ($data['total_durasi'] ?? 0);
+
+        $identitasMap = [
+            ['1', 'Nama', $penilai['nama'] ?? '-', '1', 'Nama', $pegawai['nama'] ?? '-'],
+            ['2', 'NIP', $penilai['nip'] ?? '-', '2', 'NIP', $pegawai['nip'] ?? '-'],
+            ['3', 'Pangkat / Gol. Ruang', $penilai['pangkat_gol'] ?? '-', '3', 'Pangkat / Gol. Ruang', $pegawai['pangkat_gol'] ?? '-'],
+            ['4', 'Jabatan', $penilai['jabatan'] ?? '-', '4', 'Jabatan', $pegawai['jabatan'] ?? '-'],
+            ['5', 'Unit Kerja', $penilai['unit_kerja'] ?? '-', '5', 'Unit Kerja', $pegawai['unit_kerja'] ?? '-'],
+        ];
+
+        $identitasRowsHtml = '';
+        foreach ($identitasMap as $item) {
+            $identitasRowsHtml .= '<tr>'
+                . '<td class="c">' . $item[0] . '.</td>'
+                . '<td style="width:135px;">' . htmlspecialchars($item[1]) . '</td>'
+                . '<td>' . htmlspecialchars((string) $item[2]) . '</td>'
+                . '<td class="c">' . $item[3] . '.</td>'
+                . '<td style="width:135px;">' . htmlspecialchars($item[4]) . '</td>'
+                . '<td>' . htmlspecialchars((string) $item[5]) . '</td>'
+                . '</tr>';
+        }
+
+        $rowsHtml = '';
+        $no = 1;
+        foreach ($rows as $r) {
+            $tglRaw = (string) ($r['tgl_aktifitas'] ?? '');
+            $tglFormatted = ($tglRaw !== '' && !str_starts_with($tglRaw, '0000') && strtotime($tglRaw))
+                ? date('d-m-Y', strtotime($tglRaw))
+                : '-';
+
+            $satuan = trim((string) ($r['aktifitas_output_satuan'] ?? ''));
+            if ($satuan === '0' || strtolower($satuan) === 'null') $satuan = '';
+            $output = trim((string) ($r['aktifitas_output'] ?? '') . ($satuan !== '' ? ' ' . $satuan : ''));
+
+            $jamMulai = $this->formatJamLaporan((string) ($r['jam_mulai'] ?? ''));
+            $jamSelesai = $this->formatJamLaporan((string) ($r['jam_selesai'] ?? ''));
+            $durasi = (int) ($r['durasi_menit'] ?? 0);
+
+            $aktText = htmlspecialchars(trim((string) ($r['aktifitas'] ?? '-')));
+            if ($idPegawai === '' && !empty($r['nama_pegawai'])) {
+                $aktText .= '<div style="font-size:8pt;color:#475569;">' . htmlspecialchars((string) $r['nama_pegawai']) . '</div>';
+            }
+
+            $rowsHtml .= '<tr>'
+                . '<td class="c">' . $no++ . '.</td>'
+                . '<td class="c">' . htmlspecialchars($tglFormatted) . '</td>'
+                . '<td>' . $aktText . '</td>'
+                . '<td class="c">' . htmlspecialchars($output !== '' ? $output : '-') . '</td>'
+                . '<td class="c">' . htmlspecialchars($jamMulai) . '</td>'
+                . '<td class="c">' . htmlspecialchars($jamSelesai) . '</td>'
+                . '<td class="c">' . $durasi . '</td>'
+                . '</tr>';
+        }
+
+        if ($rowsHtml === '') {
+            $rowsHtml = '<tr><td colspan="7" class="c" style="padding:14px;font-style:italic;">Tidak ada data aktifitas pada periode ini.</td></tr>';
+        }
+
+        $totalRowHtml = '<tr class="total-row">'
+            . '<td colspan="6" class="r">Total Durasi</td>'
+            . '<td class="c">' . $totalDurasi . ' Menit</td>'
+            . '</tr>';
+
+        $bulanInt = (int) $bulan;
+        $tahunValid = preg_match('/^\d{4}$/', $tahun) ? (int) $tahun : 0;
+        if ($bulanInt >= 1 && $bulanInt <= 12 && $tahunValid > 0) {
+            $periodeLabel = 'PERIODE : ' . strtoupper($this->namaBulanKinerja($bulanInt)) . ' ' . $tahunValid;
+        } elseif ($tahunValid > 0) {
+            $periodeLabel = 'TAHUN : ' . $tahunValid;
+        } elseif ($bulanInt >= 1 && $bulanInt <= 12) {
+            $periodeLabel = 'BULAN : ' . strtoupper($this->namaBulanKinerja($bulanInt));
+        } else {
+            $periodeLabel = 'SEMUA PERIODE';
+        }
+
+        $namaRsPemerintah = env('app.nama_rs_pemerintah') ?: 'PEMERINTAH KABUPATEN PULAU TALIABU';
+        $namaRs = env('app.nama_rs') ?: 'RSUD BOBONG';
+        $alamatRs = env('app.alamat_rs') ?: 'Jl. Lintas Selatan / Jl. H. M. Taher Mus, Desa Ratahaya, Kecamatan Taliabu Barat, Kabupaten Pulau Taliabu, Maluku Utara';
+        $telpRs = env('app.telp_rs') ?: '(0929) 21100';
+        $kotaRs = env('app.kota_rs') ?: 'Maba';
+
+        $logoPath = ROOTPATH . 'assets/logo_bobong.png';
+        $logoRs = file_exists($logoPath)
+            ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
+            : (env('app.logo_rs') ?: '');
+
+        $tags = [
+            '{nama_rs_pemerintah}', '{nama_rs}', '{alamat_rs}', '{telp_rs}', '{logo_rs}',
+            '{periode_label}', '{identitas_rows}', '{table_rows}', '{total_row}',
+            '{kota_cetak}', '{tanggal_cetak}',
+            '{penilai_nama}', '{penilai_nip}', '{pegawai_nama}', '{pegawai_nip}'
+        ];
+        $inputData = [
+            $namaRsPemerintah, $namaRs, $alamatRs, $telpRs, $logoRs,
+            $periodeLabel, $identitasRowsHtml, $rowsHtml, $totalRowHtml,
+            $kotaRs, tgl_indo(date('Y-m-d')),
+            (string) ($penilai['nama'] ?? '-'),
+            (string) ($penilai['nip'] ?? '-'),
+            (string) ($pegawai['nama'] ?? '-'),
+            (string) ($pegawai['nip'] ?? '-')
+        ];
+
+        $outputName = 'laporan_aktifitas_' . preg_replace('/[^A-Za-z0-9]+/', '_', $idPegawai !== '' ? $idPegawai : 'semua') . '_' . date('Ymd_His');
+        $printed = printing('ekinerja/cetak_laporan_aktifitas', $tags, $inputData, $outputName, 'pdf', 'portrait', 'html', 'A4');
+
+        return $this->ekinerjaPrintResponse($printed);
+    }
+
+    private function formatJamLaporan(string $raw): string
+    {
+        $raw = trim($raw);
+        if ($raw === '' || str_starts_with($raw, '0000')) return '-';
+        $timePart = str_contains($raw, ' ') ? explode(' ', $raw)[1] : $raw;
+        if ($timePart === '' || str_starts_with($timePart, '00:00:00')) return '-';
+        return substr($timePart, 0, 5);
+    }
+
+    /**
      * 4. REALISASI SKP
      * GET /api/kinerja/realisasi-skp
      */
@@ -299,6 +452,152 @@ class Kinerja extends BaseController
 
         $msg = ($status === '1') ? 'Realisasi SKP berhasil dikonfirmasi' : 'Realisasi SKP berhasil dibatalkan';
         return sendResponse(200, null, $msg);
+    }
+
+    /**
+     * 4B. LAPORAN SKP & CETAK
+     * GET /api/kinerja/laporan-skp
+     */
+    public function laporanSkp()
+    {
+        $filters = [
+            'tahun'      => $this->request->getGet('tahun'),
+            'id_pegawai' => $this->request->getGet('id_pegawai')
+        ];
+
+        $result = $this->mKinerja->getLaporanSkp($filters);
+        return sendResponse(200, $result);
+    }
+
+    /**
+     * GET/POST /api/kinerja/laporan-skp/cetak
+     */
+    public function laporanSkpCetak()
+    {
+        helper(['printing']);
+
+        $tahun = trim((string) ($this->request->getVar('tahun') ?? ''));
+        $idPegawai = trim((string) ($this->request->getVar('id_pegawai') ?? ''));
+
+        $data = $this->mKinerja->getLaporanSkp([
+            'tahun'      => $tahun,
+            'id_pegawai' => $idPegawai,
+        ]);
+
+        $penilai = $data['penilai'] ?? [];
+        $pegawai = $data['pegawai'] ?? [];
+        $rows = $data['data'] ?? [];
+        $total = (int) ($data['total'] ?? 0);
+        $nilaiCapaian = (float) ($data['nilai_capaian_skp'] ?? 0);
+        $predikat = (string) ($data['predikat'] ?? '-');
+
+        $identitasHtml = '<div class="identitas-grid">'
+            . '<div class="identitas-box">'
+            . '<h4>I. Pejabat Penilai</h4>'
+            . '<div class="identitas-row"><span>Nama</span><b>' . htmlspecialchars((string) ($penilai['nama'] ?? '-')) . '</b></div>'
+            . '<div class="identitas-row"><span>NIP</span><b>' . htmlspecialchars((string) ($penilai['nip'] ?? '-')) . '</b></div>'
+            . '<div class="identitas-row"><span>Jabatan</span><b>' . htmlspecialchars((string) ($penilai['jabatan'] ?? '-')) . '</b></div>'
+            . '<div class="identitas-row"><span>Unit Kerja</span><b>' . htmlspecialchars((string) ($penilai['unit_kerja'] ?? '-')) . '</b></div>'
+            . '</div>'
+            . '<div class="identitas-box">'
+            . '<h4>II. Pegawai Yang Dinilai</h4>'
+            . '<div class="identitas-row"><span>Nama</span><b>' . htmlspecialchars((string) ($pegawai['nama'] ?? '-')) . '</b></div>'
+            . '<div class="identitas-row"><span>NIP</span><b>' . htmlspecialchars((string) ($pegawai['nip'] ?? '-')) . '</b></div>'
+            . '<div class="identitas-row"><span>Jabatan</span><b>' . htmlspecialchars((string) ($pegawai['jabatan'] ?? '-')) . '</b></div>'
+            . '<div class="identitas-row"><span>Unit Kerja</span><b>' . htmlspecialchars((string) ($pegawai['unit_kerja'] ?? '-')) . '</b></div>'
+            . '</div>'
+            . '</div>';
+
+        $cleanUnit = static function ($v): string {
+            $s = trim((string) ($v ?? ''));
+            return ($s === '' || $s === '0' || strtolower($s) === 'null') ? '' : $s;
+        };
+
+        $rowsHtml = '';
+        $no = 1;
+        foreach ($rows as $r) {
+            $unitOut = $cleanUnit($r['target_output_satuan'] ?? '') ?: $cleanUnit($r['output_satuan'] ?? '');
+            $unitWkt = $cleanUnit($r['target_waktu_satuan'] ?? '') ?: $cleanUnit($r['waktu_satuan'] ?? '');
+
+            $tgtOut = trim((string) ($r['target_output'] ?? 0) . ($unitOut !== '' ? ' ' . $unitOut : ''));
+            $relOut = trim((string) ($r['realisasi_output'] ?? 0) . ($unitOut !== '' ? ' ' . $unitOut : ''));
+            $tgtWkt = trim((string) ($r['target_waktu'] ?? 0) . ($unitWkt !== '' ? ' ' . $unitWkt : ''));
+            $relWkt = trim((string) ($r['realisasi_waktu'] ?? 0) . ($unitWkt !== '' ? ' ' . $unitWkt : ''));
+
+            $tgtBiaya = number_format((float) ($r['target_biaya'] ?? 0), 0, ',', '.');
+            $relBiaya = number_format((float) ($r['realisasi_biaya'] ?? 0), 0, ',', '.');
+            $perhitungan = number_format((float) ($r['penghitungan'] ?? 0), 2, '.', '');
+            $capaian = number_format((float) ($r['capaian_skp'] ?? 0), 2, '.', '');
+
+            $kegiatanText = htmlspecialchars(trim((string) ($r['nama_target_skp'] ?? '-')) ?: '-');
+            if ($idPegawai === '' && !empty($r['nama_pegawai'])) {
+                $kegiatanText .= '<div style="font-size:7.5pt;color:#475569;">' . htmlspecialchars((string) $r['nama_pegawai']) . '</div>';
+            }
+
+            $rowsHtml .= '<tr>'
+                . '<td class="c">' . $no++ . '.</td>'
+                . '<td>' . $kegiatanText . '</td>'
+                . '<td class="c">' . htmlspecialchars((string) ($r['target_ak'] ?? 0)) . '</td>'
+                . '<td class="c">' . htmlspecialchars($tgtOut) . '</td>'
+                . '<td class="c">' . htmlspecialchars((string) ($r['target_mutu'] ?? 0)) . '</td>'
+                . '<td class="c">' . htmlspecialchars($tgtWkt) . '</td>'
+                . '<td class="r">' . htmlspecialchars($tgtBiaya) . '</td>'
+                . '<td class="c">' . htmlspecialchars((string) ($r['realisasi_ak'] ?? 0)) . '</td>'
+                . '<td class="c">' . htmlspecialchars($relOut) . '</td>'
+                . '<td class="c">' . htmlspecialchars((string) ($r['realisasi_mutu'] ?? 0)) . '</td>'
+                . '<td class="c">' . htmlspecialchars($relWkt) . '</td>'
+                . '<td class="r">' . htmlspecialchars($relBiaya) . '</td>'
+                . '<td class="c">' . htmlspecialchars($perhitungan) . '</td>'
+                . '<td class="c">' . htmlspecialchars($capaian) . '</td>'
+                . '</tr>';
+        }
+
+        if ($rowsHtml === '') {
+            $rowsHtml = '<tr><td colspan="14" class="c" style="padding:14px;font-style:italic;">Tidak ada data realisasi SKP pada periode ini.</td></tr>';
+        }
+
+        $capaianDisplay = number_format($nilaiCapaian, 2, '.', '');
+        if ($total > 0 && $predikat !== '-') {
+            $capaianDisplay .= ' (' . htmlspecialchars($predikat) . ')';
+        }
+        $totalRowHtml = '<tr class="total-row">'
+            . '<td colspan="13" class="c">NILAI CAPAIAN SKP</td>'
+            . '<td class="c">' . $capaianDisplay . '</td>'
+            . '</tr>';
+
+        $periodeLabel = preg_match('/^\d{4}$/', $tahun) ? ('TAHUN : ' . (int) $tahun) : 'SEMUA TAHUN';
+
+        $namaRsPemerintah = env('app.nama_rs_pemerintah') ?: 'PEMERINTAH KABUPATEN PULAU TALIABU';
+        $namaRs = env('app.nama_rs') ?: 'RSUD BOBONG';
+        $alamatRs = env('app.alamat_rs') ?: 'Jl. Lintas Selatan / Jl. H. M. Taher Mus, Desa Ratahaya, Kecamatan Taliabu Barat, Kabupaten Pulau Taliabu, Maluku Utara';
+        $telpRs = env('app.telp_rs') ?: '(0929) 21100';
+        $kotaRs = env('app.kota_rs') ?: 'Maba';
+
+        $logoPath = ROOTPATH . 'assets/logo_bobong.png';
+        $logoRs = file_exists($logoPath)
+            ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
+            : (env('app.logo_rs') ?: '');
+
+        $tags = [
+            '{nama_rs_pemerintah}', '{nama_rs}', '{alamat_rs}', '{telp_rs}', '{logo_rs}',
+            '{periode_label}', '{identitas_html}', '{table_rows}', '{total_row}',
+            '{kota_cetak}', '{tanggal_cetak}',
+            '{penilai_nama}', '{penilai_nip}', '{pegawai_nama}', '{pegawai_nip}'
+        ];
+        $inputData = [
+            $namaRsPemerintah, $namaRs, $alamatRs, $telpRs, $logoRs,
+            $periodeLabel, $identitasHtml, $rowsHtml, $totalRowHtml,
+            $kotaRs, tgl_indo(date('Y-m-d')),
+            (string) ($penilai['nama'] ?? '-'),
+            (string) ($penilai['nip'] ?? '-'),
+            (string) ($pegawai['nama'] ?? '-'),
+            (string) ($pegawai['nip'] ?? '-')
+        ];
+
+        $outputName = 'laporan_skp_' . preg_replace('/[^A-Za-z0-9]+/', '_', $idPegawai !== '' ? $idPegawai : 'semua') . '_' . date('Ymd_His');
+        $printed = printing('ekinerja/cetak_laporan_skp', $tags, $inputData, $outputName, 'pdf', 'landscape', 'html', 'A4');
+
+        return $this->ekinerjaPrintResponse($printed);
     }
 
     /**

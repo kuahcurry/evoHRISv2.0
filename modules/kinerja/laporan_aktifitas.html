@@ -1,0 +1,586 @@
+<template>
+  <style>
+    :root {
+      --la-bg: #f8fafc;
+      --la-surface: #ffffff;
+      --la-text: #0f172a;
+      --la-muted: #64748b;
+      --la-primary: #0891b2;
+      --la-border: #e2e8f0;
+      --la-head: #d7f4ab;
+      --la-radius: 0.75rem;
+    }
+
+    .la-wrapper {
+      background-color: var(--la-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 2rem;
+      min-height: 100vh;
+      color: var(--la-text);
+    }
+
+    .la-card {
+      background: var(--la-surface);
+      border: 1px solid var(--la-border);
+      border-top: 3px solid #d0a711;
+      border-radius: var(--la-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+    }
+
+    .la-toolbar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--la-border);
+      background: #ffffff;
+      flex-wrap: wrap;
+    }
+
+    .la-filters {
+      display: flex;
+      align-items: flex-end;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .la-filter-group {
+      min-width: 185px;
+    }
+
+    .la-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--la-muted);
+      margin-bottom: 0.3rem;
+    }
+
+    .la-select {
+      width: 100%;
+      border-radius: 0.45rem;
+      border: 1px solid #cbd5e1;
+      padding: 0.4rem 0.65rem;
+      font-size: 0.8rem;
+      background-color: #ffffff;
+      color: #334155;
+    }
+
+    .la-select:focus {
+      outline: none;
+      border-color: var(--la-primary);
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+    }
+
+    .la-btn {
+      border: none;
+      border-radius: 0.45rem;
+      padding: 0.48rem 1rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      color: #ffffff;
+      background: #5c5c5c;
+      transition: filter 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .la-btn:hover { filter: brightness(0.9); }
+    .la-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .la-body {
+      padding: 1rem 1.25rem 0;
+    }
+
+    .la-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      margin: 0;
+    }
+
+    .la-id-table {
+      margin-bottom: 0.85rem;
+    }
+
+    .la-table th,
+    .la-table td {
+      border: 1px solid #e2e8f0;
+      padding: 0.5rem 0.65rem;
+      vertical-align: middle;
+    }
+
+    .la-table thead th {
+      background: var(--la-head);
+      color: #1e293b;
+      font-size: 0.8rem;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .la-table tbody tr:hover td { background: #fbfdf7; }
+
+    .la-center { text-align: center !important; }
+    .la-right { text-align: right !important; }
+
+    .la-id-key {
+      width: 155px;
+      font-weight: 600;
+      color: #334155;
+      background: #f8fafc;
+    }
+
+    .la-sub {
+      margin-top: 0.2rem;
+      font-size: 0.73rem;
+      color: var(--la-muted);
+    }
+
+    .la-total-row td {
+      background: #f8fafc;
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    .la-empty {
+      padding: 1.5rem;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--la-muted);
+    }
+
+    .la-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.85rem 1.25rem;
+      border-top: 1px solid var(--la-border);
+      margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .la-pagination-info {
+      font-size: 0.78rem;
+      color: var(--la-muted);
+    }
+
+    .la-pages {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-wrap: nowrap;
+    }
+
+    .la-page {
+      min-width: 30px;
+      height: 30px;
+      padding: 0 0.45rem;
+      border-radius: 0.4rem;
+      border: 1px solid var(--la-border);
+      background: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .la-page:hover { background: #f1f5f9; }
+    .la-page.active { background: var(--la-primary); border-color: var(--la-primary); color: #fff; }
+    .la-page:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .la-page-ellipsis {
+      min-width: 26px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #94a3b8;
+      user-select: none;
+    }
+  </style>
+
+  <div class="la-wrapper">
+    <div class="la-card">
+      <div class="la-toolbar">
+        <div class="la-filters">
+          <div class="la-filter-group">
+            <label class="la-label" for="laFilterTahun">Tahun :</label>
+            <select class="la-select" id="laFilterTahun">
+              <option value="">--Pilih Tahun--</option>
+            </select>
+          </div>
+          <div class="la-filter-group">
+            <label class="la-label" for="laFilterBulan">Bulan :</label>
+            <select class="la-select" id="laFilterBulan">
+              <option value="">--Pilih Bulan--</option>
+            </select>
+          </div>
+          <div class="la-filter-group" style="min-width: 230px;">
+            <label class="la-label" for="laFilterPegawai">Pegawai :</label>
+            <select class="la-select" id="laFilterPegawai">
+              <option value="">--Pilih Pegawai--</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="button" class="la-btn" id="laBtnCetak">
+          <i class="fas fa-print"></i> Cetak
+        </button>
+      </div>
+
+      <div class="la-body">
+        <div class="table-responsive">
+          <table class="la-table la-id-table">
+            <thead>
+              <tr>
+                <th class="la-center" style="width: 45px;">NO</th>
+                <th colspan="2">I. PEJABAT PENILAI</th>
+                <th class="la-center" style="width: 45px;">No</th>
+                <th colspan="2">II. PEGAWAI NEGERI SIPIL YANG DINILAI</th>
+              </tr>
+            </thead>
+            <tbody id="laIdentityBody">
+              <tr><td class="la-center">1.</td><td class="la-id-key">Nama</td><td>-</td><td class="la-center">1.</td><td class="la-id-key">Nama</td><td>-</td></tr>
+              <tr><td class="la-center">2.</td><td class="la-id-key">NIP</td><td>-</td><td class="la-center">2.</td><td class="la-id-key">NIP</td><td>-</td></tr>
+              <tr><td class="la-center">3.</td><td class="la-id-key">Pangkat / Gol. Ruang</td><td>-</td><td class="la-center">3.</td><td class="la-id-key">Pangkat / Gol. Ruang</td><td>-</td></tr>
+              <tr><td class="la-center">4.</td><td class="la-id-key">Jabatan</td><td>-</td><td class="la-center">4.</td><td class="la-id-key">Jabatan</td><td>-</td></tr>
+              <tr><td class="la-center">5.</td><td class="la-id-key">Unit Kerja</td><td>-</td><td class="la-center">5.</td><td class="la-id-key">Unit Kerja</td><td>-</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-responsive">
+          <table class="la-table">
+            <thead>
+              <tr>
+                <th class="la-center" style="width: 50px;">#</th>
+                <th style="width: 115px;">Tanggal</th>
+                <th style="min-width: 220px;">Aktifitas</th>
+                <th class="la-center" style="width: 130px;">Output</th>
+                <th class="la-center" style="width: 105px;">Jam Mulai</th>
+                <th class="la-center" style="width: 110px;">Jam Selesai</th>
+                <th class="la-center" style="width: 120px;">Durasi(Menit)</th>
+              </tr>
+            </thead>
+            <tbody id="laTableBody">
+              <tr><td colspan="7" class="la-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat laporan aktifitas...</td></tr>
+            </tbody>
+            <tfoot id="laTableFoot"></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="la-footer">
+        <span class="la-pagination-info" id="laPaginationInfo">Menampilkan 0 data</span>
+        <div class="la-pages" id="laPagination"></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  (function initLaporanAktifitasModule() {
+    const localLoader = new EvoLoader('laLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `laDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
+
+    // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
+    delete window.kinerja_laporan_aktifitas;
+    delete document.kinerja_laporan_aktifitas;
+
+    const PAGE_SIZE = 10;
+    const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    const state = {
+      rows: [],
+      penilai: null,
+      pegawaiProfile: null,
+      totalDurasi: 0,
+      page: 1,
+      tahun: '',
+      bulan: '',
+      pegawai: '',
+      optionsBuilt: false,
+      allYears: [],
+      allEmployees: [],
+      isLoading: false
+    };
+
+    const elTahun = document.getElementById('laFilterTahun');
+    const elBulan = document.getElementById('laFilterBulan');
+    const elPegawai = document.getElementById('laFilterPegawai');
+    const elBtnCetak = document.getElementById('laBtnCetak');
+    const elIdentityBody = document.getElementById('laIdentityBody');
+    const elTableBody = document.getElementById('laTableBody');
+    const elTableFoot = document.getElementById('laTableFoot');
+    const elPagination = document.getElementById('laPagination');
+    const elPaginationInfo = document.getElementById('laPaginationInfo');
+
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const pad = (n) => String(n).padStart(2, '0');
+    const cleanUnit = (v) => {
+      const s = String(v ?? '').trim();
+      return (!s || s === '0' || s.toLowerCase() === 'null') ? '' : s;
+    };
+
+    function formatTanggal(value) {
+      if (!value || String(value).startsWith('0000')) return '-';
+      const d = new Date(String(value).replace(' ', 'T'));
+      if (Number.isNaN(d.getTime())) return String(value);
+      return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+    }
+
+    function formatJam(value) {
+      if (!value || String(value).startsWith('0000')) return '-';
+      const raw = String(value);
+      const timePart = raw.includes(' ') ? raw.split(' ')[1] : raw;
+      if (!timePart || timePart.startsWith('00:00:00')) return '-';
+      return timePart.slice(0, 5);
+    }
+
+    function buildOptionsOnce(rows) {
+      if (state.optionsBuilt) return;
+      state.optionsBuilt = true;
+
+      state.allYears = [...new Set(rows
+        .map((r) => String(r.tgl_aktifitas || '').slice(0, 4))
+        .filter((y) => /^\d{4}$/.test(y) && y !== '0000'))]
+        .sort((a, b) => Number(b) - Number(a));
+
+      const map = new Map();
+      rows.forEach((r) => {
+        const id = String(r.id_pegawai ?? '').trim();
+        if (!id) return;
+        const nama = String(r.nama_pegawai ?? id).trim() || id;
+        if (!map.has(id)) map.set(id, nama);
+      });
+      state.allEmployees = [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], 'id'));
+
+      elTahun.innerHTML = '<option value="">--Pilih Tahun--</option>' +
+        state.allYears.map((y) => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
+      elBulan.innerHTML = '<option value="">--Pilih Bulan--</option>' +
+        BULAN.map((name, idx) => `<option value="${pad(idx + 1)}">${esc(name)}</option>`).join('');
+      elPegawai.innerHTML = '<option value="">--Pilih Pegawai--</option>' +
+        state.allEmployees.map(([id, nama]) => `<option value="${esc(id)}">${esc(nama)}</option>`).join('');
+    }
+
+    function renderIdentity() {
+      const pen = state.penilai || {};
+      const peg = state.pegawaiProfile || {};
+      const rows = [
+        ['1.', 'Nama', pen.nama || '-', '1.', 'Nama', peg.nama || '-'],
+        ['2.', 'NIP', pen.nip || '-', '2.', 'NIP', peg.nip || '-'],
+        ['3.', 'Pangkat / Gol. Ruang', pen.pangkat_gol || '-', '3.', 'Pangkat / Gol. Ruang', peg.pangkat_gol || '-'],
+        ['4.', 'Jabatan', pen.jabatan || '-', '4.', 'Jabatan', peg.jabatan || '-'],
+        ['5.', 'Unit Kerja', pen.unit_kerja || '-', '5.', 'Unit Kerja', peg.unit_kerja || '-']
+      ];
+
+      elIdentityBody.innerHTML = rows.map((r) => `<tr>
+        <td class="la-center">${r[0]}</td>
+        <td class="la-id-key">${esc(r[1])}</td>
+        <td>${esc(r[2])}</td>
+        <td class="la-center">${r[3]}</td>
+        <td class="la-id-key">${esc(r[4])}</td>
+        <td>${esc(r[5])}</td>
+      </tr>`).join('');
+    }
+
+    function getPageItems(current, total) {
+      if (total <= 5) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+      }
+      const items = [1];
+      const start = Math.max(2, current - 1);
+      const end = Math.min(total - 1, current + 1);
+      if (start > 2) items.push('...');
+      for (let i = start; i <= end; i++) items.push(i);
+      if (end < total - 1) items.push('...');
+      items.push(total);
+      return items;
+    }
+
+    function renderTable() {
+      const total = state.rows.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = state.rows.slice(start, start + PAGE_SIZE);
+
+      if (!pageRows.length) {
+        elTableBody.innerHTML = '<tr><td colspan="7" class="la-empty"><i class="fas fa-folder-open me-2"></i>Tidak ada data aktifitas</td></tr>';
+        elTableFoot.innerHTML = '';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        return;
+      }
+
+      elTableBody.innerHTML = pageRows.map((row, idx) => {
+        const no = start + idx + 1;
+        const unit = cleanUnit(row.aktifitas_output_satuan);
+        const output = `${row.aktifitas_output ?? ''}${unit ? ' ' + unit : ''}`.trim();
+        const durasi = Number(row.durasi_menit ?? 0);
+        const subPegawai = !state.pegawai && row.nama_pegawai
+          ? `<div class="la-sub">${esc(row.nama_pegawai)}</div>`
+          : '';
+
+        return `<tr>
+          <td class="la-center">${no}.</td>
+          <td>${esc(formatTanggal(row.tgl_aktifitas))}</td>
+          <td>${esc((row.aktifitas || '-').trim())}${subPegawai}</td>
+          <td class="la-center">${esc(output || '-')}</td>
+          <td class="la-center">${esc(formatJam(row.jam_mulai))}</td>
+          <td class="la-center">${esc(formatJam(row.jam_selesai))}</td>
+          <td class="la-center">${durasi}</td>
+        </tr>`;
+      }).join('');
+
+      elTableFoot.innerHTML = `<tr class="la-total-row">
+        <td colspan="6" class="la-right">Total Durasi</td>
+        <td class="la-center">${state.totalDurasi} Menit</td>
+      </tr>`;
+
+      renderPagination(total, totalPages, start, pageRows.length);
+    }
+
+    function renderPagination(total, totalPages, start, shown) {
+      elPaginationInfo.textContent = `Menampilkan ${start + 1} - ${start + shown} dari ${total} aktifitas`;
+
+      const pageItems = getPageItems(state.page, totalPages);
+      let html = `<button type="button" class="la-page" data-page="prev" ${state.page === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+      for (const item of pageItems) {
+        if (item === '...') {
+          html += '<span class="la-page-ellipsis" aria-hidden="true">...</span>';
+        } else {
+          html += `<button type="button" class="la-page ${item === state.page ? 'active' : ''}" data-page="${item}">${item}</button>`;
+        }
+      }
+      html += `<button type="button" class="la-page" data-page="next" ${state.page === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button>`;
+      elPagination.innerHTML = html;
+
+      elPagination.querySelectorAll('[data-page]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.page;
+          if (target === 'prev') state.page = Math.max(1, state.page - 1);
+          else if (target === 'next') state.page = Math.min(totalPages, state.page + 1);
+          else state.page = Number(target);
+          renderTable();
+        });
+      });
+    }
+
+    async function loadData(resetPage = true) {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      elTableBody.innerHTML = '<tr><td colspan="7" class="la-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat laporan aktifitas...</td></tr>';
+      try {
+        const params = {};
+        if (state.tahun) params.tahun = state.tahun;
+        if (state.bulan) params.bulan = state.bulan;
+        if (state.pegawai) params.id_pegawai = state.pegawai;
+
+        const res = await httpGet(`${config.api_url}/kinerja/laporan-aktifitas`, params);
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal memuat laporan aktifitas');
+        }
+
+        const payload = res.data || {};
+        state.rows = Array.isArray(payload.data) ? payload.data : [];
+        state.penilai = payload.penilai || null;
+        state.pegawaiProfile = payload.pegawai || null;
+        state.totalDurasi = Number(payload.total_durasi ?? 0);
+
+        buildOptionsOnce(state.rows);
+        if (resetPage) state.page = 1;
+        renderIdentity();
+        renderTable();
+      } catch (err) {
+        console.error('Error load laporan aktifitas:', err);
+        elTableBody.innerHTML = '<tr><td colspan="7" class="la-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat laporan aktifitas</td></tr>';
+        elTableFoot.innerHTML = '';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+      } finally {
+        state.isLoading = false;
+      }
+    }
+
+    function onFilterChange() {
+      state.tahun = elTahun.value;
+      state.bulan = elBulan.value;
+      state.pegawai = elPegawai.value;
+      loadData(true);
+    }
+
+    elTahun.addEventListener('change', onFilterChange);
+    elBulan.addEventListener('change', onFilterChange);
+    elPegawai.addEventListener('change', onFilterChange);
+
+    elBtnCetak.addEventListener('click', () => {
+      const q = new URLSearchParams();
+      if (state.tahun) q.set('tahun', state.tahun);
+      if (state.bulan) q.set('bulan', state.bulan);
+      if (state.pegawai) q.set('id_pegawai', state.pegawai);
+      const qs = q.toString();
+      const url = `${config.api_url}/kinerja/laporan-aktifitas/cetak${qs ? '?' + qs : ''}`;
+      window.open(url, '_blank', 'noopener');
+    });
+
+    (async () => {
+      startLoader('Memuat laporan aktifitas...');
+      try {
+        await loadData();
+      } catch (err) {
+        await showMsg('Gagal memuat laporan aktifitas: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    })();
+  })();
+</script>

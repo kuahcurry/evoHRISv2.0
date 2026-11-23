@@ -467,6 +467,204 @@ class MKinerja extends Model
             ->update($update);
     }
 
+    public function getLaporanAktifitas(array $filters = []): array
+    {
+        $tahun = trim((string) ($filters['tahun'] ?? ''));
+        $bulan = (int) ($filters['bulan'] ?? 0);
+        $idPegawai = trim((string) ($filters['id_pegawai'] ?? ''));
+
+        $aktFilters = [];
+        if (preg_match('/^\d{4}$/', $tahun) && $bulan >= 1 && $bulan <= 12) {
+            $aktFilters['bulan'] = sprintf('%04d-%02d', (int) $tahun, $bulan);
+        } elseif (preg_match('/^\d{4}$/', $tahun)) {
+            $aktFilters['tahun'] = (int) $tahun;
+        }
+        if ($idPegawai !== '') {
+            $aktFilters['id_pegawai'] = $idPegawai;
+        }
+
+        $res = $this->getAktifitas($aktFilters, 1000, 0);
+        $rows = $res['data'] ?? [];
+
+        if (!preg_match('/^\d{4}$/', $tahun) && $bulan >= 1 && $bulan <= 12) {
+            $rows = array_values(array_filter($rows, static function ($r) use ($bulan) {
+                $tgl = (string) ($r['tgl_aktifitas'] ?? '');
+                if (strlen($tgl) < 7) return false;
+                return (int) substr($tgl, 5, 2) === $bulan;
+            }));
+        }
+
+        $totalDurasi = 0;
+        foreach ($rows as $r) {
+            $totalDurasi += (int) ($r['durasi_menit'] ?? 0);
+        }
+
+        $pegawai = $idPegawai !== ''
+            ? $this->resolveProfilLengkap($idPegawai)
+            : [
+                'id_pegawai'  => '',
+                'nama'        => '-',
+                'nip'         => '-',
+                'pangkat_gol' => '-',
+                'jabatan'     => '-',
+                'unit_kerja'  => '-',
+            ];
+
+        $penilai = $this->resolvePejabatPenilai($idPegawai !== '' ? $pegawai : null);
+
+        return [
+            'penilai'         => $penilai,
+            'pegawai'         => $pegawai,
+            'total_aktifitas' => count($rows),
+            'total_durasi'    => $totalDurasi,
+            'data'            => array_values($rows),
+        ];
+    }
+
+    private function resolveProfilLengkap(string $key): array
+    {
+        $key = trim($key);
+        $empty = [
+            'id_pegawai'  => $key,
+            'nama'        => '-',
+            'nip'         => '-',
+            'pangkat_gol' => '-',
+            'jabatan'     => '-',
+            'unit_kerja'  => '-',
+        ];
+        if ($key === '') return $empty;
+
+        $stripped = str_replace('.', '', $key);
+        $row = $this->db->query(
+            "SELECT p.ID_PEGAWAI, p.NIP, p.NAMA,
+                    pkt.PANGKAT, g.GOLONGAN, j.JABATAN, b.BAGIAN
+             FROM pegawai p
+             LEFT JOIN detail_penempatan_pegawai dp ON dp.ID_PEGAWAI = p.ID_PEGAWAI
+             LEFT JOIN jabatan j ON j.KD_JABATAN = dp.KD_JABATAN
+             LEFT JOIN pangkat pkt ON pkt.KD_PANGKAT = dp.KD_PANGKAT
+             LEFT JOIN golongan g ON g.KD_GOLONGAN = dp.KD_GOLONGAN
+             LEFT JOIN bagian b ON b.KD_BAGIAN = dp.KD_BAGIAN
+             WHERE p.ID_PEGAWAI = ? OR p.NIP = ? OR REPLACE(p.NIP, '.', '') = ?
+             ORDER BY dp.TANGGAL_MULAI DESC, dp.KD_PENEMPATAN DESC
+             LIMIT 1",
+            [$key, $key, $stripped]
+        )->getRowArray();
+
+        if ($row) {
+            $pangkat = trim((string) ($row['PANGKAT'] ?? ''));
+            $golongan = trim((string) ($row['GOLONGAN'] ?? ''));
+            $parts = array_values(array_filter([$pangkat, $golongan], static fn($v) => $v !== '' && $v !== '-'));
+            $pangkatGol = $parts ? implode(' / ', $parts) : '-';
+
+            return [
+                'id_pegawai'  => (string) ($row['ID_PEGAWAI'] ?? $key),
+                'nama'        => trim((string) ($row['NAMA'] ?? '')) ?: '-',
+                'nip'         => trim((string) ($row['NIP'] ?? '')) ?: '-',
+                'pangkat_gol' => $pangkatGol,
+                'jabatan'     => trim((string) ($row['JABATAN'] ?? '')) ?: '-',
+                'unit_kerja'  => trim((string) ($row['BAGIAN'] ?? '')) ?: '-',
+            ];
+        }
+
+        $legacy = $this->db->table('pegawai_id_mesin')
+            ->select('ID_PEGAWAI, NIP, NAMA')
+            ->groupStart()
+                ->where('ID_PEGAWAI', $key)
+                ->orWhere('NIP', $key)
+                ->orWhere('NIP', $stripped)
+            ->groupEnd()
+            ->get()->getRowArray();
+
+        $grand = $this->db->table('pegawai_grand')
+            ->select('id_pegawai, nip, nama, bagian, jabatan')
+            ->groupStart()
+                ->where('id_pegawai', $key)
+                ->orWhere('nip', $key)
+                ->orWhere('nip', $stripped)
+            ->groupEnd()
+            ->get()->getRowArray();
+
+        if ($legacy || $grand) {
+            return [
+                'id_pegawai'  => (string) ($legacy['ID_PEGAWAI'] ?? $grand['id_pegawai'] ?? $key),
+                'nama'        => trim((string) ($legacy['NAMA'] ?? $grand['nama'] ?? '')) ?: $key,
+                'nip'         => trim((string) ($legacy['NIP'] ?? $grand['nip'] ?? '')) ?: $key,
+                'pangkat_gol' => '-',
+                'jabatan'     => trim((string) ($grand['jabatan'] ?? '')) ?: '-',
+                'unit_kerja'  => trim((string) ($grand['bagian'] ?? '')) ?: '-',
+            ];
+        }
+
+        return [
+            'id_pegawai'  => $key,
+            'nama'        => $key,
+            'nip'         => $key,
+            'pangkat_gol' => '-',
+            'jabatan'     => '-',
+            'unit_kerja'  => '-',
+        ];
+    }
+
+    private function resolvePejabatPenilai(?array $pegawaiProfile = null): array
+    {
+        if ($pegawaiProfile && !empty($pegawaiProfile['nip']) && $pegawaiProfile['nip'] !== '-') {
+            $nip = trim((string) $pegawaiProfile['nip']);
+            $stripped = str_replace('.', '', $nip);
+            $route = $this->db->query(
+                "SELECT nip_atasan
+                 FROM ekinerja_route_approval
+                 WHERE nip = ? OR REPLACE(nip, '.', '') = ?
+                 ORDER BY level_atasan ASC
+                 LIMIT 1",
+                [$nip, $stripped]
+            )->getRowArray();
+
+            $nipAtasan = trim((string) ($route['nip_atasan'] ?? ''));
+            if ($nipAtasan !== '') {
+                $resolved = $this->resolveProfilLengkap($nipAtasan);
+                if ($resolved['nip'] === '-') $resolved['nip'] = $nipAtasan;
+                return $resolved;
+            }
+        }
+
+        $setting = $this->db->query(
+            "SELECT setting, setting2
+             FROM setting
+             WHERE komponen = 'PEJABAT_PENILAI'
+             ORDER BY aktif DESC, id DESC
+             LIMIT 1"
+        )->getRowArray();
+
+        if ($setting) {
+            $settingNama = trim((string) ($setting['setting'] ?? ''));
+            $settingNip = trim((string) ($setting['setting2'] ?? ''));
+            $resolved = $settingNip !== '' ? $this->resolveProfilLengkap($settingNip) : [
+                'id_pegawai'  => '',
+                'nama'        => '-',
+                'nip'         => '-',
+                'pangkat_gol' => '-',
+                'jabatan'     => '-',
+                'unit_kerja'  => '-',
+            ];
+            if ($settingNama !== '' && ($resolved['nama'] === '-' || $resolved['nama'] === $settingNip)) {
+                $resolved['nama'] = $settingNama;
+            }
+            if ($settingNip !== '' && $resolved['nip'] === '-') {
+                $resolved['nip'] = $settingNip;
+            }
+            return $resolved;
+        }
+
+        return [
+            'id_pegawai'  => '',
+            'nama'        => '-',
+            'nip'         => '-',
+            'pangkat_gol' => '-',
+            'jabatan'     => '-',
+            'unit_kerja'  => '-',
+        ];
+    }
+
     /**
      * 4. REALISASI SKP & PERHITUNGAN CAPAIAN
      */
@@ -700,6 +898,54 @@ class MKinerja extends Model
                 ->orWhere('status_tolak !=', '1')
             ->groupEnd()
             ->update($update);
+    }
+
+    public function getLaporanSkp(array $filters = []): array
+    {
+        $tahun = trim((string) ($filters['tahun'] ?? ''));
+        $idPegawai = trim((string) ($filters['id_pegawai'] ?? ''));
+
+        $realFilters = [];
+        if (preg_match('/^\d{4}$/', $tahun)) {
+            $realFilters['tahun'] = (int) $tahun;
+        }
+        if ($idPegawai !== '') {
+            $realFilters['id_pegawai'] = $idPegawai;
+        }
+
+        $res = $this->getRealisasiSkp($realFilters, 1000, 0);
+        $rows = $res['data'] ?? [];
+        $count = count($rows);
+
+        $sum = 0.0;
+        foreach ($rows as $r) {
+            $sum += (float) ($r['capaian_skp'] ?? 0);
+        }
+
+        $nilaiCapaian = $count > 0 ? round($sum / $count, 2) : 0.0;
+        $predikat = $count > 0 ? $this->ekinerjaPredikat($nilaiCapaian) : '-';
+
+        $pegawai = $idPegawai !== ''
+            ? $this->resolveProfilLengkap($idPegawai)
+            : [
+                'id_pegawai'  => '',
+                'nama'        => '-',
+                'nip'         => '-',
+                'pangkat_gol' => '-',
+                'jabatan'     => '-',
+                'unit_kerja'  => '-',
+            ];
+
+        $penilai = $this->resolvePejabatPenilai($idPegawai !== '' ? $pegawai : null);
+
+        return [
+            'penilai'           => $penilai,
+            'pegawai'           => $pegawai,
+            'total'             => $count,
+            'nilai_capaian_skp' => $nilaiCapaian,
+            'predikat'          => $predikat,
+            'data'              => array_values($rows),
+        ];
     }
 
     /**
