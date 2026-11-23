@@ -1,1098 +1,905 @@
-<style>
-  /* ==========================================
-     DESIGN SYSTEM & VARIABLES
-     ========================================== */
-  :root {
-    --ui-bg: #f8fafc;
-    --ui-surface: #ffffff;
-    --ui-text-main: #0f172a;
-    --ui-text-muted: #64748b;
-    --ui-primary: #4f46e5;
-    --ui-primary-hover: #4338ca;
-    --ui-border: #e2e8f0;
-    
-    --ui-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-    --ui-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.025);
-    --ui-shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -4px rgba(0, 0, 0, 0.025);
-    --ui-shadow-xl: 0 20px 40px -5px rgba(0, 0, 0, 0.08);
-    
-    --ui-radius-md: 0.5rem;
-    --ui-radius-lg: 0.75rem;
-    --ui-radius-xl: 1rem;
-  }
+<template>
+  <style>
+    :root {
+      --mu-bg: #f8fafc;
+      --mu-surface: #ffffff;
+      --mu-text: #0f172a;
+      --mu-muted: #64748b;
+      --mu-border: #cbd5e1;
+      --mu-line: #e2e8f0;
+      --mu-header: #5c5c5c;
+      --mu-radius: 0.4rem;
+    }
 
-  .user-config-wrapper {
-    background-color: var(--ui-bg);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    padding: 2.5rem 2rem;
-    color: var(--ui-text-main);
-  }
+    .mu-wrapper {
+      background-color: var(--mu-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 1.5rem;
+      min-height: calc(100vh - 70px);
+      color: var(--mu-text);
+    }
 
-  /* ==========================================
-     STAT CARDS (Modern & Colorful)
-     ========================================== */
-  .stat-card-modern {
-    background: var(--ui-surface);
-    border: 1px solid var(--ui-border);
-    border-radius: var(--ui-radius-xl);
-    padding: 1.5rem;
-    box-shadow: var(--ui-shadow-sm);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-    position: relative;
-    overflow: hidden;
-    height: 100%;
-  }
+    .mu-card {
+      background: var(--mu-surface);
+      border: 1px solid var(--mu-border);
+      border-top: 2px solid #eab308;
+      border-radius: var(--mu-radius);
+      box-shadow: 0 3px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+      padding: 1.15rem 1.25rem 1.35rem;
+    }
 
-  .stat-card-modern:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--ui-shadow-lg);
-  }
+    .mu-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.1rem;
+      flex-wrap: wrap;
+    }
 
-  .stat-icon-wrapper {
-    width: 52px;
-    height: 52px;
-    border-radius: 14px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.35rem;
-    flex-shrink: 0;
-    transition: transform 0.3s ease;
-  }
+    .mu-search-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
 
-  .stat-card-modern:hover .stat-icon-wrapper {
-    transform: scale(1.1) rotate(5deg);
-  }
+    .mu-search-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.2;
+    }
 
-  .stat-value {
-    font-size: 1.85rem;
-    font-weight: 800;
-    line-height: 1.2;
-    letter-spacing: -0.02em;
-    margin-bottom: 0;
-    color: var(--ui-text-main);
-  }
+    .mu-search-input {
+      width: 185px;
+      border-radius: 0.25rem;
+      border: 1px solid #cbd5e1;
+      padding: 0.38rem 0.65rem;
+      font-size: 0.82rem;
+      color: #0f172a;
+      background: #ffffff;
+    }
 
-  .stat-label {
-    font-size: 0.75rem;
-    font-weight: 700;
-    color: var(--ui-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin-bottom: 0.25rem;
-  }
+    .mu-search-input:focus {
+      outline: none;
+      border-color: #64748b;
+      box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.15);
+    }
 
-  /* ==========================================
-     MAIN CARD & TABLE
-     ========================================== */
-  .ui-card {
-    background: var(--ui-surface);
-    border: 1px solid var(--ui-border);
-    border-radius: var(--ui-radius-xl);
-    box-shadow: var(--ui-shadow-md);
-    overflow: hidden;
-  }
+    .mu-search-btn {
+      height: 31px;
+      width: 32px;
+      border-radius: 0.25rem;
+      border: 1px solid #cbd5e1;
+      background: #f1f5f9;
+      color: #334155;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 0.78rem;
+      transition: background 0.15s ease;
+    }
 
-  .ui-card-header {
-    background: var(--ui-surface);
-    padding: 1.5rem 1.75rem;
-    border-bottom: 1px solid var(--ui-border);
-  }
+    .mu-search-btn:hover {
+      background: #e2e8f0;
+    }
 
-  .ui-table {
-    width: 100%;
-    margin-bottom: 0;
-    border-collapse: separate;
-    border-spacing: 0;
-  }
+    .mu-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--mu-line);
+    }
 
-  .ui-table th {
-    background: #f8fafc;
-    color: var(--ui-text-muted);
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 1rem 1.5rem;
-    border-bottom: 1px solid var(--ui-border);
-    white-space: nowrap;
-  }
+    .mu-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.81rem;
+    }
 
-  .ui-table td {
-    padding: 1rem 1.5rem;
-    vertical-align: middle;
-    border-bottom: 1px solid var(--ui-border);
-    color: var(--ui-text-main);
-    font-size: 0.9rem;
-  }
+    .mu-table thead th {
+      background: #ffffff;
+      color: #1e293b;
+      font-weight: 700;
+      padding: 0.62rem 0.75rem;
+      border: 1px solid var(--mu-line);
+      text-align: left;
+      white-space: nowrap;
+    }
 
-  .ui-table tbody tr {
-    transition: background 0.2s ease;
-  }
+    .mu-table tbody td {
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--mu-line);
+      color: #334155;
+      vertical-align: middle;
+    }
 
-  .ui-table tbody tr:hover {
-    background: #f1f5f9;
-  }
+    .mu-table tbody tr:nth-child(odd) {
+      background-color: #fafafa;
+    }
 
-  /* ==========================================
-     BADGES & AVATARS
-     ========================================== */
-  .badge-soft-success {
-    background-color: #dcfce7;
-    color: #16a34a;
-    font-weight: 600;
-    border: 1px solid #bbf7d0;
-  }
+    .mu-table tbody tr:hover {
+      background-color: #f1f5f9;
+    }
 
-  .badge-soft-danger {
-    background-color: #fee2e2;
-    color: #dc2626;
-    font-weight: 600;
-    border: 1px solid #fecaca;
-  }
+    .mu-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
 
-  .avatar-initial {
-    width: 42px;
-    height: 42px;
-    border-radius: 12px;
-    background: linear-gradient(135deg, #6366f1, #4f46e5);
-    color: white;
-    font-weight: 700;
-    font-size: 1.1rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 2px 5px rgba(79, 70, 229, 0.3);
-  }
+    .mu-dot-online {
+      background-color: #52525b;
+    }
 
-  /* ==========================================
-     FORM ELEMENTS & MODALS
-     ========================================== */
-  .ui-input {
-    border-radius: var(--ui-radius-md);
-    border: 1px solid var(--ui-border);
-    padding: 0.6rem 1rem;
-    font-size: 0.9rem;
-    transition: all 0.2s ease;
-    background: #f8fafc;
-  }
+    .mu-dot-offline {
+      background-color: #cbd5e1;
+    }
 
-  .ui-input:focus {
-    border-color: var(--ui-primary);
-    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
-    background: #ffffff;
-  }
+    .mu-row-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.28rem;
+      justify-content: flex-end;
+    }
 
-  .ui-modal .modal-content {
-    border: none;
-    border-radius: var(--ui-radius-xl);
-    box-shadow: var(--ui-shadow-xl);
-    overflow: hidden;
-  }
+    .mu-act-btn {
+      width: 26px;
+      height: 24px;
+      border-radius: 0.2rem;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.73rem;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
 
-  .ui-modal .modal-header {
-    background: var(--ui-surface);
-    border-bottom: 1px solid var(--ui-border);
-    padding: 1.25rem 1.5rem;
-  }
+    .mu-act-btn:hover {
+      background: #e2e8f0;
+      border-color: #94a3b8;
+    }
 
-  .ui-modal .modal-body {
-    padding: 1.5rem;
-    background: var(--ui-surface);
-  }
+    .mu-act-lock {
+      color: #475569;
+    }
 
-  .ui-modal .modal-footer {
-    background: var(--ui-bg);
-    border-top: 1px solid var(--ui-border);
-    padding: 1rem 1.5rem;
-  }
+    .mu-act-del {
+      color: #e11d48;
+    }
 
-  /* ==========================================
-     BUTTONS
-     ========================================== */
-  .btn-ui-primary {
-    background: var(--ui-primary);
-    color: white;
-    border: none;
-    border-radius: var(--ui-radius-md);
-    font-weight: 600;
-    padding: 0.6rem 1.25rem;
-    box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2);
-    transition: all 0.2s ease;
-  }
+    .mu-act-edit {
+      color: #475569;
+    }
 
-  .btn-ui-primary:hover {
-    background: var(--ui-primary-hover);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
-  }
+    .mu-empty {
+      text-align: center;
+      padding: 2rem 1rem !important;
+      color: var(--mu-muted) !important;
+      font-style: italic;
+    }
 
-  .btn-ui-white {
-    background: var(--ui-surface);
-    border: 1px solid var(--ui-border);
-    color: var(--ui-text-main);
-    border-radius: var(--ui-radius-md);
-    font-weight: 600;
-    transition: all 0.2s ease;
-  }
+    /* Pagination matching screenshot */
+    .mu-pagination-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-top: 1.1rem;
+      flex-wrap: wrap;
+    }
 
-  .btn-ui-white:hover {
-    background: #f1f5f9;
-    border-color: #cbd5e1;
-  }
-  
-  /* Pill Tabs */
-  .pill-tabs-container {
-    background: var(--ui-surface);
-    padding: 0.4rem;
-    border-radius: var(--ui-radius-lg);
-    display: inline-flex;
-    gap: 0.25rem;
-    border: 1px solid var(--ui-border);
-    box-shadow: var(--ui-shadow-sm);
-  }
-  .pill-tabs-container .nav-link {
-    border: none;
-    border-radius: var(--ui-radius-md);
-    color: var(--ui-text-muted);
-    font-weight: 600;
-    padding: 0.5rem 1rem;
-  }
-  .pill-tabs-container .nav-link.active {
-    background: var(--ui-surface);
-    color: var(--ui-primary);
-    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-  }
-</style>
+    .mu-pagination {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.25rem;
+      overflow: hidden;
+      background: #ffffff;
+    }
 
-<template id="template-konfig-users">
-  <div class="user-config-wrapper">
-    
-    <!-- HEADER -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
-      <div>
-        <h3 class="fw-bold text-dark mb-1">Manajemen Akun & Pengguna</h3>
-        <p class="text-secondary mb-0">Kelola otentikasi login, peran hak akses, dan status akun pengguna SIMRS / HRIS.</p>
-      </div>
-      <div class="d-flex gap-2">
-        <button class="btn btn-ui-white shadow-sm px-3 py-2 d-flex align-items-center gap-2" id="btn-refresh-users">
-          <i class="fas fa-sync-alt text-primary"></i> Refresh
-        </button>
-        <button class="btn btn-ui-primary shadow-sm px-4 py-2 d-flex align-items-center gap-2" id="btn-add-user">
-          <i class="fas fa-user-plus"></i> Tambah Akun
-        </button>
-      </div>
-    </div>
+    .mu-page-btn {
+      border: none;
+      border-right: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      padding: 0.36rem 0.72rem;
+      font-size: 0.79rem;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
 
-    <!-- STAT CARDS -->
-    <div class="row g-4 mb-4">
-      <!-- Total Akun -->
-      <div class="col-sm-6 col-xl-3">
-        <div class="stat-card-modern">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon-wrapper" style="background: #eef2ff; color: #4f46e5;">
-              <i class="fas fa-users"></i>
-            </div>
-            <div>
-              <div class="stat-label">Total Akun</div>
-              <div class="stat-value" id="stat-total-users">0</div>
-            </div>
-          </div>
+    .mu-page-btn:last-child {
+      border-right: none;
+    }
+
+    .mu-page-btn:hover:not(:disabled):not(.active) {
+      background: #f1f5f9;
+    }
+
+    .mu-page-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+      font-weight: 600;
+      cursor: default;
+    }
+
+    .mu-page-btn:disabled {
+      color: #94a3b8;
+      cursor: not-allowed;
+      background: #f8fafc;
+    }
+
+    .mu-page-info {
+      font-size: 0.78rem;
+      color: var(--mu-muted);
+    }
+
+    /* Edit Modal Overlay */
+    .mu-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1055;
+      padding: 1rem;
+    }
+
+    .mu-modal-backdrop.show {
+      display: flex;
+    }
+
+    .mu-modal {
+      background: #ffffff;
+      border-radius: 0.45rem;
+      border: 1px solid #cbd5e1;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+      overflow: hidden;
+    }
+
+    .mu-modal-header {
+      background: var(--mu-header);
+      color: #ffffff;
+      padding: 0.75rem 1.15rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .mu-modal-title {
+      margin: 0;
+      font-size: 0.92rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .mu-modal-close {
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      font-size: 1rem;
+      cursor: pointer;
+      opacity: 0.85;
+    }
+
+    .mu-modal-close:hover {
+      opacity: 1;
+    }
+
+    .mu-modal-body {
+      padding: 1.15rem 1.25rem;
+    }
+
+    .mu-field {
+      margin-bottom: 0.85rem;
+    }
+
+    .mu-label {
+      display: block;
+      font-size: 0.79rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.3rem;
+    }
+
+    .mu-input,
+    .mu-select {
+      width: 100%;
+      border-radius: 0.3rem;
+      border: 1px solid #cbd5e1;
+      padding: 0.45rem 0.7rem;
+      font-size: 0.83rem;
+      color: #0f172a;
+      background: #ffffff;
+    }
+
+    .mu-input:focus,
+    .mu-select:focus {
+      outline: none;
+      border-color: #5c5c5c;
+      box-shadow: 0 0 0 2px rgba(92, 92, 92, 0.18);
+    }
+
+    .mu-modal-footer {
+      padding: 0.75rem 1.25rem;
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+    }
+
+    .mu-btn {
+      border-radius: 0.3rem;
+      padding: 0.45rem 0.95rem;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+
+    .mu-btn-primary {
+      background: #555555;
+      border-color: #444444;
+      color: #ffffff;
+    }
+
+    .mu-btn-primary:hover {
+      background: #404040;
+    }
+
+    .mu-btn-secondary {
+      background: #ffffff;
+      border-color: #cbd5e1;
+      color: #475569;
+    }
+
+    .mu-btn-secondary:hover {
+      background: #f1f5f9;
+    }
+  </style>
+
+  <div class="mu-wrapper">
+    <div class="mu-card">
+      <!-- Top Search Filter -->
+      <div class="mu-toolbar">
+        <div class="mu-search-group">
+          <label class="mu-search-label" for="muSearchInput">Nama<br>:</label>
+          <input type="text" class="mu-search-input" id="muSearchInput" autocomplete="off">
+          <button type="button" class="mu-search-btn" id="muBtnSearch" title="Cari">
+            <i class="fas fa-search"></i>
+          </button>
         </div>
       </div>
-      
-      <!-- Akun Valid -->
-      <div class="col-sm-6 col-xl-3">
-        <div class="stat-card-modern">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon-wrapper" style="background: #dcfce7; color: #16a34a;">
-              <i class="fas fa-user-check"></i>
-            </div>
-            <div>
-              <div class="stat-label">Akun Valid</div>
-              <div class="stat-value" id="stat-active-users">0</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      
-      <!-- Akun Diblokir -->
-      <div class="col-sm-6 col-xl-3">
-        <div class="stat-card-modern">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon-wrapper" style="background: #fee2e2; color: #dc2626;">
-              <i class="fas fa-user-slash"></i>
-            </div>
-            <div>
-              <div class="stat-label">Diblokir</div>
-              <div class="stat-value" id="stat-blocked-users">0</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      
-      <!-- Total Peran -->
-      <div class="col-sm-6 col-xl-3">
-        <div class="stat-card-modern">
-          <div class="d-flex align-items-center gap-3">
-            <div class="stat-icon-wrapper" style="background: #fef3c7; color: #d97706;">
-              <i class="fas fa-shield-alt"></i>
-            </div>
-            <div>
-              <div class="stat-label">Peran Sistem</div>
-              <div class="stat-value" id="stat-total-roles">0</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
 
-    <!-- MAIN TABLE & FILTER -->
-    <div class="ui-card">
-      
-      <!-- Filter Toolbar -->
-      <div class="ui-card-header">
-        <div class="row g-3 align-items-center">
-          <div class="col-md-4">
-            <div class="input-group">
-              <span class="input-group-text bg-light border-end-0 text-muted"><i class="fas fa-search"></i></span>
-              <input type="text" class="form-control ui-input border-start-0 ps-0" id="user-filter-search" placeholder="Cari NIP atau Nama Pengguna...">
-            </div>
-          </div>
-          <div class="col-md-3">
-            <select class="form-select ui-input" id="user-filter-role">
-              <option value="">-- Semua Peran --</option>
-            </select>
-          </div>
-          <div class="col-md-3">
-            <select class="form-select ui-input" id="user-filter-status">
-              <option value="">-- Semua Status --</option>
-              <option value="valid">Aktif / Valid</option>
-              <option value="non-aktif">Diblokir / Non-Aktif</option>
-            </select>
-          </div>
-          <div class="col-md-2 text-end">
-            <button class="btn btn-ui-white w-100" id="btn-reset-filters">
-              <i class="fas fa-undo text-secondary me-1"></i>Reset
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Table -->
-      <div class="table-responsive">
-        <table class="ui-table">
+      <!-- Users Table -->
+      <div class="mu-table-wrap">
+        <table class="mu-table">
           <thead>
             <tr>
-              <th class="text-center" style="width: 60px;">#</th>
-              <th>Pegawai & Kredensial</th>
-              <th>Peran / Level Akses</th>
-              <th>Terakhir Login</th>
-              <th class="text-center">Status</th>
-              <th class="text-end" style="width: 140px;">Aksi</th>
+              <th style="width: 36px; text-align: center;"><i class="fas fa-laptop"></i></th>
+              <th style="width: 48px;">#</th>
+              <th style="width: 190px;">User Nip</th>
+              <th>Nama Lengkap</th>
+              <th style="width: 210px;">Username</th>
+              <th style="width: 130px;">Password</th>
+              <th style="width: 130px;">Level Akses</th>
+              <th style="width: 90px;">Status</th>
+              <th style="width: 112px;"></th>
             </tr>
           </thead>
-          <tbody id="user-table-body">
+          <tbody id="muTableBody">
             <tr>
-              <td colspan="6" class="text-center py-5 text-muted">
-                <div class="spinner-border text-primary mb-2" role="status" style="width: 1.5rem; height: 1.5rem;"></div>
-                <div>Memuat data akun...</div>
-              </td>
+              <td colspan="9" class="mu-empty">Memuat data user...</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <!-- Pagination Footer -->
-      <div class="ui-card-header border-top border-bottom-0 d-flex justify-content-between align-items-center py-3">
-        <div class="text-muted small fw-semibold" id="user-page-info">Menampilkan 0 - 0 dari 0 data</div>
-        <ul class="pagination pagination-sm mb-0 shadow-sm" id="user-pagination"></ul>
+      <!-- Pagination -->
+      <div class="mu-pagination-bar">
+        <div class="mu-pagination" id="muPagination"></div>
+        <div class="mu-page-info" id="muPageInfo"></div>
       </div>
     </div>
 
-  </div>
-
-  <!-- ========================================== -->
-  <!-- MODAL: ADD/EDIT USER                       -->
-  <!-- ========================================== -->
-  <div class="modal fade ui-modal" id="modal-user-form" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-      <div class="modal-content">
-        <form id="form-user">
-          
-          <div class="modal-header">
-            <h5 class="modal-title fw-bold text-dark d-flex align-items-center gap-2" id="modal-user-title">
-              <i class="fas fa-user-plus text-primary"></i> Tambah Akun Pengguna
-            </h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    <!-- Edit User Modal -->
+    <div class="mu-modal-backdrop" id="muModalBackdrop">
+      <div class="mu-modal">
+        <div class="mu-modal-header">
+          <h3 class="mu-modal-title">
+            <i class="fas fa-user-edit"></i> Edit Manajemen User
+          </h3>
+          <button type="button" class="mu-modal-close" id="muBtnCloseModal">&times;</button>
+        </div>
+        <div class="mu-modal-body">
+          <div class="mu-field">
+            <label class="mu-label" for="muEditNip">User Nip :</label>
+            <input type="text" class="mu-input" id="muEditNip" autocomplete="off">
           </div>
-
-          <div class="modal-body">
-            <input type="hidden" id="form-user-id" name="id">
-            
-            <div class="row g-4">
-              <!-- Pilih Pegawai -->
-              <div class="col-md-12">
-                <label class="form-label fw-semibold text-secondary small">Pilih Pegawai <span class="text-danger">*</span></label>
-                <select class="form-select ui-input" id="form-user-pegawai" required>
-                  <option value="">-- Pilih Pegawai --</option>
-                </select>
-                <div class="form-text small text-muted mt-1">Pilih pegawai terdaftar untuk dijadikan akun pengguna.</div>
-              </div>
-
-              <!-- NIP & Nama -->
-              <div class="col-md-6">
-                <label class="form-label fw-semibold text-secondary small">NIP Pegawai</label>
-                <input type="text" class="form-control ui-input bg-light" id="form-user-nip" name="nip" readonly required>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label fw-semibold text-secondary small">Nama Lengkap</label>
-                <input type="text" class="form-control ui-input bg-light" id="form-user-nama" name="nama_lengkap" readonly required>
-              </div>
-
-              <!-- Peran & Status -->
-              <div class="col-md-6">
-                <label class="form-label fw-semibold text-secondary small">Peran / Level Akses <span class="text-danger">*</span></label>
-                <select class="form-select ui-input" id="form-user-role" name="kd_userlevel" required>
-                  <option value="">-- Pilih Peran Akses --</option>
-                </select>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label fw-semibold text-secondary small">Status Akun</label>
-                <select class="form-select ui-input" id="form-user-status" name="status_user">
-                  <option value="valid">Aktif / Valid</option>
-                  <option value="non-aktif">Diblokir / Non-Aktif</option>
-                </select>
-              </div>
-
-              <!-- Password -->
-              <div class="col-md-12">
-                <label class="form-label fw-semibold text-secondary small">Password Login <span class="text-danger" id="pwd-required-marker">*</span></label>
-                <div class="input-group">
-                  <input type="password" class="form-control ui-input border-end-0" id="form-user-password" name="password" placeholder="Masukkan password (min. 6 karakter)">
-                  <button class="btn btn-light border border-start-0 text-muted" type="button" id="btn-toggle-pwd" style="border-color: var(--ui-border) !important;">
-                    <i class="fas fa-eye"></i>
-                  </button>
-                </div>
-                <div class="form-text small text-muted mt-1">Untuk akun baru default adalah <code class="bg-light px-1 rounded text-danger">123456</code>.</div>
-              </div>
-            </div>
+          <div class="mu-field">
+            <label class="mu-label" for="muEditNama">Nama Lengkap :</label>
+            <input type="text" class="mu-input" id="muEditNama" autocomplete="off">
           </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-ui-white" data-bs-dismiss="modal">Batal</button>
-            <button type="submit" class="btn btn-ui-primary" id="btn-submit-user">
-              <i class="fas fa-save me-1"></i> Simpan Akun
-            </button>
+          <div class="mu-field">
+            <label class="mu-label" for="muEditUsername">Username :</label>
+            <input type="text" class="mu-input" id="muEditUsername" autocomplete="off">
           </div>
-
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- ========================================== -->
-  <!-- MODAL: RESET PASSWORD                      -->
-  <!-- ========================================== -->
-  <div class="modal fade ui-modal" id="modal-reset-pwd" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form id="form-reset-pwd">
-          
-          <div class="modal-header bg-warning bg-opacity-10 border-0">
-            <h5 class="modal-title fw-bold text-warning-emphasis d-flex align-items-center gap-2">
-              <i class="fas fa-key"></i> Reset Password
-            </h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          <div class="mu-field">
+            <label class="mu-label" for="muEditPassword">Password :</label>
+            <input type="text" class="mu-input" id="muEditPassword" autocomplete="off">
           </div>
-
-          <div class="modal-body">
-            <input type="hidden" id="reset-pwd-id">
-            
-            <div class="alert alert-warning border-warning-subtle bg-warning bg-opacity-10 py-2 small mb-4 rounded-3">
-              Mereset kata sandi untuk akun <b id="reset-pwd-name">-</b> (NIP: <span id="reset-pwd-nip">-</span>).
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label fw-semibold text-secondary small">Password Baru <span class="text-danger">*</span></label>
-              <input type="password" class="form-control ui-input" id="reset-pwd-val" required placeholder="Minimal 6 karakter" minlength="6">
-            </div>
-
-            <div class="mb-4">
-              <label class="form-label fw-semibold text-secondary small">Konfirmasi Password <span class="text-danger">*</span></label>
-              <input type="password" class="form-control ui-input" id="reset-pwd-confirm" required placeholder="Ulangi password baru">
-            </div>
-
-            <div class="form-check bg-light p-3 rounded-3 border">
-              <input class="form-check-input" type="checkbox" id="check-default-pwd">
-              <label class="form-check-label small fw-semibold text-dark" for="check-default-pwd">
-                Gunakan password default SIMRS (<code>123456</code>)
-              </label>
-            </div>
+          <div class="mu-field">
+            <label class="mu-label" for="muEditLevel">Level Akses :</label>
+            <select class="mu-select" id="muEditLevel">
+              <option value="0">- Pilih Level Akses -</option>
+            </select>
           </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-ui-white" data-bs-dismiss="modal">Batal</button>
-            <button type="submit" class="btn btn-warning text-dark fw-bold shadow-sm" id="btn-submit-reset-pwd">
-              <i class="fas fa-key me-1"></i> Reset Sekarang
-            </button>
+          <div class="mu-field" style="margin-bottom:0;">
+            <label class="mu-label" for="muEditStatus">Status :</label>
+            <select class="mu-select" id="muEditStatus">
+              <option value="valid">Aktif</option>
+              <option value="not">Non-Aktif</option>
+            </select>
           </div>
-
-        </form>
+        </div>
+        <div class="mu-modal-footer">
+          <button type="button" class="mu-btn mu-btn-secondary" id="muBtnCancelModal">Batal</button>
+          <button type="button" class="mu-btn mu-btn-primary" id="muBtnSaveModal">Simpan</button>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script type="module" defer>
-  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { httpGet } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
 
-  let state = {
-    users: [],
-    roles: [],
-    pegawaiList: [],
-    search: '',
-    roleId: '',
-    status: '',
-    page: 1,
-    perPage: 10,
-    total: 0,
-    stats: { total: 0, valid: 0, non_aktif: 0 }
-  };
+  (function initKonfigUsersModule() {
+    const localLoader = new EvoLoader('muLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
 
-  const getInitials = (name) => {
-    if (!name) return 'U';
-    const parts = name.trim().split(' ');
-    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-    return name.slice(0, 2).toUpperCase();
-  };
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `muDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
 
-  const loadMasterData = async () => {
-    try {
-      const resp = await httpGet(`${config.api_url}/konfigurasi/master`);
-      if (resp && resp.data) {
-        state.roles = resp.data.roles || [];
-        state.pegawaiList = resp.data.pegawai || [];
+    // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
+    delete window.konfig_users;
+    delete document.konfig_users;
 
-        // Populate Role dropdown in filters
-        const filterRoleEl = document.getElementById('user-filter-role');
-        const formRoleEl = document.getElementById('form-user-role');
-        if (filterRoleEl) {
-          filterRoleEl.innerHTML = '<option value="">-- Semua Peran / Level --</option>' +
-            state.roles.map(r => `<option value="${r.ID}">${r.LEVEL} (${r.KD_LEVEL})</option>`).join('');
-        }
-        if (formRoleEl) {
-          formRoleEl.innerHTML = '<option value="">-- Pilih Peran Akses --</option>' +
-            state.roles.map(r => `<option value="${r.ID}">${r.LEVEL}</option>`).join('');
-        }
+    const PAGE_SIZE = 10;
+    const state = {
+      allRows: [],
+      filteredRows: [],
+      rolesList: [],
+      page: 1,
+      editId: 0,
+      isLoading: false,
+      isSaving: false
+    };
 
-        // Populate Pegawai dropdown in modal
-        const formPegawaiEl = document.getElementById('form-user-pegawai');
-        if (formPegawaiEl) {
-          formPegawaiEl.innerHTML = '<option value="">-- Pilih Pegawai --</option>' +
-            state.pegawaiList.map(p => {
-              const nip = p.NIP ?? p.nip ?? '';
-              const nama = p.NAMA_LENGKAP ?? p.nama_lengkap ?? p.NAMA ?? p.nama ?? p.NAMA_PEGAWAI ?? '';
-              return `<option value="${nip}" data-nama="${nama}">${nip} - ${nama}</option>`;
+    const elSearchInput = document.getElementById('muSearchInput');
+    const elBtnSearch = document.getElementById('muBtnSearch');
+    const elTableBody = document.getElementById('muTableBody');
+    const elPagination = document.getElementById('muPagination');
+    const elPageInfo = document.getElementById('muPageInfo');
+
+    const elModalBackdrop = document.getElementById('muModalBackdrop');
+    const elBtnCloseModal = document.getElementById('muBtnCloseModal');
+    const elBtnCancelModal = document.getElementById('muBtnCancelModal');
+    const elBtnSaveModal = document.getElementById('muBtnSaveModal');
+    const elEditNip = document.getElementById('muEditNip');
+    const elEditNama = document.getElementById('muEditNama');
+    const elEditUsername = document.getElementById('muEditUsername');
+    const elEditPassword = document.getElementById('muEditPassword');
+    const elEditLevel = document.getElementById('muEditLevel');
+    const elEditStatus = document.getElementById('muEditStatus');
+
+    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+
+    async function postJson(url, payload) {
+      const key = window.config?.auth_key || '';
+      const env = window.config?.environment;
+      const isProdEncoded = env === 'production' && !window.config?.debug;
+      const authHeader = isProdEncoded ? btoa(key) : key;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'Authorization-Key': authHeader
+        },
+        body: JSON.stringify(payload)
+      });
+      const text = await response.text();
+      return isProdEncoded ? JSON.parse(atob(text)) : JSON.parse(text);
+    }
+
+    async function loadRolesOptions() {
+      try {
+        const res = await httpGet(`${config.api_url}/konfigurasi/roles/list`);
+        if (res && res.code === 200) {
+          const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
+          state.rolesList = list;
+          elEditLevel.innerHTML = '<option value="0">-</option>' +
+            list.map((r) => {
+              const kd = String(r.KD_LEVEL ?? r.ID ?? '');
+              const lvl = String(r.LEVEL ?? '');
+              return `<option value="${escHtml(kd)}">${escHtml(lvl)}</option>`;
             }).join('');
         }
-
-        const statRolesEl = document.getElementById('stat-total-roles');
-        if (statRolesEl) statRolesEl.textContent = state.roles.length;
+      } catch (err) {
+        console.error('Error load roles:', err);
       }
-    } catch (err) {
-      console.error('Error loading master data for users:', err);
     }
-  };
 
-  const loadUsers = async () => {
-    const tbody = document.getElementById('user-table-body');
-    if (!tbody) return;
+    function applyFilter(resetPage = true) {
+      const q = String(elSearchInput.value || '').trim().toLowerCase();
+      if (!q) {
+        state.filteredRows = [...state.allRows];
+      } else {
+        state.filteredRows = state.allRows.filter((r) => {
+          const nip = String(r.nip ?? '').toLowerCase();
+          const nama = String(r.nama_lengkap ?? '').toLowerCase();
+          const uname = String(r.username ?? '').toLowerCase();
+          const role = String(r.role_name ?? '').toLowerCase();
+          return nip.includes(q) || nama.includes(q) || uname.includes(q) || role.includes(q);
+        });
+      }
+      if (resetPage) state.page = 1;
+      renderTable();
+    }
 
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="7" class="text-center py-4 text-muted">
-          <div class="spinner-border spinner-border-sm text-primary me-2"></div>Memuat data akun pengguna...
-        </td>
-      </tr>
-    `;
+    function renderPagination(total, totalPages, start, shown) {
+      if (total === 0) {
+        elPagination.innerHTML = '';
+        elPageInfo.textContent = '';
+        return;
+      }
 
-    try {
-      const params = new URLSearchParams({
-        search: state.search,
-        role_id: state.roleId,
-        status: state.status,
-        page: state.page,
-        per_page: state.perPage
+      elPageInfo.textContent = `Menampilkan ${start + 1} - ${start + shown} dari ${total} data`;
+
+      let html = '';
+      if (state.page > 1) {
+        html += `<button type="button" class="mu-page-btn" data-page="1">&laquo; First</button>`;
+        html += `<button type="button" class="mu-page-btn" data-page="prev">&larr; Prev</button>`;
+      }
+
+      const windowSize = 3;
+      let startPage = Math.max(1, state.page - 1);
+      let endPage = Math.min(totalPages, startPage + windowSize - 1);
+      if (endPage - startPage + 1 < windowSize) {
+        startPage = Math.max(1, endPage - windowSize + 1);
+      }
+
+      for (let p = startPage; p <= endPage; p++) {
+        html += `<button type="button" class="mu-page-btn ${p === state.page ? 'active' : ''}" data-page="${p}">${p}</button>`;
+      }
+
+      if (state.page < totalPages) {
+        html += `<button type="button" class="mu-page-btn" data-page="next">Next &rarr;</button>`;
+        html += `<button type="button" class="mu-page-btn" data-page="${totalPages}">Last &raquo;</button>`;
+      }
+
+      elPagination.innerHTML = html;
+      elPagination.querySelectorAll('.mu-page-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.page;
+          if (!val) return;
+          if (val === 'prev') {
+            if (state.page > 1) state.page--;
+          } else if (val === 'next') {
+            if (state.page < totalPages) state.page++;
+          } else {
+            state.page = Number(val) || 1;
+          }
+          renderTable();
+        });
       });
+    }
 
-      const resp = await httpGet(`${config.api_url}/konfigurasi/users/list?${params.toString()}`);
-      if (resp && resp.data) {
-        state.users = resp.data || [];
-        state.total = resp.rows || 0;
-        if (resp.details && resp.details.stats) {
-          state.stats = resp.details.stats;
-        }
+    function renderTable() {
+      const rows = state.filteredRows;
+      const total = rows.length;
 
-        renderStats();
-        renderTable();
-        renderPagination();
+      if (total === 0) {
+        elTableBody.innerHTML = '<tr><td colspan="9" class="mu-empty">Tidak ada data user yang ditemukan.</td></tr>';
+        renderPagination(0, 1, 0, 0);
+        return;
       }
-    } catch (err) {
-      console.error('Error loading users:', err);
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="7" class="text-center py-4 text-danger">
-            <i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data pengguna: ${err.message || 'Terjadi kesalahan sistem'}
-          </td>
-        </tr>
-      `;
-    }
-  };
 
-  const renderStats = () => {
-    const totalEl = document.getElementById('stat-total-users');
-    const validEl = document.getElementById('stat-active-users');
-    const blockedEl = document.getElementById('stat-blocked-users');
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+      if (state.page < 1) state.page = 1;
 
-    if (totalEl) totalEl.textContent = state.stats.total || state.total || 0;
-    if (validEl) validEl.textContent = state.stats.valid || 0;
-    if (blockedEl) blockedEl.textContent = state.stats.non_aktif || 0;
-  };
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = rows.slice(start, start + PAGE_SIZE);
 
-  const renderTable = () => {
-    const tbody = document.getElementById('user-table-body');
-    if (!tbody) return;
+      elTableBody.innerHTML = pageRows.map((row, idx) => {
+        const no = start + idx + 1;
+        const id = Number(row.id || 0);
+        const nip = String(row.nip || '-');
+        const nama = String(row.nama_lengkap || '-');
+        const username = String(row.username || row.nip || '-');
+        const password = String(row.pass_real || row.password || '123456');
+        const roleName = String(row.role_name || '-');
+        const statusUser = String(row.status_user || 'valid');
+        const isAktif = statusUser === 'valid';
+        const statusLabel = isAktif ? 'Aktif' : 'Non-Aktif';
+        const isOnline = String(row.status || '').toLowerCase() === 'online';
+        const dotClass = isOnline ? 'mu-dot-online' : 'mu-dot-offline';
+        const lockIcon = isAktif ? 'fa-unlock' : 'fa-lock';
+        const lockTitle = isAktif ? 'Nonaktifkan User' : 'Aktifkan User';
 
-    if (!state.users || state.users.length === 0) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="7" class="text-center py-4 text-muted">
-            <i class="fas fa-info-circle me-2"></i>Tidak ada data akun pengguna yang sesuai dengan filter.
-          </td>
-        </tr>
-      `;
-      return;
-    }
-
-    const startIdx = (state.page - 1) * state.perPage;
-    let html = '';
-
-    state.users.forEach((u, idx) => {
-      const rowNum = startIdx + idx + 1;
-      const initials = getInitials(u.nama_lengkap);
-      const isOnline = (u.status === 'online');
-      const isValid = (u.status_user === 'valid');
-      const badgeStatus = isValid
-        ? `<span class="badge user-badge-valid"><i class="fas fa-check-circle me-1"></i>Valid</span>`
-        : `<span class="badge user-badge-invalid"><i class="fas fa-ban me-1"></i>Non-Aktif</span>`;
-
-      const badgeOnline = isOnline
-        ? `<span class="badge bg-success"><i class="fas fa-circle me-1" style="font-size: 8px;"></i>Online</span>`
-        : `<span class="badge bg-secondary"><i class="far fa-circle me-1" style="font-size: 8px;"></i>Offline</span>`;
-
-      const lastLogin = u.login_terakhir ? u.login_terakhir : '<span class="text-muted fst-italic">Belum pernah</span>';
-
-      html += `
-        <tr>
-          <td class="text-center align-middle">${rowNum}</td>
-          <td class="align-middle">
-            <div class="d-flex align-items-center">
-              <div class="avatar-user me-2" style="font-size: 13px;">${initials}</div>
-              <div>
-                <div class="fw-bold text-dark">${u.nama_lengkap || '-'}</div>
-                <div class="text-muted small">NIP: <code>${u.nip || '-'}</code></div>
+        return `
+          <tr>
+            <td style="text-align:center;">
+              <span class="mu-dot ${dotClass}" title="${isOnline ? 'Online' : 'Offline'}"></span>
+            </td>
+            <td>${no}.</td>
+            <td>${escHtml(nip)}</td>
+            <td>${escHtml(nama)}</td>
+            <td>${escHtml(username)}</td>
+            <td>${escHtml(password)}</td>
+            <td>${escHtml(roleName)}</td>
+            <td>${escHtml(statusLabel)}</td>
+            <td style="text-align:right;">
+              <div class="mu-row-actions">
+                <button type="button" class="mu-act-btn mu-act-lock" data-id="${id}" title="${lockTitle}">
+                  <i class="fas ${lockIcon}"></i>
+                </button>
+                <button type="button" class="mu-act-btn mu-act-del" data-id="${id}" title="Hapus User">
+                  <i class="far fa-trash-alt"></i>
+                </button>
+                <button type="button" class="mu-act-btn mu-act-edit" data-id="${id}" title="Edit User">
+                  <i class="fas fa-edit"></i>
+                </button>
               </div>
-            </div>
-          </td>
-          <td class="align-middle">
-            <span class="badge bg-100 text-primary border border-200">${u.role_name || 'Tidak ada'}</span>
-          </td>
-          <td class="align-middle small">${lastLogin}</td>
-          <td class="text-center align-middle">${badgeStatus}</td>
-          <td class="text-center align-middle">${badgeOnline}</td>
-          <td class="text-end align-middle pe-3">
-            <div class="btn-group btn-group-sm">
-              <button class="btn btn-falcon-default btn-edit-user" data-id="${u.id}" title="Edit User">
-                <i class="fas fa-edit text-primary"></i>
-              </button>
-              <button class="btn btn-falcon-default btn-reset-user-pwd" data-id="${u.id}" data-name="${u.nama_lengkap}" data-nip="${u.nip}" title="Reset Password">
-                <i class="fas fa-key text-warning"></i>
-              </button>
-              <button class="btn btn-falcon-default btn-toggle-status" data-id="${u.id}" data-status="${u.status_user}" title="${isValid ? 'Blokir Akun' : 'Aktifkan Akun'}">
-                <i class="fas ${isValid ? 'fa-ban text-danger' : 'fa-check text-success'}"></i>
-              </button>
-              <button class="btn btn-falcon-default btn-delete-user" data-id="${u.id}" data-name="${u.nama_lengkap}" title="Hapus Akun">
-                <i class="fas fa-trash-alt text-danger"></i>
-              </button>
-            </div>
-          </td>
-        </tr>
-      `;
-    });
-
-    tbody.innerHTML = html;
-    bindTableEvents();
-  };
-
-  const renderPagination = () => {
-    const pageInfo = document.getElementById('user-page-info');
-    const pagination = document.getElementById('user-pagination');
-    if (!pagination) return;
-
-    const totalPages = Math.ceil(state.total / state.perPage) || 1;
-    const from = state.total === 0 ? 0 : (state.page - 1) * state.perPage + 1;
-    const to = Math.min(state.page * state.perPage, state.total);
-
-    if (pageInfo) {
-      pageInfo.textContent = `Menampilkan ${from} - ${to} dari ${state.total} akun`;
-    }
-
-    let html = '';
-    html += `
-      <li class="page-item ${state.page <= 1 ? 'disabled' : ''}">
-        <a class="page-link" href="#" data-page="${state.page - 1}"><i class="fas fa-chevron-left"></i></a>
-      </li>
-    `;
-
-    for (let p = 1; p <= totalPages; p++) {
-      if (p === 1 || p === totalPages || (p >= state.page - 2 && p <= state.page + 2)) {
-        html += `
-          <li class="page-item ${p === state.page ? 'active' : ''}">
-            <a class="page-link" href="#" data-page="${p}">${p}</a>
-          </li>
+            </td>
+          </tr>
         `;
-      } else if (p === state.page - 3 || p === state.page + 3) {
-        html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+      }).join('');
+
+      elTableBody.querySelectorAll('.mu-act-lock').forEach((btn) => {
+        btn.addEventListener('click', () => toggleUserStatus(Number(btn.dataset.id || 0)));
+      });
+
+      elTableBody.querySelectorAll('.mu-act-del').forEach((btn) => {
+        btn.addEventListener('click', () => confirmDelete(Number(btn.dataset.id || 0)));
+      });
+
+      elTableBody.querySelectorAll('.mu-act-edit').forEach((btn) => {
+        btn.addEventListener('click', () => openEditModal(Number(btn.dataset.id || 0)));
+      });
+
+      renderPagination(total, totalPages, start, pageRows.length);
+    }
+
+    async function loadData(resetPage = false) {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      startLoader('Memuat data user...');
+
+      try {
+        const res = await httpGet(`${config.api_url}/konfigurasi/users/list`);
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal memuat daftar user');
+        }
+        const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.users) ? res.data.users : []);
+        state.allRows = list;
+        applyFilter(resetPage);
+      } catch (err) {
+        console.error('Error load users:', err);
+        elTableBody.innerHTML = `<tr><td colspan="9" class="mu-empty">Gagal memuat data: ${escHtml(err?.message || err)}</td></tr>`;
+      } finally {
+        state.isLoading = false;
+        stopLoader();
       }
     }
 
-    html += `
-      <li class="page-item ${state.page >= totalPages ? 'disabled' : ''}">
-        <a class="page-link" href="#" data-page="${state.page + 1}"><i class="fas fa-chevron-right"></i></a>
-      </li>
-    `;
+    async function toggleUserStatus(id) {
+      const row = state.allRows.find((r) => Number(r.id) === id);
+      if (!row) return;
 
-    pagination.innerHTML = html;
+      const isCurrentlyAktif = String(row.status_user || 'valid') === 'valid';
+      const nextStatus = isCurrentlyAktif ? 'not' : 'valid';
+      const actionLabel = isCurrentlyAktif ? 'Nonaktifkan' : 'Aktifkan';
 
-    pagination.querySelectorAll('.page-link').forEach(link => {
-      link.addEventListener('click', (e) => {
+      const choice = await openDialog({
+        type: 'info',
+        title: `Konfirmasi ${actionLabel} User`,
+        label: `${actionLabel} akses login untuk <b>${escHtml(row.nama_lengkap || row.nip)}</b>?`,
+        buttons: [
+          { label: 'Batal', class: 'btn-light' },
+          { label: `Ya, ${actionLabel}`, class: 'btn-primary' }
+        ]
+      });
+
+      if (choice !== 1) return;
+
+      startLoader('Memperbarui status user...');
+      try {
+        const res = await postJson(`${config.api_url}/konfigurasi/users/status`, {
+          id,
+          status_user: nextStatus
+        });
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal memperbarui status user');
+        }
+        await loadData(false);
+        await showMsg(res.message || 'Status user berhasil diperbarui.', 'info');
+      } catch (err) {
+        console.error('Error toggle user status:', err);
+        await showMsg('Gagal memperbarui status: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    }
+
+    async function confirmDelete(id) {
+      const row = state.allRows.find((r) => Number(r.id) === id);
+      if (!row) return;
+
+      const choice = await openDialog({
+        type: 'warning',
+        title: 'Konfirmasi Hapus User',
+        label: `Hapus user <b>${escHtml(row.nama_lengkap || '-')}</b> (NIP: <b>${escHtml(row.nip || '-')}</b>)?`,
+        buttons: [
+          { label: 'Batal', class: 'btn-light' },
+          { label: 'Ya, Hapus', class: 'btn-danger' }
+        ]
+      });
+
+      if (choice !== 1) return;
+
+      startLoader('Menghapus user...');
+      try {
+        const res = await postJson(`${config.api_url}/konfigurasi/users/delete`, { id });
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal menghapus user');
+        }
+        await loadData(false);
+        await showMsg(res.message || 'User berhasil dihapus.', 'info');
+      } catch (err) {
+        console.error('Error delete user:', err);
+        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    }
+
+    function openEditModal(id) {
+      const row = state.allRows.find((r) => Number(r.id) === id);
+      if (!row) return;
+
+      state.editId = id;
+      elEditNip.value = String(row.nip ?? '');
+      elEditNama.value = String(row.nama_lengkap ?? '');
+      elEditUsername.value = String(row.username ?? row.nip ?? '');
+      elEditPassword.value = String(row.pass_real ?? row.password ?? '123456');
+
+      const kdLevel = String(row.kd_userlevel ?? '0');
+      if ([...elEditLevel.options].some((o) => o.value === kdLevel)) {
+        elEditLevel.value = kdLevel;
+      } else {
+        elEditLevel.value = '0';
+      }
+
+      elEditStatus.value = String(row.status_user || 'valid') === 'valid' ? 'valid' : 'not';
+      elModalBackdrop.classList.add('show');
+      elEditNama.focus();
+    }
+
+    function closeEditModal() {
+      state.editId = 0;
+      elModalBackdrop.classList.remove('show');
+    }
+
+    async function saveUserModal() {
+      if (state.isSaving || !state.editId) return;
+
+      const nip = String(elEditNip.value || '').trim();
+      const namaLengkap = String(elEditNama.value || '').trim();
+      const username = String(elEditUsername.value || '').trim() || nip;
+      const password = String(elEditPassword.value || '').trim() || '123456';
+      const kdUserlevel = String(elEditLevel.value || '0');
+      const statusUser = String(elEditStatus.value || 'valid');
+
+      if (!nip || !namaLengkap) {
+        await showMsg('User Nip dan Nama Lengkap wajib diisi.', 'warning');
+        return;
+      }
+
+      state.isSaving = true;
+      elBtnSaveModal.disabled = true;
+      startLoader('Menyimpan perubahan user...');
+
+      try {
+        const res = await postJson(`${config.api_url}/konfigurasi/users/save`, {
+          id: state.editId,
+          nip,
+          nama_lengkap: namaLengkap,
+          username,
+          password,
+          kd_userlevel: kdUserlevel,
+          status_user: statusUser
+        });
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal menyimpan data user');
+        }
+        closeEditModal();
+        await loadData(false);
+        await showMsg(res.message || 'Data user berhasil disimpan.', 'info');
+      } catch (err) {
+        console.error('Error save user:', err);
+        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+      } finally {
+        state.isSaving = false;
+        elBtnSaveModal.disabled = false;
+        stopLoader();
+      }
+    }
+
+    elBtnSearch.addEventListener('click', () => applyFilter(true));
+    elSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
         e.preventDefault();
-        const p = parseInt(link.getAttribute('data-page'));
-        if (p && p >= 1 && p <= totalPages && p !== state.page) {
-          state.page = p;
-          loadUsers();
-        }
-      });
-    });
-  };
-
-  const bindTableEvents = () => {
-    // Edit user
-    document.querySelectorAll('.btn-edit-user').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-id');
-        openEditModal(id);
-      });
-    });
-
-    // Reset password
-    document.querySelectorAll('.btn-reset-user-pwd').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-id');
-        const name = btn.getAttribute('data-name');
-        const nip = btn.getAttribute('data-nip');
-        openResetModal(id, name, nip);
-      });
-    });
-
-    // Toggle status
-    document.querySelectorAll('.btn-toggle-status').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-id');
-        const curStatus = btn.getAttribute('data-status');
-        const newStatus = curStatus === 'valid' ? 'non-aktif' : 'valid';
-
-        if (confirm(`Apakah Anda yakin ingin mengubah status akun ini menjadi "${newStatus}"?`)) {
-          try {
-            await httpPost(`${config.api_url}/konfigurasi/users/status`, { id, status_user: newStatus });
-            loadUsers();
-          } catch (err) {
-            alert('Gagal mengubah status: ' + err.message);
-          }
-        }
-      });
-    });
-
-    // Delete user
-    document.querySelectorAll('.btn-delete-user').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-id');
-        const name = btn.getAttribute('data-name');
-        if (confirm(`PERINGATAN: Apakah Anda yakin ingin menghapus akun "${name}" secara permanen?`)) {
-          try {
-            await httpPost(`${config.api_url}/konfigurasi/users/delete/${id}`, {});
-            loadUsers();
-          } catch (err) {
-            alert('Gagal menghapus user: ' + err.message);
-          }
-        }
-      });
-    });
-  };
-
-  const openEditModal = async (id) => {
-    try {
-      const resp = await httpGet(`${config.api_url}/konfigurasi/users/detail/${id}`);
-      if (!resp || !resp.data) return;
-
-      const u = resp.data;
-      document.getElementById('modal-user-title').innerHTML = '<i class="fas fa-user-edit me-2 text-primary"></i>Edit Akun Pengguna';
-      document.getElementById('form-user-id').value = u.id;
-      document.getElementById('form-user-nip').value = u.nip;
-      document.getElementById('form-user-nama').value = u.nama_lengkap;
-      document.getElementById('form-user-role').value = u.kd_userlevel || '';
-      document.getElementById('form-user-status').value = u.status_user || 'valid';
-
-      const pwdContainer = document.getElementById('password-container');
-      const pwdReq = document.getElementById('pwd-required-marker');
-      const pwdInput = document.getElementById('form-user-password');
-      if (pwdReq) pwdReq.classList.add('d-none');
-      if (pwdInput) {
-        pwdInput.removeAttribute('required');
-        pwdInput.value = '';
+        applyFilter(true);
       }
+    });
 
-      // Hide pegawai picker when editing to avoid changing employee binding accidentally
-      const formPegawaiEl = document.getElementById('form-user-pegawai');
-      if (formPegawaiEl) {
-        formPegawaiEl.value = u.nip;
-        formPegawaiEl.disabled = true;
-      }
+    elBtnCloseModal.addEventListener('click', closeEditModal);
+    elBtnCancelModal.addEventListener('click', closeEditModal);
+    elBtnSaveModal.addEventListener('click', saveUserModal);
 
-      const modalEl = document.getElementById('modal-user-form');
-      if (modalEl && window.bootstrap) {
-        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-        modal.show();
-      }
-    } catch (err) {
-      alert('Gagal memuat detail akun: ' + err.message);
-    }
-  };
-
-  const openResetModal = (id, name, nip) => {
-    document.getElementById('reset-pwd-id').value = id;
-    document.getElementById('reset-pwd-name').textContent = name;
-    document.getElementById('reset-pwd-nip').textContent = nip;
-    document.getElementById('reset-pwd-val').value = '';
-    document.getElementById('reset-pwd-confirm').value = '';
-    document.getElementById('check-default-pwd').checked = false;
-
-    const modalEl = document.getElementById('modal-reset-pwd');
-    if (modalEl && window.bootstrap) {
-      const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-      modal.show();
-    }
-  };
-
-  const bindEvents = () => {
-    // Search input debounced
-    let searchTimer = null;
-    const searchInput = document.getElementById('user-filter-search');
-    if (searchInput) {
-      searchInput.addEventListener('input', (e) => {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => {
-          state.search = e.target.value.trim();
-          state.page = 1;
-          loadUsers();
-        }, 300);
-      });
-    }
-
-    // Role filter
-    const roleSelect = document.getElementById('user-filter-role');
-    if (roleSelect) {
-      roleSelect.addEventListener('change', (e) => {
-        state.roleId = e.target.value;
-        state.page = 1;
-        loadUsers();
-      });
-    }
-
-    // Status filter
-    const statusSelect = document.getElementById('user-filter-status');
-    if (statusSelect) {
-      statusSelect.addEventListener('change', (e) => {
-        state.status = e.target.value;
-        state.page = 1;
-        loadUsers();
-      });
-    }
-
-    // Reset filters
-    const resetBtn = document.getElementById('btn-reset-filters');
-    if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
-        state.search = '';
-        state.roleId = '';
-        state.status = '';
-        state.page = 1;
-        if (searchInput) searchInput.value = '';
-        if (roleSelect) roleSelect.value = '';
-        if (statusSelect) statusSelect.value = '';
-        loadUsers();
-      });
-    }
-
-    // Refresh button
-    const refreshBtn = document.getElementById('btn-refresh-users');
-    if (refreshBtn) {
-      refreshBtn.addEventListener('click', () => {
-        loadUsers();
-      });
-    }
-
-    // Add user button
-    const addBtn = document.getElementById('btn-add-user');
-    if (addBtn) {
-      addBtn.addEventListener('click', () => {
-        document.getElementById('modal-user-title').innerHTML = '<i class="fas fa-user-plus me-2 text-primary"></i>Tambah Akun Pengguna';
-        document.getElementById('form-user-id').value = '';
-        document.getElementById('form-user-nip').value = '';
-        document.getElementById('form-user-nama').value = '';
-        document.getElementById('form-user-role').value = '';
-        document.getElementById('form-user-status').value = 'valid';
-
-        const pwdReq = document.getElementById('pwd-required-marker');
-        const pwdInput = document.getElementById('form-user-password');
-        if (pwdReq) pwdReq.classList.remove('d-none');
-        if (pwdInput) {
-          pwdInput.setAttribute('required', 'required');
-          pwdInput.value = '123456';
-        }
-
-        const formPegawaiEl = document.getElementById('form-user-pegawai');
-        if (formPegawaiEl) {
-          formPegawaiEl.value = '';
-          formPegawaiEl.disabled = false;
-        }
-
-        const modalEl = document.getElementById('modal-user-form');
-        if (modalEl && window.bootstrap) {
-          const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-          modal.show();
-        }
-      });
-    }
-
-    // Pegawai select change event
-    const selectPegawai = document.getElementById('form-user-pegawai');
-    if (selectPegawai) {
-      selectPegawai.addEventListener('change', (e) => {
-        const nip = e.target.value;
-        const selectedOpt = e.target.options[e.target.selectedIndex];
-        const nama = selectedOpt ? selectedOpt.getAttribute('data-nama') : '';
-        document.getElementById('form-user-nip').value = nip;
-        document.getElementById('form-user-nama').value = nama;
-      });
-    }
-
-    // Toggle password visibility
-    const btnTogglePwd = document.getElementById('btn-toggle-pwd');
-    if (btnTogglePwd) {
-      btnTogglePwd.addEventListener('click', () => {
-        const pwdInput = document.getElementById('form-user-password');
-        if (pwdInput.type === 'password') {
-          pwdInput.type = 'text';
-          btnTogglePwd.innerHTML = '<i class="fas fa-eye-slash"></i>';
-        } else {
-          pwdInput.type = 'password';
-          btnTogglePwd.innerHTML = '<i class="fas fa-eye"></i>';
-        }
-      });
-    }
-
-    // User Form Submit
-    const userForm = document.getElementById('form-user');
-    if (userForm) {
-      userForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const id = document.getElementById('form-user-id').value;
-        const nip = document.getElementById('form-user-nip').value;
-        const nama_lengkap = document.getElementById('form-user-nama').value;
-        const kd_userlevel = document.getElementById('form-user-role').value;
-        const status_user = document.getElementById('form-user-status').value;
-        const password = document.getElementById('form-user-password').value;
-
-        if (!nip || !nama_lengkap || !kd_userlevel) {
-          alert('Mohon lengkapi NIP, nama pegawai, dan peran akses.');
-          return;
-        }
-
-        const payload = { id, nip, nama_lengkap, kd_userlevel, status_user };
-        if (password) payload.password = password;
-
-        try {
-          await httpPost(`${config.api_url}/konfigurasi/users/save`, payload);
-          const modalEl = document.getElementById('modal-user-form');
-          if (modalEl && window.bootstrap) {
-            bootstrap.Modal.getInstance(modalEl).hide();
-          }
-          loadUsers();
-        } catch (err) {
-          alert('Gagal menyimpan akun pengguna: ' + err.message);
-        }
-      });
-    }
-
-    // Check default password checkbox
-    const checkDefPwd = document.getElementById('check-default-pwd');
-    if (checkDefPwd) {
-      checkDefPwd.addEventListener('change', (e) => {
-        if (e.target.checked) {
-          document.getElementById('reset-pwd-val').value = '123456';
-          document.getElementById('reset-pwd-confirm').value = '123456';
-        } else {
-          document.getElementById('reset-pwd-val').value = '';
-          document.getElementById('reset-pwd-confirm').value = '';
-        }
-      });
-    }
-
-    // Reset Password Form Submit
-    const resetForm = document.getElementById('form-reset-pwd');
-    if (resetForm) {
-      resetForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const id = document.getElementById('reset-pwd-id').value;
-        const pwd = document.getElementById('reset-pwd-val').value;
-        const confirmPwd = document.getElementById('reset-pwd-confirm').value;
-
-        if (pwd !== confirmPwd) {
-          alert('Konfirmasi password tidak cocok dengan password baru!');
-          return;
-        }
-
-        try {
-          await httpPost(`${config.api_url}/konfigurasi/users/reset-password`, { id, password: pwd });
-          const modalEl = document.getElementById('modal-reset-pwd');
-          if (modalEl && window.bootstrap) {
-            bootstrap.Modal.getInstance(modalEl).hide();
-          }
-          alert('Password pengguna berhasil direset.');
-        } catch (err) {
-          alert('Gagal mereset password: ' + err.message);
-        }
-      });
-    }
-  };
-
-  const initModule = async () => {
-    bindEvents();
-    await loadMasterData();
-    await loadUsers();
-  };
-
-  initModule();
+    (async () => {
+      await loadRolesOptions();
+      await loadData(true);
+    })();
+  })();
 </script>

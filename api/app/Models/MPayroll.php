@@ -2185,7 +2185,7 @@ class MPayroll extends Model
 
         // 1. Get employee data + placement
         $sql = "
-            SELECT p.ID_PEGAWAI, p.NIP, p.NAMA, p.GELAR_DEPAN, p.GELAR_BELAKANG,
+            SELECT p.ID_PEGAWAI, p.NIP, p.NAMA,
                    COALESCE(NULLIF(dp.KD_BAGIAN, ''), NULLIF(NULLIF(dg_map.kd_bagian, ''), 'null')) AS KD_BAGIAN,
                    COALESCE(NULLIF(dp.KD_JABATAN, ''), NULLIF(NULLIF(dg_map.kd_jabatan, ''), 'null')) AS KD_JABATAN,
                    b.BAGIAN AS nama_bagian,
@@ -2216,11 +2216,7 @@ class MPayroll extends Model
             return null;
         }
 
-        $namaLengkap = trim(
-            (!empty($pegawai['GELAR_DEPAN']) ? trim($pegawai['GELAR_DEPAN']) . ' ' : '') .
-            ($pegawai['NAMA'] ?? '') .
-            (!empty($pegawai['GELAR_BELAKANG']) ? ', ' . trim($pegawai['GELAR_BELAKANG']) : '')
-        );
+        $namaLengkap = trim((string) ($pegawai['NAMA'] ?? ''));
 
         // 2. Query detail_gaji for exact year and month
         $sqlGaji = "
@@ -2261,13 +2257,12 @@ class MPayroll extends Model
         $tunjInsentif = 0.0;
         $tunjExtraBpjsKes = 0.0;
         $tunjExtraBpjsTk = 0.0;
-        if (!empty($tunjExtra[0])) {
-            $te = $tunjExtra[0];
-            $tunjJabatan = (float) ($te['jabatan'] ?? 0);
-            $tunjKinerja = (float) ($te['kinerja'] ?? 0);
-            $tunjInsentif = (float) ($te['insentif'] ?? 0);
-            $tunjExtraBpjsKes = (float) ($te['bpjs_kesehatan'] ?? 0);
-            $tunjExtraBpjsTk = (float) ($te['bpjs_tenaga_kerja'] ?? 0);
+        foreach ($tunjExtra as $te) {
+            $tunjJabatan += (float) ($te['jabatan'] ?? 0);
+            $tunjKinerja += (float) ($te['kinerja'] ?? 0);
+            $tunjInsentif += (float) ($te['insentif'] ?? 0);
+            $tunjExtraBpjsKes += (float) ($te['bpjs_kesehatan'] ?? 0);
+            $tunjExtraBpjsTk += (float) ($te['bpjs_tenaga_kerja'] ?? 0);
         }
 
         // 4. Query extra deductions from PAYROLL_POTONGAN_GAJI
@@ -2280,23 +2275,22 @@ class MPayroll extends Model
         $potKhusus = 0.0;
         $potExtraBpjsKes = 0.0;
         $potExtraBpjsTk = 0.0;
-        if (!empty($potExtra[0])) {
-            $pe = $potExtra[0];
-            $potKeterlambatan = (float) ($pe['keterlambatan'] ?? 0);
-            $potAsuransi = (float) ($pe['asuransi'] ?? 0);
-            $potIkamada = (float) ($pe['ikamada'] ?? 0);
-            $potKoperasi = (float) ($pe['koperasi'] ?? 0);
-            $potPajak = (float) ($pe['pajak'] ?? 0);
-            $potKhusus = (float) ($pe['potongan_khusus'] ?? 0);
-            $potExtraBpjsKes = (float) ($pe['bpjs_kesehatan'] ?? 0);
-            $potExtraBpjsTk = (float) ($pe['bpjs_tenaga_kerja'] ?? 0);
+        foreach ($potExtra as $pe) {
+            $potKeterlambatan += (float) ($pe['keterlambatan'] ?? 0);
+            $potAsuransi += (float) ($pe['asuransi'] ?? 0);
+            $potIkamada += (float) ($pe['ikamada'] ?? 0);
+            $potKoperasi += (float) ($pe['koperasi'] ?? 0);
+            $potPajak += (float) ($pe['pajak'] ?? 0);
+            $potKhusus += (float) ($pe['potongan_khusus'] ?? 0);
+            $potExtraBpjsKes += (float) ($pe['bpjs_kesehatan'] ?? 0);
+            $potExtraBpjsTk += (float) ($pe['bpjs_tenaga_kerja'] ?? 0);
         }
 
-        $finalTunjBpjsKes = $tunjBpjs > 0 ? $tunjBpjs : $tunjExtraBpjsKes;
-        $finalTunjBpjsTk = ($tunjJht + $tunjJkk + $tunjJkm) > 0 ? ($tunjJht + $tunjJkk + $tunjJkm) : $tunjExtraBpjsTk;
+        $finalTunjBpjsKes = $tunjBpjs + $tunjExtraBpjsKes;
+        $finalTunjBpjsTk = ($tunjJht + $tunjJkk + $tunjJkm) + $tunjExtraBpjsTk;
 
-        $finalPotBpjsKes = $potBpjs > 0 ? $potBpjs : $potExtraBpjsKes;
-        $finalPotBpjsTk = $potJht > 0 ? $potJht : $potExtraBpjsTk;
+        $finalPotBpjsKes = $potBpjs + $potExtraBpjsKes;
+        $finalPotBpjsTk = $potJht + $potExtraBpjsTk;
 
         $penerimaan = [
             ['nama' => 'Gaji Pokok', 'nominal' => $gapok],

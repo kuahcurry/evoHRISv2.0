@@ -1,768 +1,837 @@
-<template id="template-konfig-standarisasi">
-    <div class="container-fluid py-4 px-3 px-md-4 bg-light">
+<template>
+  <style>
+    :root {
+      --st-bg: #f8fafc;
+      --st-surface: #ffffff;
+      --st-text: #0f172a;
+      --st-muted: #64748b;
+      --st-border: #cbd5e1;
+      --st-line: #e2e8f0;
+      --st-header: #5c5c5c;
+      --st-radius: 0.4rem;
+    }
 
-        <!-- HEADER -->
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
-            <div>
-                <h3 class="fw-bold text-dark mb-1">Standarisasi Jam & Jadwal Kerja</h3>
-                <p class="text-secondary mb-0">Konfigurasi standar operasional jadwal shift pelayanan medis dan jam kerja kantor/administrasi RS.</p>
-            </div>
-            <div>
-                <button class="btn btn-white border border-secondary-subtle shadow-sm rounded-pill px-3 py-2 text-dark fw-semibold" id="btn-refresh-standar">
-                    <i class="fas fa-sync-alt text-primary me-2"></i>Refresh Data
-                </button>
-            </div>
+    .st-wrapper {
+      background-color: var(--st-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 1.5rem;
+      min-height: calc(100vh - 70px);
+      color: var(--st-text);
+    }
+
+    .st-card {
+      background: var(--st-surface);
+      border: 1px solid var(--st-border);
+      border-radius: var(--st-radius);
+      box-shadow: 0 3px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+      margin-bottom: 1.15rem;
+    }
+
+    .st-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.7rem 1.15rem;
+      background: var(--st-header);
+      color: #ffffff;
+    }
+
+    .st-card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin: 0;
+    }
+
+    .st-collapse-btn {
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      width: 26px;
+      height: 26px;
+      border-radius: 0.25rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 0.75rem;
+      transition: background 0.15s ease;
+    }
+
+    .st-collapse-btn:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .st-collapse-btn[aria-expanded="true"] .st-icon-plus {
+      display: none;
+    }
+
+    .st-collapse-btn[aria-expanded="false"] .st-icon-minus {
+      display: none;
+    }
+
+    .st-form-body {
+      padding: 1.15rem 1.25rem 1.25rem;
+      background: #ffffff;
+    }
+
+    .st-edit-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      padding: 0.5rem 0.85rem;
+      border-radius: 0.35rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 0.9rem;
+    }
+
+    .st-form-card.is-editing .st-edit-banner {
+      display: flex;
+    }
+
+    .st-field {
+      margin-bottom: 0.85rem;
+    }
+
+    .st-label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.32rem;
+    }
+
+    .st-input,
+    .st-select {
+      width: 100%;
+      border-radius: 0.3rem;
+      border: 1px solid #cbd5e1;
+      padding: 0.46rem 0.75rem;
+      font-size: 0.84rem;
+      background: #ffffff;
+      color: #0f172a;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .st-input::placeholder {
+      color: #94a3b8;
+    }
+
+    .st-input:focus,
+    .st-select:focus {
+      outline: none;
+      border-color: #5c5c5c;
+      box-shadow: 0 0 0 2px rgba(92, 92, 92, 0.18);
+    }
+
+    .st-toleransi-row {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+    }
+
+    .st-toleransi-row .st-input {
+      flex: 1 1 auto;
+    }
+
+    .st-toleransi-unit {
+      flex: 0 0 60px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    .st-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.35rem;
+    }
+
+    .st-btn {
+      border-radius: 0.3rem;
+      padding: 0.48rem 1rem;
+      font-size: 0.83rem;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      border: 1px solid transparent;
+    }
+
+    .st-btn-submit {
+      background: #555555;
+      border-color: #444444;
+      color: #ffffff;
+    }
+
+    .st-btn-submit:hover {
+      background: #404040;
+    }
+
+    .st-btn-cancel {
+      background: #f1f5f9;
+      color: #475569;
+      border-color: #cbd5e1;
+      display: none;
+    }
+
+    .st-btn-cancel:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .st-form-card.is-editing .st-btn-cancel {
+      display: inline-flex;
+    }
+
+    /* Table Card */
+    .st-table-card {
+      background: var(--st-surface);
+      border: 1px solid var(--st-border);
+      border-top: 2px solid #eab308;
+      border-radius: var(--st-radius);
+      box-shadow: 0 3px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+      padding: 1rem 1.15rem 1.15rem;
+    }
+
+    .st-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--st-line);
+    }
+
+    .st-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.81rem;
+    }
+
+    .st-table thead th {
+      background: #ffffff;
+      color: #1e293b;
+      font-weight: 700;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid var(--st-line);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .st-table tbody td {
+      padding: 0.52rem 0.85rem;
+      border: 1px solid var(--st-line);
+      color: #334155;
+      vertical-align: middle;
+    }
+
+    .st-table tbody tr:nth-child(odd) {
+      background-color: #fafafa;
+    }
+
+    .st-table tbody tr:hover {
+      background-color: #f1f5f9;
+    }
+
+    .st-row-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.28rem;
+      justify-content: flex-end;
+    }
+
+    .st-act-btn {
+      width: 26px;
+      height: 24px;
+      border-radius: 0.22rem;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.73rem;
+      cursor: pointer;
+      color: #ffffff;
+      transition: opacity 0.15s ease;
+    }
+
+    .st-act-btn:hover {
+      opacity: 0.88;
+    }
+
+    .st-act-edit {
+      background: #4b5563;
+    }
+
+    .st-act-del {
+      background: #ef4444;
+    }
+
+    .st-empty {
+      text-align: center;
+      padding: 2rem 1rem !important;
+      color: var(--st-muted) !important;
+      font-style: italic;
+    }
+
+    /* Pagination */
+    .st-pagination-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .st-pagination {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.25rem;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .st-page-btn {
+      border: none;
+      border-right: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #2563eb;
+      padding: 0.35rem 0.7rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .st-page-btn:last-child {
+      border-right: none;
+    }
+
+    .st-page-btn:hover:not(:disabled):not(.active) {
+      background: #f1f5f9;
+    }
+
+    .st-page-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+      font-weight: 600;
+      cursor: default;
+    }
+
+    .st-page-btn:disabled {
+      color: #94a3b8;
+      cursor: not-allowed;
+      background: #f8fafc;
+    }
+
+    .st-page-info {
+      font-size: 0.78rem;
+      color: var(--st-muted);
+    }
+
+    @media (max-width: 640px) {
+      .st-wrapper {
+        padding: 0.75rem;
+      }
+    }
+  </style>
+
+  <div class="st-wrapper">
+    <!-- FORM CARD -->
+    <div class="st-card st-form-card" id="stFormCard">
+      <div class="st-card-header">
+        <h2 class="st-card-title">
+          <i class="fas fa-user-cog"></i> Standarisasi
+        </h2>
+        <button type="button" class="st-collapse-btn" id="stBtnCollapse" aria-expanded="true" title="Tutup/Buka Form">
+          <span class="st-icon-minus"><i class="fas fa-minus"></i></span>
+          <span class="st-icon-plus"><i class="fas fa-plus"></i></span>
+        </button>
+      </div>
+
+      <div class="st-form-body" id="stFormBody">
+        <div class="st-edit-banner" id="stEditBanner">
+          <span id="stEditBannerText">Mode Edit Standarisasi</span>
+          <button type="button" class="st-btn st-btn-cancel" id="stBtnBannerCancel" style="display:inline-flex;padding:0.22rem 0.6rem;font-size:0.74rem;">
+            Batal Edit
+          </button>
         </div>
 
-        <!-- TABS NAVIGATION -->
-        <div class="bg-white rounded-5 shadow-sm border p-1 d-inline-flex gap-1 mb-4">
-            <ul class="nav nav-pills border-0" id="standarTabs" role="tablist">
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link active fw-semibold rounded-5 px-4 py-2" id="tab-pelayanan-link" data-bs-toggle="tab" data-bs-target="#tab-pelayanan" type="button" role="tab">
-                        <i class="fas fa-clock me-2"></i>Shift Pelayanan 
-                        <span id="badge-total-pelayanan" class="badge bg-secondary ms-2 rounded-pill">0</span>
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link fw-semibold rounded-5 px-4 py-2" id="tab-administrasi-link" data-bs-toggle="tab" data-bs-target="#tab-administrasi" type="button" role="tab">
-                        <i class="fas fa-calendar-day me-2"></i>Jam Administrasi
-                        <span id="badge-total-admin" class="badge bg-secondary ms-2 rounded-pill">0</span>
-                    </button>
-                </li>
-            </ul>
+        <div class="st-field">
+          <label class="st-label" for="stStandarisasi">Standarisasi :</label>
+          <input type="text" class="st-input" id="stStandarisasi" placeholder="*Masukkan Standarisasi..." autocomplete="off">
         </div>
 
-        <div class="tab-content" id="standarTabsContent">
-            
-            <!-- ========================================== -->
-            <!-- TAB 1: SHIFT PELAYANAN                     -->
-            <!-- ========================================== -->
-            <div class="tab-pane fade show active" id="tab-pelayanan" role="tabpanel">
-                <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-                    <div class="card-header bg-white pt-4 px-4 pb-3 border-bottom-0">
-                        <div class="row g-3 align-items-center justify-content-between">
-                            <div class="col-md-4">
-                                <div class="input-group shadow-sm rounded-3">
-                                    <span class="input-group-text bg-light border-end-0 text-muted"><i class="fas fa-search"></i></span>
-                                    <input type="text" class="form-control bg-light border-start-0" id="search-shift" placeholder="Cari nama shift pelayanan...">
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <select class="form-select bg-light border-secondary-subtle shadow-sm rounded-3" id="filter-shift-kelompok">
-                                    <option value="">-- Semua Kelompok Unit --</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3 text-md-end">
-                                <button class="btn btn-primary rounded-pill px-3 py-2 fw-semibold shadow-sm d-flex align-items-center gap-2 ms-auto" id="btn-add-shift">
-                                    <i class="fas fa-plus"></i> Tambah Shift
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-hover table-borderless align-middle mb-0">
-                                <thead class="bg-light text-secondary">
-                                    <tr>
-                                        <th class="py-3 px-4 text-uppercase small fw-bold text-center" style="width: 60px;">#</th>
-                                        <th class="py-3 text-uppercase small fw-bold">Unit / Kelompok Kerja</th>
-                                        <th class="py-3 text-uppercase small fw-bold">Nama Shift</th>
-                                        <th class="py-3 text-uppercase small fw-bold text-center">Jam Mulai</th>
-                                        <th class="py-3 text-uppercase small fw-bold text-center">Jam Selesai</th>
-                                        <th class="py-3 text-uppercase small fw-bold text-center">Durasi</th>
-                                        <th class="py-3 text-uppercase small fw-bold text-center">Status</th>
-                                        <th class="py-3 px-4 text-uppercase small fw-bold text-center" style="width: 100px;">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="shift-table-body">
-                                    <tr>
-                                        <td colspan="8" class="text-center py-5 text-muted">
-                                            <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div> Memuat standar shift...
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    
-                    <div class="card-footer bg-white py-3 px-4 border-top border-secondary-subtle">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div class="small text-secondary fw-semibold" id="shift-page-info">Menampilkan 0 data</div>
-                            <nav><ul class="pagination pagination-sm mb-0 shadow-sm" id="shift-pagination"></ul></nav>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ========================================== -->
-            <!-- TAB 2: JADWAL ADMINISTRASI                 -->
-            <!-- ========================================== -->
-            <div class="tab-pane fade" id="tab-administrasi" role="tabpanel">
-                <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-                    <div class="card-header bg-white pt-4 px-4 pb-3 border-bottom-0 d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
-                            <i class="fas fa-calendar-alt text-primary"></i> Jam Kerja Administrasi
-                        </h5>
-                        <button class="btn btn-primary rounded-pill px-3 py-2 fw-semibold shadow-sm d-flex align-items-center gap-2" id="btn-add-admin-schedule">
-                            <i class="fas fa-plus"></i> Tambah Jadwal
-                        </button>
-                    </div>
-                    
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-hover table-borderless align-middle mb-0">
-                                <thead class="bg-light text-secondary">
-                                    <tr>
-                                        <th class="py-3 px-4 text-uppercase small fw-bold text-center" style="width: 60px;">#</th>
-                                        <th class="py-3 text-uppercase small fw-bold">Hari Kerja</th>
-                                        <th class="py-3 text-uppercase small fw-bold text-center">Jam Masuk</th>
-                                        <th class="py-3 text-uppercase small fw-bold text-center">Jam Pulang</th>
-                                        <th class="py-3 text-uppercase small fw-bold text-center">Toleransi</th>
-                                        <th class="py-3 text-uppercase small fw-bold">Keterangan</th>
-                                        <th class="py-3 px-4 text-uppercase small fw-bold text-center" style="width: 100px;">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="admin-table-body">
-                                    <tr>
-                                        <td colspan="7" class="text-center py-5 text-muted">
-                                            <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div> Memuat jadwal administrasi...
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
+        <div class="st-field">
+          <label class="st-label" for="stJamMasuk">Jam Masuk :</label>
+          <input type="time" class="st-input" id="stJamMasuk">
         </div>
+
+        <div class="st-field">
+          <label class="st-label" for="stJamPulang">Jam Pulang :</label>
+          <input type="time" class="st-input" id="stJamPulang">
+        </div>
+
+        <div class="st-field">
+          <label class="st-label" for="stToleransi">Toleransi :</label>
+          <div class="st-toleransi-row">
+            <input type="text" class="st-input" id="stToleransi" placeholder="Menit" inputmode="numeric" autocomplete="off">
+            <span class="st-toleransi-unit">Menit</span>
+          </div>
+        </div>
+
+        <div class="st-field">
+          <label class="st-label" for="stInisial">Inisial :</label>
+          <input type="text" class="st-input" id="stInisial" placeholder="Inisial" autocomplete="off">
+        </div>
+
+        <div class="st-field">
+          <label class="st-label" for="stKelompok">Kelompok :</label>
+          <select class="st-select" id="stKelompok">
+            <option value="">Pilih Kelompok</option>
+          </select>
+        </div>
+
+        <div class="st-actions">
+          <button type="button" class="st-btn st-btn-submit" id="stBtnSubmit">
+            <span id="stBtnSubmitText">Tambahkan</span>
+          </button>
+          <button type="button" class="st-btn st-btn-cancel" id="stBtnCancel">
+            Batal
+          </button>
+        </div>
+      </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- MODAL: SHIFT PELAYANAN                     -->
-    <!-- ========================================== -->
-    <div class="modal fade" id="modal-shift-form" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-                <form id="form-shift">
-                    
-                    <div class="modal-header bg-white border-bottom-0 px-4 pt-4 pb-0">
-                        <h5 class="modal-title fw-bold text-dark d-flex align-items-center gap-2" id="modal-shift-title">
-                            <i class="fas fa-clock text-primary"></i> Tambah Shift Pelayanan
-                        </h5>
-                        <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    
-                    <div class="modal-body p-4">
-                        <input type="hidden" id="form-shift-id" name="id">
-                        
-                        <div class="bg-light p-3 rounded-3 mb-3">
-                            <label class="form-label fw-semibold text-secondary small mb-1">Kelompok Kerja / Unit <span class="text-danger">*</span></label>
-                            <select class="form-select bg-white border-secondary-subtle shadow-sm rounded-2" id="form-shift-kelompok" name="kd_kelompok" required>
-                                <option value="">-- Pilih Kelompok Unit --</option>
-                            </select>
-                        </div>
-                        
-                        <div class="bg-light p-3 rounded-3 mb-3">
-                            <label class="form-label fw-semibold text-secondary small mb-1">Nama Shift Pelayanan <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control bg-white border-secondary-subtle shadow-sm rounded-2" id="form-shift-nama" name="nama_standarisasi" required placeholder="Contoh: Shift Pagi, Shift Siang">
-                        </div>
-                        
-                        <div class="row g-3 mb-3">
-                            <div class="col-6">
-                                <div class="bg-light p-3 rounded-3 h-100">
-                                    <label class="form-label fw-semibold text-secondary small mb-1">Jam Mulai <span class="text-danger">*</span></label>
-                                    <input type="time" class="form-control bg-white border-secondary-subtle shadow-sm rounded-2" id="form-shift-mulai" name="jam_mulai" required value="07:00">
-                                </div>
-                            </div>
-                            <div class="col-6">
-                                <div class="bg-light p-3 rounded-3 h-100">
-                                    <label class="form-label fw-semibold text-secondary small mb-1">Jam Selesai <span class="text-danger">*</span></label>
-                                    <input type="time" class="form-control bg-white border-secondary-subtle shadow-sm rounded-2" id="form-shift-selesai" name="jam_selesai" required value="14:00">
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="row g-3 mb-0">
-                            <div class="col-6">
-                                <div class="bg-light p-3 rounded-3 h-100">
-                                    <label class="form-label fw-semibold text-secondary small mb-1">Durasi Efektif</label>
-                                    <div class="input-group">
-                                        <input type="number" step="0.5" class="form-control bg-white border-secondary-subtle shadow-sm rounded-start-2" id="form-shift-durasi" name="durasi_jam" value="7.0">
-                                        <span class="input-group-text bg-white border-secondary-subtle text-muted rounded-end-2">Jam</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-6">
-                                <div class="bg-light p-3 rounded-3 h-100">
-                                    <label class="form-label fw-semibold text-secondary small mb-1">Status</label>
-                                    <select class="form-select bg-white border-secondary-subtle shadow-sm rounded-2" id="form-shift-status" name="is_active">
-                                        <option value="1">Aktif</option>
-                                        <option value="0">Non-Aktif</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="modal-footer bg-light border-top-0 px-4 py-3">
-                        <button type="button" class="btn btn-white border border-secondary-subtle text-dark fw-semibold shadow-sm rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary fw-semibold shadow-sm rounded-pill px-4 d-flex align-items-center gap-2" id="btn-save-shift">
-                            <i class="fas fa-save"></i> Simpan Shift
-                        </button>
-                    </div>
+    <!-- TABLE CARD -->
+    <div class="st-table-card">
+      <div class="st-table-wrap">
+        <table class="st-table">
+          <thead>
+            <tr>
+              <th style="width: 55px;">#</th>
+              <th style="width: 170px;">Kode Standarisasi</th>
+              <th>Standarisasi</th>
+              <th>Inisial</th>
+              <th style="width: 135px;">Jam Masuk</th>
+              <th style="width: 135px;">Jam Pulang</th>
+              <th style="width: 115px;">Toleransi</th>
+              <th style="width: 85px;"></th>
+            </tr>
+          </thead>
+          <tbody id="stTableBody">
+            <tr>
+              <td colspan="8" class="st-empty">Memuat data standarisasi...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-                </form>
-            </div>
-        </div>
+      <div class="st-pagination-bar">
+        <div class="st-pagination" id="stPagination"></div>
+        <div class="st-page-info" id="stPageInfo"></div>
+      </div>
     </div>
-
-    <!-- ========================================== -->
-    <!-- MODAL: ADMINISTRASI                        -->
-    <!-- ========================================== -->
-    <div class="modal fade" id="modal-admin-form" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-                <form id="form-admin">
-                    
-                    <div class="modal-header bg-white border-bottom-0 px-4 pt-4 pb-0">
-                        <h5 class="modal-title fw-bold text-dark d-flex align-items-center gap-2" id="modal-admin-title">
-                            <i class="fas fa-calendar-day text-primary"></i> Tambah Jadwal Kantor
-                        </h5>
-                        <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    
-                    <div class="modal-body p-4">
-                        <input type="hidden" id="form-admin-id" name="id">
-                        
-                        <div class="bg-light p-3 rounded-3 mb-3">
-                            <label class="form-label fw-semibold text-secondary small mb-1">Hari Kerja <span class="text-danger">*</span></label>
-                            <select class="form-select bg-white border-secondary-subtle shadow-sm rounded-2" id="form-admin-hari" name="hari" required>
-                                <option value="Senin">Senin</option>
-                                <option value="Selasa">Selasa</option>
-                                <option value="Rabu">Rabu</option>
-                                <option value="Kamis">Kamis</option>
-                                <option value="Jumat">Jumat</option>
-                                <option value="Sabtu">Sabtu</option>
-                                <option value="Minggu">Minggu</option>
-                            </select>
-                        </div>
-                        
-                        <div class="row g-3 mb-3">
-                            <div class="col-6">
-                                <div class="bg-light p-3 rounded-3 h-100">
-                                    <label class="form-label fw-semibold text-secondary small mb-1">Jam Masuk <span class="text-danger">*</span></label>
-                                    <input type="time" class="form-control bg-white border-secondary-subtle shadow-sm rounded-2" id="form-admin-masuk" name="jam_masuk" required value="07:30">
-                                </div>
-                            </div>
-                            <div class="col-6">
-                                <div class="bg-light p-3 rounded-3 h-100">
-                                    <label class="form-label fw-semibold text-secondary small mb-1">Jam Pulang <span class="text-danger">*</span></label>
-                                    <input type="time" class="form-control bg-white border-secondary-subtle shadow-sm rounded-2" id="form-admin-pulang" name="jam_pulang" required value="16:00">
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="bg-light p-3 rounded-3 mb-3">
-                            <label class="form-label fw-semibold text-secondary small mb-1">Toleransi Terlambat</label>
-                            <div class="input-group">
-                                <input type="number" class="form-control bg-white border-secondary-subtle shadow-sm rounded-start-2" id="form-admin-toleransi" name="toleransi_menit" value="15" min="0">
-                                <span class="input-group-text bg-white border-secondary-subtle text-muted rounded-end-2">Menit</span>
-                            </div>
-                            <div class="form-text small text-muted mt-1">Batas toleransi sebelum dikenakan potongan disiplin.</div>
-                        </div>
-                        
-                        <div class="bg-light p-3 rounded-3 mb-0">
-                            <label class="form-label fw-semibold text-secondary small mb-1">Keterangan Aturan</label>
-                            <input type="text" class="form-control bg-white border-secondary-subtle shadow-sm rounded-2" id="form-admin-keterangan" name="keterangan" placeholder="Contoh: Jam kerja reguler staf manajemen">
-                        </div>
-                    </div>
-                    
-                    <div class="modal-footer bg-light border-top-0 px-4 py-3">
-                        <button type="button" class="btn btn-white border border-secondary-subtle text-dark fw-semibold shadow-sm rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary fw-semibold shadow-sm rounded-pill px-4 d-flex align-items-center gap-2" id="btn-save-admin">
-                            <i class="fas fa-save"></i> Simpan Jadwal
-                        </button>
-                    </div>
-
-                </form>
-            </div>
-        </div>
-    </div>
+  </div>
 </template>
 
 <script type="module" defer>
-  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { httpGet } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
 
-  let kelompokList = [];
-  let shiftState = {
-    data: [],
-    search: '',
-    kdKelompok: '',
-    page: 1,
-    perPage: 10,
-    total: 0
-  };
-  let adminData = [];
+  (function initKonfigStandarisasiModule() {
+    const localLoader = new EvoLoader('stLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
 
-  const loadKelompok = async () => {
-    try {
-      const resp = await httpGet(`${config.api_url}/konfigurasi/kelompok/list`);
-      if (resp && resp.data) {
-        kelompokList = resp.data || [];
-        
-        const filterEl = document.getElementById('filter-shift-kelompok');
-        const formEl = document.getElementById('form-shift-kelompok');
-
-        const opts = kelompokList.map(k => `<option value="${k.KD_KELOMPOK}">${k.KELOMPOK}</option>`).join('');
-
-        if (filterEl) {
-          filterEl.innerHTML = '<option value="">-- Semua Kelompok Unit --</option>' + opts;
-        }
-        if (formEl) {
-          formEl.innerHTML = '<option value="">-- Pilih Kelompok Unit --</option>' + opts;
-        }
-      }
-    } catch (err) {
-      console.error('Error loading kelompok for standarisasi:', err);
-    }
-  };
-
-  const loadShifts = async () => {
-    const tbody = document.getElementById('shift-table-body');
-    if (!tbody) return;
-
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="8" class="text-center py-4 text-muted">
-          <div class="spinner-border spinner-border-sm text-primary me-2"></div>Memuat standar shift...
-        </td>
-      </tr>
-    `;
-
-    try {
-      const params = new URLSearchParams({
-        search: shiftState.search,
-        kd_kelompok: shiftState.kdKelompok,
-        page: shiftState.page,
-        per_page: shiftState.perPage
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `stDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
       });
-
-      const resp = await httpGet(`${config.api_url}/konfigurasi/standarisasi/list?${params.toString()}`);
-      if (resp && resp.data) {
-        shiftState.data = resp.data || [];
-        shiftState.total = resp.rows || 0;
-
-        const badgeEl = document.getElementById('badge-total-pelayanan');
-        if (badgeEl) badgeEl.textContent = shiftState.total;
-
-        renderShifts();
-        renderShiftPagination();
-      }
-    } catch (err) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="8" class="text-center py-4 text-danger">
-            <i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat shift: ${err.message}
-          </td>
-        </tr>
-      `;
-    }
-  };
-
-  const renderShifts = () => {
-    const tbody = document.getElementById('shift-table-body');
-    if (!tbody) return;
-
-    if (shiftState.data.length === 0) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="8" class="text-center py-4 text-muted">
-            <i class="fas fa-info-circle me-2"></i>Tidak ada data shift pelayanan yang sesuai filter.
-          </td>
-        </tr>
-      `;
-      return;
-    }
-
-    const startIdx = (shiftState.page - 1) * shiftState.perPage;
-    let html = '';
-
-    shiftState.data.forEach((s, idx) => {
-      const isActive = parseInt(s.is_active) === 1;
-      const statusBadge = isActive 
-        ? `<span class="badge bg-success-subtle text-success border border-success"><i class="fas fa-check-circle me-1"></i>Aktif</span>`
-        : `<span class="badge bg-secondary-subtle text-secondary border"><i class="fas fa-times-circle me-1"></i>Non-Aktif</span>`;
-
-      html += `
-        <tr>
-          <td class="text-center align-middle">${startIdx + idx + 1}</td>
-          <td class="align-middle fw-bold text-dark">${s.nama_kelompok || 'Semua Unit'}</td>
-          <td class="align-middle">
-            <i class="fas fa-clock text-primary me-2"></i>${s.nama_standarisasi}
-          </td>
-          <td class="text-center align-middle font-monospace">${s.jam_mulai || '-'}</td>
-          <td class="text-center align-middle font-monospace">${s.jam_selesai || '-'}</td>
-          <td class="text-center align-middle fw-bold text-primary">${s.durasi_jam || '-'} Jam</td>
-          <td class="text-center align-middle">${statusBadge}</td>
-          <td class="text-end align-middle pe-3">
-            <div class="btn-group btn-group-sm">
-              <button class="btn btn-falcon-default btn-edit-shift" data-idx="${idx}" title="Edit Shift">
-                <i class="fas fa-edit text-primary"></i>
-              </button>
-              <button class="btn btn-falcon-default btn-delete-shift" data-id="${s.id_standarisasi}" data-name="${s.nama_standarisasi}" title="Hapus Shift">
-                <i class="fas fa-trash-alt text-danger"></i>
-              </button>
-            </div>
-          </td>
-        </tr>
-      `;
     });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
 
-    tbody.innerHTML = html;
-    bindShiftActions();
-  };
+    // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
+    delete window.konfig_standarisasi;
+    delete document.konfig_standarisasi;
 
-  const renderShiftPagination = () => {
-    const pageInfo = document.getElementById('shift-page-info');
-    const pagination = document.getElementById('shift-pagination');
-    if (!pagination) return;
+    const PAGE_SIZE = 10;
+    const state = {
+      rows: [],
+      kelompokList: [],
+      page: 1,
+      editId: '',
+      collapsed: false,
+      isLoading: false,
+      isSaving: false
+    };
 
-    const totalPages = Math.ceil(shiftState.total / shiftState.perPage) || 1;
-    const from = shiftState.total === 0 ? 0 : (shiftState.page - 1) * shiftState.perPage + 1;
-    const to = Math.min(shiftState.page * shiftState.perPage, shiftState.total);
+    const elFormCard = document.getElementById('stFormCard');
+    const elBtnCollapse = document.getElementById('stBtnCollapse');
+    const elFormBody = document.getElementById('stFormBody');
+    const elEditBannerText = document.getElementById('stEditBannerText');
+    const elBtnBannerCancel = document.getElementById('stBtnBannerCancel');
+    const elStandarisasi = document.getElementById('stStandarisasi');
+    const elJamMasuk = document.getElementById('stJamMasuk');
+    const elJamPulang = document.getElementById('stJamPulang');
+    const elToleransi = document.getElementById('stToleransi');
+    const elInisial = document.getElementById('stInisial');
+    const elKelompok = document.getElementById('stKelompok');
+    const elBtnSubmit = document.getElementById('stBtnSubmit');
+    const elBtnSubmitText = document.getElementById('stBtnSubmitText');
+    const elBtnCancel = document.getElementById('stBtnCancel');
+    const elTableBody = document.getElementById('stTableBody');
+    const elPagination = document.getElementById('stPagination');
+    const elPageInfo = document.getElementById('stPageInfo');
 
-    if (pageInfo) {
-      pageInfo.textContent = `Menampilkan ${from} - ${to} dari ${shiftState.total} shift`;
+    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+
+    async function postJson(url, payload) {
+      const key = window.config?.auth_key || '';
+      const env = window.config?.environment;
+      const isProdEncoded = env === 'production' && !window.config?.debug;
+      const authHeader = isProdEncoded ? btoa(key) : key;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'Authorization-Key': authHeader
+        },
+        body: JSON.stringify(payload)
+      });
+      const text = await response.text();
+      return isProdEncoded ? JSON.parse(atob(text)) : JSON.parse(text);
     }
 
-    let html = '';
-    html += `
-      <li class="page-item ${shiftState.page <= 1 ? 'disabled' : ''}">
-        <a class="page-link" href="#" data-page="${shiftState.page - 1}"><i class="fas fa-chevron-left"></i></a>
-      </li>
-    `;
+    function timeToInputVal(rawTime) {
+      const s = String(rawTime ?? '').trim();
+      if (!s) return '';
+      const m = s.match(/^(\d{2}:\d{2})/);
+      return m ? m[1] : s;
+    }
 
-    for (let p = 1; p <= totalPages; p++) {
-      if (p === 1 || p === totalPages || (p >= shiftState.page - 2 && p <= shiftState.page + 2)) {
-        html += `
-          <li class="page-item ${p === shiftState.page ? 'active' : ''}">
-            <a class="page-link" href="#" data-page="${p}">${p}</a>
-          </li>
+    function resetForm() {
+      state.editId = '';
+      elFormCard.classList.remove('is-editing');
+      elStandarisasi.value = '';
+      elJamMasuk.value = '';
+      elJamPulang.value = '';
+      elToleransi.value = '';
+      elInisial.value = '';
+      elKelompok.value = '';
+      elBtnSubmitText.textContent = 'Tambahkan';
+    }
+
+    async function loadKelompokOptions() {
+      const res = await httpGet(`${config.api_url}/konfigurasi/kelompok/list`);
+      if (res && res.code === 200) {
+        const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
+        state.kelompokList = list;
+        elKelompok.innerHTML = '<option value="">Pilih Kelompok</option>' +
+          list.map((k) => {
+            const kd = String(k.KD_KELOMPOK ?? k.id ?? '');
+            const nama = String(k.KELOMPOK ?? k.kelompok ?? '');
+            return `<option value="${escHtml(kd)}">${escHtml(nama)}</option>`;
+          }).join('');
+      }
+    }
+
+    function renderPagination(total, totalPages, start, shown) {
+      if (total === 0) {
+        elPagination.innerHTML = '';
+        elPageInfo.textContent = '';
+        return;
+      }
+
+      elPageInfo.textContent = `Menampilkan ${start + 1} - ${start + shown} dari ${total} data`;
+
+      let html = '';
+      if (state.page > 1) {
+        html += `<button type="button" class="st-page-btn" data-page="prev">&larr; Prev</button>`;
+      }
+      for (let p = 1; p <= totalPages; p++) {
+        html += `<button type="button" class="st-page-btn ${p === state.page ? 'active' : ''}" data-page="${p}">${p}</button>`;
+      }
+      if (state.page < totalPages) {
+        html += `<button type="button" class="st-page-btn" data-page="next">Next &rarr;</button>`;
+      }
+
+      elPagination.innerHTML = html;
+      elPagination.querySelectorAll('.st-page-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.page;
+          if (!val) return;
+          if (val === 'prev') {
+            if (state.page > 1) state.page--;
+          } else if (val === 'next') {
+            if (state.page < totalPages) state.page++;
+          } else {
+            state.page = Number(val) || 1;
+          }
+          renderTable();
+        });
+      });
+    }
+
+    function renderTable() {
+      const rows = state.rows;
+      const total = rows.length;
+
+      if (total === 0) {
+        elTableBody.innerHTML = '<tr><td colspan="8" class="st-empty">Belum ada data standarisasi.</td></tr>';
+        renderPagination(0, 1, 0, 0);
+        return;
+      }
+
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+      if (state.page < 1) state.page = 1;
+
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = rows.slice(start, start + PAGE_SIZE);
+
+      elTableBody.innerHTML = pageRows.map((row, idx) => {
+        const no = start + idx + 1;
+        const kd = String(row.KD_STANDARISASI ?? row.kode ?? row.id ?? '');
+        const nama = String(row.STANDARISASI ?? row.standarisasi ?? '-');
+        const inisial = String(row.PENDEK ?? row.inisial ?? '-');
+        const jamMasuk = String(row.JAM_MASUK ?? row.jam_masuk ?? '00:00:00');
+        const jamPulang = String(row.JAM_PULANG ?? row.jam_pulang ?? '00:00:00');
+        const tolMenit = Number(row.TOLERANSI_MENIT ?? row.toleransi_menit ?? 0);
+
+        return `
+          <tr>
+            <td>${no}.</td>
+            <td>${escHtml(kd)}</td>
+            <td>${escHtml(nama)}</td>
+            <td>${escHtml(inisial)}</td>
+            <td>${escHtml(jamMasuk)}</td>
+            <td>${escHtml(jamPulang)}</td>
+            <td>${escHtml(tolMenit)} Menit</td>
+            <td style="text-align:right;">
+              <div class="st-row-actions">
+                <button type="button" class="st-act-btn st-act-edit" data-id="${escHtml(kd)}" title="Edit">
+                  <i class="fas fa-edit"></i>
+                </button>
+                <button type="button" class="st-act-btn st-act-del" data-id="${escHtml(kd)}" title="Hapus">
+                  <i class="fas fa-trash-alt"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
         `;
-      } else if (p === shiftState.page - 3 || p === shiftState.page + 3) {
-        html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+      }).join('');
+
+      elTableBody.querySelectorAll('.st-act-edit').forEach((btn) => {
+        btn.addEventListener('click', () => startEdit(String(btn.dataset.id || '')));
+      });
+
+      elTableBody.querySelectorAll('.st-act-del').forEach((btn) => {
+        btn.addEventListener('click', () => confirmDelete(String(btn.dataset.id || '')));
+      });
+
+      renderPagination(total, totalPages, start, pageRows.length);
+    }
+
+    function startEdit(kd) {
+      const row = state.rows.find((r) => String(r.KD_STANDARISASI ?? r.kode ?? r.id ?? '') === kd);
+      if (!row) return;
+
+      if (state.collapsed) {
+        state.collapsed = false;
+        elFormBody.style.display = '';
+        elBtnCollapse.setAttribute('aria-expanded', 'true');
+      }
+
+      const nama = String(row.STANDARISASI ?? row.standarisasi ?? '');
+      const inisial = String(row.PENDEK ?? row.inisial ?? '');
+      const jamMasuk = timeToInputVal(row.JAM_MASUK ?? row.jam_masuk ?? '00:00:00');
+      const jamPulang = timeToInputVal(row.JAM_PULANG ?? row.jam_pulang ?? '00:00:00');
+      const tolMenit = String(row.TOLERANSI_MENIT ?? row.toleransi_menit ?? '0');
+      const kdKelompok = String(row.KD_KELOMPOK ?? row.kd_kelompok ?? '');
+
+      state.editId = kd;
+      elStandarisasi.value = nama;
+      elJamMasuk.value = jamMasuk;
+      elJamPulang.value = jamPulang;
+      elToleransi.value = tolMenit;
+      elInisial.value = inisial;
+      elKelompok.value = (kdKelompok && kdKelompok !== '0') ? kdKelompok : '';
+
+      elFormCard.classList.add('is-editing');
+      elEditBannerText.textContent = `Mode Edit — Mengubah Standarisasi Kode ${kd} (${nama})`;
+      elBtnSubmitText.textContent = 'Simpan';
+      elStandarisasi.focus();
+    }
+
+    async function loadData(resetPage = false) {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      startLoader('Memuat data standarisasi...');
+
+      try {
+        const res = await httpGet(`${config.api_url}/konfigurasi/standarisasi/list`);
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal memuat daftar standarisasi');
+        }
+        const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
+        state.rows = list;
+        if (resetPage) state.page = 1;
+        renderTable();
+      } catch (err) {
+        console.error('Error load standarisasi:', err);
+        elTableBody.innerHTML = `<tr><td colspan="8" class="st-empty">Gagal memuat data: ${escHtml(err?.message || err)}</td></tr>`;
+      } finally {
+        state.isLoading = false;
+        stopLoader();
       }
     }
 
-    html += `
-      <li class="page-item ${shiftState.page >= totalPages ? 'disabled' : ''}">
-        <a class="page-link" href="#" data-page="${shiftState.page + 1}"><i class="fas fa-chevron-right"></i></a>
-      </li>
-    `;
+    async function saveRecord() {
+      if (state.isSaving) return;
 
-    pagination.innerHTML = html;
-    pagination.querySelectorAll('.page-link').forEach(link => {
-      link.addEventListener('click', (e) => {
-        e.preventDefault();
-        const p = parseInt(link.getAttribute('data-page'));
-        if (p && p >= 1 && p <= totalPages && p !== shiftState.page) {
-          shiftState.page = p;
-          loadShifts();
-        }
-      });
-    });
-  };
+      const namaStandarisasi = String(elStandarisasi.value || '').trim();
+      const jamMasuk = String(elJamMasuk.value || '').trim() || '00:00:00';
+      const jamPulang = String(elJamPulang.value || '').trim() || '00:00:00';
+      const toleransiRaw = String(elToleransi.value || '').trim() || '0';
+      const inisial = String(elInisial.value || '').trim() || namaStandarisasi;
+      const kdKelompok = String(elKelompok.value || '').trim() || '0';
 
-  const bindShiftActions = () => {
-    document.querySelectorAll('.btn-edit-shift').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const idx = btn.getAttribute('data-idx');
-        const s = shiftState.data[idx];
-        if (!s) return;
-
-        document.getElementById('modal-shift-title').innerHTML = '<i class="fas fa-edit me-2 text-primary"></i>Edit Shift Pelayanan';
-        document.getElementById('form-shift-id').value = s.id_standarisasi;
-        document.getElementById('form-shift-kelompok').value = s.kd_kelompok || '';
-        document.getElementById('form-shift-nama').value = s.nama_standarisasi;
-        document.getElementById('form-shift-mulai').value = s.jam_mulai || '07:00';
-        document.getElementById('form-shift-selesai').value = s.jam_selesai || '14:00';
-        document.getElementById('form-shift-durasi').value = s.durasi_jam || 7.0;
-        document.getElementById('form-shift-status').value = s.is_active || '1';
-
-        const modalEl = document.getElementById('modal-shift-form');
-        if (modalEl && window.bootstrap) {
-          bootstrap.Modal.getOrCreateInstance(modalEl).show();
-        }
-      });
-    });
-
-    document.querySelectorAll('.btn-delete-shift').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-id');
-        const name = btn.getAttribute('data-name');
-        if (confirm(`Apakah Anda yakin ingin menghapus shift "${name}"?`)) {
-          try {
-            const response = await httpPost(`${config.api_url}/konfigurasi/standarisasi/delete/${id}`, { id });
-            if (!response || Number(response.code) !== 200) {
-              throw new Error(response?.message || response?.status || 'Respons server tidak valid');
-            }
-            loadShifts();
-          } catch (err) {
-            alert('Gagal menghapus shift: ' + err.message);
-          }
-        }
-      });
-    });
-  };
-
-  const loadAdmin = async () => {
-    const tbody = document.getElementById('admin-table-body');
-    if (!tbody) return;
-
-    try {
-      const resp = await httpGet(`${config.api_url}/konfigurasi/administrasi/list`);
-      if (resp && resp.data) {
-        adminData = resp.data || [];
-        const badgeEl = document.getElementById('badge-total-admin');
-        if (badgeEl) badgeEl.textContent = adminData.length;
-
-        renderAdmin();
+      if (!namaStandarisasi) {
+        await showMsg('Standarisasi wajib diisi.', 'warning');
+        elStandarisasi.focus();
+        return;
       }
-    } catch (err) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="7" class="text-center py-4 text-danger">
-            <i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat jadwal administrasi: ${err.message}
-          </td>
-        </tr>
-      `;
+
+      const isEdit = state.editId !== '';
+      const payload = {
+        STANDARISASI: namaStandarisasi,
+        JAM_MASUK: jamMasuk,
+        JAM_PULANG: jamPulang,
+        TOLERANSI_MENIT: toleransiRaw,
+        PENDEK: inisial,
+        KD_KELOMPOK: kdKelompok
+      };
+      if (isEdit) {
+        payload.KD_STANDARISASI = state.editId;
+      }
+
+      state.isSaving = true;
+      elBtnSubmit.disabled = true;
+      startLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan standarisasi...');
+
+      try {
+        const res = await postJson(`${config.api_url}/konfigurasi/standarisasi/save`, payload);
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal menyimpan data standarisasi');
+        }
+
+        resetForm();
+        await loadData(false);
+        await showMsg(res.message || 'Data standarisasi berhasil disimpan.', 'info');
+      } catch (err) {
+        console.error('Error save standarisasi:', err);
+        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+      } finally {
+        state.isSaving = false;
+        elBtnSubmit.disabled = false;
+        stopLoader();
+      }
     }
-  };
 
-  const renderAdmin = () => {
-    const tbody = document.getElementById('admin-table-body');
-    if (!tbody) return;
+    async function confirmDelete(kd) {
+      const row = state.rows.find((r) => String(r.KD_STANDARISASI ?? r.kode ?? r.id ?? '') === kd);
+      if (!row) return;
 
-    if (adminData.length === 0) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="7" class="text-center py-4 text-muted">Belum ada jadwal kantor administrasi terdaftar.</td>
-        </tr>
-      `;
-      return;
+      const nama = String(row.STANDARISASI ?? row.standarisasi ?? kd);
+      const choice = await openDialog({
+        type: 'warning',
+        title: 'Konfirmasi Hapus',
+        label: `Hapus Standarisasi <b>${escHtml(nama)}</b> (Kode: <b>${escHtml(kd)}</b>)?`,
+        buttons: [
+          { label: 'Batal', class: 'btn-light' },
+          { label: 'Ya, Hapus', class: 'btn-danger' }
+        ]
+      });
+
+      if (choice !== 1) return;
+
+      startLoader('Menghapus data standarisasi...');
+      try {
+        const res = await postJson(`${config.api_url}/konfigurasi/standarisasi/delete`, { KD_STANDARISASI: kd });
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal menghapus data standarisasi');
+        }
+        if (state.editId === kd) resetForm();
+        await loadData(false);
+        await showMsg(res.message || 'Data standarisasi berhasil dihapus.', 'info');
+      } catch (err) {
+        console.error('Error delete standarisasi:', err);
+        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
     }
 
-    let html = '';
-    adminData.forEach((a, idx) => {
-      html += `
-        <tr>
-          <td class="text-center align-middle">${idx + 1}</td>
-          <td class="align-middle fw-bold text-primary">
-            <i class="fas fa-calendar-day me-2 text-secondary"></i>${a.hari}
-          </td>
-          <td class="text-center align-middle font-monospace text-success fw-bold">${a.jam_masuk || '-'}</td>
-          <td class="text-center align-middle font-monospace text-danger fw-bold">${a.jam_pulang || '-'}</td>
-          <td class="text-center align-middle">
-            <span class="badge bg-100 text-dark border">${a.toleransi_menit || 0} Menit</span>
-          </td>
-          <td class="align-middle text-muted small">${a.keterangan || '-'}</td>
-          <td class="text-end align-middle pe-3">
-            <div class="btn-group btn-group-sm">
-              <button class="btn btn-falcon-default btn-edit-admin" data-idx="${idx}" title="Edit Jadwal">
-                <i class="fas fa-edit text-primary"></i>
-              </button>
-              <button class="btn btn-falcon-default btn-delete-admin" data-id="${a.id}" data-hari="${a.hari}" title="Hapus Jadwal">
-                <i class="fas fa-trash-alt text-danger"></i>
-              </button>
-            </div>
-          </td>
-        </tr>
-      `;
+    elBtnCollapse.addEventListener('click', () => {
+      state.collapsed = !state.collapsed;
+      elFormBody.style.display = state.collapsed ? 'none' : '';
+      elBtnCollapse.setAttribute('aria-expanded', state.collapsed ? 'false' : 'true');
     });
 
-    tbody.innerHTML = html;
-    bindAdminActions();
-  };
+    elBtnSubmit.addEventListener('click', saveRecord);
+    elBtnCancel.addEventListener('click', resetForm);
+    elBtnBannerCancel.addEventListener('click', resetForm);
 
-  const bindAdminActions = () => {
-    document.querySelectorAll('.btn-edit-admin').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const idx = btn.getAttribute('data-idx');
-        const a = adminData[idx];
-        if (!a) return;
-
-        document.getElementById('modal-admin-title').innerHTML = '<i class="fas fa-edit me-2 text-primary"></i>Edit Jadwal Kantor';
-        document.getElementById('form-admin-id').value = a.id;
-        document.getElementById('form-admin-hari').value = a.hari;
-        document.getElementById('form-admin-masuk').value = a.jam_masuk || '07:30';
-        document.getElementById('form-admin-pulang').value = a.jam_pulang || '16:00';
-        document.getElementById('form-admin-toleransi').value = a.toleransi_menit || 15;
-        document.getElementById('form-admin-keterangan').value = a.keterangan || '';
-
-        const modalEl = document.getElementById('modal-admin-form');
-        if (modalEl && window.bootstrap) {
-          bootstrap.Modal.getOrCreateInstance(modalEl).show();
-        }
-      });
-    });
-
-    document.querySelectorAll('.btn-delete-admin').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-id');
-        const hari = btn.getAttribute('data-hari');
-        if (confirm(`Apakah Anda yakin ingin menghapus jadwal untuk hari "${hari}"?`)) {
-          try {
-            await httpPost(`${config.api_url}/konfigurasi/administrasi/delete/${id}`, {});
-            loadAdmin();
-          } catch (err) {
-            alert('Gagal menghapus jadwal: ' + err.message);
-          }
-        }
-      });
-    });
-  };
-
-  const bindEvents = () => {
-    // Search shift
-    let searchTimer = null;
-    const searchShiftInput = document.getElementById('search-shift');
-    if (searchShiftInput) {
-      searchShiftInput.addEventListener('input', (e) => {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => {
-          shiftState.search = e.target.value.trim();
-          shiftState.page = 1;
-          loadShifts();
-        }, 300);
-      });
-    }
-
-    // Filter shift kelompok
-    const filterKelompok = document.getElementById('filter-shift-kelompok');
-    if (filterKelompok) {
-      filterKelompok.addEventListener('change', (e) => {
-        shiftState.kdKelompok = e.target.value;
-        shiftState.page = 1;
-        loadShifts();
-      });
-    }
-
-    // Refresh
-    const refreshBtn = document.getElementById('btn-refresh-standar');
-    if (refreshBtn) {
-      refreshBtn.addEventListener('click', () => {
-        loadShifts();
-        loadAdmin();
-      });
-    }
-
-    // Add shift modal
-    const addShiftBtn = document.getElementById('btn-add-shift');
-    if (addShiftBtn) {
-      addShiftBtn.addEventListener('click', () => {
-        document.getElementById('modal-shift-title').innerHTML = '<i class="fas fa-plus me-2 text-primary"></i>Tambah Shift Pelayanan';
-        document.getElementById('form-shift-id').value = '';
-        document.getElementById('form-shift-kelompok').value = '';
-        document.getElementById('form-shift-nama').value = '';
-        document.getElementById('form-shift-mulai').value = '07:00';
-        document.getElementById('form-shift-selesai').value = '14:00';
-        document.getElementById('form-shift-durasi').value = '7.0';
-        document.getElementById('form-shift-status').value = '1';
-
-        const modalEl = document.getElementById('modal-shift-form');
-        if (modalEl && window.bootstrap) {
-          bootstrap.Modal.getOrCreateInstance(modalEl).show();
-        }
-      });
-    }
-
-    // Submit shift
-    const formShift = document.getElementById('form-shift');
-    if (formShift) {
-      formShift.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const id = document.getElementById('form-shift-id').value;
-        const kd_kelompok = document.getElementById('form-shift-kelompok').value;
-        const nama_standarisasi = document.getElementById('form-shift-nama').value;
-        const jam_mulai = document.getElementById('form-shift-mulai').value;
-        const jam_selesai = document.getElementById('form-shift-selesai').value;
-        const durasi_jam = document.getElementById('form-shift-durasi').value;
-        const is_active = document.getElementById('form-shift-status').value;
-
-        try {
-          const response = await httpPost(`${config.api_url}/konfigurasi/standarisasi/save`, {
-            id, kd_kelompok, nama_standarisasi, jam_mulai, jam_selesai, durasi_jam, is_active
-          });
-          if (!response || Number(response.code) !== 200) {
-            throw new Error(response?.message || response?.status || 'Respons server tidak valid');
-          }
-
-          const modalEl = document.getElementById('modal-shift-form');
-          if (modalEl && window.bootstrap) {
-            bootstrap.Modal.getInstance(modalEl).hide();
-          }
-          loadShifts();
-        } catch (err) {
-          alert('Gagal menyimpan shift: ' + err.message);
-        }
-      });
-    }
-
-    // Add admin modal
-    const addAdminBtn = document.getElementById('btn-add-admin-schedule');
-    if (addAdminBtn) {
-      addAdminBtn.addEventListener('click', () => {
-        document.getElementById('modal-admin-title').innerHTML = '<i class="fas fa-plus me-2 text-primary"></i>Tambah Jadwal Kantor';
-        document.getElementById('form-admin-id').value = '';
-        document.getElementById('form-admin-hari').value = 'Senin';
-        document.getElementById('form-admin-masuk').value = '07:30';
-        document.getElementById('form-admin-pulang').value = '16:00';
-        document.getElementById('form-admin-toleransi').value = '15';
-        document.getElementById('form-admin-keterangan').value = '';
-
-        const modalEl = document.getElementById('modal-admin-form');
-        if (modalEl && window.bootstrap) {
-          bootstrap.Modal.getOrCreateInstance(modalEl).show();
-        }
-      });
-    }
-
-    // Submit admin
-    const formAdmin = document.getElementById('form-admin');
-    if (formAdmin) {
-      formAdmin.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const id = document.getElementById('form-admin-id').value;
-        const hari = document.getElementById('form-admin-hari').value;
-        const jam_masuk = document.getElementById('form-admin-masuk').value;
-        const jam_pulang = document.getElementById('form-admin-pulang').value;
-        const toleransi_menit = document.getElementById('form-admin-toleransi').value;
-        const keterangan = document.getElementById('form-admin-keterangan').value;
-
-        try {
-          await httpPost(`${config.api_url}/konfigurasi/administrasi/save`, {
-            id, hari, jam_masuk, jam_pulang, toleransi_menit, keterangan
-          });
-          const modalEl = document.getElementById('modal-admin-form');
-          if (modalEl && window.bootstrap) {
-            bootstrap.Modal.getInstance(modalEl).hide();
-          }
-          loadAdmin();
-        } catch (err) {
-          alert('Gagal menyimpan jadwal kantor: ' + err.message);
-        }
-      });
-    }
-  };
-
-  const initModule = async () => {
-    bindEvents();
-    await loadKelompok();
-    loadShifts();
-    loadAdmin();
-  };
-
-  initModule();
+    (async () => {
+      try {
+        await loadKelompokOptions();
+      } catch (err) {
+        console.error('Error load kelompok options:', err);
+      }
+      await loadData(true);
+    })();
+  })();
 </script>

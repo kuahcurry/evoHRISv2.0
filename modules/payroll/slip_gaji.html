@@ -246,11 +246,45 @@
   </div>
 </template>
 
-<script type="module">
-  import { httpGet } from "./assets/js/core/http.js";
-  import { startLoader, stopLoader, openDialog, escHtml } from "./assets/js/core/helpers.js";
+<script type="module" defer>
+  import { httpGet } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
 
-  (function () {
+  (function initSlipGajiModule() {
+    const localLoader = new EvoLoader('sgLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `sgDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
     const showMsg = (label, type = 'warning') => openDialog({ label, type });
 
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
@@ -271,6 +305,32 @@
     const elTahun = document.getElementById('sgTahun');
     const elBulan = document.getElementById('sgBulan');
     const elBtnCetak = document.getElementById('sgBtnCetak');
+
+    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+
+    function populateYears(dbYears = []) {
+      const currentYear = new Date().getFullYear();
+      const set = new Set();
+      for (let y = currentYear; y >= 2018; y--) {
+        set.add(y);
+      }
+      if (Array.isArray(dbYears)) {
+        dbYears.forEach((y) => {
+          const n = Number(y);
+          if (Number.isInteger(n) && n >= 2000 && n <= 2100) set.add(n);
+        });
+      }
+      const sorted = [...set].sort((a, b) => b - a);
+      state.availableYears = sorted;
+      elTahun.innerHTML = '<option value="">--Pilih Tahun--</option>' +
+        sorted.map((y) => `<option value="${escHtml(y)}">${escHtml(y)}</option>`).join('');
+    }
 
     function renderPegawaiSelect(list) {
       state.pegawaiList = Array.isArray(list) ? list : [];
@@ -297,10 +357,14 @@
     }
 
     async function loadMaster() {
+      populateYears();
       startLoader('Memuat data master slip gaji...');
       try {
-        // 1. Load Bagian & Pegawai
-        const resMaster = await httpGet(`${config.api_url}/payroll/master`);
+        const [resMaster, resSlipMaster] = await Promise.all([
+          httpGet(`${config.api_url}/payroll/master`),
+          httpGet(`${config.api_url}/payroll/slip-gaji`)
+        ]);
+
         if (resMaster && resMaster.code === 200) {
           const payload = resMaster.data || {};
           state.bagianList = Array.isArray(payload.bagian) ? payload.bagian : [];
@@ -309,22 +373,8 @@
           renderPegawaiSelect(payload.pegawai || []);
         }
 
-        // 2. Load Years & Current period
-        const resSlipMaster = await httpGet(`${config.api_url}/payroll/slip-gaji`);
-        if (resSlipMaster && resSlipMaster.code === 200) {
-          const meta = resSlipMaster.data || {};
-          const years = Array.isArray(meta.available_years) ? meta.available_years : [];
-          state.availableYears = years;
-
-          elTahun.innerHTML = '<option value="">--Pilih Tahun--</option>' +
-            years.map((y) => `<option value="${y}">${y}</option>`).join('');
-
-          if (meta.current_year) {
-            elTahun.value = String(meta.current_year);
-          }
-          if (meta.current_month) {
-            elBulan.value = String(meta.current_month);
-          }
+        if (resSlipMaster && resSlipMaster.code === 200 && Array.isArray(resSlipMaster.data?.available_years)) {
+          populateYears(resSlipMaster.data.available_years);
         }
       } catch (err) {
         console.error('Error load master slip gaji:', err);
@@ -355,37 +405,33 @@
 
     // Print button
     elBtnCetak.addEventListener('click', async () => {
-      const idPegawai = (elPegawai.value || '').trim();
-      const tahun = parseInt(elTahun.value, 10);
-      const bulan = parseInt(elBulan.value, 10);
+      const idPegawai = String(elPegawai.value || '').trim();
+      const tahun = String(elTahun.value || '').trim();
+      const bulan = String(elBulan.value || '').trim();
 
       if (!idPegawai) {
-        await showMsg('Silakan pilih Pegawai terlebih dahulu.', 'warning');
+        await showMsg('Pegawai wajib dipilih terlebih dahulu.', 'warning');
         elPegawai.focus();
         return;
       }
 
-      if (!tahun || tahun < 2000 || tahun > 2100) {
-        await showMsg('Silakan pilih Tahun terlebih dahulu.', 'warning');
+      if (!tahun) {
+        await showMsg('Tahun wajib dipilih terlebih dahulu.', 'warning');
         elTahun.focus();
         return;
       }
 
-      if (!bulan || bulan < 1 || bulan > 12) {
-        await showMsg('Silakan pilih Bulan terlebih dahulu.', 'warning');
+      if (!bulan) {
+        await showMsg('Bulan wajib dipilih terlebih dahulu.', 'warning');
         elBulan.focus();
         return;
       }
 
-      const printUrl = `${config.api_url}/payroll/slip-gaji/cetak?id_pegawai=${encodeURIComponent(idPegawai)}&tahun=${encodeURIComponent(tahun)}&bulan=${encodeURIComponent(bulan)}`;
-      window.open(printUrl, '_blank');
+      const qs = new URLSearchParams({ id_pegawai: idPegawai, tahun, bulan }).toString();
+      const printUrl = `${config.api_url}/payroll/slip-gaji/cetak?${qs}`;
+      window.open(printUrl, '_blank', 'noopener');
     });
 
-    // Auto-init
     loadMaster();
-
-    window.payroll_slip_gaji = {
-      loadData: loadMaster
-    };
   })();
 </script>

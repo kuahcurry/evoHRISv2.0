@@ -480,11 +480,13 @@ $routes->match(['get', 'post'], '/payroll/slip-gaji/cetak', 'Payroll::cetakSlipG
 $routes->get('/konfigurasi/master', 'Konfigurasi::getMaster');
 
 // Users
+$routes->get('/konfigurasi/users', 'Konfigurasi::getUsers');
 $routes->get('/konfigurasi/users/list', 'Konfigurasi::getUsers');
 $routes->get('/konfigurasi/users/detail/(:num)', 'Konfigurasi::getUserDetail/$1');
 $routes->post('/konfigurasi/users/save', 'Konfigurasi::saveUser');
 $routes->post('/konfigurasi/users/status', 'Konfigurasi::updateUserStatus');
 $routes->post('/konfigurasi/users/reset-password', 'Konfigurasi::resetPassword');
+$routes->post('/konfigurasi/users/delete', 'Konfigurasi::deleteUser');
 $routes->post('/konfigurasi/users/delete/(:num)', 'Konfigurasi::deleteUser/$1');
 $routes->delete('/konfigurasi/users/delete/(:num)', 'Konfigurasi::deleteUser/$1');
 
@@ -495,10 +497,12 @@ $routes->post('/konfigurasi/roles/delete/(:num)', 'Konfigurasi::deleteRole/$1');
 $routes->delete('/konfigurasi/roles/delete/(:num)', 'Konfigurasi::deleteRole/$1');
 
 // Kelompok
+$routes->get('/konfigurasi/kelompok', 'Konfigurasi::getKelompok');
 $routes->get('/konfigurasi/kelompok/list', 'Konfigurasi::getKelompok');
 $routes->post('/konfigurasi/kelompok/save', 'Konfigurasi::saveKelompok');
-$routes->post('/konfigurasi/kelompok/delete/(:num)', 'Konfigurasi::deleteKelompok/$1');
-$routes->delete('/konfigurasi/kelompok/delete/(:num)', 'Konfigurasi::deleteKelompok/$1');
+$routes->post('/konfigurasi/kelompok/delete', 'Konfigurasi::deleteKelompok');
+$routes->post('/konfigurasi/kelompok/delete/(:segment)', 'Konfigurasi::deleteKelompok/$1');
+$routes->delete('/konfigurasi/kelompok/delete/(:segment)', 'Konfigurasi::deleteKelompok/$1');
 
 // Hak Akses
 $routes->get('/konfigurasi/hak-akses/matrix/(:num)', 'Konfigurasi::getHakAkses/$1');
@@ -506,18 +510,24 @@ $routes->post('/konfigurasi/hak-akses/toggle', 'Konfigurasi::saveHakAkses');
 $routes->post('/konfigurasi/hak-akses/save-batch', 'Konfigurasi::saveHakAksesBatch');
 
 // Standarisasi
+$routes->get('/konfigurasi/standarisasi', 'Konfigurasi::getStandarisasi');
 $routes->get('/konfigurasi/standarisasi/list', 'Konfigurasi::getStandarisasi');
 $routes->post('/konfigurasi/standarisasi/save', 'Konfigurasi::saveStandarisasi');
-$routes->post('/konfigurasi/standarisasi/delete/(:num)', 'Konfigurasi::deleteStandarisasi/$1');
-$routes->delete('/konfigurasi/standarisasi/delete/(:num)', 'Konfigurasi::deleteStandarisasi/$1');
+$routes->post('/konfigurasi/standarisasi/delete', 'Konfigurasi::deleteStandarisasi');
+$routes->post('/konfigurasi/standarisasi/delete/(:segment)', 'Konfigurasi::deleteStandarisasi/$1');
+$routes->delete('/konfigurasi/standarisasi/delete/(:segment)', 'Konfigurasi::deleteStandarisasi/$1');
 
-// Jadwal Administrasi
+// Jadwal Administrasi / Standarisasi Administrasi
+$routes->get('/konfigurasi/jadwal-admin', 'Konfigurasi::getJadwalAdministrasi');
 $routes->get('/konfigurasi/jadwal-admin/list', 'Konfigurasi::getJadwalAdministrasi');
 $routes->post('/konfigurasi/jadwal-admin/save', 'Konfigurasi::saveJadwalAdministrasi');
+$routes->post('/konfigurasi/jadwal-admin/delete', 'Konfigurasi::deleteJadwalAdministrasi');
 $routes->post('/konfigurasi/jadwal-admin/delete/(:num)', 'Konfigurasi::deleteJadwalAdministrasi/$1');
 $routes->delete('/konfigurasi/jadwal-admin/delete/(:num)', 'Konfigurasi::deleteJadwalAdministrasi/$1');
+$routes->get('/konfigurasi/administrasi', 'Konfigurasi::getJadwalAdministrasi');
 $routes->get('/konfigurasi/administrasi/list', 'Konfigurasi::getJadwalAdministrasi');
 $routes->post('/konfigurasi/administrasi/save', 'Konfigurasi::saveJadwalAdministrasi');
+$routes->post('/konfigurasi/administrasi/delete', 'Konfigurasi::deleteJadwalAdministrasi');
 $routes->post('/konfigurasi/administrasi/delete/(:num)', 'Konfigurasi::deleteJadwalAdministrasi/$1');
 $routes->delete('/konfigurasi/administrasi/delete/(:num)', 'Konfigurasi::deleteJadwalAdministrasi/$1');
 

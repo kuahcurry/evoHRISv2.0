@@ -1,532 +1,722 @@
-<template id="template-konfig-kelompok">
-    <div class="container-fluid py-4 px-3 px-md-4">
+<template>
+  <style>
+    :root {
+      --kl-bg: #f8fafc;
+      --kl-surface: #ffffff;
+      --kl-text: #0f172a;
+      --kl-muted: #64748b;
+      --kl-primary: #0891b2;
+      --kl-border: #cbd5e1;
+      --kl-line: #e2e8f0;
+      --kl-header: #5c5c5c;
+      --kl-radius: 0.4rem;
+    }
 
-        <!-- HEADER -->
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
-            <div>
-                <h3 class="fw-bold text-dark mb-1">Level & Kelompok Pengguna</h3>
-                <p class="text-secondary mb-0">Konfigurasi struktur hierarki peran akses (Role Level) dan kelompok kerja unit fungsional RS.</p>
-            </div>
-            <div>
-                <button class="btn btn-white border border-secondary-subtle shadow-sm rounded-pill px-3 py-2 text-dark fw-semibold" id="btn-refresh-all">
-                    <i class="fas fa-sync-alt text-primary me-2"></i>Refresh Data
-                </button>
-            </div>
+    .kl-wrapper {
+      background-color: var(--kl-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 1.5rem;
+      min-height: calc(100vh - 70px);
+      color: var(--kl-text);
+    }
+
+    .kl-card {
+      background: var(--kl-surface);
+      border: 1px solid var(--kl-border);
+      border-radius: var(--kl-radius);
+      box-shadow: 0 3px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+      margin-bottom: 1.15rem;
+    }
+
+    .kl-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.7rem 1.15rem;
+      background: var(--kl-header);
+      color: #ffffff;
+    }
+
+    .kl-card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin: 0;
+    }
+
+    .kl-collapse-btn {
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      width: 26px;
+      height: 26px;
+      border-radius: 0.25rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 0.75rem;
+      transition: background 0.15s ease;
+    }
+
+    .kl-collapse-btn:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .kl-collapse-btn[aria-expanded="true"] .kl-icon-plus {
+      display: none;
+    }
+
+    .kl-collapse-btn[aria-expanded="false"] .kl-icon-minus {
+      display: none;
+    }
+
+    .kl-form-body {
+      padding: 1.15rem 1.25rem 1.25rem;
+      background: #ffffff;
+    }
+
+    .kl-edit-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      padding: 0.5rem 0.85rem;
+      border-radius: 0.35rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 0.9rem;
+    }
+
+    .kl-form-Card.is-editing .kl-edit-banner {
+      display: flex;
+    }
+
+    .kl-field {
+      margin-bottom: 0.95rem;
+    }
+
+    .kl-label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.35rem;
+    }
+
+    .kl-input {
+      width: 100%;
+      border-radius: 0.3rem;
+      border: 1px solid #cbd5e1;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.85rem;
+      background: #ffffff;
+      color: #0f172a;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .kl-input::placeholder {
+      color: #94a3b8;
+    }
+
+    .kl-input:focus {
+      outline: none;
+      border-color: #5c5c5c;
+      box-shadow: 0 0 0 2px rgba(92, 92, 92, 0.18);
+    }
+
+    .kl-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+    }
+
+    .kl-btn {
+      border-radius: 0.3rem;
+      padding: 0.48rem 1rem;
+      font-size: 0.83rem;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      border: 1px solid transparent;
+    }
+
+    .kl-btn-submit {
+      background: #555555;
+      border-color: #444444;
+      color: #ffffff;
+    }
+
+    .kl-btn-submit:hover {
+      background: #404040;
+    }
+
+    .kl-btn-cancel {
+      background: #f1f5f9;
+      color: #475569;
+      border-color: #cbd5e1;
+      display: none;
+    }
+
+    .kl-btn-cancel:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .kl-form-Card.is-editing .kl-btn-cancel {
+      display: inline-flex;
+    }
+
+    /* Table Card */
+    .kl-table-card {
+      background: var(--kl-surface);
+      border: 1px solid var(--kl-border);
+      border-top: 2px solid #eab308;
+      border-radius: var(--kl-radius);
+      box-shadow: 0 3px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+      padding: 1rem 1.15rem 1.15rem;
+    }
+
+    .kl-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--kl-line);
+    }
+
+    .kl-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    .kl-table thead th {
+      background: #ffffff;
+      color: #1e293b;
+      font-weight: 700;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid var(--kl-line);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .kl-table tbody td {
+      padding: 0.55rem 0.85rem;
+      border: 1px solid var(--kl-line);
+      color: #334155;
+      vertical-align: middle;
+    }
+
+    .kl-table tbody tr:nth-child(odd) {
+      background-color: #fafafa;
+    }
+
+    .kl-table tbody tr:hover {
+      background-color: #f1f5f9;
+    }
+
+    .kl-row-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.28rem;
+      justify-content: flex-end;
+    }
+
+    .kl-act-btn {
+      width: 26px;
+      height: 24px;
+      border-radius: 0.22rem;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.73rem;
+      cursor: pointer;
+      color: #ffffff;
+      transition: opacity 0.15s ease;
+    }
+
+    .kl-act-btn:hover {
+      opacity: 0.88;
+    }
+
+    .kl-act-edit {
+      background: #4b5563;
+    }
+
+    .kl-act-del {
+      background: #ef4444;
+    }
+
+    .kl-empty {
+      text-align: center;
+      padding: 2rem 1rem !important;
+      color: var(--kl-muted) !important;
+      font-style: italic;
+    }
+
+    /* Pagination matching screenshot */
+    .kl-pagination-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .kl-pagination {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.25rem;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .kl-page-btn {
+      border: none;
+      border-right: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #2563eb;
+      padding: 0.35rem 0.7rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .kl-page-btn:last-child {
+      border-right: none;
+    }
+
+    .kl-page-btn:hover:not(:disabled):not(.active) {
+      background: #f1f5f9;
+    }
+
+    .kl-page-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+      font-weight: 600;
+      cursor: default;
+    }
+
+    .kl-page-btn:disabled {
+      color: #94a3b8;
+      cursor: not-allowed;
+      background: #f8fafc;
+    }
+
+    .kl-page-info {
+      font-size: 0.78rem;
+      color: var(--kl-muted);
+    }
+
+    @media (max-width: 640px) {
+      .kl-wrapper {
+        padding: 0.75rem;
+      }
+    }
+  </style>
+
+  <div class="kl-wrapper">
+    <!-- FORM CARD -->
+    <div class="kl-card kl-form-Card" id="klFormCard">
+      <div class="kl-card-header">
+        <h2 class="kl-card-title">
+          <i class="fas fa-user-cog"></i> Kelompok
+        </h2>
+        <button type="button" class="kl-collapse-btn" id="klBtnCollapse" aria-expanded="true" title="Tutup/Buka Form">
+          <span class="kl-icon-minus"><i class="fas fa-minus"></i></span>
+          <span class="kl-icon-plus"><i class="fas fa-plus"></i></span>
+        </button>
+      </div>
+
+      <div class="kl-form-body" id="klFormBody">
+        <div class="kl-edit-banner" id="klEditBanner">
+          <span id="klEditBannerText">Mode Edit Kelompok</span>
+          <button type="button" class="kl-btn kl-btn-cancel" id="klBtnBannerCancel" style="display:inline-flex;padding:0.22rem 0.6rem;font-size:0.74rem;">
+            Batal Edit
+          </button>
         </div>
 
-        <!-- TABS NAVIGATION -->
-        <div class="bg-white rounded-5 shadow-sm border p-1 d-inline-flex gap-1 mb-4">
-            <ul class="nav nav-pills border-0" id="kelompokTabs" role="tablist">
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link active fw-semibold rounded-5 px-4 py-2" id="tab-roles-link" data-bs-toggle="tab" data-bs-target="#tab-roles" type="button" role="tab">
-                        <i class="fas fa-user-tag me-2"></i>Peran & Level 
-                        <span id="badge-total-roles" class="badge bg-secondary ms-2 rounded-pill">0</span>
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link fw-semibold rounded-5 px-4 py-2" id="tab-kelompok-link" data-bs-toggle="tab" data-bs-target="#tab-kelompok" type="button" role="tab">
-                        <i class="fas fa-layer-group me-2"></i>Kelompok Kerja
-                        <span id="badge-total-kelompok" class="badge bg-secondary ms-2 rounded-pill">0</span>
-                    </button>
-                </li>
-            </ul>
+        <div class="kl-field">
+          <label class="kl-label" for="klInputKelompok">Kelompok :</label>
+          <input type="text" class="kl-input" id="klInputKelompok" placeholder="*Masukkan Nama Kelompok..." autocomplete="off">
         </div>
 
-        <!-- TAB CONTENT -->
-        <div class="tab-content" id="kelompokTabsContent">
-            
-            <!-- ========================================== -->
-            <!-- TAB 1: PERAN & LEVEL                       -->
-            <!-- ========================================== -->
-            <div class="tab-pane fade show active" id="tab-roles" role="tabpanel">
-                <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-                    <div class="card-header bg-white pt-4 px-4 pb-3 border-bottom-0 d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
-                            <i class="fas fa-list text-primary"></i> Daftar Peran & Level Sistem
-                        </h5>
-                        <button class="btn btn-primary rounded-pill px-3 py-2 fw-semibold shadow-sm d-flex align-items-center gap-2" id="btn-add-role">
-                            <i class="fas fa-plus"></i> Tambah Level
-                        </button>
-                    </div>
-                    
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-hover table-borderless align-middle mb-0">
-                                <thead class="bg-light text-secondary">
-                                    <tr>
-                                        <th class="py-3 px-4 text-uppercase small fw-bold text-center" style="width: 60px;">#</th>
-                                        <th class="py-3 text-uppercase small fw-bold" style="width: 120px;">Kode Level</th>
-                                        <th class="py-3 text-uppercase small fw-bold">Nama Peran / Level</th>
-                                        <th class="py-3 text-uppercase small fw-bold">Bagian / Unit</th>
-                                        <th class="py-3 text-uppercase small fw-bold">Sub Bagian</th>
-                                        <th class="py-3 text-uppercase small fw-bold text-center">Jumlah Akun</th>
-                                        <th class="py-3 px-4 text-uppercase small fw-bold text-center" style="width: 100px;">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="roles-table-body">
-                                    <tr>
-                                        <td colspan="7" class="text-center py-5 text-muted">
-                                            <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div> Memuat peran pengguna...
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ========================================== -->
-            <!-- TAB 2: KELOMPOK KERJA                      -->
-            <!-- ========================================== -->
-            <div class="tab-pane fade" id="tab-kelompok" role="tabpanel">
-                <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-                    <div class="card-header bg-white pt-4 px-4 pb-3 border-bottom-0 d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
-                            <i class="fas fa-layer-group text-primary"></i> Daftar Kelompok Kerja
-                        </h5>
-                        <button class="btn btn-primary rounded-pill px-3 py-2 fw-semibold shadow-sm d-flex align-items-center gap-2" id="btn-add-kelompok">
-                            <i class="fas fa-plus"></i> Tambah Kelompok
-                        </button>
-                    </div>
-                    
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-hover table-borderless align-middle mb-0">
-                                <thead class="bg-light text-secondary">
-                                    <tr>
-                                        <th class="py-3 px-4 text-uppercase small fw-bold text-center" style="width: 60px;">#</th>
-                                        <th class="py-3 text-uppercase small fw-bold" style="width: 150px;">Kode Kelompok</th>
-                                        <th class="py-3 text-uppercase small fw-bold">Nama Kelompok Kerja</th>
-                                        <th class="py-3 text-uppercase small fw-bold text-center">Jadwal Shift Aktif</th>
-                                        <th class="py-3 px-4 text-uppercase small fw-bold text-center" style="width: 100px;">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="kelompok-table-body">
-                                    <tr>
-                                        <td colspan="5" class="text-center py-5 text-muted">
-                                            <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div> Memuat kelompok kerja...
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
+        <div class="kl-actions">
+          <button type="button" class="kl-btn kl-btn-submit" id="klBtnSubmit">
+            <span id="klBtnSubmitText">Tambahkan</span>
+          </button>
+          <button type="button" class="kl-btn kl-btn-cancel" id="klBtnCancel">
+            Batal
+          </button>
         </div>
+      </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- MODAL: ROLE FORM                           -->
-    <!-- ========================================== -->
-    <div class="modal fade" id="modal-role-form" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-                <form id="form-role">
-                    
-                    <div class="modal-header bg-white border-bottom-0 px-4 pt-4 pb-0">
-                        <h5 class="modal-title fw-bold text-dark d-flex align-items-center gap-2" id="modal-role-title">
-                            <i class="fas fa-user-tag text-primary"></i> Tambah Peran Akses
-                        </h5>
-                        <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
+    <!-- TABLE CARD -->
+    <div class="kl-table-card">
+      <div class="kl-table-wrap">
+        <table class="kl-table">
+          <thead>
+            <tr>
+              <th style="width: 65px;">#</th>
+              <th style="width: 45%;">Kode Kelompok</th>
+              <th>Kelompok</th>
+              <th style="width: 90px;"></th>
+            </tr>
+          </thead>
+          <tbody id="klTableBody">
+            <tr>
+              <td colspan="4" class="kl-empty">Memuat data kelompok...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-                    <div class="modal-body p-4">
-                        <input type="hidden" id="form-role-id" name="ID">
-                        
-                        <div class="bg-light p-3 rounded-3 mb-3">
-                            <label class="form-label fw-semibold text-secondary small mb-1">Kode Level <span class="text-danger">*</span></label>
-                            <input type="number" class="form-control bg-white border-secondary-subtle shadow-sm rounded-2" id="form-role-kd" name="KD_LEVEL" required min="1" placeholder="Contoh: 1, 2, 3">
-                            <div class="form-text small text-muted mt-1">Angka urutan tingkatan level otoritas di sistem.</div>
-                        </div>
-
-                        <div class="bg-light p-3 rounded-3 mb-3">
-                            <label class="form-label fw-semibold text-secondary small mb-1">Nama Level / Peran <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control bg-white border-secondary-subtle shadow-sm rounded-2" id="form-role-name" name="LEVEL" required placeholder="Contoh: Administrator, Ka. Ruangan">
-                        </div>
-
-                        <div class="row g-3 mb-0">
-                            <div class="col-md-6">
-                                <div class="bg-light p-3 rounded-3 h-100">
-                                    <label class="form-label fw-semibold text-secondary small mb-1">Bagian / Bidang</label>
-                                    <input type="text" class="form-control bg-white border-secondary-subtle shadow-sm rounded-2" id="form-role-bagian" name="BAGIAN" placeholder="Opsional">
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="bg-light p-3 rounded-3 h-100">
-                                    <label class="form-label fw-semibold text-secondary small mb-1">Sub Bagian</label>
-                                    <input type="text" class="form-control bg-white border-secondary-subtle shadow-sm rounded-2" id="form-role-subbagian" name="SUB_BAGIAN" placeholder="Opsional">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="modal-footer bg-light border-top-0 px-4 py-3">
-                        <button type="button" class="btn btn-white border border-secondary-subtle text-dark fw-semibold shadow-sm rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary fw-semibold shadow-sm rounded-pill px-4 d-flex align-items-center gap-2" id="btn-save-role">
-                            <i class="fas fa-save"></i> Simpan Peran
-                        </button>
-                    </div>
-
-                </form>
-            </div>
-        </div>
+      <div class="kl-pagination-bar">
+        <div class="kl-pagination" id="klPagination"></div>
+        <div class="kl-page-info" id="klPageInfo"></div>
+      </div>
     </div>
-
-    <!-- ========================================== -->
-    <!-- MODAL: KELOMPOK FORM                       -->
-    <!-- ========================================== -->
-    <div class="modal fade" id="modal-kelompok-form" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-                <form id="form-kelompok">
-                    
-                    <div class="modal-header bg-white border-bottom-0 px-4 pt-4 pb-0">
-                        <h5 class="modal-title fw-bold text-dark d-flex align-items-center gap-2" id="modal-kelompok-title">
-                            <i class="fas fa-layer-group text-primary"></i> Tambah Kelompok Kerja
-                        </h5>
-                        <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-
-                    <div class="modal-body p-4">
-                        <input type="hidden" id="form-kelompok-id" name="KD_KELOMPOK">
-                        
-                        <div class="bg-light p-3 rounded-3 mb-0">
-                            <label class="form-label fw-semibold text-secondary small mb-1">Nama Kelompok Kerja <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control bg-white border-secondary-subtle shadow-sm rounded-2" id="form-kelompok-name" name="KELOMPOK" required placeholder="Contoh: Rawat Inap, ICU, Farmasi">
-                            <div class="form-text small text-muted mt-1">Unit atau kelompok penugasan untuk rotasi shift & jadwal absensi.</div>
-                        </div>
-                    </div>
-
-                    <div class="modal-footer bg-light border-top-0 px-4 py-3">
-                        <button type="button" class="btn btn-white border border-secondary-subtle text-dark fw-semibold shadow-sm rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary fw-semibold shadow-sm rounded-pill px-4 d-flex align-items-center gap-2" id="btn-save-kelompok">
-                            <i class="fas fa-save"></i> Simpan Kelompok
-                        </button>
-                    </div>
-
-                </form>
-            </div>
-        </div>
-    </div>
+  </div>
 </template>
 
 <script type="module" defer>
-  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { httpGet } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
 
-  let rolesData = [];
-  let kelompokData = [];
+  (function initKonfigKelompokModule() {
+    const localLoader = new EvoLoader('klLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
 
-  const loadRoles = async () => {
-    const tbody = document.getElementById('roles-table-body');
-    if (!tbody) return;
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `klDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
 
-    try {
-      const resp = await httpGet(`${config.api_url}/konfigurasi/roles/list`);
-      if (resp && resp.data) {
-        rolesData = resp.data || [];
-        const badgeEl = document.getElementById('badge-total-roles');
-        if (badgeEl) badgeEl.textContent = rolesData.length;
+    // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
+    delete window.konfig_kelompok;
+    delete document.konfig_kelompok;
 
-        renderRoles();
+    const PAGE_SIZE = 10;
+    const state = {
+      rows: [],
+      page: 1,
+      editId: '',
+      collapsed: false,
+      isLoading: false,
+      isSaving: false
+    };
+
+    const elFormCard = document.getElementById('klFormCard');
+    const elBtnCollapse = document.getElementById('klBtnCollapse');
+    const elFormBody = document.getElementById('klFormBody');
+    const elEditBannerText = document.getElementById('klEditBannerText');
+    const elBtnBannerCancel = document.getElementById('klBtnBannerCancel');
+    const elInputKelompok = document.getElementById('klInputKelompok');
+    const elBtnSubmit = document.getElementById('klBtnSubmit');
+    const elBtnSubmitText = document.getElementById('klBtnSubmitText');
+    const elBtnCancel = document.getElementById('klBtnCancel');
+    const elTableBody = document.getElementById('klTableBody');
+    const elPagination = document.getElementById('klPagination');
+    const elPageInfo = document.getElementById('klPageInfo');
+
+    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+
+    async function postJson(url, payload) {
+      const key = window.config?.auth_key || '';
+      const env = window.config?.environment;
+      const isProdEncoded = env === 'production' && !window.config?.debug;
+      const authHeader = isProdEncoded ? btoa(key) : key;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'Authorization-Key': authHeader
+        },
+        body: JSON.stringify(payload)
+      });
+      const text = await response.text();
+      return isProdEncoded ? JSON.parse(atob(text)) : JSON.parse(text);
+    }
+
+    function resetForm() {
+      state.editId = '';
+      elFormCard.classList.remove('is-editing');
+      elInputKelompok.value = '';
+      elBtnSubmitText.textContent = 'Tambahkan';
+    }
+
+    function renderPagination(total, totalPages, start, shown) {
+      if (total === 0) {
+        elPagination.innerHTML = '';
+        elPageInfo.textContent = '';
+        return;
       }
-    } catch (err) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="7" class="text-center py-4 text-danger">
-            <i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat peran: ${err.message}
-          </td>
-        </tr>
-      `;
-    }
-  };
 
-  const renderRoles = () => {
-    const tbody = document.getElementById('roles-table-body');
-    if (!tbody) return;
+      elPageInfo.textContent = `Menampilkan ${start + 1} - ${start + shown} dari ${total} data`;
 
-    if (rolesData.length === 0) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="7" class="text-center py-4 text-muted">Belum ada peran / level pengguna terdaftar.</td>
-        </tr>
-      `;
-      return;
-    }
-
-    let html = '';
-    rolesData.forEach((r, idx) => {
-      const userCount = parseInt(r.user_count) || 0;
-      html += `
-        <tr>
-          <td class="text-center align-middle">${idx + 1}</td>
-          <td class="align-middle"><code>${r.KD_LEVEL}</code></td>
-          <td class="align-middle fw-bold text-dark">
-            ${r.LEVEL}
-            ${r.ID == 13 ? '<span class="badge bg-primary ms-2">Administrator</span>' : ''}
-          </td>
-          <td class="align-middle">${r.BAGIAN || '-'}</td>
-          <td class="align-middle">${r.SUB_BAGIAN || '-'}</td>
-          <td class="text-center align-middle">
-            <span class="badge bg-100 text-dark border">${userCount} Akun</span>
-          </td>
-          <td class="text-end align-middle pe-3">
-            <div class="btn-group btn-group-sm">
-              <button class="btn btn-falcon-default btn-edit-role" data-idx="${idx}" title="Edit Role">
-                <i class="fas fa-edit text-primary"></i>
-              </button>
-              <button class="btn btn-falcon-default btn-delete-role" data-id="${r.ID}" data-name="${r.LEVEL}" ${userCount > 0 ? 'disabled title="Masih memiliki user aktif"' : 'title="Hapus Role"'}>
-                <i class="fas fa-trash-alt text-danger"></i>
-              </button>
-            </div>
-          </td>
-        </tr>
-      `;
-    });
-
-    tbody.innerHTML = html;
-    bindRolesEvents();
-  };
-
-  const bindRolesEvents = () => {
-    document.querySelectorAll('.btn-edit-role').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const idx = btn.getAttribute('data-idx');
-        const r = rolesData[idx];
-        if (!r) return;
-
-        document.getElementById('modal-role-title').innerHTML = '<i class="fas fa-edit me-2 text-primary"></i>Edit Peran Akses';
-        document.getElementById('form-role-id').value = r.ID;
-        document.getElementById('form-role-kd').value = r.KD_LEVEL;
-        document.getElementById('form-role-name').value = r.LEVEL;
-        document.getElementById('form-role-bagian').value = r.BAGIAN || '';
-        document.getElementById('form-role-subbagian').value = r.SUB_BAGIAN || '';
-
-        const modalEl = document.getElementById('modal-role-form');
-        if (modalEl && window.bootstrap) {
-          bootstrap.Modal.getOrCreateInstance(modalEl).show();
-        }
-      });
-    });
-
-    document.querySelectorAll('.btn-delete-role').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-id');
-        const name = btn.getAttribute('data-name');
-        if (confirm(`Apakah Anda yakin ingin menghapus peran "${name}"?`)) {
-          try {
-            const response = await httpPost(`${config.api_url}/konfigurasi/roles/delete/${id}`, { id });
-            if (!response || Number(response.code) !== 200) {
-              throw new Error(response?.message || response?.status || 'Respons server tidak valid');
-            }
-            loadRoles();
-          } catch (err) {
-            alert('Gagal menghapus peran: ' + err.message);
-          }
-        }
-      });
-    });
-  };
-
-  const loadKelompok = async () => {
-    const tbody = document.getElementById('kelompok-table-body');
-    if (!tbody) return;
-
-    try {
-      const resp = await httpGet(`${config.api_url}/konfigurasi/kelompok/list`);
-      if (resp && resp.data) {
-        kelompokData = resp.data || [];
-        const badgeEl = document.getElementById('badge-total-kelompok');
-        if (badgeEl) badgeEl.textContent = kelompokData.length;
-
-        renderKelompok();
+      let html = '';
+      if (state.page > 1) {
+        html += `<button type="button" class="kl-page-btn" data-page="prev">&larr; Prev</button>`;
       }
-    } catch (err) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="5" class="text-center py-4 text-danger">
-            <i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat kelompok: ${err.message}
-          </td>
-        </tr>
-      `;
-    }
-  };
+      for (let p = 1; p <= totalPages; p++) {
+        html += `<button type="button" class="kl-page-btn ${p === state.page ? 'active' : ''}" data-page="${p}">${p}</button>`;
+      }
+      if (state.page < totalPages) {
+        html += `<button type="button" class="kl-page-btn" data-page="next">Next &rarr;</button>`;
+      }
 
-  const renderKelompok = () => {
-    const tbody = document.getElementById('kelompok-table-body');
-    if (!tbody) return;
-
-    if (kelompokData.length === 0) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="5" class="text-center py-4 text-muted">Belum ada kelompok kerja terdaftar.</td>
-        </tr>
-      `;
-      return;
-    }
-
-    let html = '';
-    kelompokData.forEach((k, idx) => {
-      const shiftCount = parseInt(k.shift_count) || 0;
-      html += `
-        <tr>
-          <td class="text-center align-middle">${idx + 1}</td>
-          <td class="align-middle"><code>${k.KD_KELOMPOK}</code></td>
-          <td class="align-middle fw-bold text-dark">${k.KELOMPOK}</td>
-          <td class="text-center align-middle">
-            <span class="badge bg-100 text-info border">${shiftCount} Shift Terdaftar</span>
-          </td>
-          <td class="text-end align-middle pe-3">
-            <div class="btn-group btn-group-sm">
-              <button class="btn btn-falcon-default btn-edit-kelompok" data-idx="${idx}" title="Edit Kelompok">
-                <i class="fas fa-edit text-primary"></i>
-              </button>
-              <button class="btn btn-falcon-default btn-delete-kelompok" data-id="${k.KD_KELOMPOK}" data-name="${k.KELOMPOK}" title="Hapus Kelompok">
-                <i class="fas fa-trash-alt text-danger"></i>
-              </button>
-            </div>
-          </td>
-        </tr>
-      `;
-    });
-
-    tbody.innerHTML = html;
-    bindKelompokEvents();
-  };
-
-  const bindKelompokEvents = () => {
-    document.querySelectorAll('.btn-edit-kelompok').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const idx = btn.getAttribute('data-idx');
-        const k = kelompokData[idx];
-        if (!k) return;
-
-        document.getElementById('modal-kelompok-title').innerHTML = '<i class="fas fa-edit me-2 text-primary"></i>Edit Kelompok Kerja';
-        document.getElementById('form-kelompok-id').value = k.KD_KELOMPOK;
-        document.getElementById('form-kelompok-name').value = k.KELOMPOK;
-
-        const modalEl = document.getElementById('modal-kelompok-form');
-        if (modalEl && window.bootstrap) {
-          bootstrap.Modal.getOrCreateInstance(modalEl).show();
-        }
-      });
-    });
-
-    document.querySelectorAll('.btn-delete-kelompok').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-id');
-        const name = btn.getAttribute('data-name');
-        if (confirm(`Apakah Anda yakin ingin menghapus kelompok "${name}"?`)) {
-          try {
-            const response = await httpPost(`${config.api_url}/konfigurasi/kelompok/delete/${id}`, { id });
-            if (!response || Number(response.code) !== 200) {
-              throw new Error(response?.message || response?.status || 'Respons server tidak valid');
-            }
-            loadKelompok();
-          } catch (err) {
-            alert('Gagal menghapus kelompok: ' + err.message);
+      elPagination.innerHTML = html;
+      elPagination.querySelectorAll('.kl-page-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.page;
+          if (!val) return;
+          if (val === 'prev') {
+            if (state.page > 1) state.page--;
+          } else if (val === 'next') {
+            if (state.page < totalPages) state.page++;
+          } else {
+            state.page = Number(val) || 1;
           }
-        }
+          renderTable();
+        });
       });
+    }
+
+    function renderTable() {
+      const rows = state.rows;
+      const total = rows.length;
+
+      if (total === 0) {
+        elTableBody.innerHTML = '<tr><td colspan="4" class="kl-empty">Belum ada data kelompok.</td></tr>';
+        renderPagination(0, 1, 0, 0);
+        return;
+      }
+
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+      if (state.page < 1) state.page = 1;
+
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = rows.slice(start, start + PAGE_SIZE);
+
+      elTableBody.innerHTML = pageRows.map((row, idx) => {
+        const no = start + idx + 1;
+        const kd = String(row.KD_KELOMPOK ?? row.kode ?? row.id ?? '');
+        const nama = String(row.KELOMPOK ?? row.kelompok ?? '-');
+
+        return `
+          <tr>
+            <td>${no}.</td>
+            <td>${escHtml(kd)}</td>
+            <td>${escHtml(nama)}</td>
+            <td style="text-align:right;">
+              <div class="kl-row-actions">
+                <button type="button" class="kl-act-btn kl-act-edit" data-id="${escHtml(kd)}" title="Edit">
+                  <i class="fas fa-edit"></i>
+                </button>
+                <button type="button" class="kl-act-btn kl-act-del" data-id="${escHtml(kd)}" title="Hapus">
+                  <i class="fas fa-trash-alt"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      elTableBody.querySelectorAll('.kl-act-edit').forEach((btn) => {
+        btn.addEventListener('click', () => startEdit(String(btn.dataset.id || '')));
+      });
+
+      elTableBody.querySelectorAll('.kl-act-del').forEach((btn) => {
+        btn.addEventListener('click', () => confirmDelete(String(btn.dataset.id || '')));
+      });
+
+      renderPagination(total, totalPages, start, pageRows.length);
+    }
+
+    function startEdit(kd) {
+      const row = state.rows.find((r) => String(r.KD_KELOMPOK ?? r.kode ?? r.id ?? '') === kd);
+      if (!row) return;
+
+      if (state.collapsed) {
+        state.collapsed = false;
+        elFormBody.style.display = '';
+        elBtnCollapse.setAttribute('aria-expanded', 'true');
+      }
+
+      const nama = String(row.KELOMPOK ?? row.kelompok ?? '');
+      state.editId = kd;
+      elInputKelompok.value = nama;
+      elFormCard.classList.add('is-editing');
+      elEditBannerText.textContent = `Mode Edit — Mengubah Kelompok Kode ${kd} (${nama})`;
+      elBtnSubmitText.textContent = 'Simpan';
+      elInputKelompok.focus();
+    }
+
+    async function loadData(resetPage = false) {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      startLoader('Memuat data kelompok...');
+
+      try {
+        const res = await httpGet(`${config.api_url}/konfigurasi/kelompok/list`);
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal memuat daftar kelompok');
+        }
+        const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
+        state.rows = list;
+        if (resetPage) state.page = 1;
+        renderTable();
+      } catch (err) {
+        console.error('Error load kelompok:', err);
+        elTableBody.innerHTML = `<tr><td colspan="4" class="kl-empty">Gagal memuat data: ${escHtml(err?.message || err)}</td></tr>`;
+      } finally {
+        state.isLoading = false;
+        stopLoader();
+      }
+    }
+
+    async function saveRecord() {
+      if (state.isSaving) return;
+
+      const namaKelompok = String(elInputKelompok.value || '').trim();
+      if (!namaKelompok) {
+        await showMsg('Nama Kelompok wajib diisi.', 'warning');
+        elInputKelompok.focus();
+        return;
+      }
+
+      const isEdit = state.editId !== '';
+      const payload = {
+        KELOMPOK: namaKelompok
+      };
+      if (isEdit) {
+        payload.KD_KELOMPOK = state.editId;
+      }
+
+      state.isSaving = true;
+      elBtnSubmit.disabled = true;
+      startLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan kelompok...');
+
+      try {
+        const res = await postJson(`${config.api_url}/konfigurasi/kelompok/save`, payload);
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal menyimpan data kelompok');
+        }
+
+        resetForm();
+        await loadData(false);
+        await showMsg(res.message || 'Data kelompok berhasil disimpan.', 'info');
+      } catch (err) {
+        console.error('Error save kelompok:', err);
+        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+      } finally {
+        state.isSaving = false;
+        elBtnSubmit.disabled = false;
+        stopLoader();
+      }
+    }
+
+    async function confirmDelete(kd) {
+      const row = state.rows.find((r) => String(r.KD_KELOMPOK ?? r.kode ?? r.id ?? '') === kd);
+      if (!row) return;
+
+      const nama = String(row.KELOMPOK ?? row.kelompok ?? kd);
+      const choice = await openDialog({
+        type: 'warning',
+        title: 'Konfirmasi Hapus',
+        label: `Hapus Kelompok <b>${escHtml(nama)}</b> (Kode: <b>${escHtml(kd)}</b>)?`,
+        buttons: [
+          { label: 'Batal', class: 'btn-light' },
+          { label: 'Ya, Hapus', class: 'btn-danger' }
+        ]
+      });
+
+      if (choice !== 1) return;
+
+      startLoader('Menghapus data kelompok...');
+      try {
+        const res = await postJson(`${config.api_url}/konfigurasi/kelompok/delete`, { KD_KELOMPOK: kd });
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal menghapus data kelompok');
+        }
+        if (state.editId === kd) resetForm();
+        await loadData(false);
+        await showMsg(res.message || 'Data kelompok berhasil dihapus.', 'info');
+      } catch (err) {
+        console.error('Error delete kelompok:', err);
+        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    }
+
+    elBtnCollapse.addEventListener('click', () => {
+      state.collapsed = !state.collapsed;
+      elFormBody.style.display = state.collapsed ? 'none' : '';
+      elBtnCollapse.setAttribute('aria-expanded', state.collapsed ? 'false' : 'true');
     });
-  };
 
-  const bindGlobalEvents = () => {
-    // Refresh all
-    const refreshBtn = document.getElementById('btn-refresh-all');
-    if (refreshBtn) {
-      refreshBtn.addEventListener('click', () => {
-        loadRoles();
-        loadKelompok();
-      });
-    }
+    elBtnSubmit.addEventListener('click', saveRecord);
+    elBtnCancel.addEventListener('click', resetForm);
+    elBtnBannerCancel.addEventListener('click', resetForm);
 
-    // Add role
-    const addRoleBtn = document.getElementById('btn-add-role');
-    if (addRoleBtn) {
-      addRoleBtn.addEventListener('click', () => {
-        document.getElementById('modal-role-title').innerHTML = '<i class="fas fa-plus me-2 text-primary"></i>Tambah Peran Akses';
-        document.getElementById('form-role-id').value = '';
-        document.getElementById('form-role-kd').value = (rolesData.length + 1);
-        document.getElementById('form-role-name').value = '';
-        document.getElementById('form-role-bagian').value = '';
-        document.getElementById('form-role-subbagian').value = '';
-
-        const modalEl = document.getElementById('modal-role-form');
-        if (modalEl && window.bootstrap) {
-          bootstrap.Modal.getOrCreateInstance(modalEl).show();
-        }
-      });
-    }
-
-    // Submit role form
-    const formRole = document.getElementById('form-role');
-    if (formRole) {
-      formRole.addEventListener('submit', async (e) => {
+    elInputKelompok.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
         e.preventDefault();
-        const ID = document.getElementById('form-role-id').value;
-        const KD_LEVEL = document.getElementById('form-role-kd').value;
-        const LEVEL = document.getElementById('form-role-name').value;
-        const BAGIAN = document.getElementById('form-role-bagian').value;
-        const SUB_BAGIAN = document.getElementById('form-role-subbagian').value;
+        saveRecord();
+      }
+    });
 
-        try {
-          await httpPost(`${config.api_url}/konfigurasi/roles/save`, { ID, KD_LEVEL, LEVEL, BAGIAN, SUB_BAGIAN });
-          const modalEl = document.getElementById('modal-role-form');
-          if (modalEl && window.bootstrap) {
-            bootstrap.Modal.getInstance(modalEl).hide();
-          }
-          loadRoles();
-        } catch (err) {
-          alert('Gagal menyimpan peran: ' + err.message);
-        }
-      });
-    }
-
-    // Add kelompok
-    const addKelompokBtn = document.getElementById('btn-add-kelompok');
-    if (addKelompokBtn) {
-      addKelompokBtn.addEventListener('click', () => {
-        document.getElementById('modal-kelompok-title').innerHTML = '<i class="fas fa-plus me-2 text-primary"></i>Tambah Kelompok Kerja';
-        document.getElementById('form-kelompok-id').value = '';
-        document.getElementById('form-kelompok-name').value = '';
-
-        const modalEl = document.getElementById('modal-kelompok-form');
-        if (modalEl && window.bootstrap) {
-          bootstrap.Modal.getOrCreateInstance(modalEl).show();
-        }
-      });
-    }
-
-    // Submit kelompok form
-    const formKelompok = document.getElementById('form-kelompok');
-    if (formKelompok) {
-      formKelompok.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const KD_KELOMPOK = document.getElementById('form-kelompok-id').value;
-        const KELOMPOK = document.getElementById('form-kelompok-name').value;
-
-        try {
-          await httpPost(`${config.api_url}/konfigurasi/kelompok/save`, { KD_KELOMPOK, KELOMPOK });
-          const modalEl = document.getElementById('modal-kelompok-form');
-          if (modalEl && window.bootstrap) {
-            bootstrap.Modal.getInstance(modalEl).hide();
-          }
-          loadKelompok();
-        } catch (err) {
-          alert('Gagal menyimpan kelompok: ' + err.message);
-        }
-      });
-    }
-  };
-
-  const initModule = () => {
-    bindGlobalEvents();
-    loadRoles();
-    loadKelompok();
-  };
-
-  initModule();
+    loadData(true);
+  })();
 </script>
