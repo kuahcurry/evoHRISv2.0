@@ -8,6 +8,9 @@ class MPayroll extends Model
 {
     private const KOEF_DASAR_GAJI_KEY = 'PAYROLL_KOEFISIEN_DASAR_GAJI';
     private const KENAIKAN_GOLONGAN_KEY = 'PAYROLL_KENAIKAN_GOLONGAN';
+    private const POTONGAN_GAJI_KEY = 'PAYROLL_POTONGAN_GAJI';
+    private const TUNJANGAN_GAJI_KEY = 'PAYROLL_TUNJANGAN_GAJI';
+    private const REMUNERASI_INDEX_KEY = 'PAYROLL_REMUNERASI_INDEX';
 
     protected $db;
 
@@ -1335,6 +1338,804 @@ class MPayroll extends Model
         $this->db->table('map_konfig')
             ->where('no', $id)
             ->where('bagian', self::KENAIKAN_GOLONGAN_KEY)
+            ->delete();
+
+        return $this->db->affectedRows() > 0;
+    }
+
+    /**
+     * 7. POTONGAN GAJI PER PEGAWAI (Disimpan pada map_konfig scope PAYROLL_POTONGAN_GAJI)
+     */
+    private function fetchPotonganGajiRows(?int $id = null, ?string $kdBagian = null, ?string $idPegawai = null, string $search = ''): array
+    {
+        $builder = $this->db->table('map_konfig mk')
+            ->select(
+                'mk.no, mk.f1, mk.f2, mk.f3, mk.f4, mk.nama, '
+                . 'p.NAMA AS nama_pegawai, p.NIP AS nip, '
+                . 'b.BAGIAN AS nama_bagian',
+                false
+            )
+            ->join('pegawai p', 'p.ID_PEGAWAI = CONVERT(mk.f3 USING latin1)', 'left', false)
+            ->join('bagian b', 'CAST(b.KD_BAGIAN AS CHAR) = mk.f2', 'left', false)
+            ->where('mk.bagian', self::POTONGAN_GAJI_KEY);
+
+        if ($id !== null && $id > 0) {
+            $builder->where('mk.no', $id);
+        }
+
+        $kdBagian = trim((string) $kdBagian);
+        if ($kdBagian !== '' && $kdBagian !== 'all' && $kdBagian !== '-') {
+            $builder->where('mk.f2', $kdBagian);
+        }
+
+        $idPegawai = trim((string) $idPegawai);
+        if ($idPegawai !== '' && $idPegawai !== 'all' && $idPegawai !== '-') {
+            $builder->where('mk.f3', $idPegawai);
+        }
+
+        $search = trim($search);
+        if ($search !== '') {
+            $builder->groupStart()
+                ->like('mk.f1', $search)
+                ->orLike('p.NAMA', $search)
+                ->orLike('p.NIP', $search)
+                ->orLike('b.BAGIAN', $search)
+                ->groupEnd();
+        }
+
+        $rows = $builder->orderBy('mk.no', 'ASC')->get()->getResultArray();
+        $result = [];
+
+        foreach ($rows as $r) {
+            $p1 = json_decode((string) ($r['nama'] ?? '{}'), true);
+            $p2 = json_decode((string) ($r['f4'] ?? '{}'), true);
+            if (!is_array($p1)) {
+                $p1 = [];
+            }
+            if (!is_array($p2)) {
+                $p2 = [];
+            }
+
+            $raw = [
+                'keterlambatan'     => $this->normalizeKoefisienString($p1['k'] ?? '0'),
+                'asuransi'          => $this->normalizeKoefisienString($p1['a'] ?? '0'),
+                'ikamada'           => $this->normalizeKoefisienString($p1['i'] ?? '0'),
+                'koperasi'          => $this->normalizeKoefisienString($p1['kp'] ?? '0'),
+                'bpjs_kesehatan'    => $this->normalizeKoefisienString($p2['bk'] ?? '0'),
+                'bpjs_tenaga_kerja' => $this->normalizeKoefisienString($p2['bt'] ?? '0'),
+                'pajak'             => $this->normalizeKoefisienString($p2['pj'] ?? '0'),
+                'potongan_khusus'   => $this->normalizeKoefisienString($p2['kh'] ?? '0'),
+            ];
+
+            $totalPotongan = (float) $raw['keterlambatan']
+                + (float) $raw['asuransi']
+                + (float) $raw['ikamada']
+                + (float) $raw['koperasi']
+                + (float) $raw['bpjs_kesehatan']
+                + (float) $raw['bpjs_tenaga_kerja']
+                + (float) $raw['pajak']
+                + (float) $raw['potongan_khusus'];
+
+            $result[] = [
+                'id'                => (int) ($r['no'] ?? 0),
+                'kode'              => (string) ($r['f1'] ?? ''),
+                'kd_bagian'         => (string) ($r['f2'] ?? ''),
+                'nama_bagian'       => (string) ($r['nama_bagian'] ?? '-'),
+                'id_pegawai'        => (string) ($r['f3'] ?? ''),
+                'nama_pegawai'      => (string) ($r['nama_pegawai'] ?? ($r['f3'] ?? '-')),
+                'nip'               => (string) ($r['nip'] ?? ''),
+                'keterlambatan'     => (float) $raw['keterlambatan'],
+                'asuransi'          => (float) $raw['asuransi'],
+                'ikamada'           => (float) $raw['ikamada'],
+                'koperasi'          => (float) $raw['koperasi'],
+                'bpjs_kesehatan'    => (float) $raw['bpjs_kesehatan'],
+                'bpjs_tenaga_kerja' => (float) $raw['bpjs_tenaga_kerja'],
+                'pajak'             => (float) $raw['pajak'],
+                'potongan_khusus'   => (float) $raw['potongan_khusus'],
+                'raw'               => $raw,
+                'total_potongan'    => $totalPotongan,
+            ];
+        }
+
+        return $result;
+    }
+
+    public function getPotonganGajiList(array $filters = []): array
+    {
+        return $this->fetchPotonganGajiRows(
+            null,
+            $filters['kd_bagian'] ?? null,
+            $filters['id_pegawai'] ?? null,
+            (string) ($filters['search'] ?? '')
+        );
+    }
+
+    public function savePotonganGaji(array $data): ?array
+    {
+        $id = (int) ($data['id'] ?? 0);
+        $kdBagian = trim((string) ($data['kd_bagian'] ?? ''));
+        $idPegawai = trim((string) ($data['id_pegawai'] ?? ''));
+
+        $keterlambatan = $this->normalizeKoefisienString($data['keterlambatan'] ?? '0');
+        $asuransi = $this->normalizeKoefisienString($data['asuransi'] ?? '0');
+        $ikamada = $this->normalizeKoefisienString($data['ikamada'] ?? '0');
+        $koperasi = $this->normalizeKoefisienString($data['koperasi'] ?? '0');
+        $bpjsKesehatan = $this->normalizeKoefisienString($data['bpjs_kesehatan'] ?? '0');
+        $bpjsTenagaKerja = $this->normalizeKoefisienString($data['bpjs_tenaga_kerja'] ?? '0');
+        $pajak = $this->normalizeKoefisienString($data['pajak'] ?? '0');
+        $potonganKhusus = $this->normalizeKoefisienString($data['potongan_khusus'] ?? '0');
+
+        $part1 = json_encode([
+            'k'  => $keterlambatan,
+            'a'  => $asuransi,
+            'i'  => $ikamada,
+            'kp' => $koperasi,
+        ], JSON_UNESCAPED_UNICODE);
+
+        $part2 = json_encode([
+            'bk' => $bpjsKesehatan,
+            'bt' => $bpjsTenagaKerja,
+            'pj' => $pajak,
+            'kh' => $potonganKhusus,
+        ], JSON_UNESCAPED_UNICODE);
+
+        if ($id > 0) {
+            $existing = $this->db->table('map_konfig')
+                ->where('no', $id)
+                ->where('bagian', self::POTONGAN_GAJI_KEY)
+                ->get()
+                ->getRowArray();
+
+            if (!$existing) {
+                return null;
+            }
+
+            $this->db->table('map_konfig')
+                ->where('no', $id)
+                ->where('bagian', self::POTONGAN_GAJI_KEY)
+                ->update([
+                    'nama'   => $part1,
+                    'f2'     => $kdBagian,
+                    'f3'     => $idPegawai,
+                    'f4'     => $part2,
+                    'status' => '1',
+                ]);
+
+            $rows = $this->fetchPotonganGajiRows($id);
+            return $rows[0] ?? null;
+        }
+
+        $this->db->transBegin();
+        try {
+            $maxRow = $this->db->table('map_konfig')
+                ->selectMax('no', 'max_no')
+                ->get()
+                ->getRowArray();
+            $nextNo = (int) ($maxRow['max_no'] ?? 0) + 1;
+
+            $existingCodes = $this->db->table('map_konfig')
+                ->select('f1')
+                ->where('bagian', self::POTONGAN_GAJI_KEY)
+                ->get()
+                ->getResultArray();
+
+            $maxSeq = 0;
+            foreach ($existingCodes as $c) {
+                if (preg_match('/^PTG(\d+)$/i', trim((string) ($c['f1'] ?? '')), $m)) {
+                    $seq = (int) $m[1];
+                    if ($seq > $maxSeq) {
+                        $maxSeq = $seq;
+                    }
+                }
+            }
+            $nextKode = 'PTG' . str_pad((string) ($maxSeq + 1), 3, '0', STR_PAD_LEFT);
+
+            $this->db->table('map_konfig')->insert([
+                'no'     => $nextNo,
+                'bagian' => self::POTONGAN_GAJI_KEY,
+                'nama'   => $part1,
+                'f1'     => $nextKode,
+                'f2'     => $kdBagian,
+                'f3'     => $idPegawai,
+                'f4'     => $part2,
+                'status' => '1',
+            ]);
+
+            if ($this->db->transStatus() === false) {
+                $this->db->transRollback();
+                throw new \RuntimeException('Gagal menyimpan potongan gaji');
+            }
+
+            $this->db->transCommit();
+
+            $rows = $this->fetchPotonganGajiRows($nextNo);
+            return $rows[0] ?? null;
+        } catch (\Throwable $e) {
+            if ($this->db->transStatus() === false) {
+                $this->db->transRollback();
+            }
+            throw $e;
+        }
+    }
+
+    public function deletePotonganGaji(int $id): bool
+    {
+        $this->db->table('map_konfig')
+            ->where('no', $id)
+            ->where('bagian', self::POTONGAN_GAJI_KEY)
+            ->delete();
+
+        return $this->db->affectedRows() > 0;
+    }
+
+    /**
+     * 8. TUNJANGAN GAJI PER PEGAWAI (Disimpan pada map_konfig scope PAYROLL_TUNJANGAN_GAJI)
+     */
+    private function fetchTunjanganGajiRows(?int $id = null, ?string $kdBagian = null, ?string $idPegawai = null, string $search = ''): array
+    {
+        $builder = $this->db->table('map_konfig mk')
+            ->select(
+                'mk.no, mk.f1, mk.f2, mk.f3, mk.f4, mk.nama, '
+                . 'p.NAMA AS nama_pegawai, p.NIP AS nip, '
+                . 'b.BAGIAN AS nama_bagian',
+                false
+            )
+            ->join('pegawai p', 'p.ID_PEGAWAI = CONVERT(mk.f3 USING latin1)', 'left', false)
+            ->join('bagian b', 'CAST(b.KD_BAGIAN AS CHAR) = mk.f2', 'left', false)
+            ->where('mk.bagian', self::TUNJANGAN_GAJI_KEY);
+
+        if ($id !== null && $id > 0) {
+            $builder->where('mk.no', $id);
+        }
+
+        $kdBagian = trim((string) $kdBagian);
+        if ($kdBagian !== '' && $kdBagian !== 'all' && $kdBagian !== '-') {
+            $builder->where('mk.f2', $kdBagian);
+        }
+
+        $idPegawai = trim((string) $idPegawai);
+        if ($idPegawai !== '' && $idPegawai !== 'all' && $idPegawai !== '-') {
+            $builder->where('mk.f3', $idPegawai);
+        }
+
+        $search = trim($search);
+        if ($search !== '') {
+            $builder->groupStart()
+                ->like('mk.f1', $search)
+                ->orLike('p.NAMA', $search)
+                ->orLike('p.NIP', $search)
+                ->orLike('b.BAGIAN', $search)
+                ->groupEnd();
+        }
+
+        $rows = $builder->orderBy('mk.no', 'ASC')->get()->getResultArray();
+        $result = [];
+
+        foreach ($rows as $r) {
+            $p1 = json_decode((string) ($r['nama'] ?? '{}'), true);
+            $p2 = json_decode((string) ($r['f4'] ?? '{}'), true);
+            if (!is_array($p1)) {
+                $p1 = [];
+            }
+            if (!is_array($p2)) {
+                $p2 = [];
+            }
+
+            $raw = [
+                'jabatan'           => $this->normalizeKoefisienString($p1['jb'] ?? '0'),
+                'bpjs_kesehatan'    => $this->normalizeKoefisienString($p1['bk'] ?? '0'),
+                'bpjs_tenaga_kerja' => $this->normalizeKoefisienString($p1['bt'] ?? '0'),
+                'kinerja'           => $this->normalizeKoefisienString($p2['kn'] ?? '0'),
+                'insentif'          => $this->normalizeKoefisienString($p2['in'] ?? '0'),
+            ];
+
+            $totalTunjangan = (float) $raw['jabatan']
+                + (float) $raw['bpjs_kesehatan']
+                + (float) $raw['bpjs_tenaga_kerja']
+                + (float) $raw['kinerja']
+                + (float) $raw['insentif'];
+
+            $result[] = [
+                'id'                => (int) ($r['no'] ?? 0),
+                'kode'              => (string) ($r['f1'] ?? ''),
+                'kd_bagian'         => (string) ($r['f2'] ?? ''),
+                'nama_bagian'       => (string) ($r['nama_bagian'] ?? '-'),
+                'id_pegawai'        => (string) ($r['f3'] ?? ''),
+                'nama_pegawai'      => (string) ($r['nama_pegawai'] ?? ($r['f3'] ?? '-')),
+                'nip'               => (string) ($r['nip'] ?? ''),
+                'jabatan'           => (float) $raw['jabatan'],
+                'bpjs_kesehatan'    => (float) $raw['bpjs_kesehatan'],
+                'bpjs_tenaga_kerja' => (float) $raw['bpjs_tenaga_kerja'],
+                'kinerja'           => (float) $raw['kinerja'],
+                'insentif'          => (float) $raw['insentif'],
+                'raw'               => $raw,
+                'total_tunjangan'   => $totalTunjangan,
+            ];
+        }
+
+        return $result;
+    }
+
+    public function getTunjanganGajiList(array $filters = []): array
+    {
+        return $this->fetchTunjanganGajiRows(
+            null,
+            $filters['kd_bagian'] ?? null,
+            $filters['id_pegawai'] ?? null,
+            (string) ($filters['search'] ?? '')
+        );
+    }
+
+    public function saveTunjanganGaji(array $data): ?array
+    {
+        $id = (int) ($data['id'] ?? 0);
+        $kdBagian = trim((string) ($data['kd_bagian'] ?? ''));
+        $idPegawai = trim((string) ($data['id_pegawai'] ?? ''));
+
+        $jabatan = $this->normalizeKoefisienString($data['jabatan'] ?? '0');
+        $bpjsKesehatan = $this->normalizeKoefisienString($data['bpjs_kesehatan'] ?? '0');
+        $bpjsTenagaKerja = $this->normalizeKoefisienString($data['bpjs_tenaga_kerja'] ?? '0');
+        $kinerja = $this->normalizeKoefisienString($data['kinerja'] ?? '0');
+        $insentif = $this->normalizeKoefisienString($data['insentif'] ?? '0');
+
+        $part1 = json_encode([
+            'jb' => $jabatan,
+            'bk' => $bpjsKesehatan,
+            'bt' => $bpjsTenagaKerja,
+        ], JSON_UNESCAPED_UNICODE);
+
+        $part2 = json_encode([
+            'kn' => $kinerja,
+            'in' => $insentif,
+        ], JSON_UNESCAPED_UNICODE);
+
+        if ($id > 0) {
+            $existing = $this->db->table('map_konfig')
+                ->where('no', $id)
+                ->where('bagian', self::TUNJANGAN_GAJI_KEY)
+                ->get()
+                ->getRowArray();
+
+            if (!$existing) {
+                return null;
+            }
+
+            $this->db->table('map_konfig')
+                ->where('no', $id)
+                ->where('bagian', self::TUNJANGAN_GAJI_KEY)
+                ->update([
+                    'nama'   => $part1,
+                    'f2'     => $kdBagian,
+                    'f3'     => $idPegawai,
+                    'f4'     => $part2,
+                    'status' => '1',
+                ]);
+
+            $rows = $this->fetchTunjanganGajiRows($id);
+            return $rows[0] ?? null;
+        }
+
+        $this->db->transBegin();
+        try {
+            $maxRow = $this->db->table('map_konfig')
+                ->selectMax('no', 'max_no')
+                ->get()
+                ->getRowArray();
+            $nextNo = (int) ($maxRow['max_no'] ?? 0) + 1;
+
+            $existingCodes = $this->db->table('map_konfig')
+                ->select('f1')
+                ->where('bagian', self::TUNJANGAN_GAJI_KEY)
+                ->get()
+                ->getResultArray();
+
+            $maxSeq = 0;
+            foreach ($existingCodes as $c) {
+                if (preg_match('/^TJG(\d+)$/i', trim((string) ($c['f1'] ?? '')), $m)) {
+                    $seq = (int) $m[1];
+                    if ($seq > $maxSeq) {
+                        $maxSeq = $seq;
+                    }
+                }
+            }
+            $nextKode = 'TJG' . str_pad((string) ($maxSeq + 1), 3, '0', STR_PAD_LEFT);
+
+            $this->db->table('map_konfig')->insert([
+                'no'     => $nextNo,
+                'bagian' => self::TUNJANGAN_GAJI_KEY,
+                'nama'   => $part1,
+                'f1'     => $nextKode,
+                'f2'     => $kdBagian,
+                'f3'     => $idPegawai,
+                'f4'     => $part2,
+                'status' => '1',
+            ]);
+
+            if ($this->db->transStatus() === false) {
+                $this->db->transRollback();
+                throw new \RuntimeException('Gagal menyimpan tunjangan gaji');
+            }
+
+            $this->db->transCommit();
+
+            $rows = $this->fetchTunjanganGajiRows($nextNo);
+            return $rows[0] ?? null;
+        } catch (\Throwable $e) {
+            if ($this->db->transStatus() === false) {
+                $this->db->transRollback();
+            }
+            throw $e;
+        }
+    }
+
+    public function deleteTunjanganGaji(int $id): bool
+    {
+        $this->db->table('map_konfig')
+            ->where('no', $id)
+            ->where('bagian', self::TUNJANGAN_GAJI_KEY)
+            ->delete();
+
+        return $this->db->affectedRows() > 0;
+    }
+
+    /**
+     * 9. RESUME PAYROLL PER UNIT KERJA & PERIODE
+     */
+    public function getResumePayroll(?int $tahun = null, ?int $bulan = null): array
+    {
+        $yearRows = $this->db->query(
+            "SELECT DISTINCT YEAR(tgl_gaji_mulai) AS thn
+             FROM detail_gaji
+             WHERE tgl_gaji_mulai IS NOT NULL
+             ORDER BY thn DESC"
+        )->getResultArray();
+
+        $availableYears = [];
+        foreach ($yearRows as $yr) {
+            $y = (int) ($yr['thn'] ?? 0);
+            if ($y > 0) {
+                $availableYears[] = $y;
+            }
+        }
+
+        $sql = "
+            SELECT
+                dg.id_gaji,
+                dg.id_pegawai,
+                COALESCE(NULLIF(NULLIF(dg.kd_bagian, ''), 'null'), CAST(dp.KD_BAGIAN AS CHAR)) AS resolved_kd_bagian,
+                b.BAGIAN AS nama_bagian,
+                COALESCE(dg.gaji_pokok, 0) AS gaji_pokok,
+                COALESCE(dg.tunjangan_bpjs, 0) AS tunjangan_bpjs,
+                COALESCE(dg.tunjangan_jht, 0) AS tunjangan_jht,
+                COALESCE(dg.tunjangan_jkk, 0) AS tunjangan_jkk,
+                COALESCE(dg.tunjangan_jkm, 0) AS tunjangan_jkm,
+                COALESCE(dg.potongan_bpjs, 0) AS potongan_bpjs,
+                COALESCE(dg.potongan_jht, 0) AS potongan_jht,
+                COALESCE(dg.lembur, 0) AS lembur,
+                COALESCE(dg.honor, 0) AS honor
+            FROM detail_gaji dg
+            LEFT JOIN (
+                SELECT dp1.ID_PEGAWAI, dp1.KD_BAGIAN
+                FROM detail_penempatan_pegawai dp1
+                INNER JOIN (
+                    SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) AS max_kp
+                    FROM detail_penempatan_pegawai
+                    GROUP BY ID_PEGAWAI
+                ) dp2 ON dp1.KD_PENEMPATAN = dp2.max_kp AND dp1.ID_PEGAWAI = dp2.ID_PEGAWAI
+            ) dp ON dg.id_pegawai = dp.ID_PEGAWAI
+            LEFT JOIN bagian b ON b.KD_BAGIAN = NULLIF(NULLIF(COALESCE(NULLIF(NULLIF(dg.kd_bagian, ''), 'null'), CAST(dp.KD_BAGIAN AS CHAR)), ''), '0')
+            WHERE 1=1
+        ";
+
+        $params = [];
+        if ($tahun !== null && $tahun > 0) {
+            $sql .= " AND YEAR(dg.tgl_gaji_mulai) = ?";
+            $params[] = $tahun;
+        }
+        if ($bulan !== null && $bulan >= 1 && $bulan <= 12) {
+            $sql .= " AND MONTH(dg.tgl_gaji_mulai) = ?";
+            $params[] = $bulan;
+        }
+        $sql .= " ORDER BY dg.id_gaji ASC";
+
+        $rawRows = $this->db->query($sql, $params)->getResultArray();
+
+        $tunjanganMap = [];
+        foreach ($this->getTunjanganGajiList() as $tRow) {
+            $pid = trim((string) ($tRow['id_pegawai'] ?? ''));
+            if ($pid === '') {
+                continue;
+            }
+            $tunjanganMap[$pid] = ($tunjanganMap[$pid] ?? 0.0) + (float) ($tRow['total_tunjangan'] ?? 0);
+        }
+
+        $potonganMap = [];
+        foreach ($this->getPotonganGajiList() as $pRow) {
+            $pid = trim((string) ($pRow['id_pegawai'] ?? ''));
+            if ($pid === '') {
+                continue;
+            }
+            $potonganMap[$pid] = ($potonganMap[$pid] ?? 0.0) + (float) ($pRow['total_potongan'] ?? 0);
+        }
+
+        $units = [];
+        $seenIdGaji = [];
+        foreach ($rawRows as $r) {
+            $idGaji = (int) ($r['id_gaji'] ?? 0);
+            if ($idGaji > 0) {
+                if (isset($seenIdGaji[$idGaji])) {
+                    continue;
+                }
+                $seenIdGaji[$idGaji] = true;
+            }
+
+            $kdBagian = trim((string) ($r['resolved_kd_bagian'] ?? ''));
+            $namaBagian = trim((string) ($r['nama_bagian'] ?? ''));
+            if ($namaBagian === '') {
+                $namaBagian = 'Tanpa Unit / Bagian';
+            }
+            $unitKey = ($kdBagian !== '' ? $kdBagian : '0') . '::' . $namaBagian;
+
+            if (!isset($units[$unitKey])) {
+                $units[$unitKey] = [
+                    'kd_bagian'          => $kdBagian,
+                    'nama_bagian'        => $namaBagian,
+                    'jml_pegawai'        => 0,
+                    'gaji_pokok'         => 0.0,
+                    'tunjangan_bpjs'     => 0.0,
+                    'tunjangan_tambahan' => 0.0,
+                    'lembur_honor'       => 0.0,
+                    'total_bruto'        => 0.0,
+                    'potongan_bpjs'      => 0.0,
+                    'potongan_tambahan'  => 0.0,
+                    'total_potongan'     => 0.0,
+                    'total_dibayarkan'   => 0.0,
+                ];
+            }
+
+            $pid = trim((string) ($r['id_pegawai'] ?? ''));
+            $gapok = (float) ($r['gaji_pokok'] ?? 0);
+            $tunjBpjs = (float) ($r['tunjangan_bpjs'] ?? 0)
+                + (float) ($r['tunjangan_jht'] ?? 0)
+                + (float) ($r['tunjangan_jkk'] ?? 0)
+                + (float) ($r['tunjangan_jkm'] ?? 0);
+            $tunjTambahan = (float) ($tunjanganMap[$pid] ?? 0.0);
+            $lemburHonor = (float) ($r['lembur'] ?? 0) + (float) ($r['honor'] ?? 0);
+            $totalBruto = $gapok + $tunjBpjs + $tunjTambahan + $lemburHonor;
+
+            $potBpjs = (float) ($r['potongan_bpjs'] ?? 0) + (float) ($r['potongan_jht'] ?? 0);
+            $potTambahan = (float) ($potonganMap[$pid] ?? 0.0);
+            $totalPotongan = $potBpjs + $potTambahan;
+            $dibayarkan = ($gapok + $tunjTambahan + $lemburHonor) - $totalPotongan;
+
+            $units[$unitKey]['jml_pegawai']++;
+            $units[$unitKey]['gaji_pokok'] += $gapok;
+            $units[$unitKey]['tunjangan_bpjs'] += $tunjBpjs;
+            $units[$unitKey]['tunjangan_tambahan'] += $tunjTambahan;
+            $units[$unitKey]['lembur_honor'] += $lemburHonor;
+            $units[$unitKey]['total_bruto'] += $totalBruto;
+            $units[$unitKey]['potongan_bpjs'] += $potBpjs;
+            $units[$unitKey]['potongan_tambahan'] += $potTambahan;
+            $units[$unitKey]['total_potongan'] += $totalPotongan;
+            $units[$unitKey]['total_dibayarkan'] += $dibayarkan;
+        }
+
+        $rekap = array_values($units);
+        usort($rekap, static function (array $a, array $b): int {
+            return strcmp($a['nama_bagian'], $b['nama_bagian']);
+        });
+
+        $grandTotal = [
+            'total_pegawai'            => 0,
+            'total_gapok'              => 0.0,
+            'total_tunjangan_bpjs'     => 0.0,
+            'total_tunjangan_tambahan' => 0.0,
+            'total_lembur_honor'       => 0.0,
+            'total_bruto'              => 0.0,
+            'total_potongan_bpjs'      => 0.0,
+            'total_potongan_tambahan'  => 0.0,
+            'total_potongan'           => 0.0,
+            'total_dibayarkan'         => 0.0,
+        ];
+
+        foreach ($rekap as $u) {
+            $grandTotal['total_pegawai'] += (int) $u['jml_pegawai'];
+            $grandTotal['total_gapok'] += (float) $u['gaji_pokok'];
+            $grandTotal['total_tunjangan_bpjs'] += (float) $u['tunjangan_bpjs'];
+            $grandTotal['total_tunjangan_tambahan'] += (float) $u['tunjangan_tambahan'];
+            $grandTotal['total_lembur_honor'] += (float) $u['lembur_honor'];
+            $grandTotal['total_bruto'] += (float) $u['total_bruto'];
+            $grandTotal['total_potongan_bpjs'] += (float) $u['potongan_bpjs'];
+            $grandTotal['total_potongan_tambahan'] += (float) $u['potongan_tambahan'];
+            $grandTotal['total_potongan'] += (float) $u['total_potongan'];
+            $grandTotal['total_dibayarkan'] += (float) $u['total_dibayarkan'];
+        }
+
+        return [
+            'tahun'           => $tahun,
+            'bulan'           => $bulan,
+            'available_years' => $availableYears,
+            'rekap'           => $rekap,
+            'grand_total'     => $grandTotal,
+        ];
+    }
+
+    /**
+     * 10. REMUNERASI INSENTIF / COMPONENT INDEX (Disimpan pada map_konfig scope PAYROLL_REMUNERASI_INDEX)
+     */
+    private function fetchRemunerasiIndexRows(?int $id = null, ?string $kdBagian = null, ?string $idPegawai = null, string $search = ''): array
+    {
+        $builder = $this->db->table('map_konfig mk')
+            ->select(
+                'mk.no, mk.f1, mk.f2, mk.f3, mk.f4, mk.nama, '
+                . 'p.NAMA AS nama_pegawai, p.NIP AS nip, '
+                . 'b.BAGIAN AS nama_bagian',
+                false
+            )
+            ->join('pegawai p', 'p.ID_PEGAWAI = CONVERT(mk.f3 USING latin1)', 'left', false)
+            ->join('bagian b', 'CAST(b.KD_BAGIAN AS CHAR) = mk.f2', 'left', false)
+            ->where('mk.bagian', self::REMUNERASI_INDEX_KEY);
+
+        if ($id !== null && $id > 0) {
+            $builder->where('mk.no', $id);
+        }
+
+        $kdBagian = trim((string) $kdBagian);
+        if ($kdBagian !== '' && $kdBagian !== 'all' && $kdBagian !== '-') {
+            $builder->where('mk.f2', $kdBagian);
+        }
+
+        $idPegawai = trim((string) $idPegawai);
+        if ($idPegawai !== '' && $idPegawai !== 'all' && $idPegawai !== '-') {
+            $builder->where('mk.f3', $idPegawai);
+        }
+
+        $search = trim($search);
+        if ($search !== '') {
+            $builder->groupStart()
+                ->like('mk.f1', $search)
+                ->orLike('mk.f4', $search)
+                ->orLike('mk.nama', $search)
+                ->orLike('p.NAMA', $search)
+                ->orLike('p.NIP', $search)
+                ->orLike('b.BAGIAN', $search)
+                ->groupEnd();
+        }
+
+        $rows = $builder->orderBy('mk.no', 'ASC')->get()->getResultArray();
+        $result = [];
+
+        foreach ($rows as $r) {
+            $meta = json_decode((string) ($r['f4'] ?? '{}'), true);
+            if (!is_array($meta)) {
+                $meta = [];
+            }
+
+            $result[] = [
+                'id'             => (int) ($r['no'] ?? 0),
+                'kode'           => (string) ($r['f1'] ?? ''),
+                'kd_bagian'      => (string) ($r['f2'] ?? ''),
+                'nama_bagian'    => (string) ($r['nama_bagian'] ?? '-'),
+                'id_pegawai'     => (string) ($r['f3'] ?? ''),
+                'nama_pegawai'   => (string) ($r['nama_pegawai'] ?? ($r['f3'] ?? '-')),
+                'nip'            => (string) ($r['nip'] ?? ''),
+                'index_komponen' => (string) ($meta['idx'] ?? ''),
+                'jenis_index'    => (string) ($meta['jns'] ?? ''),
+                'nilai'          => (string) ($r['nama'] ?? ''),
+            ];
+        }
+
+        return $result;
+    }
+
+    public function getRemunerasiIndexList(array $filters = []): array
+    {
+        return $this->fetchRemunerasiIndexRows(
+            null,
+            $filters['kd_bagian'] ?? null,
+            $filters['id_pegawai'] ?? null,
+            (string) ($filters['search'] ?? '')
+        );
+    }
+
+    public function saveRemunerasiIndex(array $data): ?array
+    {
+        $id = (int) ($data['id'] ?? 0);
+        $kdBagian = trim((string) ($data['kd_bagian'] ?? ''));
+        $idPegawai = trim((string) ($data['id_pegawai'] ?? ''));
+        $indexKomponen = trim((string) ($data['index_komponen'] ?? ''));
+        $jenisIndex = trim((string) ($data['jenis_index'] ?? ''));
+        $nilai = trim((string) ($data['nilai'] ?? ''));
+
+        $meta = json_encode([
+            'idx' => $indexKomponen,
+            'jns' => $jenisIndex,
+        ], JSON_UNESCAPED_UNICODE);
+
+        if ($id > 0) {
+            $existing = $this->db->table('map_konfig')
+                ->where('no', $id)
+                ->where('bagian', self::REMUNERASI_INDEX_KEY)
+                ->get()
+                ->getRowArray();
+
+            if (!$existing) {
+                return null;
+            }
+
+            $this->db->table('map_konfig')
+                ->where('no', $id)
+                ->where('bagian', self::REMUNERASI_INDEX_KEY)
+                ->update([
+                    'nama'   => $nilai,
+                    'f2'     => $kdBagian,
+                    'f3'     => $idPegawai,
+                    'f4'     => $meta,
+                    'status' => '1',
+                ]);
+
+            $rows = $this->fetchRemunerasiIndexRows($id);
+            return $rows[0] ?? null;
+        }
+
+        $this->db->transBegin();
+        try {
+            $maxRow = $this->db->table('map_konfig')
+                ->selectMax('no', 'max_no')
+                ->get()
+                ->getRowArray();
+            $nextNo = (int) ($maxRow['max_no'] ?? 0) + 1;
+
+            $existingCodes = $this->db->table('map_konfig')
+                ->select('f1')
+                ->where('bagian', self::REMUNERASI_INDEX_KEY)
+                ->get()
+                ->getResultArray();
+
+            $maxSeq = 0;
+            foreach ($existingCodes as $c) {
+                if (preg_match('/^RMN(\d+)$/i', trim((string) ($c['f1'] ?? '')), $m)) {
+                    $seq = (int) $m[1];
+                    if ($seq > $maxSeq) {
+                        $maxSeq = $seq;
+                    }
+                }
+            }
+            $nextKode = 'RMN' . str_pad((string) ($maxSeq + 1), 3, '0', STR_PAD_LEFT);
+
+            $this->db->table('map_konfig')->insert([
+                'no'     => $nextNo,
+                'bagian' => self::REMUNERASI_INDEX_KEY,
+                'nama'   => $nilai,
+                'f1'     => $nextKode,
+                'f2'     => $kdBagian,
+                'f3'     => $idPegawai,
+                'f4'     => $meta,
+                'status' => '1',
+            ]);
+
+            if ($this->db->transStatus() === false) {
+                $this->db->transRollback();
+                throw new \RuntimeException('Gagal menyimpan remunerasi index');
+            }
+
+            $this->db->transCommit();
+
+            $rows = $this->fetchRemunerasiIndexRows($nextNo);
+            return $rows[0] ?? null;
+        } catch (\Throwable $e) {
+            if ($this->db->transStatus() === false) {
+                $this->db->transRollback();
+            }
+            throw $e;
+        }
+    }
+
+    public function deleteRemunerasiIndex(int $id): bool
+    {
+        $this->db->table('map_konfig')
+            ->where('no', $id)
+            ->where('bagian', self::REMUNERASI_INDEX_KEY)
             ->delete();
 
         return $this->db->affectedRows() > 0;

@@ -1,0 +1,866 @@
+<template>
+  <style>
+    :root {
+      --pgj-bg: #f8fafc;
+      --pgj-surface: #ffffff;
+      --pgj-text: #0f172a;
+      --pgj-muted: #64748b;
+      --pgj-primary: #0891b2;
+      --pgj-border: #cbd5e1;
+      --pgj-line: #e2e8f0;
+      --pgj-header: #5c5c5c;
+      --pgj-radius: 0.5rem;
+    }
+
+    .pgj-wrapper {
+      background-color: var(--pgj-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 2rem;
+      min-height: 100vh;
+      color: var(--pgj-text);
+    }
+
+    .pgj-form-card {
+      background: var(--pgj-surface);
+      border: 1px solid var(--pgj-border);
+      border-radius: var(--pgj-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+    }
+
+    .pgj-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.75rem 1.25rem;
+      background: var(--pgj-header);
+      color: #ffffff;
+    }
+
+    .pgj-card-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin: 0;
+    }
+
+    .pgj-collapse-btn {
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      width: 28px;
+      height: 28px;
+      border-radius: 0.3rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .pgj-collapse-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .pgj-collapse-btn[aria-expanded="true"] .pgj-icon-plus { display: none; }
+    .pgj-collapse-btn[aria-expanded="false"] .pgj-icon-minus { display: none; }
+
+    .pgj-form-body {
+      padding: 1.15rem 1.25rem 1.25rem;
+      background: #ffffff;
+    }
+
+    .pgj-field {
+      margin-bottom: 0.95rem;
+    }
+
+    .pgj-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.35rem;
+    }
+
+    .pgj-input,
+    .pgj-select {
+      width: 100%;
+      border-radius: 0.375rem;
+      border: 1px solid #cbd5e1;
+      padding: 0.5rem 0.8rem;
+      font-size: 0.84rem;
+      background: #ffffff;
+      color: #0f172a;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .pgj-input:focus,
+    .pgj-select:focus {
+      outline: none;
+      border-color: var(--pgj-primary);
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+    }
+
+    .pgj-form-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin-top: 0.35rem;
+      flex-wrap: wrap;
+    }
+
+    .pgj-btn {
+      border: none;
+      border-radius: 0.375rem;
+      padding: 0.5rem 1.05rem;
+      font-size: 0.84rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      transition: filter 0.15s ease, background-color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .pgj-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .pgj-btn-submit {
+      background: #5c5c5c;
+      color: #ffffff;
+    }
+
+    .pgj-btn-submit:hover { filter: brightness(0.9); }
+
+    .pgj-btn-cancel {
+      background: #ffffff;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+    }
+
+    .pgj-btn-cancel:hover { background: #f1f5f9; }
+
+    .pgj-form-hint {
+      font-size: 0.78rem;
+      color: var(--pgj-primary);
+      font-weight: 600;
+    }
+
+    .pgj-table-card {
+      background: var(--pgj-surface);
+      border: 1px solid var(--pgj-line);
+      border-top: 3px solid #d0a711;
+      border-radius: var(--pgj-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+    }
+
+    .pgj-table-body-wrap {
+      padding: 1.15rem 1.25rem 0.5rem;
+    }
+
+    .pgj-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      margin: 0;
+    }
+
+    .pgj-table th,
+    .pgj-table td {
+      border: 1px solid #eef2f6;
+      padding: 0.58rem 0.65rem;
+      vertical-align: middle;
+    }
+
+    .pgj-table thead th {
+      background: #ffffff;
+      color: #1e293b;
+      font-weight: 700;
+      font-size: 0.8rem;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .pgj-table tbody tr:hover td {
+      background: #f8fafc;
+    }
+
+    .pgj-kode {
+      font-weight: 600;
+      color: #1e293b;
+      white-space: nowrap;
+    }
+
+    .pgj-sub {
+      margin-top: 0.12rem;
+      font-size: 0.74rem;
+      color: var(--pgj-muted);
+      white-space: normal;
+      line-height: 1.3;
+    }
+
+    .pgj-num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .pgj-actions {
+      display: flex;
+      gap: 0.35rem;
+      justify-content: center;
+    }
+
+    .pgj-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 0.35rem;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      cursor: pointer;
+      color: #ffffff;
+      transition: filter 0.15s ease;
+    }
+
+    .pgj-icon-btn:hover { filter: brightness(0.9); }
+    .pgj-icon-edit { background: #64748b; }
+    .pgj-icon-delete { background: #ef4444; }
+
+    .pgj-empty {
+      padding: 1.4rem;
+      text-align: center;
+      font-size: 0.84rem;
+      color: var(--pgj-muted);
+    }
+
+    .pgj-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.85rem 1.25rem;
+      border-top: 1px solid var(--pgj-line);
+      margin-top: 0.75rem;
+      font-size: 0.78rem;
+      color: var(--pgj-muted);
+      flex-wrap: wrap;
+    }
+
+    .pgj-pages {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-wrap: nowrap;
+    }
+
+    .pgj-page {
+      min-width: 30px;
+      height: 30px;
+      padding: 0 0.45rem;
+      border-radius: 0.4rem;
+      border: 1px solid var(--pgj-line);
+      background: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .pgj-page:hover { background: #f1f5f9; }
+    .pgj-page.active { background: var(--pgj-primary); border-color: var(--pgj-primary); color: #ffffff; }
+    .pgj-page:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .pgj-page-ellipsis {
+      min-width: 26px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #94a3b8;
+      user-select: none;
+    }
+
+    @media (max-width: 768px) {
+      .pgj-wrapper {
+        padding: 1rem;
+      }
+    }
+  </style>
+
+  <div class="pgj-wrapper">
+    <div class="pgj-form-card" id="pgjFormCard">
+      <div class="pgj-card-header">
+        <h2 class="pgj-card-title">
+          <i class="far fa-money-bill-alt"></i> Potongan Gaji
+        </h2>
+        <button type="button" class="pgj-collapse-btn" id="pgjBtnCollapse" aria-expanded="true" title="Tutup/Buka Panel">
+          <span class="pgj-icon-minus"><i class="fas fa-minus"></i></span>
+          <span class="pgj-icon-plus"><i class="fas fa-plus"></i></span>
+        </button>
+      </div>
+
+      <div class="pgj-form-body" id="pgjFormBody">
+        <input type="hidden" id="pgjEditId" value="">
+
+        <div class="pgj-field">
+          <label class="pgj-label" for="pgjBagian">BAGIAN :</label>
+          <select class="pgj-select" id="pgjBagian">
+            <option value="">--Pilih--</option>
+          </select>
+        </div>
+
+        <div class="pgj-field">
+          <label class="pgj-label" for="pgjPegawai">PEGAWAI :</label>
+          <select class="pgj-select" id="pgjPegawai">
+            <option value="">--Pilih--</option>
+          </select>
+        </div>
+
+        <div class="pgj-field">
+          <label class="pgj-label" for="pgjKeterlambatan">Keterlambatan :</label>
+          <input type="text" class="pgj-input" id="pgjKeterlambatan" placeholder="*Potongan Keterlambatan..." inputmode="decimal" autocomplete="off">
+        </div>
+
+        <div class="pgj-field">
+          <label class="pgj-label" for="pgjAsuransi">Asuransi :</label>
+          <input type="text" class="pgj-input" id="pgjAsuransi" placeholder="*Potongan Asuransi..." inputmode="decimal" autocomplete="off">
+        </div>
+
+        <div class="pgj-field">
+          <label class="pgj-label" for="pgjIkamada">Ikamada :</label>
+          <input type="text" class="pgj-input" id="pgjIkamada" placeholder="*Potongan Ikamada..." inputmode="decimal" autocomplete="off">
+        </div>
+
+        <div class="pgj-field">
+          <label class="pgj-label" for="pgjKoperasi">Koperasi :</label>
+          <input type="text" class="pgj-input" id="pgjKoperasi" placeholder="*Potongan Koperasi..." inputmode="decimal" autocomplete="off">
+        </div>
+
+        <div class="pgj-field">
+          <label class="pgj-label" for="pgjBpjsKesehatan">BPJS Kesehatan :</label>
+          <input type="text" class="pgj-input" id="pgjBpjsKesehatan" placeholder="*Potongan BPJS Kesehatan..." inputmode="decimal" autocomplete="off">
+        </div>
+
+        <div class="pgj-field">
+          <label class="pgj-label" for="pgjBpjsTenagaKerja">BPJS Tenaga Kerja :</label>
+          <input type="text" class="pgj-input" id="pgjBpjsTenagaKerja" placeholder="*Potongan BPJS Tenaga Kerja..." inputmode="decimal" autocomplete="off">
+        </div>
+
+        <div class="pgj-field">
+          <label class="pgj-label" for="pgjPajak">Pajak :</label>
+          <input type="text" class="pgj-input" id="pgjPajak" placeholder="*Potongan Pajak..." inputmode="decimal" autocomplete="off">
+        </div>
+
+        <div class="pgj-field">
+          <label class="pgj-label" for="pgjPotonganKhusus">Potongan diluar sistem (inputan khusus) :</label>
+          <input type="text" class="pgj-input" id="pgjPotonganKhusus" placeholder="*Potongan diluar sistem (inputan khusus)..." inputmode="decimal" autocomplete="off">
+        </div>
+
+        <div class="pgj-form-actions">
+          <button type="button" class="pgj-btn pgj-btn-submit" id="pgjBtnSubmit">
+            <span id="pgjBtnSubmitLabel">Tambahkan</span>
+          </button>
+          <button type="button" class="pgj-btn pgj-btn-cancel" id="pgjBtnCancel" style="display: none;">
+            Batal
+          </button>
+          <span class="pgj-form-hint" id="pgjFormHint"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pgj-table-card">
+      <div class="pgj-table-body-wrap">
+        <div class="table-responsive">
+          <table class="pgj-table">
+            <thead>
+              <tr>
+                <th style="width: 48px;">#</th>
+                <th style="min-width: 130px;">Kode</th>
+                <th>Keterlambatan</th>
+                <th>Asuransi</th>
+                <th>Ikamada</th>
+                <th>Koperasi</th>
+                <th>BPJS Kesehatan</th>
+                <th>BPJS Tenaga Kerja</th>
+                <th>Pajak</th>
+                <th>Potongan diluar sistem (inputan khusus)</th>
+                <th style="width: 96px; text-align: center;"></th>
+              </tr>
+            </thead>
+            <tbody id="pgjTableBody">
+              <tr>
+                <td colspan="11" class="pgj-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data potongan gaji...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="pgj-footer">
+        <span id="pgjPaginationInfo">Menampilkan 0 data</span>
+        <div class="pgj-pages" id="pgjPagination"></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  (function initPotonganGajiModule() {
+    const localLoader = new EvoLoader('pgjLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `pgjDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
+
+    // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
+    delete window.payroll_potongan_gaji;
+    delete document.payroll_potongan_gaji;
+
+    const PAGE_SIZE = 10;
+    const state = {
+      rows: [],
+      bagianList: [],
+      pegawaiList: [],
+      page: 1,
+      editId: 0,
+      collapsed: false,
+      isLoading: false,
+      isSaving: false
+    };
+
+    const elFormCard = document.getElementById('pgjFormCard');
+    const elBtnCollapse = document.getElementById('pgjBtnCollapse');
+    const elFormBody = document.getElementById('pgjFormBody');
+    const elEditId = document.getElementById('pgjEditId');
+    const elBagian = document.getElementById('pgjBagian');
+    const elPegawai = document.getElementById('pgjPegawai');
+    const elBtnSubmit = document.getElementById('pgjBtnSubmit');
+    const elBtnSubmitLabel = document.getElementById('pgjBtnSubmitLabel');
+    const elBtnCancel = document.getElementById('pgjBtnCancel');
+    const elFormHint = document.getElementById('pgjFormHint');
+    const elTableBody = document.getElementById('pgjTableBody');
+    const elPagination = document.getElementById('pgjPagination');
+    const elPaginationInfo = document.getElementById('pgjPaginationInfo');
+
+    const DEDUCTION_FIELDS = [
+      { key: 'keterlambatan', el: document.getElementById('pgjKeterlambatan'), label: 'Keterlambatan' },
+      { key: 'asuransi', el: document.getElementById('pgjAsuransi'), label: 'Asuransi' },
+      { key: 'ikamada', el: document.getElementById('pgjIkamada'), label: 'Ikamada' },
+      { key: 'koperasi', el: document.getElementById('pgjKoperasi'), label: 'Koperasi' },
+      { key: 'bpjs_kesehatan', el: document.getElementById('pgjBpjsKesehatan'), label: 'BPJS Kesehatan' },
+      { key: 'bpjs_tenaga_kerja', el: document.getElementById('pgjBpjsTenagaKerja'), label: 'BPJS Tenaga Kerja' },
+      { key: 'pajak', el: document.getElementById('pgjPajak'), label: 'Pajak' },
+      { key: 'potongan_khusus', el: document.getElementById('pgjPotonganKhusus'), label: 'Potongan diluar sistem (inputan khusus)' }
+    ];
+
+    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+
+    const numFmt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 6 });
+    const fmtNum = (v) => {
+      const n = Number(v ?? 0);
+      return Number.isFinite(n) ? numFmt.format(n) : escHtml(v ?? '0');
+    };
+
+    function getPageItems(current, total) {
+      if (total <= 5) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+      }
+      const items = [1];
+      const start = Math.max(2, current - 1);
+      const end = Math.min(total - 1, current + 1);
+      if (start > 2) items.push('...');
+      for (let i = start; i <= end; i++) items.push(i);
+      if (end < total - 1) items.push('...');
+      items.push(total);
+      return items;
+    }
+
+    function renderPegawaiSelect(list) {
+      state.pegawaiList = Array.isArray(list) ? list : [];
+      elPegawai.innerHTML = '<option value="">--Pilih--</option>' +
+        state.pegawaiList.map((p) => {
+          const nama = String(p.NAMA ?? p.ID_PEGAWAI ?? '').trim();
+          const nip = String(p.NIP ?? '').trim();
+          const label = nip ? `${nama} (${nip})` : nama;
+          return `<option value="${escHtml(p.ID_PEGAWAI)}">${escHtml(label)}</option>`;
+        }).join('');
+    }
+
+    async function loadPegawaiOptions(kdBagian) {
+      const params = {};
+      if (kdBagian) params.kd_bagian = kdBagian;
+      const res = await httpGet(`${config.api_url}/payroll/pegawai-by-bagian`, params);
+      if (!res || res.code !== 200) {
+        throw new Error(res?.message || 'Gagal memuat daftar pegawai');
+      }
+      const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
+      renderPegawaiSelect(list);
+    }
+
+    async function loadMaster() {
+      const res = await httpGet(`${config.api_url}/payroll/master`);
+      if (!res || res.code !== 200) {
+        throw new Error(res?.message || 'Gagal memuat master payroll');
+      }
+      const payload = res.data || {};
+      state.bagianList = Array.isArray(payload.bagian) ? payload.bagian : [];
+      elBagian.innerHTML = '<option value="">--Pilih--</option>' +
+        state.bagianList.map((b) => `<option value="${escHtml(b.KD_BAGIAN)}">${escHtml(b.BAGIAN)}</option>`).join('');
+      renderPegawaiSelect(payload.pegawai || []);
+    }
+
+    function renderPagination(total, totalPages, start, shown) {
+      elPaginationInfo.textContent = `Menampilkan ${start + 1} - ${start + shown} dari ${total} data`;
+
+      const pageItems = getPageItems(state.page, totalPages);
+      let html = `<button type="button" class="pgj-page" data-page="prev" ${state.page === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+      for (const item of pageItems) {
+        if (item === '...') {
+          html += '<span class="pgj-page-ellipsis" aria-hidden="true">...</span>';
+        } else {
+          html += `<button type="button" class="pgj-page ${item === state.page ? 'active' : ''}" data-page="${item}">${item}</button>`;
+        }
+      }
+      html += `<button type="button" class="pgj-page" data-page="next" ${state.page === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button>`;
+      elPagination.innerHTML = html;
+
+      elPagination.querySelectorAll('[data-page]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.page;
+          if (target === 'prev') state.page = Math.max(1, state.page - 1);
+          else if (target === 'next') state.page = Math.min(totalPages, state.page + 1);
+          else state.page = Number(target);
+          renderTable();
+        });
+      });
+    }
+
+    function renderTable() {
+      const total = state.rows.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = state.rows.slice(start, start + PAGE_SIZE);
+
+      if (!pageRows.length) {
+        elTableBody.innerHTML = '<tr><td colspan="11" class="pgj-empty"><i class="fas fa-folder-open me-2"></i>Belum ada data potongan gaji</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        return;
+      }
+
+      elTableBody.innerHTML = pageRows.map((row, idx) => `<tr>
+        <td>${start + idx + 1}</td>
+        <td>
+          <div class="pgj-kode">${escHtml(row.kode)}</div>
+          ${row.nama_pegawai ? `<div class="pgj-sub">${escHtml(row.nama_pegawai)}</div>` : ''}
+        </td>
+        <td class="pgj-num">${fmtNum(row.keterlambatan)}</td>
+        <td class="pgj-num">${fmtNum(row.asuransi)}</td>
+        <td class="pgj-num">${fmtNum(row.ikamada)}</td>
+        <td class="pgj-num">${fmtNum(row.koperasi)}</td>
+        <td class="pgj-num">${fmtNum(row.bpjs_kesehatan)}</td>
+        <td class="pgj-num">${fmtNum(row.bpjs_tenaga_kerja)}</td>
+        <td class="pgj-num">${fmtNum(row.pajak)}</td>
+        <td class="pgj-num">${fmtNum(row.potongan_khusus)}</td>
+        <td>
+          <div class="pgj-actions">
+            <button type="button" class="pgj-icon-btn pgj-icon-edit" data-edit="${Number(row.id)}" title="Edit">
+              <i class="fas fa-pen"></i>
+            </button>
+            <button type="button" class="pgj-icon-btn pgj-icon-delete" data-delete="${Number(row.id)}" title="Hapus">
+              <i class="fas fa-trash"></i>
+            </button>
+          </div>
+        </td>
+      </tr>`).join('');
+
+      elTableBody.querySelectorAll('[data-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => startEdit(Number(btn.dataset.edit)));
+      });
+      elTableBody.querySelectorAll('[data-delete]').forEach((btn) => {
+        btn.addEventListener('click', () => confirmDelete(Number(btn.dataset.delete)));
+      });
+
+      renderPagination(total, totalPages, start, pageRows.length);
+    }
+
+    function resetForm() {
+      state.editId = 0;
+      elEditId.value = '';
+      elBagian.value = '';
+      elPegawai.value = '';
+      DEDUCTION_FIELDS.forEach(({ el }) => {
+        if (el) el.value = '';
+      });
+      elBtnSubmitLabel.textContent = 'Tambahkan';
+      elBtnCancel.style.display = 'none';
+      elFormHint.textContent = '';
+    }
+
+    async function startEdit(id) {
+      const row = state.rows.find((r) => Number(r.id) === id);
+      if (!row) return;
+
+      if (state.collapsed) {
+        state.collapsed = false;
+        elFormBody.style.display = '';
+        elBtnCollapse.setAttribute('aria-expanded', 'true');
+      }
+
+      const targetBagian = row.kd_bagian ? String(row.kd_bagian) : '';
+      elBagian.value = targetBagian;
+
+      try {
+        await loadPegawaiOptions(targetBagian);
+      } catch (err) {
+        console.error('Error reload pegawai saat edit:', err);
+      }
+
+      const targetPegawai = row.id_pegawai ? String(row.id_pegawai) : '';
+      if (targetPegawai && ![...elPegawai.options].some((o) => o.value === targetPegawai)) {
+        const opt = document.createElement('option');
+        opt.value = targetPegawai;
+        opt.textContent = row.nama_pegawai || targetPegawai;
+        elPegawai.appendChild(opt);
+      }
+      elPegawai.value = targetPegawai;
+
+      const raw = row.raw || {};
+      DEDUCTION_FIELDS.forEach(({ key, el }) => {
+        if (!el) return;
+        const val = raw[key] !== undefined ? String(raw[key]) : String(row[key] ?? '0');
+        el.value = val;
+      });
+
+      state.editId = id;
+      elEditId.value = String(id);
+      elBtnSubmitLabel.textContent = 'Simpan';
+      elBtnCancel.style.display = 'inline-flex';
+      elFormHint.textContent = `Mode edit kode ${row.kode || id}`;
+      elFormCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function loadData(resetPage = false) {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      elTableBody.innerHTML = '<tr><td colspan="11" class="pgj-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data potongan gaji...</td></tr>';
+
+      try {
+        const res = await httpGet(`${config.api_url}/payroll/potongan-gaji`);
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal memuat data potongan gaji');
+        }
+
+        const payload = res.data || {};
+        state.rows = Array.isArray(payload.data) ? payload.data : [];
+        if (resetPage) state.page = 1;
+        renderTable();
+      } catch (err) {
+        console.error('Error load potongan gaji:', err);
+        state.rows = [];
+        elTableBody.innerHTML = '<tr><td colspan="11" class="pgj-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data potongan gaji</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        throw err;
+      } finally {
+        state.isLoading = false;
+      }
+    }
+
+    async function saveRecord() {
+      if (state.isSaving) return;
+
+      const kdBagian = String(elBagian.value ?? '').trim();
+      const idPegawai = String(elPegawai.value ?? '').trim();
+      if (!idPegawai) {
+        await showMsg('Pegawai wajib dipilih.', 'warning');
+        elPegawai.focus();
+        return;
+      }
+
+      const payload = {
+        kd_bagian: kdBagian,
+        id_pegawai: idPegawai
+      };
+
+      for (const { key, el, label } of DEDUCTION_FIELDS) {
+        let txt = (el?.value || '').trim();
+        if (txt === '') {
+          payload[key] = '0';
+          continue;
+        }
+        if (!txt.includes('.') && txt.split(',').length === 2) {
+          txt = txt.replace(',', '.');
+        }
+        const n = Number(txt);
+        if (!Number.isFinite(n)) {
+          await showMsg(`${label} harus berupa angka yang valid.`, 'warning');
+          el?.focus();
+          return;
+        }
+        payload[key] = txt;
+      }
+
+      const isEdit = state.editId > 0;
+      if (isEdit) payload.id = state.editId;
+
+      state.isSaving = true;
+      elBtnSubmit.disabled = true;
+      startLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan potongan gaji...');
+
+      try {
+        const res = await httpPost(`${config.api_url}/payroll/potongan-gaji/save`, payload);
+        if (!res || res.code !== 200) {
+          await showMsg(res?.message || 'Gagal menyimpan potongan gaji.', 'warning');
+          return;
+        }
+
+        resetForm();
+        await loadPegawaiOptions('');
+        await loadData(false);
+        await showMsg(res.message || (isEdit ? 'Potongan gaji berhasil diperbarui.' : 'Potongan gaji berhasil ditambahkan.'), 'success');
+      } catch (err) {
+        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+      } finally {
+        state.isSaving = false;
+        elBtnSubmit.disabled = false;
+        stopLoader();
+      }
+    }
+
+    async function confirmDelete(id) {
+      const row = state.rows.find((r) => Number(r.id) === id);
+      const label = row ? `${row.kode ? row.kode + ' - ' : ''}${row.nama_pegawai}` : `#${id}`;
+
+      const choice = await openDialog({
+        type: 'warning',
+        title: 'Hapus Potongan Gaji',
+        label: `Hapus data potongan gaji <b>${escHtml(label)}</b>?`,
+        buttons: [
+          { label: 'Batal', class: 'btn-outline-secondary' },
+          { label: 'Hapus', class: 'btn-danger' }
+        ]
+      });
+
+      if (choice !== 1) return;
+
+      startLoader('Menghapus data potongan gaji...');
+      try {
+        const res = await httpPost(`${config.api_url}/payroll/potongan-gaji/delete/${id}`, { id });
+        if (!res || res.code !== 200) {
+          await showMsg(res?.message || 'Gagal menghapus data potongan gaji.', 'warning');
+          return;
+        }
+
+        if (state.editId === id) resetForm();
+        await loadData(false);
+        await showMsg(res.message || 'Potongan gaji berhasil dihapus.', 'success');
+      } catch (err) {
+        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    }
+
+    elBagian.addEventListener('change', async () => {
+      try {
+        await loadPegawaiOptions(elBagian.value || '');
+      } catch (err) {
+        await showMsg('Gagal memuat pegawai bagian: ' + (err?.message || err), 'warning');
+      }
+    });
+
+    elBtnCollapse.addEventListener('click', () => {
+      state.collapsed = !state.collapsed;
+      elFormBody.style.display = state.collapsed ? 'none' : '';
+      elBtnCollapse.setAttribute('aria-expanded', state.collapsed ? 'false' : 'true');
+    });
+
+    elBtnSubmit.addEventListener('click', saveRecord);
+    elBtnCancel.addEventListener('click', async () => {
+      resetForm();
+      try {
+        await loadPegawaiOptions('');
+      } catch (err) {
+        console.error('Error reset pegawai options:', err);
+      }
+    });
+
+    DEDUCTION_FIELDS.forEach(({ el }) => {
+      el?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          saveRecord();
+        } else if (e.key === 'Escape' && state.editId > 0) {
+          resetForm();
+        }
+      });
+    });
+
+    (async () => {
+      startLoader('Memuat potongan gaji...');
+      try {
+        await loadMaster();
+        await loadData(true);
+      } catch (err) {
+        await showMsg('Gagal memuat potongan gaji: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    })();
+  })();
+</script>

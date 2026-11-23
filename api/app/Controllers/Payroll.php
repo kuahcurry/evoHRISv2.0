@@ -448,6 +448,482 @@ class Payroll extends BaseController
     }
 
     /**
+     * Daftar Potongan Gaji per Pegawai
+     * GET /api/payroll/potongan-gaji
+     */
+    public function potonganGaji()
+    {
+        $filters = [
+            'kd_bagian'  => trim((string) ($this->request->getGet('kd_bagian') ?? '')),
+            'id_pegawai' => trim((string) ($this->request->getGet('id_pegawai') ?? '')),
+            'search'     => trim((string) ($this->request->getGet('search') ?? '')),
+        ];
+
+        $rows = $this->mPayroll->getPotonganGajiList($filters);
+        return sendResponse(200, [
+            'total' => count($rows),
+            'data'  => $rows,
+        ]);
+    }
+
+    /**
+     * Save Potongan Gaji (Create / Update)
+     * POST /api/payroll/potongan-gaji/save
+     */
+    public function savePotonganGaji()
+    {
+        $raw = $this->request->getJSON(true) ?: $this->request->getPost();
+        $id = (int) ($raw['id'] ?? 0);
+        $kdBagian = trim((string) ($raw['kd_bagian'] ?? ''));
+        $idPegawai = trim((string) ($raw['id_pegawai'] ?? ''));
+
+        if ($idPegawai === '') {
+            return sendResponse(400, ['message' => 'Pegawai wajib dipilih']);
+        }
+
+        $fields = [
+            'keterlambatan'     => 'Keterlambatan',
+            'asuransi'          => 'Asuransi',
+            'ikamada'           => 'Ikamada',
+            'koperasi'          => 'Koperasi',
+            'bpjs_kesehatan'    => 'BPJS Kesehatan',
+            'bpjs_tenaga_kerja' => 'BPJS Tenaga Kerja',
+            'pajak'             => 'Pajak',
+            'potongan_khusus'   => 'Potongan diluar sistem (inputan khusus)',
+        ];
+
+        $cleanValues = [];
+        foreach ($fields as $key => $label) {
+            $val = trim((string) ($raw[$key] ?? ''));
+            if ($val === '') {
+                $cleanValues[$key] = '0';
+                continue;
+            }
+            if (strpos($val, '.') === false && substr_count($val, ',') === 1) {
+                $val = str_replace(',', '.', $val);
+            }
+            if (!is_numeric($val) || !is_finite((float) $val)) {
+                return sendResponse(400, ['message' => "{$label} harus berupa angka yang valid"]);
+            }
+            $cleanValues[$key] = $val;
+        }
+
+        $saved = $this->mPayroll->savePotonganGaji(array_merge([
+            'id'         => $id,
+            'kd_bagian'  => $kdBagian,
+            'id_pegawai' => $idPegawai,
+        ], $cleanValues));
+
+        if ($saved === null) {
+            return sendResponse(404, ['message' => 'Data potongan gaji tidak ditemukan']);
+        }
+
+        return sendResponse(200, [
+            'message' => $id > 0
+                ? 'Potongan gaji berhasil diperbarui'
+                : 'Potongan gaji berhasil ditambahkan',
+            'data'    => $saved,
+        ]);
+    }
+
+    /**
+     * Delete Potongan Gaji
+     * POST /api/payroll/potongan-gaji/delete/(:num)
+     */
+    public function deletePotonganGaji($id = null)
+    {
+        if (empty($id)) {
+            $raw = $this->request->getJSON(true) ?: $this->request->getPost();
+            $id = $raw['id'] ?? $this->request->getGet('id');
+        }
+
+        $numId = (int) $id;
+        if ($numId <= 0) {
+            return sendResponse(400, ['message' => 'ID Potongan Gaji tidak valid']);
+        }
+
+        $deleted = $this->mPayroll->deletePotonganGaji($numId);
+        if (!$deleted) {
+            return sendResponse(404, ['message' => 'Data potongan gaji tidak ditemukan']);
+        }
+
+        return sendResponse(200, ['message' => 'Potongan gaji berhasil dihapus']);
+    }
+
+    /**
+     * Daftar Tunjangan Gaji per Pegawai
+     * GET /api/payroll/tunjangan-gaji
+     */
+    public function tunjanganGaji()
+    {
+        $filters = [
+            'kd_bagian'  => trim((string) ($this->request->getGet('kd_bagian') ?? '')),
+            'id_pegawai' => trim((string) ($this->request->getGet('id_pegawai') ?? '')),
+            'search'     => trim((string) ($this->request->getGet('search') ?? '')),
+        ];
+
+        $rows = $this->mPayroll->getTunjanganGajiList($filters);
+        return sendResponse(200, [
+            'total' => count($rows),
+            'data'  => $rows,
+        ]);
+    }
+
+    /**
+     * Save Tunjangan Gaji (Create / Update)
+     * POST /api/payroll/tunjangan-gaji/save
+     */
+    public function saveTunjanganGaji()
+    {
+        $raw = $this->request->getJSON(true) ?: $this->request->getPost();
+        $id = (int) ($raw['id'] ?? 0);
+        $kdBagian = trim((string) ($raw['kd_bagian'] ?? ''));
+        $idPegawai = trim((string) ($raw['id_pegawai'] ?? ''));
+
+        if ($idPegawai === '') {
+            return sendResponse(400, ['message' => 'Pegawai wajib dipilih']);
+        }
+
+        $fields = [
+            'jabatan'           => 'Jabatan',
+            'bpjs_kesehatan'    => 'BPJS Kesehatan',
+            'bpjs_tenaga_kerja' => 'BPJS Tenaga Kerja',
+            'kinerja'           => 'Kinerja',
+            'insentif'          => 'Insentif',
+        ];
+
+        $cleanValues = [];
+        foreach ($fields as $key => $label) {
+            $val = trim((string) ($raw[$key] ?? ''));
+            if ($val === '') {
+                $cleanValues[$key] = '0';
+                continue;
+            }
+            if (strpos($val, '.') === false && substr_count($val, ',') === 1) {
+                $val = str_replace(',', '.', $val);
+            }
+            if (!is_numeric($val) || !is_finite((float) $val)) {
+                return sendResponse(400, ['message' => "{$label} harus berupa angka yang valid"]);
+            }
+            $cleanValues[$key] = $val;
+        }
+
+        $saved = $this->mPayroll->saveTunjanganGaji(array_merge([
+            'id'         => $id,
+            'kd_bagian'  => $kdBagian,
+            'id_pegawai' => $idPegawai,
+        ], $cleanValues));
+
+        if ($saved === null) {
+            return sendResponse(404, ['message' => 'Data tunjangan gaji tidak ditemukan']);
+        }
+
+        return sendResponse(200, [
+            'message' => $id > 0
+                ? 'Tunjangan gaji berhasil diperbarui'
+                : 'Tunjangan gaji berhasil ditambahkan',
+            'data'    => $saved,
+        ]);
+    }
+
+    /**
+     * Delete Tunjangan Gaji
+     * POST /api/payroll/tunjangan-gaji/delete/(:num)
+     */
+    public function deleteTunjanganGaji($id = null)
+    {
+        if (empty($id)) {
+            $raw = $this->request->getJSON(true) ?: $this->request->getPost();
+            $id = $raw['id'] ?? $this->request->getGet('id');
+        }
+
+        $numId = (int) $id;
+        if ($numId <= 0) {
+            return sendResponse(400, ['message' => 'ID Tunjangan Gaji tidak valid']);
+        }
+
+        $deleted = $this->mPayroll->deleteTunjanganGaji($numId);
+        if (!$deleted) {
+            return sendResponse(404, ['message' => 'Data tunjangan gaji tidak ditemukan']);
+        }
+
+        return sendResponse(200, ['message' => 'Tunjangan gaji berhasil dihapus']);
+    }
+
+    /**
+     * Resume Payroll Data per Periode
+     * GET /api/payroll/resume-payroll
+     */
+    public function resumePayroll()
+    {
+        $tahunRaw = (int) ($this->request->getGet('tahun') ?? 0);
+        $bulanRaw = (int) ($this->request->getGet('bulan') ?? 0);
+
+        $tahun = $tahunRaw > 0 ? $tahunRaw : null;
+        $bulan = ($bulanRaw >= 1 && $bulanRaw <= 12) ? $bulanRaw : null;
+
+        $data = $this->mPayroll->getResumePayroll($tahun, $bulan);
+        return sendResponse(200, $data);
+    }
+
+    /**
+     * Cetak Resume Payroll (HTML Landscape A4)
+     * GET/POST /api/payroll/resume-payroll/cetak
+     */
+    public function cetakResumePayroll()
+    {
+        helper(['common']);
+
+        $tahun = (int) ($this->request->getVar('tahun') ?? 0);
+        $bulan = (int) ($this->request->getVar('bulan') ?? 0);
+
+        if ($tahun < 2000 || $tahun > 2100 || $bulan < 1 || $bulan > 12) {
+            return sendResponse(400, ['message' => 'Tahun dan Bulan wajib dipilih']);
+        }
+
+        $namaBulan = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+        $bulanLabel = strtoupper($namaBulan[$bulan] ?? (string) $bulan);
+
+        $data = $this->mPayroll->getResumePayroll($tahun, $bulan);
+        $rekap = $data['rekap'] ?? [];
+        $grand = $data['grand_total'] ?? [];
+
+        $namaRsPemerintah = env('app.nama_rs_pemerintah') ?: 'PEMERINTAH KABUPATEN PULAU TALIABU';
+        $namaRs = env('app.nama_rs') ?: 'UOBK RUMAH SAKIT UMUM DAERAH';
+        $alamatRs = env('app.alamat_rs') ?: 'Jl. Lintas Selatan, Desa Ratahaya, Kecamatan Taliabu Barat, Kabupaten Pulau Taliabu, Maluku Utara';
+        $kotaRs = env('app.kota_rs') ?: 'Pulau Taliabu';
+
+        $logoHtml = '';
+        $logoPath = ROOTPATH . 'assets/logo_bobong.png';
+        if (file_exists($logoPath)) {
+            $logoSrc = 'data:image/png;base64,' . base64_encode((string) file_get_contents($logoPath));
+            $logoHtml = '<td style="width:72px;text-align:left;vertical-align:middle;"><img src="' . $logoSrc . '" alt="Logo" style="height:56px;width:auto;"></td>';
+        }
+
+        $rowsHtml = '';
+        if (empty($rekap)) {
+            $rowsHtml = '<tr><td colspan="10" style="text-align:center;padding:14px;font-style:italic;">Tidak ada data payroll pada periode ini.</td></tr>';
+        } else {
+            $no = 1;
+            foreach ($rekap as $row) {
+                $rowsHtml .= '<tr>'
+                    . '<td class="c">' . $no++ . '.</td>'
+                    . '<td>' . htmlspecialchars((string) ($row['nama_bagian'] ?? '-'), ENT_QUOTES, 'UTF-8') . '</td>'
+                    . '<td class="c">' . number_format((int) ($row['jml_pegawai'] ?? 0), 0, ',', '.') . '</td>'
+                    . '<td class="r">' . number_format((float) ($row['gaji_pokok'] ?? 0), 0, ',', '.') . '</td>'
+                    . '<td class="r">' . number_format((float) ($row['tunjangan_bpjs'] ?? 0), 0, ',', '.') . '</td>'
+                    . '<td class="r">' . number_format((float) ($row['tunjangan_tambahan'] ?? 0), 0, ',', '.') . '</td>'
+                    . '<td class="r">' . number_format((float) ($row['lembur_honor'] ?? 0), 0, ',', '.') . '</td>'
+                    . '<td class="r">' . number_format((float) ($row['total_bruto'] ?? 0), 0, ',', '.') . '</td>'
+                    . '<td class="r">' . number_format((float) ($row['total_potongan'] ?? 0), 0, ',', '.') . '</td>'
+                    . '<td class="r"><strong>' . number_format((float) ($row['total_dibayarkan'] ?? 0), 0, ',', '.') . '</strong></td>'
+                    . '</tr>';
+            }
+        }
+
+        $tglCetak = function_exists('tgl_indo') ? tgl_indo(date('Y-m-d')) : date('d-m-Y');
+
+        $html = '<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"/>
+  <title>Resume Payroll ' . htmlspecialchars($bulanLabel . ' ' . $tahun, ENT_QUOTES, 'UTF-8') . '</title>
+  <style>
+    @page { size: A4 landscape; margin: 14mm 12mm; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #000; margin: 0; padding: 16px; }
+    .no-print { margin-bottom: 12px; text-align: right; }
+    @media print { .no-print { display: none; } body { padding: 0; } }
+    .kop-wrap { width: 100%; border-collapse: collapse; border-bottom: 2px solid #000; margin-bottom: 12px; }
+    .kop-wrap td { padding-bottom: 6px; }
+    .kop-center { text-align: center; }
+    .kop-instansi { font-size: 14px; font-weight: bold; text-transform: uppercase; }
+    .kop-sub { font-size: 13px; font-weight: bold; text-transform: uppercase; }
+    .kop-alamat { font-size: 10.5px; }
+    .judul { text-align: center; font-size: 13px; font-weight: bold; text-transform: uppercase; margin: 10px 0 3px; }
+    .subjudul { text-align: center; font-size: 11px; font-weight: bold; margin-bottom: 12px; }
+    table.grid { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+    table.grid th, table.grid td { border: 1px solid #000; padding: 5px 6px; vertical-align: middle; }
+    table.grid thead th { background-color: #f1f5f9; font-weight: bold; text-align: center; }
+    .c { text-align: center; }
+    .r { text-align: right; white-space: nowrap; }
+    tr.total-row td { background-color: #f8fafc; font-weight: bold; }
+    .ttd-wrap { width: 100%; margin-top: 24px; border-collapse: collapse; }
+    .ttd-wrap td { text-align: center; vertical-align: top; }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <button onclick="window.print()" style="padding:6px 14px;cursor:pointer;font-weight:bold;">Cetak / Simpan PDF</button>
+  </div>
+
+  <table class="kop-wrap">
+    <tr>
+      ' . $logoHtml . '
+      <td class="kop-center">
+        <div class="kop-instansi">' . htmlspecialchars($namaRsPemerintah, ENT_QUOTES, 'UTF-8') . '</div>
+        <div class="kop-sub">' . htmlspecialchars($namaRs, ENT_QUOTES, 'UTF-8') . '</div>
+        <div class="kop-alamat">' . htmlspecialchars($alamatRs, ENT_QUOTES, 'UTF-8') . '</div>
+      </td>
+    </tr>
+  </table>
+
+  <div class="judul">RESUME PAYROLL PEGAWAI</div>
+  <div class="subjudul">PERIODE : ' . htmlspecialchars($bulanLabel . ' ' . $tahun, ENT_QUOTES, 'UTF-8') . '</div>
+
+  <table class="grid">
+    <thead>
+      <tr>
+        <th style="width:36px;">No</th>
+        <th>Unit Kerja / Bagian</th>
+        <th style="width:72px;">Jml Pegawai</th>
+        <th>Gaji Pokok</th>
+        <th>Tunjangan BPJS/JHT/JKK/JKM</th>
+        <th>Tunjangan Lain</th>
+        <th>Lembur &amp; Honor</th>
+        <th>Total Bruto</th>
+        <th>Total Potongan</th>
+        <th>Jumlah Dibayarkan</th>
+      </tr>
+    </thead>
+    <tbody>
+      ' . $rowsHtml . '
+      <tr class="total-row">
+        <td colspan="2" class="c">TOTAL KESELURUHAN</td>
+        <td class="c">' . number_format((int) ($grand['total_pegawai'] ?? 0), 0, ',', '.') . '</td>
+        <td class="r">' . number_format((float) ($grand['total_gapok'] ?? 0), 0, ',', '.') . '</td>
+        <td class="r">' . number_format((float) ($grand['total_tunjangan_bpjs'] ?? 0), 0, ',', '.') . '</td>
+        <td class="r">' . number_format((float) ($grand['total_tunjangan_tambahan'] ?? 0), 0, ',', '.') . '</td>
+        <td class="r">' . number_format((float) ($grand['total_lembur_honor'] ?? 0), 0, ',', '.') . '</td>
+        <td class="r">' . number_format((float) ($grand['total_bruto'] ?? 0), 0, ',', '.') . '</td>
+        <td class="r">' . number_format((float) ($grand['total_potongan'] ?? 0), 0, ',', '.') . '</td>
+        <td class="r">' . number_format((float) ($grand['total_dibayarkan'] ?? 0), 0, ',', '.') . '</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <table class="ttd-wrap">
+    <tr>
+      <td style="width:65%;"></td>
+      <td style="width:35%;">
+        <div>' . htmlspecialchars($kotaRs, ENT_QUOTES, 'UTF-8') . ', ' . htmlspecialchars($tglCetak, ENT_QUOTES, 'UTF-8') . '</div>
+        <div style="margin-top:4px;">Mengetahui,</div>
+        <div style="height:58px;"></div>
+        <div style="font-weight:bold;text-decoration:underline;">Bagian Keuangan / SDM</div>
+      </td>
+    </tr>
+  </table>
+
+  <script>window.onload = function() { setTimeout(function() { window.print(); }, 300); };</script>
+</body>
+</html>';
+
+        return $this->response
+            ->setHeader('Content-Type', 'text/html; charset=utf-8')
+            ->setBody($html);
+    }
+
+    /**
+     * Daftar Remunerasi Insentif / Component Index
+     * GET /api/payroll/remunerasi-index
+     */
+    public function remunerasiIndex()
+    {
+        $filters = [
+            'kd_bagian'  => trim((string) ($this->request->getGet('kd_bagian') ?? '')),
+            'id_pegawai' => trim((string) ($this->request->getGet('id_pegawai') ?? '')),
+            'search'     => trim((string) ($this->request->getGet('search') ?? '')),
+        ];
+
+        $rows = $this->mPayroll->getRemunerasiIndexList($filters);
+        return sendResponse(200, [
+            'total' => count($rows),
+            'data'  => $rows,
+        ]);
+    }
+
+    /**
+     * Save Remunerasi Insentif / Component Index (Create / Update)
+     * POST /api/payroll/remunerasi-index/save
+     */
+    public function saveRemunerasiIndex()
+    {
+        $raw = $this->request->getJSON(true) ?: $this->request->getPost();
+        $id = (int) ($raw['id'] ?? 0);
+        $kdBagian = trim((string) ($raw['kd_bagian'] ?? ''));
+        $idPegawai = trim((string) ($raw['id_pegawai'] ?? ''));
+        $indexKomponen = trim((string) ($raw['index_komponen'] ?? ''));
+        $jenisIndex = trim((string) ($raw['jenis_index'] ?? ''));
+        $nilai = trim((string) ($raw['nilai'] ?? ''));
+
+        $allowedIndex = ['Basic Index', 'Comp', 'Risk', 'Emerge', 'Position', 'Revenu&Cost', 'Perf'];
+        $allowedJenis = ['IDK', 'RAT', 'SC'];
+
+        if ($idPegawai === '') {
+            return sendResponse(400, ['message' => 'Pegawai wajib dipilih']);
+        }
+        if (!in_array($indexKomponen, $allowedIndex, true)) {
+            return sendResponse(400, ['message' => 'INDEX wajib dipilih dengan opsi yang valid']);
+        }
+        if (!in_array($jenisIndex, $allowedJenis, true)) {
+            return sendResponse(400, ['message' => 'JENIS INDEX wajib dipilih dengan opsi yang valid']);
+        }
+        if ($nilai === '') {
+            return sendResponse(400, ['message' => 'Nilai wajib diisi']);
+        }
+        if (mb_strlen($nilai, 'UTF-8') > 255) {
+            return sendResponse(400, ['message' => 'Nilai maksimal 255 karakter']);
+        }
+
+        $saved = $this->mPayroll->saveRemunerasiIndex([
+            'id'             => $id,
+            'kd_bagian'      => $kdBagian,
+            'id_pegawai'     => $idPegawai,
+            'index_komponen' => $indexKomponen,
+            'jenis_index'    => $jenisIndex,
+            'nilai'          => $nilai,
+        ]);
+
+        if ($saved === null) {
+            return sendResponse(404, ['message' => 'Data remunerasi index tidak ditemukan']);
+        }
+
+        return sendResponse(200, [
+            'message' => $id > 0
+                ? 'Data remunerasi index berhasil diperbarui'
+                : 'Data remunerasi index berhasil ditambahkan',
+            'data'    => $saved,
+        ]);
+    }
+
+    /**
+     * Delete Remunerasi Insentif / Component Index
+     * POST /api/payroll/remunerasi-index/delete/(:num)
+     */
+    public function deleteRemunerasiIndex($id = null)
+    {
+        if (empty($id)) {
+            $raw = $this->request->getJSON(true) ?: $this->request->getPost();
+            $id = $raw['id'] ?? $this->request->getGet('id');
+        }
+
+        $numId = (int) $id;
+        if ($numId <= 0) {
+            return sendResponse(400, ['message' => 'ID Remunerasi Index tidak valid']);
+        }
+
+        $deleted = $this->mPayroll->deleteRemunerasiIndex($numId);
+        if (!$deleted) {
+            return sendResponse(404, ['message' => 'Data remunerasi index tidak ditemukan']);
+        }
+
+        return sendResponse(200, ['message' => 'Data remunerasi index berhasil dihapus']);
+    }
+
+    /**
      * Daftar Pegawai berdasarkan Bagian (Cascading Selector)
      * GET /api/payroll/pegawai-by-bagian
      * GET /api/absensi/gaji/pegawai-by-bagian

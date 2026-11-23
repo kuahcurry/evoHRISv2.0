@@ -1,0 +1,847 @@
+<template>
+  <style>
+    :root {
+      --ri-bg: #f8fafc;
+      --ri-surface: #ffffff;
+      --ri-text: #0f172a;
+      --ri-muted: #64748b;
+      --ri-primary: #0891b2;
+      --ri-border: #cbd5e1;
+      --ri-line: #e2e8f0;
+      --ri-header: #5c5c5c;
+      --ri-radius: 0.5rem;
+    }
+
+    .ri-wrapper {
+      background-color: var(--ri-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 2rem;
+      min-height: 100vh;
+      color: var(--ri-text);
+    }
+
+    .ri-form-card {
+      background: var(--ri-surface);
+      border: 1px solid var(--ri-border);
+      border-radius: var(--ri-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+    }
+
+    .ri-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.75rem 1.25rem;
+      background: var(--ri-header);
+      color: #ffffff;
+    }
+
+    .ri-card-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin: 0;
+    }
+
+    .ri-collapse-btn {
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      width: 28px;
+      height: 28px;
+      border-radius: 0.3rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .ri-collapse-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .ri-collapse-btn[aria-expanded="true"] .ri-icon-plus { display: none; }
+    .ri-collapse-btn[aria-expanded="false"] .ri-icon-minus { display: none; }
+
+    .ri-form-body {
+      padding: 1.15rem 1.25rem 1.25rem;
+      background: #ffffff;
+    }
+
+    .ri-field {
+      margin-bottom: 0.95rem;
+    }
+
+    .ri-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.35rem;
+    }
+
+    .ri-input,
+    .ri-select {
+      width: 100%;
+      border-radius: 0.375rem;
+      border: 1px solid #cbd5e1;
+      padding: 0.5rem 0.8rem;
+      font-size: 0.84rem;
+      background: #ffffff;
+      color: #0f172a;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .ri-input:focus,
+    .ri-select:focus {
+      outline: none;
+      border-color: var(--ri-primary);
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+    }
+
+    .ri-form-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin-top: 0.35rem;
+      flex-wrap: wrap;
+    }
+
+    .ri-btn {
+      border: none;
+      border-radius: 0.375rem;
+      padding: 0.5rem 1.05rem;
+      font-size: 0.84rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      transition: filter 0.15s ease, background-color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .ri-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .ri-btn-submit {
+      background: #5c5c5c;
+      color: #ffffff;
+    }
+
+    .ri-btn-submit:hover { filter: brightness(0.9); }
+
+    .ri-btn-cancel {
+      background: #ffffff;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+    }
+
+    .ri-btn-cancel:hover { background: #f1f5f9; }
+
+    .ri-form-hint {
+      font-size: 0.78rem;
+      color: var(--ri-primary);
+      font-weight: 600;
+    }
+
+    .ri-table-card {
+      background: var(--ri-surface);
+      border: 1px solid var(--ri-line);
+      border-top: 3px solid #d0a711;
+      border-radius: var(--ri-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+    }
+
+    .ri-table-body-wrap {
+      padding: 1.15rem 1.25rem 0.5rem;
+    }
+
+    .ri-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      margin: 0;
+    }
+
+    .ri-table th,
+    .ri-table td {
+      border: 1px solid #eef2f6;
+      padding: 0.62rem 0.75rem;
+      vertical-align: middle;
+    }
+
+    .ri-table thead th {
+      background: #ffffff;
+      color: #1e293b;
+      font-weight: 700;
+      font-size: 0.82rem;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .ri-table tbody tr:hover td {
+      background: #f8fafc;
+    }
+
+    .ri-kode {
+      font-weight: 600;
+      color: #1e293b;
+      white-space: nowrap;
+    }
+
+    .ri-sub {
+      margin-top: 0.12rem;
+      font-size: 0.74rem;
+      color: var(--ri-muted);
+      white-space: normal;
+      line-height: 1.3;
+    }
+
+    .ri-actions {
+      display: flex;
+      gap: 0.35rem;
+      justify-content: center;
+    }
+
+    .ri-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 0.35rem;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      cursor: pointer;
+      color: #ffffff;
+      transition: filter 0.15s ease;
+    }
+
+    .ri-icon-btn:hover { filter: brightness(0.9); }
+    .ri-icon-edit { background: #64748b; }
+    .ri-icon-delete { background: #ef4444; }
+
+    .ri-empty {
+      padding: 1.4rem;
+      text-align: center;
+      font-size: 0.84rem;
+      color: var(--ri-muted);
+    }
+
+    .ri-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.85rem 1.25rem;
+      border-top: 1px solid var(--ri-line);
+      margin-top: 0.75rem;
+      font-size: 0.78rem;
+      color: var(--ri-muted);
+      flex-wrap: wrap;
+    }
+
+    .ri-pages {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-wrap: nowrap;
+    }
+
+    .ri-page {
+      min-width: 30px;
+      height: 30px;
+      padding: 0 0.45rem;
+      border-radius: 0.4rem;
+      border: 1px solid var(--ri-line);
+      background: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .ri-page:hover { background: #f1f5f9; }
+    .ri-page.active { background: var(--ri-primary); border-color: var(--ri-primary); color: #ffffff; }
+    .ri-page:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .ri-page-ellipsis {
+      min-width: 26px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #94a3b8;
+      user-select: none;
+    }
+
+    @media (max-width: 768px) {
+      .ri-wrapper {
+        padding: 1rem;
+      }
+    }
+  </style>
+
+  <div class="ri-wrapper">
+    <div class="ri-form-card" id="riFormCard">
+      <div class="ri-card-header">
+        <h2 class="ri-card-title">
+          <i class="far fa-money-bill-alt"></i> Payroll
+        </h2>
+        <button type="button" class="ri-collapse-btn" id="riBtnCollapse" aria-expanded="true" title="Tutup/Buka Panel">
+          <span class="ri-icon-minus"><i class="fas fa-minus"></i></span>
+          <span class="ri-icon-plus"><i class="fas fa-plus"></i></span>
+        </button>
+      </div>
+
+      <div class="ri-form-body" id="riFormBody">
+        <input type="hidden" id="riEditId" value="">
+
+        <div class="ri-field">
+          <label class="ri-label" for="riBagian">BAGIAN :</label>
+          <select class="ri-select" id="riBagian">
+            <option value="">--Pilih--</option>
+          </select>
+        </div>
+
+        <div class="ri-field">
+          <label class="ri-label" for="riPegawai">PEGAWAI :</label>
+          <select class="ri-select" id="riPegawai">
+            <option value="">--Pilih--</option>
+          </select>
+        </div>
+
+        <div class="ri-field">
+          <label class="ri-label" for="riIndex">INDEX :</label>
+          <select class="ri-select" id="riIndex">
+            <option value="">Pilih INDEX</option>
+            <option value="Basic Index">Basic Index</option>
+            <option value="Comp">Comp</option>
+            <option value="Risk">Risk</option>
+            <option value="Emerge">Emerge</option>
+            <option value="Position">Position</option>
+            <option value="Revenu&Cost">Revenu&amp;Cost</option>
+            <option value="Perf">Perf</option>
+          </select>
+        </div>
+
+        <div class="ri-field">
+          <label class="ri-label" for="riJenisIndex">JENIS INDEX :</label>
+          <select class="ri-select" id="riJenisIndex">
+            <option value="">Pilih JENIS INDEX</option>
+            <option value="IDK">IDK</option>
+            <option value="RAT">RAT</option>
+            <option value="SC">SC</option>
+          </select>
+        </div>
+
+        <div class="ri-field">
+          <label class="ri-label" for="riNilai">Nilai :</label>
+          <input type="text" class="ri-input" id="riNilai" placeholder="*Nilai..." maxlength="255" autocomplete="off">
+        </div>
+
+        <div class="ri-form-actions">
+          <button type="button" class="ri-btn ri-btn-submit" id="riBtnSubmit">
+            <span id="riBtnSubmitLabel">Tambahkan</span>
+          </button>
+          <button type="button" class="ri-btn ri-btn-cancel" id="riBtnCancel" style="display: none;">
+            Batal
+          </button>
+          <span class="ri-form-hint" id="riFormHint"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ri-table-card">
+      <div class="ri-table-body-wrap">
+        <div class="table-responsive">
+          <table class="ri-table">
+            <thead>
+              <tr>
+                <th style="width: 55px;">#</th>
+                <th style="min-width: 140px;">Kode</th>
+                <th>Index</th>
+                <th>Jenis Index</th>
+                <th>Nilai</th>
+                <th style="width: 100px; text-align: center;"></th>
+              </tr>
+            </thead>
+            <tbody id="riTableBody">
+              <tr>
+                <td colspan="6" class="ri-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data remunerasi index...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="ri-footer">
+        <span id="riPaginationInfo">Menampilkan 0 data</span>
+        <div class="ri-pages" id="riPagination"></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  (function initRemunerasiIndexModule() {
+    const localLoader = new EvoLoader('riLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `riDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
+
+    // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
+    delete window.payroll_remunerasi_index;
+    delete document.payroll_remunerasi_index;
+
+    const PAGE_SIZE = 10;
+    const state = {
+      rows: [],
+      bagianList: [],
+      pegawaiList: [],
+      page: 1,
+      editId: 0,
+      collapsed: false,
+      isLoading: false,
+      isSaving: false
+    };
+
+    const elFormCard = document.getElementById('riFormCard');
+    const elBtnCollapse = document.getElementById('riBtnCollapse');
+    const elFormBody = document.getElementById('riFormBody');
+    const elEditId = document.getElementById('riEditId');
+    const elBagian = document.getElementById('riBagian');
+    const elPegawai = document.getElementById('riPegawai');
+    const elIndex = document.getElementById('riIndex');
+    const elJenisIndex = document.getElementById('riJenisIndex');
+    const elNilai = document.getElementById('riNilai');
+    const elBtnSubmit = document.getElementById('riBtnSubmit');
+    const elBtnSubmitLabel = document.getElementById('riBtnSubmitLabel');
+    const elBtnCancel = document.getElementById('riBtnCancel');
+    const elFormHint = document.getElementById('riFormHint');
+    const elTableBody = document.getElementById('riTableBody');
+    const elPagination = document.getElementById('riPagination');
+    const elPaginationInfo = document.getElementById('riPaginationInfo');
+
+    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+
+    async function postJson(url, payload) {
+      const isProd = typeof config !== 'undefined' && config.environment === 'production' && (config.debug === undefined || config.debug === false);
+      const rawKey = (typeof config !== 'undefined' && config.auth_key) ? String(config.auth_key) : '';
+      const authKey = isProd && rawKey ? btoa(rawKey) : rawKey;
+
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          ...(authKey ? { 'Authorization-Key': authKey } : {})
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const text = await resp.text();
+      try {
+        return JSON.parse(isProd ? atob(text) : text);
+      } catch (_) {
+        return { code: resp.status || 500, message: text || `HTTP ${resp.status}` };
+      }
+    }
+
+    function getPageItems(current, total) {
+      if (total <= 5) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+      }
+      const items = [1];
+      const start = Math.max(2, current - 1);
+      const end = Math.min(total - 1, current + 1);
+      if (start > 2) items.push('...');
+      for (let i = start; i <= end; i++) items.push(i);
+      if (end < total - 1) items.push('...');
+      items.push(total);
+      return items;
+    }
+
+    function renderPegawaiSelect(list) {
+      state.pegawaiList = Array.isArray(list) ? list : [];
+      elPegawai.innerHTML = '<option value="">--Pilih--</option>' +
+        state.pegawaiList.map((p) => {
+          const nama = String(p.NAMA ?? p.ID_PEGAWAI ?? '').trim();
+          const nip = String(p.NIP ?? '').trim();
+          const label = nip ? `${nama} (${nip})` : nama;
+          return `<option value="${escHtml(p.ID_PEGAWAI)}">${escHtml(label)}</option>`;
+        }).join('');
+    }
+
+    async function loadPegawaiOptions(kdBagian) {
+      const params = {};
+      if (kdBagian) params.kd_bagian = kdBagian;
+      const res = await httpGet(`${config.api_url}/payroll/pegawai-by-bagian`, params);
+      if (!res || res.code !== 200) {
+        throw new Error(res?.message || 'Gagal memuat daftar pegawai');
+      }
+      const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
+      renderPegawaiSelect(list);
+    }
+
+    async function loadMaster() {
+      const res = await httpGet(`${config.api_url}/payroll/master`);
+      if (!res || res.code !== 200) {
+        throw new Error(res?.message || 'Gagal memuat master payroll');
+      }
+      const payload = res.data || {};
+      state.bagianList = Array.isArray(payload.bagian) ? payload.bagian : [];
+      elBagian.innerHTML = '<option value="">--Pilih--</option>' +
+        state.bagianList.map((b) => `<option value="${escHtml(b.KD_BAGIAN)}">${escHtml(b.BAGIAN)}</option>`).join('');
+      renderPegawaiSelect(payload.pegawai || []);
+    }
+
+    function renderPagination(total, totalPages, start, shown) {
+      elPaginationInfo.textContent = `Menampilkan ${start + 1} - ${start + shown} dari ${total} data`;
+
+      const pageItems = getPageItems(state.page, totalPages);
+      let html = `<button type="button" class="ri-page" data-page="prev" ${state.page === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+      for (const item of pageItems) {
+        if (item === '...') {
+          html += '<span class="ri-page-ellipsis" aria-hidden="true">...</span>';
+        } else {
+          html += `<button type="button" class="ri-page ${item === state.page ? 'active' : ''}" data-page="${item}">${item}</button>`;
+        }
+      }
+      html += `<button type="button" class="ri-page" data-page="next" ${state.page === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button>`;
+      elPagination.innerHTML = html;
+
+      elPagination.querySelectorAll('[data-page]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.page;
+          if (target === 'prev') state.page = Math.max(1, state.page - 1);
+          else if (target === 'next') state.page = Math.min(totalPages, state.page + 1);
+          else state.page = Number(target);
+          renderTable();
+        });
+      });
+    }
+
+    function renderTable() {
+      const total = state.rows.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = state.rows.slice(start, start + PAGE_SIZE);
+
+      if (!pageRows.length) {
+        elTableBody.innerHTML = '<tr><td colspan="6" class="ri-empty"><i class="fas fa-folder-open me-2"></i>Belum ada data remunerasi index</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        return;
+      }
+
+      elTableBody.innerHTML = pageRows.map((row, idx) => `<tr>
+        <td>${start + idx + 1}</td>
+        <td>
+          <div class="ri-kode">${escHtml(row.kode)}</div>
+          ${row.nama_pegawai ? `<div class="ri-sub">${escHtml(row.nama_pegawai)}</div>` : ''}
+        </td>
+        <td>${escHtml(row.index_komponen)}</td>
+        <td>${escHtml(row.jenis_index)}</td>
+        <td>${escHtml(row.nilai)}</td>
+        <td>
+          <div class="ri-actions">
+            <button type="button" class="ri-icon-btn ri-icon-edit" data-edit="${Number(row.id)}" title="Edit">
+              <i class="fas fa-pen"></i>
+            </button>
+            <button type="button" class="ri-icon-btn ri-icon-delete" data-delete="${Number(row.id)}" title="Hapus">
+              <i class="fas fa-trash"></i>
+            </button>
+          </div>
+        </td>
+      </tr>`).join('');
+
+      elTableBody.querySelectorAll('[data-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => startEdit(Number(btn.dataset.edit)));
+      });
+      elTableBody.querySelectorAll('[data-delete]').forEach((btn) => {
+        btn.addEventListener('click', () => confirmDelete(Number(btn.dataset.delete)));
+      });
+
+      renderPagination(total, totalPages, start, pageRows.length);
+    }
+
+    function resetForm() {
+      state.editId = 0;
+      elEditId.value = '';
+      elBagian.value = '';
+      elPegawai.value = '';
+      elIndex.value = '';
+      elJenisIndex.value = '';
+      elNilai.value = '';
+      elBtnSubmitLabel.textContent = 'Tambahkan';
+      elBtnCancel.style.display = 'none';
+      elFormHint.textContent = '';
+    }
+
+    async function startEdit(id) {
+      const row = state.rows.find((r) => Number(r.id) === id);
+      if (!row) return;
+
+      if (state.collapsed) {
+        state.collapsed = false;
+        elFormBody.style.display = '';
+        elBtnCollapse.setAttribute('aria-expanded', 'true');
+      }
+
+      const targetBagian = row.kd_bagian ? String(row.kd_bagian) : '';
+      elBagian.value = targetBagian;
+
+      try {
+        await loadPegawaiOptions(targetBagian);
+      } catch (err) {
+        console.error('Error reload pegawai saat edit:', err);
+      }
+
+      const targetPegawai = row.id_pegawai ? String(row.id_pegawai) : '';
+      if (targetPegawai && ![...elPegawai.options].some((o) => o.value === targetPegawai)) {
+        const opt = document.createElement('option');
+        opt.value = targetPegawai;
+        opt.textContent = row.nama_pegawai || targetPegawai;
+        elPegawai.appendChild(opt);
+      }
+      elPegawai.value = targetPegawai;
+
+      elIndex.value = row.index_komponen || '';
+      elJenisIndex.value = row.jenis_index || '';
+      elNilai.value = row.nilai || '';
+
+      state.editId = id;
+      elEditId.value = String(id);
+      elBtnSubmitLabel.textContent = 'Simpan';
+      elBtnCancel.style.display = 'inline-flex';
+      elFormHint.textContent = `Mode edit kode ${row.kode || id}`;
+      elFormCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      elNilai.focus();
+    }
+
+    async function loadData(resetPage = false) {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      elTableBody.innerHTML = '<tr><td colspan="6" class="ri-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data remunerasi index...</td></tr>';
+
+      try {
+        const res = await httpGet(`${config.api_url}/payroll/remunerasi-index`);
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal memuat data remunerasi index');
+        }
+
+        const payload = res.data || {};
+        state.rows = Array.isArray(payload.data) ? payload.data : [];
+        if (resetPage) state.page = 1;
+        renderTable();
+      } catch (err) {
+        console.error('Error load remunerasi index:', err);
+        state.rows = [];
+        elTableBody.innerHTML = '<tr><td colspan="6" class="ri-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data remunerasi index</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        throw err;
+      } finally {
+        state.isLoading = false;
+      }
+    }
+
+    async function saveRecord() {
+      if (state.isSaving) return;
+
+      const kdBagian = String(elBagian.value ?? '').trim();
+      const idPegawai = String(elPegawai.value ?? '').trim();
+      const indexKomponen = String(elIndex.value ?? '').trim();
+      const jenisIndex = String(elJenisIndex.value ?? '').trim();
+      const nilai = String(elNilai.value ?? '').trim();
+
+      if (!idPegawai) {
+        await showMsg('Pegawai wajib dipilih.', 'warning');
+        elPegawai.focus();
+        return;
+      }
+      if (!indexKomponen) {
+        await showMsg('INDEX wajib dipilih.', 'warning');
+        elIndex.focus();
+        return;
+      }
+      if (!jenisIndex) {
+        await showMsg('JENIS INDEX wajib dipilih.', 'warning');
+        elJenisIndex.focus();
+        return;
+      }
+      if (!nilai) {
+        await showMsg('Nilai wajib diisi.', 'warning');
+        elNilai.focus();
+        return;
+      }
+
+      const isEdit = state.editId > 0;
+      const payload = {
+        kd_bagian: kdBagian,
+        id_pegawai: idPegawai,
+        index_komponen: indexKomponen,
+        jenis_index: jenisIndex,
+        nilai
+      };
+      if (isEdit) payload.id = state.editId;
+
+      state.isSaving = true;
+      elBtnSubmit.disabled = true;
+      startLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan data...');
+
+      try {
+        const res = await postJson(`${config.api_url}/payroll/remunerasi-index/save`, payload);
+        if (!res || res.code !== 200) {
+          await showMsg(res?.message || 'Gagal menyimpan remunerasi index.', 'warning');
+          return;
+        }
+
+        resetForm();
+        await loadPegawaiOptions('');
+        await loadData(false);
+        await showMsg(res.message || (isEdit ? 'Data remunerasi index berhasil diperbarui.' : 'Data remunerasi index berhasil ditambahkan.'), 'success');
+      } catch (err) {
+        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+      } finally {
+        state.isSaving = false;
+        elBtnSubmit.disabled = false;
+        stopLoader();
+      }
+    }
+
+    async function confirmDelete(id) {
+      const row = state.rows.find((r) => Number(r.id) === id);
+      const label = row ? `${row.kode ? row.kode + ' - ' : ''}${row.index_komponen} (${row.jenis_index})` : `#${id}`;
+
+      const choice = await openDialog({
+        type: 'warning',
+        title: 'Hapus Remunerasi Index',
+        label: `Hapus data <b>${escHtml(label)}</b>?`,
+        buttons: [
+          { label: 'Batal', class: 'btn-outline-secondary' },
+          { label: 'Hapus', class: 'btn-danger' }
+        ]
+      });
+
+      if (choice !== 1) return;
+
+      startLoader('Menghapus data...');
+      try {
+        const res = await postJson(`${config.api_url}/payroll/remunerasi-index/delete/${id}`, { id });
+        if (!res || res.code !== 200) {
+          await showMsg(res?.message || 'Gagal menghapus data.', 'warning');
+          return;
+        }
+
+        if (state.editId === id) resetForm();
+        await loadData(false);
+        await showMsg(res.message || 'Data remunerasi index berhasil dihapus.', 'success');
+      } catch (err) {
+        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    }
+
+    elBagian.addEventListener('change', async () => {
+      try {
+        await loadPegawaiOptions(elBagian.value || '');
+      } catch (err) {
+        await showMsg('Gagal memuat pegawai bagian: ' + (err?.message || err), 'warning');
+      }
+    });
+
+    elBtnCollapse.addEventListener('click', () => {
+      state.collapsed = !state.collapsed;
+      elFormBody.style.display = state.collapsed ? 'none' : '';
+      elBtnCollapse.setAttribute('aria-expanded', state.collapsed ? 'false' : 'true');
+    });
+
+    elBtnSubmit.addEventListener('click', saveRecord);
+    elBtnCancel.addEventListener('click', async () => {
+      resetForm();
+      try {
+        await loadPegawaiOptions('');
+      } catch (err) {
+        console.error('Error reset pegawai options:', err);
+      }
+    });
+
+    elNilai.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        saveRecord();
+      } else if (e.key === 'Escape' && state.editId > 0) {
+        resetForm();
+      }
+    });
+
+    (async () => {
+      startLoader('Memuat remunerasi index...');
+      try {
+        await loadMaster();
+        await loadData(true);
+      } catch (err) {
+        await showMsg('Gagal memuat remunerasi index: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    })();
+  })();
+</script>

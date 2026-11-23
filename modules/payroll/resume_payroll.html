@@ -1,0 +1,310 @@
+<template>
+  <style>
+    :root {
+      --rp-bg: #f8fafc;
+      --rp-surface: #ffffff;
+      --rp-text: #0f172a;
+      --rp-muted: #64748b;
+      --rp-primary: #0891b2;
+      --rp-border: #cbd5e1;
+      --rp-line: #e2e8f0;
+      --rp-header: #5c5c5c;
+      --rp-radius: 0.5rem;
+    }
+
+    .rp-wrapper {
+      background-color: var(--rp-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 2rem;
+      min-height: 100vh;
+      color: var(--rp-text);
+    }
+
+    .rp-card {
+      background: var(--rp-surface);
+      border: 1px solid var(--rp-border);
+      border-radius: var(--rp-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+    }
+
+    .rp-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.75rem 1.25rem;
+      background: var(--rp-header);
+      color: #ffffff;
+    }
+
+    .rp-card-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin: 0;
+    }
+
+    .rp-collapse-btn {
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      width: 28px;
+      height: 28px;
+      border-radius: 0.3rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .rp-collapse-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .rp-collapse-btn[aria-expanded="true"] .rp-icon-plus { display: none; }
+    .rp-collapse-btn[aria-expanded="false"] .rp-icon-minus { display: none; }
+
+    .rp-body {
+      padding: 1.15rem 1.25rem 1.3rem;
+      background: #ffffff;
+    }
+
+    .rp-toolbar {
+      display: flex;
+      align-items: flex-end;
+      gap: 1.15rem;
+      flex-wrap: wrap;
+    }
+
+    .rp-filter-group {
+      min-width: 220px;
+      flex: 0 1 240px;
+    }
+
+    .rp-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.35rem;
+    }
+
+    .rp-select {
+      width: 100%;
+      border-radius: 0.375rem;
+      border: 1px solid #cbd5e1;
+      padding: 0.48rem 0.75rem;
+      font-size: 0.84rem;
+      background: #ffffff;
+      color: #0f172a;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .rp-select:focus {
+      outline: none;
+      border-color: var(--rp-primary);
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+    }
+
+    .rp-btn {
+      border: none;
+      border-radius: 0.375rem;
+      padding: 0.5rem 1.1rem;
+      font-size: 0.84rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      cursor: pointer;
+      background: #5c5c5c;
+      color: #ffffff;
+      transition: filter 0.15s ease;
+      white-space: nowrap;
+      height: 36px;
+    }
+
+    .rp-btn:hover { filter: brightness(0.9); }
+    .rp-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    @media (max-width: 768px) {
+      .rp-wrapper {
+        padding: 1rem;
+      }
+      .rp-filter-group {
+        flex: 1 1 100%;
+      }
+    }
+  </style>
+
+  <div class="rp-wrapper">
+    <div class="rp-card">
+      <div class="rp-card-header">
+        <h2 class="rp-card-title">
+          <i class="far fa-money-bill-alt"></i> Resume Payroll
+        </h2>
+        <button type="button" class="rp-collapse-btn" id="rpBtnCollapse" aria-expanded="true" title="Tutup/Buka Panel">
+          <span class="rp-icon-minus"><i class="fas fa-minus"></i></span>
+          <span class="rp-icon-plus"><i class="fas fa-plus"></i></span>
+        </button>
+      </div>
+
+      <div class="rp-body" id="rpBody">
+        <div class="rp-toolbar">
+          <div class="rp-filter-group">
+            <label class="rp-label" for="rpTahun">Tahun :</label>
+            <select class="rp-select" id="rpTahun">
+              <option value="">--Pilih Tahun--</option>
+            </select>
+          </div>
+
+          <div class="rp-filter-group">
+            <label class="rp-label" for="rpBulan">Bulan :</label>
+            <select class="rp-select" id="rpBulan">
+              <option value="">--Pilih Bulan--</option>
+              <option value="1">Januari</option>
+              <option value="2">Februari</option>
+              <option value="3">Maret</option>
+              <option value="4">April</option>
+              <option value="5">Mei</option>
+              <option value="6">Juni</option>
+              <option value="7">Juli</option>
+              <option value="8">Agustus</option>
+              <option value="9">September</option>
+              <option value="10">Oktober</option>
+              <option value="11">November</option>
+              <option value="12">Desember</option>
+            </select>
+          </div>
+
+          <button type="button" class="rp-btn" id="rpBtnCetak">
+            <i class="fas fa-print"></i> Cetak Resume
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  (function initResumePayrollModule() {
+    const localLoader = new EvoLoader('rpLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `rpDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
+
+    // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
+    delete window.payroll_resume;
+    delete document.payroll_resume;
+
+    const state = {
+      collapsed: false
+    };
+
+    const elBtnCollapse = document.getElementById('rpBtnCollapse');
+    const elBody = document.getElementById('rpBody');
+    const elTahun = document.getElementById('rpTahun');
+    const elBulan = document.getElementById('rpBulan');
+    const elBtnCetak = document.getElementById('rpBtnCetak');
+
+    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+
+    function populateYears(dbYears = []) {
+      const currentYear = new Date().getFullYear();
+      const set = new Set();
+      for (let y = currentYear; y >= 2018; y--) {
+        set.add(y);
+      }
+      if (Array.isArray(dbYears)) {
+        dbYears.forEach((y) => {
+          const n = Number(y);
+          if (Number.isInteger(n) && n >= 2000 && n <= 2100) set.add(n);
+        });
+      }
+      const sorted = [...set].sort((a, b) => b - a);
+      elTahun.innerHTML = '<option value="">--Pilih Tahun--</option>' +
+        sorted.map((y) => `<option value="${escHtml(y)}">${escHtml(y)}</option>`).join('');
+    }
+
+    elBtnCollapse.addEventListener('click', () => {
+      state.collapsed = !state.collapsed;
+      elBody.style.display = state.collapsed ? 'none' : '';
+      elBtnCollapse.setAttribute('aria-expanded', state.collapsed ? 'false' : 'true');
+    });
+
+    elBtnCetak.addEventListener('click', async () => {
+      const tahun = String(elTahun.value || '').trim();
+      const bulan = String(elBulan.value || '').trim();
+
+      if (!tahun) {
+        await showMsg('Tahun wajib dipilih terlebih dahulu.', 'warning');
+        elTahun.focus();
+        return;
+      }
+      if (!bulan) {
+        await showMsg('Bulan wajib dipilih terlebih dahulu.', 'warning');
+        elBulan.focus();
+        return;
+      }
+
+      const qs = new URLSearchParams({ tahun, bulan }).toString();
+      const url = `${config.api_url}/payroll/resume-payroll/cetak?${qs}`;
+      window.open(url, '_blank', 'noopener');
+    });
+
+    (async () => {
+      populateYears();
+      startLoader('Memuat resume payroll...');
+      try {
+        const res = await httpGet(`${config.api_url}/payroll/resume-payroll`);
+        if (res && res.code === 200 && Array.isArray(res.data?.available_years)) {
+          populateYears(res.data.available_years);
+        }
+      } catch (err) {
+        console.error('Error load tahun resume payroll:', err);
+      } finally {
+        stopLoader();
+      }
+    })();
+  })();
+</script>

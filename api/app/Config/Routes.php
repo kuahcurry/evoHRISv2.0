@@ -459,6 +459,20 @@ $routes->get('/payroll/kenaikan-golongan', 'Payroll::kenaikanGolongan');
 $routes->post('/payroll/kenaikan-golongan/save', 'Payroll::saveKenaikanGolongan');
 $routes->post('/payroll/kenaikan-golongan/delete', 'Payroll::deleteKenaikanGolongan');
 $routes->post('/payroll/kenaikan-golongan/delete/(:num)', 'Payroll::deleteKenaikanGolongan/$1');
+$routes->get('/payroll/potongan-gaji', 'Payroll::potonganGaji');
+$routes->post('/payroll/potongan-gaji/save', 'Payroll::savePotonganGaji');
+$routes->post('/payroll/potongan-gaji/delete', 'Payroll::deletePotonganGaji');
+$routes->post('/payroll/potongan-gaji/delete/(:num)', 'Payroll::deletePotonganGaji/$1');
+$routes->get('/payroll/tunjangan-gaji', 'Payroll::tunjanganGaji');
+$routes->post('/payroll/tunjangan-gaji/save', 'Payroll::saveTunjanganGaji');
+$routes->post('/payroll/tunjangan-gaji/delete', 'Payroll::deleteTunjanganGaji');
+$routes->post('/payroll/tunjangan-gaji/delete/(:num)', 'Payroll::deleteTunjanganGaji/$1');
+$routes->get('/payroll/resume-payroll', 'Payroll::resumePayroll');
+$routes->match(['get', 'post'], '/payroll/resume-payroll/cetak', 'Payroll::cetakResumePayroll');
+$routes->get('/payroll/remunerasi-index', 'Payroll::remunerasiIndex');
+$routes->post('/payroll/remunerasi-index/save', 'Payroll::saveRemunerasiIndex');
+$routes->post('/payroll/remunerasi-index/delete', 'Payroll::deleteRemunerasiIndex');
+$routes->post('/payroll/remunerasi-index/delete/(:num)', 'Payroll::deleteRemunerasiIndex/$1');
 
 // Konfigurasi Modernized Endpoints
 $routes->get('/konfigurasi/master', 'Konfigurasi::getMaster');
