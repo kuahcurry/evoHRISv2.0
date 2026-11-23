@@ -1117,4 +1117,219 @@ class Payroll extends BaseController
         $fileUrl = base_url('public/uploads/' . $filename);
         return sendResponse(200, [['file' => $fileUrl]]);
     }
+
+    /**
+     * Master data for Slip Gaji (years, months)
+     * GET /api/payroll/slip-gaji
+     */
+    public function slipGaji()
+    {
+        $data = $this->mPayroll->getSlipGajiMaster();
+        return sendResponse(200, $data);
+    }
+
+    /**
+     * Cetak Slip Gaji Pegawai (HTML Portrait A4)
+     * GET/POST /api/payroll/slip-gaji/cetak
+     */
+    public function cetakSlipGaji()
+    {
+        helper(['common']);
+
+        $idPegawai = trim((string) ($this->request->getVar('id_pegawai') ?? ''));
+        $tahun = (int) ($this->request->getVar('tahun') ?? 0);
+        $bulan = (int) ($this->request->getVar('bulan') ?? 0);
+
+        if ($idPegawai === '' || $tahun < 2000 || $tahun > 2100 || $bulan < 1 || $bulan > 12) {
+            return sendResponse(400, ['message' => 'Pegawai, Tahun, dan Bulan wajib dipilih']);
+        }
+
+        $slip = $this->mPayroll->getSlipGaji($idPegawai, $tahun, $bulan);
+        if (!$slip) {
+            return sendResponse(404, ['message' => 'Data pegawai / penggajian tidak ditemukan']);
+        }
+
+        $namaRsPemerintah = env('app.nama_rs_pemerintah') ?: 'PEMERINTAH KABUPATEN PULAU TALIABU';
+        $namaRs = env('app.nama_rs') ?: 'UOBK RUMAH SAKIT UMUM DAERAH';
+        $alamatRs = env('app.alamat_rs') ?: 'Jl. Lintas Selatan, Desa Ratahaya, Kecamatan Taliabu Barat, Kabupaten Pulau Taliabu, Maluku Utara';
+        $kotaRs = env('app.kota_rs') ?: 'Pulau Taliabu';
+
+        $logoHtml = '';
+        $logoPath = ROOTPATH . 'assets/logo_bobong.png';
+        if (file_exists($logoPath)) {
+            $logoSrc = 'data:image/png;base64,' . base64_encode((string) file_get_contents($logoPath));
+            $logoHtml = '<td style="width:70px;text-align:left;vertical-align:middle;"><img src="' . $logoSrc . '" alt="Logo" style="height:54px;width:auto;"></td>';
+        }
+
+        $penerimaanRows = '';
+        foreach ($slip['penerimaan'] as $item) {
+            $penerimaanRows .= '<tr>'
+                . '<td style="padding:4px 6px;">' . htmlspecialchars($item['nama'], ENT_QUOTES, 'UTF-8') . '</td>'
+                . '<td style="width:20px;text-align:right;padding:4px 2px;">Rp</td>'
+                . '<td style="width:110px;text-align:right;padding:4px 6px;">' . number_format((float) $item['nominal'], 0, ',', '.') . '</td>'
+                . '</tr>';
+        }
+
+        $potonganRows = '';
+        foreach ($slip['potongan'] as $item) {
+            $potonganRows .= '<tr>'
+                . '<td style="padding:4px 6px;">' . htmlspecialchars($item['nama'], ENT_QUOTES, 'UTF-8') . '</td>'
+                . '<td style="width:20px;text-align:right;padding:4px 2px;">Rp</td>'
+                . '<td style="width:110px;text-align:right;padding:4px 6px;">' . number_format((float) $item['nominal'], 0, ',', '.') . '</td>'
+                . '</tr>';
+        }
+
+        $tglCetak = function_exists('tgl_indo') ? tgl_indo(date('Y-m-d')) : date('d-m-Y');
+
+        $html = '<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"/>
+  <title>Slip Gaji - ' . htmlspecialchars($slip['nama_pegawai'], ENT_QUOTES, 'UTF-8') . ' (' . htmlspecialchars($slip['bulan_label'] . ' ' . $slip['tahun'], ENT_QUOTES, 'UTF-8') . ')</title>
+  <style>
+    @page { size: A4 portrait; margin: 12mm 15mm; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; margin: 0; padding: 18px; }
+    .no-print { margin-bottom: 14px; text-align: right; }
+    .no-print button { padding: 6px 14px; cursor: pointer; font-weight: bold; border-radius: 4px; border: 1px solid #777; background: #2f3542; color: #fff; }
+    .no-print button:hover { background: #1e222a; }
+    @media print { .no-print { display: none; } body { padding: 0; } }
+    .kop-wrap { width: 100%; border-collapse: collapse; border-bottom: 2px solid #000; margin-bottom: 12px; }
+    .kop-wrap td { padding-bottom: 6px; }
+    .kop-center { text-align: center; }
+    .kop-instansi { font-size: 13.5px; font-weight: bold; text-transform: uppercase; }
+    .kop-sub { font-size: 12.5px; font-weight: bold; text-transform: uppercase; }
+    .kop-alamat { font-size: 10px; color: #333; }
+    .title-box { text-align: center; margin: 10px 0 14px; }
+    .title-box .title { font-size: 14px; font-weight: bold; text-transform: uppercase; text-decoration: underline; letter-spacing: 0.5px; }
+    .title-box .period { font-size: 11.5px; font-weight: bold; margin-top: 3px; }
+    .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11px; }
+    .info-table td { padding: 3px 4px; vertical-align: top; }
+    .section-wrap { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+    .section-wrap > tbody > tr > td { width: 50%; vertical-align: top; }
+    .table-slip { width: 100%; border-collapse: collapse; font-size: 10.5px; border: 1px solid #444; }
+    .table-slip th { background-color: #f1f5f9; border: 1px solid #444; padding: 6px; text-align: left; font-weight: bold; }
+    .table-slip td { border: 1px solid #ddd; }
+    .table-slip tfoot td { font-weight: bold; background-color: #f8fafc; border-top: 2px solid #444; padding: 6px; }
+    .thp-box { border: 2px solid #222; background-color: #f9fbfd; padding: 10px 14px; margin-top: 14px; border-radius: 4px; }
+    .terbilang-text { font-style: italic; font-size: 11px; color: #2d3436; margin-top: 4px; border-top: 1px dashed #bbb; padding-top: 4px; }
+    .ttd-table { width: 100%; margin-top: 26px; border-collapse: collapse; font-size: 11px; }
+    .ttd-table td { text-align: center; vertical-align: top; width: 50%; }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <button onclick="window.print()">Cetak Slip Gaji</button>
+  </div>
+
+  <table class="kop-wrap">
+    <tr>
+      ' . $logoHtml . '
+      <td class="kop-center">
+        <div class="kop-instansi">' . htmlspecialchars($namaRsPemerintah, ENT_QUOTES, 'UTF-8') . '</div>
+        <div class="kop-sub">' . htmlspecialchars($namaRs, ENT_QUOTES, 'UTF-8') . '</div>
+        <div class="kop-alamat">' . htmlspecialchars($alamatRs, ENT_QUOTES, 'UTF-8') . '</div>
+      </td>
+    </tr>
+  </table>
+
+  <div class="title-box">
+    <div class="title">SLIP PEMBAYARAN GAJI PEGAWAI</div>
+    <div class="period">Periode: ' . htmlspecialchars($slip['bulan_label'] . ' ' . $slip['tahun'], ENT_QUOTES, 'UTF-8') . '</div>
+  </div>
+
+  <table class="info-table">
+    <tr>
+      <td style="width:15%;font-weight:bold;">NIP</td>
+      <td style="width:35%;">: ' . htmlspecialchars($slip['nip'], ENT_QUOTES, 'UTF-8') . '</td>
+      <td style="width:18%;font-weight:bold;">Jabatan</td>
+      <td style="width:32%;">: ' . htmlspecialchars($slip['nama_jabatan'], ENT_QUOTES, 'UTF-8') . '</td>
+    </tr>
+    <tr>
+      <td style="font-weight:bold;">Nama Pegawai</td>
+      <td>: <strong>' . htmlspecialchars($slip['nama_pegawai'], ENT_QUOTES, 'UTF-8') . '</strong></td>
+      <td style="font-weight:bold;">Bagian / Unit</td>
+      <td>: ' . htmlspecialchars($slip['nama_bagian'], ENT_QUOTES, 'UTF-8') . '</td>
+    </tr>
+  </table>
+
+  <table class="section-wrap" style="table-layout:fixed;">
+    <tr>
+      <td style="padding-right:8px;">
+        <table class="table-slip">
+          <thead>
+            <tr>
+              <th colspan="3">A. PENERIMAAN / PENGHASILAN</th>
+            </tr>
+          </thead>
+          <tbody>
+            ' . $penerimaanRows . '
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>TOTAL PENERIMAAN</td>
+              <td style="text-align:right;">Rp</td>
+              <td style="text-align:right;">' . number_format((float) $slip['total_penerimaan'], 0, ',', '.') . '</td>
+            </tr>
+          </tfoot>
+        </table>
+      </td>
+      <td style="padding-left:8px;">
+        <table class="table-slip">
+          <thead>
+            <tr>
+              <th colspan="3">B. POTONGAN</th>
+            </tr>
+          </thead>
+          <tbody>
+            ' . $potonganRows . '
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>TOTAL POTONGAN</td>
+              <td style="text-align:right;">Rp</td>
+              <td style="text-align:right;">' . number_format((float) $slip['total_potongan'], 0, ',', '.') . '</td>
+            </tr>
+          </tfoot>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  <div class="thp-box">
+    <div style="width:100%;overflow:hidden;">
+      <span style="float:left;font-size:12.5px;font-weight:bold;">PENGHASILAN BERSIH (TAKE HOME PAY)</span>
+      <span style="float:right;font-size:14.5px;font-weight:bold;color:#1e3799;">Rp ' . number_format((float) $slip['take_home_pay'], 0, ',', '.') . '</span>
+    </div>
+    <div style="clear:both;"></div>
+    <div class="terbilang-text">
+      Terbilang: <strong># ' . htmlspecialchars($slip['terbilang'], ENT_QUOTES, 'UTF-8') . ' #</strong>
+    </div>
+  </div>
+
+  <table class="ttd-table">
+    <tr>
+      <td>
+        <div>Pegawai Yang Menerima,</div>
+        <div style="height:60px;"></div>
+        <div style="font-weight:bold;text-decoration:underline;">' . htmlspecialchars($slip['nama_pegawai'], ENT_QUOTES, 'UTF-8') . '</div>
+        <div>NIP. ' . htmlspecialchars($slip['nip'], ENT_QUOTES, 'UTF-8') . '</div>
+      </td>
+      <td>
+        <div>' . htmlspecialchars($kotaRs, ENT_QUOTES, 'UTF-8') . ', ' . htmlspecialchars($tglCetak, ENT_QUOTES, 'UTF-8') . '</div>
+        <div>Bendahara Pengeluaran,</div>
+        <div style="height:60px;"></div>
+        <div style="font-weight:bold;text-decoration:underline;">Bagian Keuangan RSUD</div>
+        <div>NIP. -</div>
+      </td>
+    </tr>
+  </table>
+
+  <script>window.onload = function() { setTimeout(function() { window.print(); }, 300); };</script>
+</body>
+</html>';
+
+        return $this->response
+            ->setHeader('Content-Type', 'text/html; charset=utf-8')
+            ->setBody($html);
+    }
 }

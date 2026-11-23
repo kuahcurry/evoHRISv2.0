@@ -1,0 +1,391 @@
+<template>
+  <style>
+    :root {
+      --sg-bg: #f8fafc;
+      --sg-surface: #ffffff;
+      --sg-text: #0f172a;
+      --sg-muted: #64748b;
+      --sg-border: #cbd5e1;
+      --sg-header: #5c5c5c;
+      --sg-radius: 0.4rem;
+    }
+
+    .sg-wrapper {
+      background-color: var(--sg-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 1.5rem;
+      min-height: calc(100vh - 70px);
+      color: var(--sg-text);
+    }
+
+    .sg-card {
+      background: var(--sg-surface);
+      border: 1px solid var(--sg-border);
+      border-radius: var(--sg-radius);
+      box-shadow: 0 3px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+    }
+
+    .sg-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.7rem 1.15rem;
+      background: var(--sg-header);
+      color: #ffffff;
+    }
+
+    .sg-card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin: 0;
+    }
+
+    .sg-collapse-btn {
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      width: 26px;
+      height: 26px;
+      border-radius: 0.25rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 0.75rem;
+      transition: background 0.15s ease;
+    }
+
+    .sg-collapse-btn:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    .sg-collapse-btn[aria-expanded="true"] .sg-icon-plus {
+      display: none;
+    }
+
+    .sg-collapse-btn[aria-expanded="false"] .sg-icon-minus {
+      display: none;
+    }
+
+    .sg-body {
+      padding: 1.15rem 1.25rem 1.35rem;
+      background: #ffffff;
+    }
+
+    .sg-form-group {
+      margin-bottom: 0.95rem;
+    }
+
+    .sg-label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.35rem;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .sg-select {
+      width: 100%;
+      border-radius: 0.3rem;
+      border: 1px solid #cbd5e1;
+      padding: 0.45rem 0.75rem;
+      font-size: 0.85rem;
+      background: #ffffff;
+      color: #0f172a;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .sg-select:focus {
+      outline: none;
+      border-color: #5c5c5c;
+      box-shadow: 0 0 0 2px rgba(92, 92, 92, 0.2);
+    }
+
+    .sg-row-filter {
+      display: flex;
+      align-items: flex-end;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+      margin-top: 0.25rem;
+    }
+
+    .sg-col-filter {
+      min-width: 180px;
+      flex: 0 1 220px;
+    }
+
+    .sg-col-filter .sg-label {
+      text-transform: none;
+      font-weight: 600;
+    }
+
+    .sg-btn-wrapper {
+      flex: 0 0 auto;
+      margin-bottom: 1px;
+    }
+
+    .sg-btn-print {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      background-color: #555555;
+      border: 1px solid #444444;
+      color: #ffffff;
+      font-size: 0.85rem;
+      font-weight: 500;
+      padding: 0.46rem 1rem;
+      border-radius: 0.3rem;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.05s ease;
+      white-space: nowrap;
+    }
+
+    .sg-btn-print:hover {
+      background-color: #404040;
+    }
+
+    .sg-btn-print:active {
+      transform: translateY(1px);
+    }
+
+    .sg-btn-print:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 640px) {
+      .sg-wrapper {
+        padding: 0.75rem;
+      }
+      .sg-row-filter {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.85rem;
+      }
+      .sg-col-filter {
+        min-width: 100%;
+        flex: 1 1 100%;
+      }
+      .sg-btn-print {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+  </style>
+
+  <div class="sg-wrapper">
+    <div class="sg-card" id="sgCard">
+      <div class="sg-card-header">
+        <h6 class="sg-card-title">
+          <i class="far fa-money-bill-alt"></i>
+          Slip Gaji
+        </h6>
+        <button type="button" class="sg-collapse-btn" id="sgBtnCollapse" aria-expanded="true" title="Minimize / Maximize">
+          <span class="sg-icon-minus"><i class="fas fa-minus"></i></span>
+          <span class="sg-icon-plus"><i class="fas fa-plus"></i></span>
+        </button>
+      </div>
+
+      <div class="sg-body" id="sgBody">
+        <div class="sg-form-group">
+          <label class="sg-label" for="sgBagian">BAGIAN :</label>
+          <select id="sgBagian" class="sg-select">
+            <option value="">--Pilih--</option>
+          </select>
+        </div>
+
+        <div class="sg-form-group">
+          <label class="sg-label" for="sgPegawai">PEGAWAI :</label>
+          <select id="sgPegawai" class="sg-select">
+            <option value="">--Pilih--</option>
+          </select>
+        </div>
+
+        <div class="sg-row-filter">
+          <div class="sg-col-filter">
+            <label class="sg-label" for="sgTahun">Tahun :</label>
+            <select id="sgTahun" class="sg-select">
+              <option value="">--Pilih Tahun--</option>
+            </select>
+          </div>
+
+          <div class="sg-col-filter">
+            <label class="sg-label" for="sgBulan">Bulan :</label>
+            <select id="sgBulan" class="sg-select">
+              <option value="">--Pilih Bulan--</option>
+              <option value="1">Januari</option>
+              <option value="2">Februari</option>
+              <option value="3">Maret</option>
+              <option value="4">April</option>
+              <option value="5">Mei</option>
+              <option value="6">Juni</option>
+              <option value="7">Juli</option>
+              <option value="8">Agustus</option>
+              <option value="9">September</option>
+              <option value="10">Oktober</option>
+              <option value="11">November</option>
+              <option value="12">Desember</option>
+            </select>
+          </div>
+
+          <div class="sg-col-filter sg-btn-wrapper">
+            <button type="button" id="sgBtnCetak" class="sg-btn-print">
+              <i class="fas fa-print"></i> Cetak Slip Gaji
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module">
+  import { httpGet } from "./assets/js/core/http.js";
+  import { startLoader, stopLoader, openDialog, escHtml } from "./assets/js/core/helpers.js";
+
+  (function () {
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
+
+    // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
+    delete window.payroll_slip_gaji;
+    delete document.payroll_slip_gaji;
+
+    const state = {
+      bagianList: [],
+      pegawaiList: [],
+      availableYears: [],
+      collapsed: false
+    };
+
+    const elBtnCollapse = document.getElementById('sgBtnCollapse');
+    const elBody = document.getElementById('sgBody');
+    const elBagian = document.getElementById('sgBagian');
+    const elPegawai = document.getElementById('sgPegawai');
+    const elTahun = document.getElementById('sgTahun');
+    const elBulan = document.getElementById('sgBulan');
+    const elBtnCetak = document.getElementById('sgBtnCetak');
+
+    function renderPegawaiSelect(list) {
+      state.pegawaiList = Array.isArray(list) ? list : [];
+      elPegawai.innerHTML = '<option value="">--Pilih--</option>' +
+        state.pegawaiList.map((p) => {
+          const nama = String(p.NAMA ?? p.ID_PEGAWAI ?? '').trim();
+          const nip = String(p.NIP ?? '').trim();
+          const label = nip ? `${nama} (${nip})` : nama;
+          return `<option value="${escHtml(p.ID_PEGAWAI)}">${escHtml(label)}</option>`;
+        }).join('');
+    }
+
+    async function loadPegawaiOptions(kdBagian) {
+      const params = {};
+      if (kdBagian && kdBagian !== '-' && kdBagian !== 'all') {
+        params.kd_bagian = kdBagian;
+      }
+      const res = await httpGet(`${config.api_url}/payroll/pegawai-by-bagian`, params);
+      if (!res || res.code !== 200) {
+        throw new Error(res?.message || 'Gagal memuat daftar pegawai');
+      }
+      const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
+      renderPegawaiSelect(list);
+    }
+
+    async function loadMaster() {
+      startLoader('Memuat data master slip gaji...');
+      try {
+        // 1. Load Bagian & Pegawai
+        const resMaster = await httpGet(`${config.api_url}/payroll/master`);
+        if (resMaster && resMaster.code === 200) {
+          const payload = resMaster.data || {};
+          state.bagianList = Array.isArray(payload.bagian) ? payload.bagian : [];
+          elBagian.innerHTML = '<option value="">--Pilih--</option>' +
+            state.bagianList.map((b) => `<option value="${escHtml(b.KD_BAGIAN)}">${escHtml(b.BAGIAN)}</option>`).join('');
+          renderPegawaiSelect(payload.pegawai || []);
+        }
+
+        // 2. Load Years & Current period
+        const resSlipMaster = await httpGet(`${config.api_url}/payroll/slip-gaji`);
+        if (resSlipMaster && resSlipMaster.code === 200) {
+          const meta = resSlipMaster.data || {};
+          const years = Array.isArray(meta.available_years) ? meta.available_years : [];
+          state.availableYears = years;
+
+          elTahun.innerHTML = '<option value="">--Pilih Tahun--</option>' +
+            years.map((y) => `<option value="${y}">${y}</option>`).join('');
+
+          if (meta.current_year) {
+            elTahun.value = String(meta.current_year);
+          }
+          if (meta.current_month) {
+            elBulan.value = String(meta.current_month);
+          }
+        }
+      } catch (err) {
+        console.error('Error load master slip gaji:', err);
+        await showMsg('Gagal memuat data master: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    }
+
+    // Bagian changed -> filter Pegawai
+    elBagian.addEventListener('change', async () => {
+      startLoader('Memfilter pegawai...');
+      try {
+        await loadPegawaiOptions(elBagian.value || '');
+      } catch (err) {
+        await showMsg('Gagal memuat pegawai bagian: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    });
+
+    // Collapse toggle
+    elBtnCollapse.addEventListener('click', () => {
+      state.collapsed = !state.collapsed;
+      elBody.style.display = state.collapsed ? 'none' : '';
+      elBtnCollapse.setAttribute('aria-expanded', state.collapsed ? 'false' : 'true');
+    });
+
+    // Print button
+    elBtnCetak.addEventListener('click', async () => {
+      const idPegawai = (elPegawai.value || '').trim();
+      const tahun = parseInt(elTahun.value, 10);
+      const bulan = parseInt(elBulan.value, 10);
+
+      if (!idPegawai) {
+        await showMsg('Silakan pilih Pegawai terlebih dahulu.', 'warning');
+        elPegawai.focus();
+        return;
+      }
+
+      if (!tahun || tahun < 2000 || tahun > 2100) {
+        await showMsg('Silakan pilih Tahun terlebih dahulu.', 'warning');
+        elTahun.focus();
+        return;
+      }
+
+      if (!bulan || bulan < 1 || bulan > 12) {
+        await showMsg('Silakan pilih Bulan terlebih dahulu.', 'warning');
+        elBulan.focus();
+        return;
+      }
+
+      const printUrl = `${config.api_url}/payroll/slip-gaji/cetak?id_pegawai=${encodeURIComponent(idPegawai)}&tahun=${encodeURIComponent(tahun)}&bulan=${encodeURIComponent(bulan)}`;
+      window.open(printUrl, '_blank');
+    });
+
+    // Auto-init
+    loadMaster();
+
+    window.payroll_slip_gaji = {
+      loadData: loadMaster
+    };
+  })();
+</script>

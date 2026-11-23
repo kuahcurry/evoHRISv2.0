@@ -473,6 +473,8 @@ $routes->get('/payroll/remunerasi-index', 'Payroll::remunerasiIndex');
 $routes->post('/payroll/remunerasi-index/save', 'Payroll::saveRemunerasiIndex');
 $routes->post('/payroll/remunerasi-index/delete', 'Payroll::deleteRemunerasiIndex');
 $routes->post('/payroll/remunerasi-index/delete/(:num)', 'Payroll::deleteRemunerasiIndex/$1');
+$routes->get('/payroll/slip-gaji', 'Payroll::slipGaji');
+$routes->match(['get', 'post'], '/payroll/slip-gaji/cetak', 'Payroll::cetakSlipGaji');
 
 // Konfigurasi Modernized Endpoints
 $routes->get('/konfigurasi/master', 'Konfigurasi::getMaster');

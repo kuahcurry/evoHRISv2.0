@@ -2140,4 +2140,270 @@ class MPayroll extends Model
 
         return $this->db->affectedRows() > 0;
     }
+
+    /**
+     * Master metadata for Slip Gaji (years, current period)
+     */
+    public function getSlipGajiMaster(): array
+    {
+        $yearRows = $this->db->query(
+            "SELECT DISTINCT YEAR(tgl_gaji_mulai) AS thn
+             FROM detail_gaji
+             WHERE tgl_gaji_mulai IS NOT NULL
+             ORDER BY thn DESC"
+        )->getResultArray();
+
+        $availableYears = [];
+        foreach ($yearRows as $yr) {
+            $y = (int) ($yr['thn'] ?? 0);
+            if ($y > 0 && !in_array($y, $availableYears, true)) {
+                $availableYears[] = $y;
+            }
+        }
+        $currYear = (int) date('Y');
+        if (!in_array($currYear, $availableYears, true)) {
+            $availableYears[] = $currYear;
+        }
+        rsort($availableYears);
+
+        return [
+            'available_years' => $availableYears,
+            'current_year'    => $currYear,
+            'current_month'   => (int) date('n'),
+        ];
+    }
+
+    /**
+     * Get Slip Gaji itemized data for an employee in specific year and month
+     */
+    public function getSlipGaji(string $idPegawai, int $tahun, int $bulan): ?array
+    {
+        $idPegawai = trim($idPegawai);
+        if ($idPegawai === '') {
+            return null;
+        }
+
+        // 1. Get employee data + placement
+        $sql = "
+            SELECT p.ID_PEGAWAI, p.NIP, p.NAMA, p.GELAR_DEPAN, p.GELAR_BELAKANG,
+                   COALESCE(NULLIF(dp.KD_BAGIAN, ''), NULLIF(NULLIF(dg_map.kd_bagian, ''), 'null')) AS KD_BAGIAN,
+                   COALESCE(NULLIF(dp.KD_JABATAN, ''), NULLIF(NULLIF(dg_map.kd_jabatan, ''), 'null')) AS KD_JABATAN,
+                   b.BAGIAN AS nama_bagian,
+                   j.JABATAN AS nama_jabatan
+            FROM pegawai p
+            LEFT JOIN (
+                SELECT * FROM detail_penempatan_pegawai
+                WHERE KD_PENEMPATAN IN (
+                    SELECT MAX(KD_PENEMPATAN) FROM detail_penempatan_pegawai GROUP BY ID_PEGAWAI
+                )
+            ) dp ON p.ID_PEGAWAI = dp.ID_PEGAWAI
+            LEFT JOIN (
+                SELECT dg1.id_pegawai, dg1.kd_bagian, dg1.kd_jabatan
+                FROM detail_gaji dg1
+                INNER JOIN (
+                    SELECT id_pegawai, MAX(id_gaji) AS max_id_gaji
+                    FROM detail_gaji
+                    GROUP BY id_pegawai
+                ) dg2 ON dg1.id_gaji = dg2.max_id_gaji
+            ) dg_map ON p.ID_PEGAWAI = dg_map.id_pegawai
+            LEFT JOIN bagian b ON COALESCE(NULLIF(dp.KD_BAGIAN, ''), NULLIF(NULLIF(dg_map.kd_bagian, ''), 'null')) = b.KD_BAGIAN
+            LEFT JOIN jabatan j ON COALESCE(NULLIF(dp.KD_JABATAN, ''), NULLIF(NULLIF(dg_map.kd_jabatan, ''), 'null')) = j.KD_JABATAN
+            WHERE p.ID_PEGAWAI = ?
+            LIMIT 1
+        ";
+        $pegawai = $this->db->query($sql, [$idPegawai])->getRowArray();
+        if (!$pegawai) {
+            return null;
+        }
+
+        $namaLengkap = trim(
+            (!empty($pegawai['GELAR_DEPAN']) ? trim($pegawai['GELAR_DEPAN']) . ' ' : '') .
+            ($pegawai['NAMA'] ?? '') .
+            (!empty($pegawai['GELAR_BELAKANG']) ? ', ' . trim($pegawai['GELAR_BELAKANG']) : '')
+        );
+
+        // 2. Query detail_gaji for exact year and month
+        $sqlGaji = "
+            SELECT * FROM detail_gaji
+            WHERE id_pegawai = ?
+              AND YEAR(tgl_gaji_mulai) = ?
+              AND MONTH(tgl_gaji_mulai) = ?
+            ORDER BY id_gaji DESC
+            LIMIT 1
+        ";
+        $dg = $this->db->query($sqlGaji, [$idPegawai, $tahun, $bulan])->getRowArray();
+
+        // Fallback to latest detail_gaji if specific month record is not yet generated
+        if (!$dg) {
+            $sqlLatestDg = "
+                SELECT * FROM detail_gaji
+                WHERE id_pegawai = ?
+                ORDER BY id_gaji DESC
+                LIMIT 1
+            ";
+            $dg = $this->db->query($sqlLatestDg, [$idPegawai])->getRowArray();
+        }
+
+        $gapok = (float) ($dg['gaji_pokok'] ?? 0);
+        $tunjBpjs = (float) ($dg['tunjangan_bpjs'] ?? 0);
+        $tunjJht = (float) ($dg['tunjangan_jht'] ?? 0);
+        $tunjJkk = (float) ($dg['tunjangan_jkk'] ?? 0);
+        $tunjJkm = (float) ($dg['tunjangan_jkm'] ?? 0);
+        $potBpjs = (float) ($dg['potongan_bpjs'] ?? 0);
+        $potJht = (float) ($dg['potongan_jht'] ?? 0);
+        $lembur = (float) ($dg['lembur'] ?? 0);
+        $honor = (float) ($dg['honor'] ?? 0);
+
+        // 3. Query extra allowances from PAYROLL_TUNJANGAN_GAJI
+        $tunjExtra = $this->fetchTunjanganGajiRows(null, null, $idPegawai, '');
+        $tunjJabatan = 0.0;
+        $tunjKinerja = 0.0;
+        $tunjInsentif = 0.0;
+        $tunjExtraBpjsKes = 0.0;
+        $tunjExtraBpjsTk = 0.0;
+        if (!empty($tunjExtra[0])) {
+            $te = $tunjExtra[0];
+            $tunjJabatan = (float) ($te['jabatan'] ?? 0);
+            $tunjKinerja = (float) ($te['kinerja'] ?? 0);
+            $tunjInsentif = (float) ($te['insentif'] ?? 0);
+            $tunjExtraBpjsKes = (float) ($te['bpjs_kesehatan'] ?? 0);
+            $tunjExtraBpjsTk = (float) ($te['bpjs_tenaga_kerja'] ?? 0);
+        }
+
+        // 4. Query extra deductions from PAYROLL_POTONGAN_GAJI
+        $potExtra = $this->fetchPotonganGajiRows(null, null, $idPegawai, '');
+        $potKeterlambatan = 0.0;
+        $potAsuransi = 0.0;
+        $potIkamada = 0.0;
+        $potKoperasi = 0.0;
+        $potPajak = 0.0;
+        $potKhusus = 0.0;
+        $potExtraBpjsKes = 0.0;
+        $potExtraBpjsTk = 0.0;
+        if (!empty($potExtra[0])) {
+            $pe = $potExtra[0];
+            $potKeterlambatan = (float) ($pe['keterlambatan'] ?? 0);
+            $potAsuransi = (float) ($pe['asuransi'] ?? 0);
+            $potIkamada = (float) ($pe['ikamada'] ?? 0);
+            $potKoperasi = (float) ($pe['koperasi'] ?? 0);
+            $potPajak = (float) ($pe['pajak'] ?? 0);
+            $potKhusus = (float) ($pe['potongan_khusus'] ?? 0);
+            $potExtraBpjsKes = (float) ($pe['bpjs_kesehatan'] ?? 0);
+            $potExtraBpjsTk = (float) ($pe['bpjs_tenaga_kerja'] ?? 0);
+        }
+
+        $finalTunjBpjsKes = $tunjBpjs > 0 ? $tunjBpjs : $tunjExtraBpjsKes;
+        $finalTunjBpjsTk = ($tunjJht + $tunjJkk + $tunjJkm) > 0 ? ($tunjJht + $tunjJkk + $tunjJkm) : $tunjExtraBpjsTk;
+
+        $finalPotBpjsKes = $potBpjs > 0 ? $potBpjs : $potExtraBpjsKes;
+        $finalPotBpjsTk = $potJht > 0 ? $potJht : $potExtraBpjsTk;
+
+        $penerimaan = [
+            ['nama' => 'Gaji Pokok', 'nominal' => $gapok],
+            ['nama' => 'Tunjangan Jabatan', 'nominal' => $tunjJabatan],
+            ['nama' => 'Tunjangan Kinerja', 'nominal' => $tunjKinerja],
+            ['nama' => 'Insentif', 'nominal' => $tunjInsentif],
+            ['nama' => 'Tunjangan BPJS Kesehatan', 'nominal' => $finalTunjBpjsKes],
+            ['nama' => 'Tunjangan BPJS Ketenagakerjaan', 'nominal' => $finalTunjBpjsTk],
+            ['nama' => 'Lembur / Honorarium', 'nominal' => ($lembur + $honor)],
+        ];
+
+        $potongan = [
+            ['nama' => 'Potongan BPJS Kesehatan', 'nominal' => $finalPotBpjsKes],
+            ['nama' => 'Potongan BPJS Ketenagakerjaan', 'nominal' => $finalPotBpjsTk],
+            ['nama' => 'Potongan Keterlambatan / Disiplin', 'nominal' => $potKeterlambatan],
+            ['nama' => 'Potongan Asuransi', 'nominal' => $potAsuransi],
+            ['nama' => 'Potongan Ikamada', 'nominal' => $potIkamada],
+            ['nama' => 'Potongan Koperasi', 'nominal' => $potKoperasi],
+            ['nama' => 'Pajak Penghasilan (PPh 21)', 'nominal' => $potPajak],
+            ['nama' => 'Potongan Khusus / Lainnya', 'nominal' => $potKhusus],
+        ];
+
+        $totalPenerimaan = 0.0;
+        foreach ($penerimaan as $item) {
+            $totalPenerimaan += (float) $item['nominal'];
+        }
+
+        $totalPotongan = 0.0;
+        foreach ($potongan as $item) {
+            $totalPotongan += (float) $item['nominal'];
+        }
+
+        $takeHomePay = $totalPenerimaan - $totalPotongan;
+        if ($takeHomePay < 0) {
+            $takeHomePay = 0;
+        }
+
+        $namaBulan = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+
+        return [
+            'id_pegawai'       => $idPegawai,
+            'nip'              => $pegawai['NIP'] ?? '-',
+            'nama_pegawai'     => $namaLengkap ?: ($pegawai['NAMA'] ?? '-'),
+            'kd_bagian'        => $pegawai['KD_BAGIAN'] ?? '',
+            'nama_bagian'      => $pegawai['nama_bagian'] ?? '-',
+            'kd_jabatan'       => $pegawai['KD_JABATAN'] ?? '',
+            'nama_jabatan'     => $pegawai['nama_jabatan'] ?? '-',
+            'tahun'            => $tahun,
+            'bulan'            => $bulan,
+            'bulan_label'      => $namaBulan[$bulan] ?? (string) $bulan,
+            'penerimaan'       => $penerimaan,
+            'total_penerimaan' => $totalPenerimaan,
+            'potongan'         => $potongan,
+            'total_potongan'   => $totalPotongan,
+            'take_home_pay'    => $takeHomePay,
+            'terbilang'        => $this->terbilang((int) round($takeHomePay)) . ' Rupiah',
+            'has_detail_gaji'  => !empty($dg),
+        ];
+    }
+
+    /**
+     * Indonesian number to words conversion (Terbilang)
+     */
+    public function terbilang(int $angka): string
+    {
+        $angka = abs($angka);
+        if ($angka === 0) {
+            return 'Nol';
+        }
+
+        $baca = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+        $hasil = '';
+
+        if ($angka < 12) {
+            $hasil = ' ' . $baca[$angka];
+        } elseif ($angka < 20) {
+            $hasil = $this->terbilang($angka - 10) . ' Belas';
+        } elseif ($angka < 100) {
+            $sisa = $angka % 10;
+            $hasil = $this->terbilang((int) ($angka / 10)) . ' Puluh' . ($sisa > 0 ? ' ' . $this->terbilang($sisa) : '');
+        } elseif ($angka < 200) {
+            $sisa = $angka - 100;
+            $hasil = ' Seratus' . ($sisa > 0 ? ' ' . $this->terbilang($sisa) : '');
+        } elseif ($angka < 1000) {
+            $sisa = $angka % 100;
+            $hasil = $this->terbilang((int) ($angka / 100)) . ' Ratus' . ($sisa > 0 ? ' ' . $this->terbilang($sisa) : '');
+        } elseif ($angka < 2000) {
+            $sisa = $angka - 1000;
+            $hasil = ' Seribu' . ($sisa > 0 ? ' ' . $this->terbilang($sisa) : '');
+        } elseif ($angka < 1000000) {
+            $sisa = $angka % 1000;
+            $hasil = $this->terbilang((int) ($angka / 1000)) . ' Ribu' . ($sisa > 0 ? ' ' . $this->terbilang($sisa) : '');
+        } elseif ($angka < 1000000000) {
+            $sisa = $angka % 1000000;
+            $hasil = $this->terbilang((int) ($angka / 1000000)) . ' Juta' . ($sisa > 0 ? ' ' . $this->terbilang($sisa) : '');
+        } elseif ($angka < 1000000000000) {
+            $sisa = $angka % 1000000000;
+            $hasil = $this->terbilang((int) ($angka / 1000000000)) . ' Miliar' . ($sisa > 0 ? ' ' . $this->terbilang($sisa) : '');
+        } else {
+            $sisa = $angka % 1000000000000;
+            $hasil = $this->terbilang((int) ($angka / 1000000000000)) . ' Triliun' . ($sisa > 0 ? ' ' . $this->terbilang($sisa) : '');
+        }
+
+        return trim(preg_replace('/\s+/', ' ', $hasil));
+    }
 }
