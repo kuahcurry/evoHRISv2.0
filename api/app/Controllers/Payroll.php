@@ -273,6 +273,181 @@ class Payroll extends BaseController
     }
 
     /**
+     * Koefisien Dasar Gaji (Dasar Gaji)
+     * GET /api/payroll/koefisien-dasar-gaji
+     */
+    public function koefisienDasarGaji()
+    {
+        $search = trim((string) ($this->request->getGet('search') ?? ''));
+        $rows = $this->mPayroll->getKoefisienDasarGajiList($search);
+        return sendResponse(200, [
+            'total' => count($rows),
+            'data'  => $rows,
+        ]);
+    }
+
+    /**
+     * Save Koefisien Dasar Gaji (Create / Update)
+     * POST /api/payroll/koefisien-dasar-gaji/save
+     */
+    public function saveKoefisienDasarGaji()
+    {
+        $raw = $this->request->getJSON(true) ?: $this->request->getPost();
+        $id = (int) ($raw['id'] ?? 0);
+        $dasarGaji = trim((string) ($raw['dasar_gaji'] ?? ''));
+
+        if ($dasarGaji === '') {
+            return sendResponse(400, ['message' => 'Dasar Gaji wajib diisi']);
+        }
+
+        $koefRaw = trim((string) ($raw['koefisien'] ?? ''));
+        if ($koefRaw !== '' && strpos($koefRaw, '.') === false && substr_count($koefRaw, ',') === 1) {
+            $koefRaw = str_replace(',', '.', $koefRaw);
+        }
+
+        if ($koefRaw === '' || !is_numeric($koefRaw) || !is_finite((float) $koefRaw)) {
+            return sendResponse(400, ['message' => 'Koefisien Dasar Gaji wajib diisi dengan angka yang valid']);
+        }
+
+        $saved = $this->mPayroll->saveKoefisienDasarGaji([
+            'id'         => $id,
+            'dasar_gaji' => $dasarGaji,
+            'koefisien'  => $koefRaw,
+        ]);
+
+        if ($saved === null) {
+            return sendResponse(404, ['message' => 'Data koefisien dasar gaji tidak ditemukan']);
+        }
+
+        return sendResponse(200, [
+            'message' => $id > 0 ? 'Koefisien dasar gaji berhasil diperbarui' : 'Koefisien dasar gaji berhasil ditambahkan',
+            'data'    => $saved,
+        ]);
+    }
+
+    /**
+     * Delete Koefisien Dasar Gaji
+     * POST /api/payroll/koefisien-dasar-gaji/delete/(:num)
+     */
+    public function deleteKoefisienDasarGaji($id = null)
+    {
+        if (empty($id)) {
+            $raw = $this->request->getJSON(true) ?: $this->request->getPost();
+            $id = $raw['id'] ?? $this->request->getGet('id');
+        }
+
+        $numId = (int) $id;
+        if ($numId <= 0) {
+            return sendResponse(400, ['message' => 'ID Koefisien Dasar Gaji tidak valid']);
+        }
+
+        $deleted = $this->mPayroll->deleteKoefisienDasarGaji($numId);
+        if (!$deleted) {
+            return sendResponse(404, ['message' => 'Data koefisien dasar gaji tidak ditemukan']);
+        }
+
+        return sendResponse(200, ['message' => 'Koefisien dasar gaji berhasil dihapus']);
+    }
+
+    /**
+     * Master dropdowns untuk Kenaikan Masa Kerja Golongan Gaji
+     * GET /api/payroll/kenaikan-golongan/master
+     */
+    public function kenaikanGolonganMaster()
+    {
+        return sendResponse(200, $this->mPayroll->getKenaikanGolonganMaster());
+    }
+
+    /**
+     * Daftar Kenaikan Antar Golongan / MKG
+     * GET /api/payroll/kenaikan-golongan
+     */
+    public function kenaikanGolongan()
+    {
+        $search = trim((string) ($this->request->getGet('search') ?? ''));
+        $rows = $this->mPayroll->getKenaikanGolonganList($search);
+        return sendResponse(200, [
+            'total' => count($rows),
+            'data'  => $rows,
+        ]);
+    }
+
+    /**
+     * Save Kenaikan Antar Golongan (Create / Update)
+     * POST /api/payroll/kenaikan-golongan/save
+     */
+    public function saveKenaikanGolongan()
+    {
+        $raw = $this->request->getJSON(true) ?: $this->request->getPost();
+        $id = (int) ($raw['id'] ?? 0);
+        $kdGolongan = trim((string) ($raw['kd_golongan'] ?? ''));
+        $kdPendidikan = trim((string) ($raw['kd_pendidikan'] ?? ''));
+        $mkg = trim((string) ($raw['mkg'] ?? ''));
+
+        if ($kdGolongan === '') {
+            return sendResponse(400, ['message' => 'Golongan wajib dipilih']);
+        }
+        if ($kdPendidikan === '') {
+            return sendResponse(400, ['message' => 'Pendidikan wajib dipilih']);
+        }
+        if ($mkg === '') {
+            return sendResponse(400, ['message' => 'MKG wajib dipilih']);
+        }
+
+        $nilaiRaw = trim((string) ($raw['nilai'] ?? ''));
+        if ($nilaiRaw !== '' && strpos($nilaiRaw, '.') === false && substr_count($nilaiRaw, ',') === 1) {
+            $nilaiRaw = str_replace(',', '.', $nilaiRaw);
+        }
+
+        if ($nilaiRaw === '' || !is_numeric($nilaiRaw) || !is_finite((float) $nilaiRaw)) {
+            return sendResponse(400, ['message' => 'Nilai wajib diisi dengan angka yang valid']);
+        }
+
+        $saved = $this->mPayroll->saveKenaikanGolongan([
+            'id'            => $id,
+            'kd_golongan'   => $kdGolongan,
+            'kd_pendidikan' => $kdPendidikan,
+            'mkg'           => $mkg,
+            'nilai'         => $nilaiRaw,
+        ]);
+
+        if ($saved === null) {
+            return sendResponse(404, ['message' => 'Data kenaikan masa kerja golongan gaji tidak ditemukan']);
+        }
+
+        return sendResponse(200, [
+            'message' => $id > 0
+                ? 'Kenaikan masa kerja golongan gaji berhasil diperbarui'
+                : 'Kenaikan masa kerja golongan gaji berhasil ditambahkan',
+            'data'    => $saved,
+        ]);
+    }
+
+    /**
+     * Delete Kenaikan Antar Golongan
+     * POST /api/payroll/kenaikan-golongan/delete/(:num)
+     */
+    public function deleteKenaikanGolongan($id = null)
+    {
+        if (empty($id)) {
+            $raw = $this->request->getJSON(true) ?: $this->request->getPost();
+            $id = $raw['id'] ?? $this->request->getGet('id');
+        }
+
+        $numId = (int) $id;
+        if ($numId <= 0) {
+            return sendResponse(400, ['message' => 'ID Kenaikan Masa Kerja Golongan Gaji tidak valid']);
+        }
+
+        $deleted = $this->mPayroll->deleteKenaikanGolongan($numId);
+        if (!$deleted) {
+            return sendResponse(404, ['message' => 'Data kenaikan masa kerja golongan gaji tidak ditemukan']);
+        }
+
+        return sendResponse(200, ['message' => 'Kenaikan masa kerja golongan gaji berhasil dihapus']);
+    }
+
+    /**
      * Daftar Pegawai berdasarkan Bagian (Cascading Selector)
      * GET /api/payroll/pegawai-by-bagian
      * GET /api/absensi/gaji/pegawai-by-bagian

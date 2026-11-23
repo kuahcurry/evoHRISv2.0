@@ -1,0 +1,749 @@
+<template>
+  <style>
+    :root {
+      --kag-bg: #f8fafc;
+      --kag-surface: #ffffff;
+      --kag-text: #0f172a;
+      --kag-muted: #64748b;
+      --kag-primary: #0891b2;
+      --kag-border: #cbd5e1;
+      --kag-line: #e2e8f0;
+      --kag-header: #5c5c5c;
+      --kag-radius: 0.5rem;
+    }
+
+    .kag-wrapper {
+      background-color: var(--kag-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 2rem;
+      min-height: 100vh;
+      color: var(--kag-text);
+    }
+
+    .kag-form-card {
+      background: var(--kag-surface);
+      border: 1px solid var(--kag-border);
+      border-radius: var(--kag-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+    }
+
+    .kag-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.75rem 1.25rem;
+      background: var(--kag-header);
+      color: #ffffff;
+    }
+
+    .kag-card-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin: 0;
+    }
+
+    .kag-collapse-btn {
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      width: 28px;
+      height: 28px;
+      border-radius: 0.3rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .kag-collapse-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .kag-collapse-btn[aria-expanded="true"] .kag-icon-plus { display: none; }
+    .kag-collapse-btn[aria-expanded="false"] .kag-icon-minus { display: none; }
+
+    .kag-form-body {
+      padding: 1.15rem 1.25rem 1.25rem;
+      background: #ffffff;
+    }
+
+    .kag-field {
+      margin-bottom: 1rem;
+    }
+
+    .kag-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.35rem;
+    }
+
+    .kag-input,
+    .kag-select {
+      width: 100%;
+      border-radius: 0.375rem;
+      border: 1px solid #cbd5e1;
+      padding: 0.52rem 0.8rem;
+      font-size: 0.84rem;
+      background: #ffffff;
+      color: #0f172a;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .kag-input:focus,
+    .kag-select:focus {
+      outline: none;
+      border-color: var(--kag-primary);
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+    }
+
+    .kag-form-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin-top: 0.25rem;
+      flex-wrap: wrap;
+    }
+
+    .kag-btn {
+      border: none;
+      border-radius: 0.375rem;
+      padding: 0.5rem 1.05rem;
+      font-size: 0.84rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      transition: filter 0.15s ease, background-color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .kag-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .kag-btn-submit {
+      background: #5c5c5c;
+      color: #ffffff;
+    }
+
+    .kag-btn-submit:hover { filter: brightness(0.9); }
+
+    .kag-btn-cancel {
+      background: #ffffff;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+    }
+
+    .kag-btn-cancel:hover { background: #f1f5f9; }
+
+    .kag-form-hint {
+      font-size: 0.78rem;
+      color: var(--kag-primary);
+      font-weight: 600;
+    }
+
+    .kag-table-card {
+      background: var(--kag-surface);
+      border: 1px solid var(--kag-line);
+      border-top: 3px solid #d0a711;
+      border-radius: var(--kag-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+    }
+
+    .kag-table-body-wrap {
+      padding: 1.15rem 1.25rem 0.5rem;
+    }
+
+    .kag-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      margin: 0;
+    }
+
+    .kag-table th,
+    .kag-table td {
+      border: 1px solid #eef2f6;
+      padding: 0.62rem 0.75rem;
+      vertical-align: middle;
+    }
+
+    .kag-table thead th {
+      background: #ffffff;
+      color: #1e293b;
+      font-weight: 700;
+      font-size: 0.82rem;
+      text-align: left;
+    }
+
+    .kag-table tbody tr:hover td {
+      background: #f8fafc;
+    }
+
+    .kag-actions {
+      display: flex;
+      gap: 0.35rem;
+      justify-content: center;
+    }
+
+    .kag-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 0.35rem;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      cursor: pointer;
+      color: #ffffff;
+      transition: filter 0.15s ease;
+    }
+
+    .kag-icon-btn:hover { filter: brightness(0.9); }
+    .kag-icon-edit { background: #64748b; }
+    .kag-icon-delete { background: #ef4444; }
+
+    .kag-empty {
+      padding: 1.4rem;
+      text-align: center;
+      font-size: 0.84rem;
+      color: var(--kag-muted);
+    }
+
+    .kag-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.85rem 1.25rem;
+      border-top: 1px solid var(--kag-line);
+      margin-top: 0.75rem;
+      font-size: 0.78rem;
+      color: var(--kag-muted);
+      flex-wrap: wrap;
+    }
+
+    .kag-pages {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-wrap: nowrap;
+    }
+
+    .kag-page {
+      min-width: 30px;
+      height: 30px;
+      padding: 0 0.45rem;
+      border-radius: 0.4rem;
+      border: 1px solid var(--kag-line);
+      background: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .kag-page:hover { background: #f1f5f9; }
+    .kag-page.active { background: var(--kag-primary); border-color: var(--kag-primary); color: #ffffff; }
+    .kag-page:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .kag-page-ellipsis {
+      min-width: 26px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #94a3b8;
+      user-select: none;
+    }
+
+    @media (max-width: 768px) {
+      .kag-wrapper {
+        padding: 1rem;
+      }
+    }
+  </style>
+
+  <div class="kag-wrapper">
+    <div class="kag-form-card" id="kagFormCard">
+      <div class="kag-card-header">
+        <h2 class="kag-card-title">
+          <i class="far fa-money-bill-alt"></i> Kenaikan Masa Kerja Golongan Gaji
+        </h2>
+        <button type="button" class="kag-collapse-btn" id="kagBtnCollapse" aria-expanded="true" title="Tutup/Buka Panel">
+          <span class="kag-icon-minus"><i class="fas fa-minus"></i></span>
+          <span class="kag-icon-plus"><i class="fas fa-plus"></i></span>
+        </button>
+      </div>
+
+      <div class="kag-form-body" id="kagFormBody">
+        <input type="hidden" id="kagEditId" value="">
+
+        <div class="kag-field">
+          <label class="kag-label" for="kagGolongan">Golongan :</label>
+          <select class="kag-select" id="kagGolongan">
+            <option value="">Pilih Golongan</option>
+          </select>
+        </div>
+
+        <div class="kag-field">
+          <label class="kag-label" for="kagPendidikan">Pendidikan :</label>
+          <select class="kag-select" id="kagPendidikan">
+            <option value="">Pilih Pendidikan</option>
+          </select>
+        </div>
+
+        <div class="kag-field">
+          <label class="kag-label" for="kagMkg">MKG :</label>
+          <select class="kag-select" id="kagMkg">
+            <option value="">Pilih MKG</option>
+          </select>
+        </div>
+
+        <div class="kag-field">
+          <label class="kag-label" for="kagNilai">Nilai :</label>
+          <input type="text" class="kag-input" id="kagNilai" placeholder="*Masukkan Nilai..." inputmode="decimal" autocomplete="off">
+        </div>
+
+        <div class="kag-form-actions">
+          <button type="button" class="kag-btn kag-btn-submit" id="kagBtnSubmit">
+            <span id="kagBtnSubmitLabel">Tambahkan</span>
+          </button>
+          <button type="button" class="kag-btn kag-btn-cancel" id="kagBtnCancel" style="display: none;">
+            Batal
+          </button>
+          <span class="kag-form-hint" id="kagFormHint"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="kag-table-card">
+      <div class="kag-table-body-wrap">
+        <div class="table-responsive">
+          <table class="kag-table">
+            <thead>
+              <tr>
+                <th style="width: 60px;">#</th>
+                <th style="width: 120px;">Kode</th>
+                <th>Golongan</th>
+                <th>Pendidikan</th>
+                <th style="width: 130px;">MKG</th>
+                <th style="width: 180px;">Nilai</th>
+                <th style="width: 110px; text-align: center;"></th>
+              </tr>
+            </thead>
+            <tbody id="kagTableBody">
+              <tr>
+                <td colspan="7" class="kag-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data kenaikan masa kerja golongan gaji...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="kag-footer">
+        <span id="kagPaginationInfo">Menampilkan 0 data</span>
+        <div class="kag-pages" id="kagPagination"></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  (function initKenaikanGolonganModule() {
+    const localLoader = new EvoLoader('kagLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `kagDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
+
+    // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
+    delete window.payroll_kenaikan_golongan;
+    delete document.payroll_kenaikan_golongan;
+
+    const PAGE_SIZE = 10;
+    const state = {
+      rows: [],
+      page: 1,
+      editId: 0,
+      collapsed: false,
+      isLoading: false,
+      isSaving: false
+    };
+
+    const elFormCard = document.getElementById('kagFormCard');
+    const elBtnCollapse = document.getElementById('kagBtnCollapse');
+    const elFormBody = document.getElementById('kagFormBody');
+    const elEditId = document.getElementById('kagEditId');
+    const elGolongan = document.getElementById('kagGolongan');
+    const elPendidikan = document.getElementById('kagPendidikan');
+    const elMkg = document.getElementById('kagMkg');
+    const elNilai = document.getElementById('kagNilai');
+    const elBtnSubmit = document.getElementById('kagBtnSubmit');
+    const elBtnSubmitLabel = document.getElementById('kagBtnSubmitLabel');
+    const elBtnCancel = document.getElementById('kagBtnCancel');
+    const elFormHint = document.getElementById('kagFormHint');
+    const elTableBody = document.getElementById('kagTableBody');
+    const elPagination = document.getElementById('kagPagination');
+    const elPaginationInfo = document.getElementById('kagPaginationInfo');
+
+    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+
+    const numFmt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 6 });
+    const fmtNum = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? numFmt.format(n) : escHtml(v ?? '0');
+    };
+
+    function getPageItems(current, total) {
+      if (total <= 5) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+      }
+      const items = [1];
+      const start = Math.max(2, current - 1);
+      const end = Math.min(total - 1, current + 1);
+      if (start > 2) items.push('...');
+      for (let i = start; i <= end; i++) items.push(i);
+      if (end < total - 1) items.push('...');
+      items.push(total);
+      return items;
+    }
+
+    function renderPagination(total, totalPages, start, shown) {
+      elPaginationInfo.textContent = `Menampilkan ${start + 1} - ${start + shown} dari ${total} data`;
+
+      const pageItems = getPageItems(state.page, totalPages);
+      let html = `<button type="button" class="kag-page" data-page="prev" ${state.page === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+      for (const item of pageItems) {
+        if (item === '...') {
+          html += '<span class="kag-page-ellipsis" aria-hidden="true">...</span>';
+        } else {
+          html += `<button type="button" class="kag-page ${item === state.page ? 'active' : ''}" data-page="${item}">${item}</button>`;
+        }
+      }
+      html += `<button type="button" class="kag-page" data-page="next" ${state.page === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button>`;
+      elPagination.innerHTML = html;
+
+      elPagination.querySelectorAll('[data-page]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.page;
+          if (target === 'prev') state.page = Math.max(1, state.page - 1);
+          else if (target === 'next') state.page = Math.min(totalPages, state.page + 1);
+          else state.page = Number(target);
+          renderTable();
+        });
+      });
+    }
+
+    function renderTable() {
+      const total = state.rows.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = state.rows.slice(start, start + PAGE_SIZE);
+
+      if (!pageRows.length) {
+        elTableBody.innerHTML = '<tr><td colspan="7" class="kag-empty"><i class="fas fa-folder-open me-2"></i>Belum ada data kenaikan masa kerja golongan gaji</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        return;
+      }
+
+      elTableBody.innerHTML = pageRows.map((row, idx) => `<tr>
+        <td>${start + idx + 1}</td>
+        <td>${escHtml(row.kode)}</td>
+        <td>${escHtml(row.nama_golongan)}</td>
+        <td>${escHtml(row.nama_pendidikan)}</td>
+        <td>${escHtml(row.mkg_label || `${row.mkg} Tahun`)}</td>
+        <td>${fmtNum(row.nilai)}</td>
+        <td>
+          <div class="kag-actions">
+            <button type="button" class="kag-icon-btn kag-icon-edit" data-edit="${Number(row.id)}" title="Edit">
+              <i class="fas fa-pen"></i>
+            </button>
+            <button type="button" class="kag-icon-btn kag-icon-delete" data-delete="${Number(row.id)}" title="Hapus">
+              <i class="fas fa-trash"></i>
+            </button>
+          </div>
+        </td>
+      </tr>`).join('');
+
+      elTableBody.querySelectorAll('[data-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => startEdit(Number(btn.dataset.edit)));
+      });
+      elTableBody.querySelectorAll('[data-delete]').forEach((btn) => {
+        btn.addEventListener('click', () => confirmDelete(Number(btn.dataset.delete)));
+      });
+
+      renderPagination(total, totalPages, start, pageRows.length);
+    }
+
+    function resetForm() {
+      state.editId = 0;
+      elEditId.value = '';
+      elGolongan.value = '';
+      elPendidikan.value = '';
+      elMkg.value = '';
+      elNilai.value = '';
+      elBtnSubmitLabel.textContent = 'Tambahkan';
+      elBtnCancel.style.display = 'none';
+      elFormHint.textContent = '';
+    }
+
+    function startEdit(id) {
+      const row = state.rows.find((r) => Number(r.id) === id);
+      if (!row) return;
+
+      if (state.collapsed) {
+        state.collapsed = false;
+        elFormBody.style.display = '';
+        elBtnCollapse.setAttribute('aria-expanded', 'true');
+      }
+
+      state.editId = id;
+      elEditId.value = String(id);
+      elGolongan.value = row.kd_golongan != null ? String(row.kd_golongan) : '';
+      elPendidikan.value = row.kd_pendidikan != null ? String(row.kd_pendidikan) : '';
+      elMkg.value = row.mkg !== undefined && row.mkg !== null ? String(row.mkg) : '';
+      elNilai.value = row.nilai_raw !== undefined ? String(row.nilai_raw) : String(row.nilai ?? '');
+      elBtnSubmitLabel.textContent = 'Simpan';
+      elBtnCancel.style.display = 'inline-flex';
+      elFormHint.textContent = `Mode edit kode ${row.kode || id}`;
+      elFormCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      elNilai.focus();
+    }
+
+    async function loadMaster() {
+      const res = await httpGet(`${config.api_url}/payroll/kenaikan-golongan/master`);
+      if (!res || res.code !== 200) {
+        throw new Error(res?.message || 'Gagal memuat data master');
+      }
+
+      const payload = res.data || {};
+      const golonganList = Array.isArray(payload.golongan) ? payload.golongan : [];
+      const pendidikanList = Array.isArray(payload.pendidikan) ? payload.pendidikan : [];
+      const mkgList = Array.isArray(payload.mkg) ? payload.mkg : [];
+
+      elGolongan.innerHTML = '<option value="">Pilih Golongan</option>' +
+        golonganList.map((g) => `<option value="${escHtml(g.KD_GOLONGAN)}">${escHtml(g.GOLONGAN)}</option>`).join('');
+
+      elPendidikan.innerHTML = '<option value="">Pilih Pendidikan</option>' +
+        pendidikanList.map((p) => `<option value="${escHtml(p.KD_JENJANG)}">${escHtml(p.JENJANG_PENDIDIKAN)}</option>`).join('');
+
+      elMkg.innerHTML = '<option value="">Pilih MKG</option>' +
+        mkgList.map((m) => `<option value="${escHtml(m.value)}">${escHtml(m.label)}</option>`).join('');
+    }
+
+    async function loadData(resetPage = false) {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      elTableBody.innerHTML = '<tr><td colspan="7" class="kag-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data kenaikan masa kerja golongan gaji...</td></tr>';
+
+      try {
+        const res = await httpGet(`${config.api_url}/payroll/kenaikan-golongan`);
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal memuat data kenaikan masa kerja golongan gaji');
+        }
+
+        const payload = res.data || {};
+        state.rows = Array.isArray(payload.data) ? payload.data : [];
+        if (resetPage) state.page = 1;
+        renderTable();
+      } catch (err) {
+        console.error('Error load kenaikan golongan:', err);
+        state.rows = [];
+        elTableBody.innerHTML = '<tr><td colspan="7" class="kag-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data kenaikan masa kerja golongan gaji</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        throw err;
+      } finally {
+        state.isLoading = false;
+      }
+    }
+
+    async function saveRecord() {
+      if (state.isSaving) return;
+
+      const kdGolongan = String(elGolongan.value ?? '').trim();
+      const kdPendidikan = String(elPendidikan.value ?? '').trim();
+      const mkg = String(elMkg.value ?? '').trim();
+
+      if (kdGolongan === '') {
+        await showMsg('Golongan wajib dipilih.', 'warning');
+        elGolongan.focus();
+        return;
+      }
+      if (kdPendidikan === '') {
+        await showMsg('Pendidikan wajib dipilih.', 'warning');
+        elPendidikan.focus();
+        return;
+      }
+      if (mkg === '') {
+        await showMsg('MKG wajib dipilih.', 'warning');
+        elMkg.focus();
+        return;
+      }
+
+      let nilaiText = (elNilai.value || '').trim();
+      if (nilaiText && !nilaiText.includes('.') && nilaiText.split(',').length === 2) {
+        nilaiText = nilaiText.replace(',', '.');
+      }
+      const nilaiNum = Number(nilaiText);
+      if (!nilaiText || !Number.isFinite(nilaiNum)) {
+        await showMsg('Nilai wajib diisi dengan angka yang valid.', 'warning');
+        elNilai.focus();
+        return;
+      }
+
+      state.isSaving = true;
+      elBtnSubmit.disabled = true;
+      const isEdit = state.editId > 0;
+      startLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan data...');
+
+      try {
+        const payload = {
+          kd_golongan: kdGolongan,
+          kd_pendidikan: kdPendidikan,
+          mkg,
+          nilai: nilaiText
+        };
+        if (isEdit) payload.id = state.editId;
+
+        const res = await httpPost(`${config.api_url}/payroll/kenaikan-golongan/save`, payload);
+        if (!res || res.code !== 200) {
+          await showMsg(res?.message || 'Gagal menyimpan data kenaikan masa kerja golongan gaji.', 'warning');
+          return;
+        }
+
+        resetForm();
+        await loadData(false);
+        await showMsg(res.message || (isEdit ? 'Kenaikan masa kerja golongan gaji berhasil diperbarui.' : 'Kenaikan masa kerja golongan gaji berhasil ditambahkan.'), 'success');
+      } catch (err) {
+        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+      } finally {
+        state.isSaving = false;
+        elBtnSubmit.disabled = false;
+        stopLoader();
+      }
+    }
+
+    async function confirmDelete(id) {
+      const row = state.rows.find((r) => Number(r.id) === id);
+      const label = row ? `${row.kode ? row.kode + ' - ' : ''}${row.nama_golongan} / ${row.nama_pendidikan}` : `#${id}`;
+
+      const choice = await openDialog({
+        type: 'warning',
+        title: 'Hapus Kenaikan Masa Kerja Golongan Gaji',
+        label: `Hapus data <b>${escHtml(label)}</b>?`,
+        buttons: [
+          { label: 'Batal', class: 'btn-outline-secondary' },
+          { label: 'Hapus', class: 'btn-danger' }
+        ]
+      });
+
+      if (choice !== 1) return;
+
+      startLoader('Menghapus data...');
+      try {
+        const res = await httpPost(`${config.api_url}/payroll/kenaikan-golongan/delete/${id}`, { id });
+        if (!res || res.code !== 200) {
+          await showMsg(res?.message || 'Gagal menghapus data.', 'warning');
+          return;
+        }
+
+        if (state.editId === id) resetForm();
+        await loadData(false);
+        await showMsg(res.message || 'Kenaikan masa kerja golongan gaji berhasil dihapus.', 'success');
+      } catch (err) {
+        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    }
+
+    elBtnCollapse.addEventListener('click', () => {
+      state.collapsed = !state.collapsed;
+      elFormBody.style.display = state.collapsed ? 'none' : '';
+      elBtnCollapse.setAttribute('aria-expanded', state.collapsed ? 'false' : 'true');
+    });
+
+    elBtnSubmit.addEventListener('click', saveRecord);
+    elBtnCancel.addEventListener('click', resetForm);
+
+    elNilai.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        saveRecord();
+      } else if (e.key === 'Escape' && state.editId > 0) {
+        resetForm();
+      }
+    });
+
+    (async () => {
+      startLoader('Memuat kenaikan masa kerja golongan gaji...');
+      try {
+        await loadMaster();
+        await loadData(true);
+      } catch (err) {
+        await showMsg('Gagal memuat kenaikan masa kerja golongan gaji: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    })();
+  })();
+</script>

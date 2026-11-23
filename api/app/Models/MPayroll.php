@@ -6,6 +6,9 @@ use CodeIgniter\Model;
 
 class MPayroll extends Model
 {
+    private const KOEF_DASAR_GAJI_KEY = 'PAYROLL_KOEFISIEN_DASAR_GAJI';
+    private const KENAIKAN_GOLONGAN_KEY = 'PAYROLL_KENAIKAN_GOLONGAN';
+
     protected $db;
 
     public function __construct()
@@ -986,5 +989,354 @@ class MPayroll extends Model
             'rows'    => $resultRows,
             'summary' => $summary,
         ];
+    }
+
+    /**
+     * Normalize koefisien string to clean canonical decimal representation
+     */
+    private function normalizeKoefisienString($value): string
+    {
+        $raw = trim((string) $value);
+        if ($raw === '') {
+            return '0';
+        }
+        if (strpos($raw, '.') === false && substr_count($raw, ',') === 1) {
+            $raw = str_replace(',', '.', $raw);
+        }
+        if (!is_numeric($raw) || !is_finite((float) $raw)) {
+            return '0';
+        }
+        $formatted = rtrim(rtrim(sprintf('%.6F', (float) $raw), '0'), '.');
+        return $formatted === '' || $formatted === '-0' ? '0' : $formatted;
+    }
+
+    /**
+     * 5. KOEFISIEN DASAR GAJI (Disimpan pada map_konfig scope PAYROLL_KOEFISIEN_DASAR_GAJI)
+     */
+    public function getKoefisienDasarGajiList(string $search = ''): array
+    {
+        $builder = $this->db->table('map_konfig')
+            ->select('no, f1, nama, f2, status')
+            ->where('bagian', self::KOEF_DASAR_GAJI_KEY);
+
+        $search = trim($search);
+        if ($search !== '') {
+            $builder->groupStart()
+                ->like('f1', $search)
+                ->orLike('nama', $search)
+                ->orLike('f2', $search)
+                ->groupEnd();
+        }
+
+        $rows = $builder->orderBy('no', 'ASC')->get()->getResultArray();
+        $result = [];
+        foreach ($rows as $r) {
+            $koefRaw = $this->normalizeKoefisienString($r['f2'] ?? '0');
+            $result[] = [
+                'id'            => (int) ($r['no'] ?? 0),
+                'kode'          => (string) ($r['f1'] ?? ''),
+                'dasar_gaji'    => (string) ($r['nama'] ?? ''),
+                'koefisien'     => (float) $koefRaw,
+                'koefisien_raw' => $koefRaw,
+            ];
+        }
+        return $result;
+    }
+
+    public function saveKoefisienDasarGaji(array $data): ?array
+    {
+        $id = (int) ($data['id'] ?? 0);
+        $dasarGaji = trim((string) ($data['dasar_gaji'] ?? ''));
+        $koefStr = $this->normalizeKoefisienString($data['koefisien'] ?? '0');
+
+        if ($id > 0) {
+            $existing = $this->db->table('map_konfig')
+                ->where('no', $id)
+                ->where('bagian', self::KOEF_DASAR_GAJI_KEY)
+                ->get()
+                ->getRowArray();
+
+            if (!$existing) {
+                return null;
+            }
+
+            $this->db->table('map_konfig')
+                ->where('no', $id)
+                ->where('bagian', self::KOEF_DASAR_GAJI_KEY)
+                ->update([
+                    'nama'   => $dasarGaji,
+                    'f2'     => $koefStr,
+                    'status' => '1',
+                ]);
+
+            return [
+                'id'            => $id,
+                'kode'          => (string) ($existing['f1'] ?? ''),
+                'dasar_gaji'    => $dasarGaji,
+                'koefisien'     => (float) $koefStr,
+                'koefisien_raw' => $koefStr,
+            ];
+        }
+
+        $this->db->transBegin();
+        try {
+            $maxRow = $this->db->table('map_konfig')
+                ->selectMax('no', 'max_no')
+                ->get()
+                ->getRowArray();
+            $nextNo = (int) ($maxRow['max_no'] ?? 0) + 1;
+
+            $existingCodes = $this->db->table('map_konfig')
+                ->select('f1')
+                ->where('bagian', self::KOEF_DASAR_GAJI_KEY)
+                ->get()
+                ->getResultArray();
+
+            $maxSeq = 0;
+            foreach ($existingCodes as $c) {
+                if (preg_match('/^KDG(\d+)$/i', trim((string) ($c['f1'] ?? '')), $m)) {
+                    $seq = (int) $m[1];
+                    if ($seq > $maxSeq) {
+                        $maxSeq = $seq;
+                    }
+                }
+            }
+            $nextKode = 'KDG' . str_pad((string) ($maxSeq + 1), 3, '0', STR_PAD_LEFT);
+
+            $this->db->table('map_konfig')->insert([
+                'no'     => $nextNo,
+                'bagian' => self::KOEF_DASAR_GAJI_KEY,
+                'nama'   => $dasarGaji,
+                'f1'     => $nextKode,
+                'f2'     => $koefStr,
+                'status' => '1',
+            ]);
+
+            if ($this->db->transStatus() === false) {
+                $this->db->transRollback();
+                throw new \RuntimeException('Gagal menyimpan koefisien dasar gaji');
+            }
+
+            $this->db->transCommit();
+
+            return [
+                'id'            => $nextNo,
+                'kode'          => $nextKode,
+                'dasar_gaji'    => $dasarGaji,
+                'koefisien'     => (float) $koefStr,
+                'koefisien_raw' => $koefStr,
+            ];
+        } catch (\Throwable $e) {
+            if ($this->db->transStatus() === false) {
+                $this->db->transRollback();
+            }
+            throw $e;
+        }
+    }
+
+    public function deleteKoefisienDasarGaji(int $id): bool
+    {
+        $this->db->table('map_konfig')
+            ->where('no', $id)
+            ->where('bagian', self::KOEF_DASAR_GAJI_KEY)
+            ->delete();
+
+        return $this->db->affectedRows() > 0;
+    }
+
+    /**
+     * 6. KENAIKAN MASA KERJA GOLONGAN GAJI (Disimpan pada map_konfig scope PAYROLL_KENAIKAN_GOLONGAN)
+     */
+    public function getKenaikanGolonganMaster(): array
+    {
+        $golongan = $this->db->table('golongan')
+            ->select('KD_GOLONGAN, GOLONGAN')
+            ->orderBy('KD_GOLONGAN', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $pendidikan = $this->db->table('jenjang_pendidikan')
+            ->select('KD_JENJANG, JENJANG_PENDIDIKAN')
+            ->orderBy('KD_JENJANG', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $mkg = [];
+        for ($i = 0; $i <= 33; $i++) {
+            $mkg[] = [
+                'value' => (string) $i,
+                'label' => $i . ' Tahun',
+            ];
+        }
+
+        return [
+            'golongan'   => $golongan,
+            'pendidikan' => $pendidikan,
+            'mkg'        => $mkg,
+        ];
+    }
+
+    private function fetchKenaikanGolonganRows(?int $id = null, string $search = ''): array
+    {
+        $builder = $this->db->table('map_konfig mk')
+            ->select(
+                'mk.no, mk.f1, mk.f2, mk.f3, mk.f4, mk.nama, '
+                . 'g.GOLONGAN AS nama_golongan, '
+                . 'jp.JENJANG_PENDIDIKAN AS nama_pendidikan',
+                false
+            )
+            ->join('golongan g', 'CAST(g.KD_GOLONGAN AS CHAR) = mk.f2', 'left', false)
+            ->join('jenjang_pendidikan jp', 'CAST(jp.KD_JENJANG AS CHAR) = mk.f3', 'left', false)
+            ->where('mk.bagian', self::KENAIKAN_GOLONGAN_KEY);
+
+        if ($id !== null && $id > 0) {
+            $builder->where('mk.no', $id);
+        }
+
+        $search = trim($search);
+        if ($search !== '') {
+            $builder->groupStart()
+                ->like('mk.f1', $search)
+                ->orLike('g.GOLONGAN', $search)
+                ->orLike('jp.JENJANG_PENDIDIKAN', $search)
+                ->orLike('mk.f4', $search)
+                ->orLike('mk.nama', $search)
+                ->groupEnd();
+        }
+
+        $rows = $builder->orderBy('mk.no', 'ASC')->get()->getResultArray();
+        $result = [];
+        foreach ($rows as $r) {
+            $nilaiRaw = $this->normalizeKoefisienString($r['nama'] ?? '0');
+            $mkgVal = trim((string) ($r['f4'] ?? '0'));
+            if ($mkgVal === '') {
+                $mkgVal = '0';
+            }
+            $result[] = [
+                'id'              => (int) ($r['no'] ?? 0),
+                'kode'            => (string) ($r['f1'] ?? ''),
+                'kd_golongan'     => (string) ($r['f2'] ?? ''),
+                'nama_golongan'   => (string) ($r['nama_golongan'] ?? $r['f2'] ?? '-'),
+                'kd_pendidikan'   => (string) ($r['f3'] ?? ''),
+                'nama_pendidikan' => (string) ($r['nama_pendidikan'] ?? $r['f3'] ?? '-'),
+                'mkg'             => $mkgVal,
+                'mkg_label'       => $mkgVal . ' Tahun',
+                'nilai'           => (float) $nilaiRaw,
+                'nilai_raw'       => $nilaiRaw,
+            ];
+        }
+
+        return $result;
+    }
+
+    public function getKenaikanGolonganList(string $search = ''): array
+    {
+        return $this->fetchKenaikanGolonganRows(null, $search);
+    }
+
+    public function saveKenaikanGolongan(array $data): ?array
+    {
+        $id = (int) ($data['id'] ?? 0);
+        $kdGolongan = trim((string) ($data['kd_golongan'] ?? ''));
+        $kdPendidikan = trim((string) ($data['kd_pendidikan'] ?? ''));
+        $mkg = trim((string) ($data['mkg'] ?? ''));
+        $nilaiStr = $this->normalizeKoefisienString($data['nilai'] ?? '0');
+
+        if ($id > 0) {
+            $existing = $this->db->table('map_konfig')
+                ->where('no', $id)
+                ->where('bagian', self::KENAIKAN_GOLONGAN_KEY)
+                ->get()
+                ->getRowArray();
+
+            if (!$existing) {
+                return null;
+            }
+
+            $this->db->table('map_konfig')
+                ->where('no', $id)
+                ->where('bagian', self::KENAIKAN_GOLONGAN_KEY)
+                ->update([
+                    'nama'   => $nilaiStr,
+                    'f2'     => $kdGolongan,
+                    'f3'     => $kdPendidikan,
+                    'f4'     => $mkg,
+                    'status' => '1',
+                ]);
+
+            $rows = $this->fetchKenaikanGolonganRows($id);
+            return $rows[0] ?? null;
+        }
+
+        $this->db->transBegin();
+        try {
+            $maxRow = $this->db->table('map_konfig')
+                ->selectMax('no', 'max_no')
+                ->get()
+                ->getRowArray();
+            $nextNo = (int) ($maxRow['max_no'] ?? 0) + 1;
+
+            $existingCodes = $this->db->table('map_konfig')
+                ->select('f1')
+                ->where('bagian', self::KENAIKAN_GOLONGAN_KEY)
+                ->get()
+                ->getResultArray();
+
+            $maxSeq = 0;
+            foreach ($existingCodes as $c) {
+                if (preg_match('/^KMG(\d+)$/i', trim((string) ($c['f1'] ?? '')), $m)) {
+                    $seq = (int) $m[1];
+                    if ($seq > $maxSeq) {
+                        $maxSeq = $seq;
+                    }
+                }
+            }
+            $nextKode = 'KMG' . str_pad((string) ($maxSeq + 1), 3, '0', STR_PAD_LEFT);
+
+            $this->db->table('map_konfig')->insert([
+                'no'     => $nextNo,
+                'bagian' => self::KENAIKAN_GOLONGAN_KEY,
+                'nama'   => $nilaiStr,
+                'f1'     => $nextKode,
+                'f2'     => $kdGolongan,
+                'f3'     => $kdPendidikan,
+                'f4'     => $mkg,
+                'status' => '1',
+            ]);
+
+            if ($this->db->transStatus() === false) {
+                $this->db->transRollback();
+                throw new \RuntimeException('Gagal menyimpan kenaikan masa kerja golongan gaji');
+            }
+
+            $this->db->transCommit();
+
+            $rows = $this->fetchKenaikanGolonganRows($nextNo);
+            return $rows[0] ?? [
+                'id'            => $nextNo,
+                'kode'          => $nextKode,
+                'kd_golongan'   => $kdGolongan,
+                'kd_pendidikan' => $kdPendidikan,
+                'mkg'           => $mkg,
+                'mkg_label'     => $mkg . ' Tahun',
+                'nilai'         => (float) $nilaiStr,
+                'nilai_raw'     => $nilaiStr,
+            ];
+        } catch (\Throwable $e) {
+            if ($this->db->transStatus() === false) {
+                $this->db->transRollback();
+            }
+            throw $e;
+        }
+    }
+
+    public function deleteKenaikanGolongan(int $id): bool
+    {
+        $this->db->table('map_konfig')
+            ->where('no', $id)
+            ->where('bagian', self::KENAIKAN_GOLONGAN_KEY)
+            ->delete();
+
+        return $this->db->affectedRows() > 0;
     }
 }

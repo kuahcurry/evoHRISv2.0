@@ -1,0 +1,693 @@
+<template>
+  <style>
+    :root {
+      --kdg-bg: #f8fafc;
+      --kdg-surface: #ffffff;
+      --kdg-text: #0f172a;
+      --kdg-muted: #64748b;
+      --kdg-primary: #0891b2;
+      --kdg-border: #cbd5e1;
+      --kdg-line: #e2e8f0;
+      --kdg-header: #5c5c5c;
+      --kdg-radius: 0.5rem;
+    }
+
+    .kdg-wrapper {
+      background-color: var(--kdg-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 2rem;
+      min-height: 100vh;
+      color: var(--kdg-text);
+    }
+
+    .kdg-form-card {
+      background: var(--kdg-surface);
+      border: 1px solid var(--kdg-border);
+      border-radius: var(--kdg-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+    }
+
+    .kdg-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.75rem 1.25rem;
+      background: var(--kdg-header);
+      color: #ffffff;
+    }
+
+    .kdg-card-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin: 0;
+    }
+
+    .kdg-collapse-btn {
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      width: 28px;
+      height: 28px;
+      border-radius: 0.3rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .kdg-collapse-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .kdg-collapse-btn[aria-expanded="true"] .kdg-icon-plus { display: none; }
+    .kdg-collapse-btn[aria-expanded="false"] .kdg-icon-minus { display: none; }
+
+    .kdg-form-body {
+      padding: 1.15rem 1.25rem 1.25rem;
+      background: #ffffff;
+    }
+
+    .kdg-field {
+      margin-bottom: 1rem;
+    }
+
+    .kdg-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.35rem;
+    }
+
+    .kdg-input {
+      width: 100%;
+      border-radius: 0.375rem;
+      border: 1px solid #cbd5e1;
+      padding: 0.52rem 0.8rem;
+      font-size: 0.84rem;
+      background: #ffffff;
+      color: #0f172a;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .kdg-input:focus {
+      outline: none;
+      border-color: var(--kdg-primary);
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+    }
+
+    .kdg-form-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin-top: 0.25rem;
+      flex-wrap: wrap;
+    }
+
+    .kdg-btn {
+      border: none;
+      border-radius: 0.375rem;
+      padding: 0.5rem 1.05rem;
+      font-size: 0.84rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      transition: filter 0.15s ease, background-color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .kdg-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .kdg-btn-submit {
+      background: #5c5c5c;
+      color: #ffffff;
+    }
+
+    .kdg-btn-submit:hover { filter: brightness(0.9); }
+
+    .kdg-btn-cancel {
+      background: #ffffff;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+    }
+
+    .kdg-btn-cancel:hover { background: #f1f5f9; }
+
+    .kdg-form-hint {
+      font-size: 0.78rem;
+      color: var(--kdg-primary);
+      font-weight: 600;
+    }
+
+    .kdg-table-card {
+      background: var(--kdg-surface);
+      border: 1px solid var(--kdg-line);
+      border-top: 3px solid #d0a711;
+      border-radius: var(--kdg-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+    }
+
+    .kdg-table-body-wrap {
+      padding: 1.15rem 1.25rem 0.5rem;
+    }
+
+    .kdg-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      margin: 0;
+    }
+
+    .kdg-table th,
+    .kdg-table td {
+      border: 1px solid #eef2f6;
+      padding: 0.62rem 0.75rem;
+      vertical-align: middle;
+    }
+
+    .kdg-table thead th {
+      background: #ffffff;
+      color: #1e293b;
+      font-weight: 700;
+      font-size: 0.82rem;
+      text-align: left;
+    }
+
+    .kdg-table tbody tr:hover td {
+      background: #f8fafc;
+    }
+
+    .kdg-actions {
+      display: flex;
+      gap: 0.35rem;
+      justify-content: center;
+    }
+
+    .kdg-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 0.35rem;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      cursor: pointer;
+      color: #ffffff;
+      transition: filter 0.15s ease;
+    }
+
+    .kdg-icon-btn:hover { filter: brightness(0.9); }
+    .kdg-icon-edit { background: #64748b; }
+    .kdg-icon-delete { background: #ef4444; }
+
+    .kdg-empty {
+      padding: 1.4rem;
+      text-align: center;
+      font-size: 0.84rem;
+      color: var(--kdg-muted);
+    }
+
+    .kdg-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.85rem 1.25rem;
+      border-top: 1px solid var(--kdg-line);
+      margin-top: 0.75rem;
+      font-size: 0.78rem;
+      color: var(--kdg-muted);
+      flex-wrap: wrap;
+    }
+
+    .kdg-pages {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-wrap: nowrap;
+    }
+
+    .kdg-page {
+      min-width: 30px;
+      height: 30px;
+      padding: 0 0.45rem;
+      border-radius: 0.4rem;
+      border: 1px solid var(--kdg-line);
+      background: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .kdg-page:hover { background: #f1f5f9; }
+    .kdg-page.active { background: var(--kdg-primary); border-color: var(--kdg-primary); color: #ffffff; }
+    .kdg-page:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .kdg-page-ellipsis {
+      min-width: 26px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #94a3b8;
+      user-select: none;
+    }
+
+    @media (max-width: 768px) {
+      .kdg-wrapper {
+        padding: 1rem;
+      }
+    }
+  </style>
+
+  <div class="kdg-wrapper">
+    <div class="kdg-form-card" id="kdgFormCard">
+      <div class="kdg-card-header">
+        <h2 class="kdg-card-title">
+          <i class="far fa-money-bill-alt"></i> Koefisien Dasar Gaji
+        </h2>
+        <button type="button" class="kdg-collapse-btn" id="kdgBtnCollapse" aria-expanded="true" title="Tutup/Buka Panel">
+          <span class="kdg-icon-minus"><i class="fas fa-minus"></i></span>
+          <span class="kdg-icon-plus"><i class="fas fa-plus"></i></span>
+        </button>
+      </div>
+
+      <div class="kdg-form-body" id="kdgFormBody">
+        <input type="hidden" id="kdgEditId" value="">
+
+        <div class="kdg-field">
+          <label class="kdg-label" for="kdgDasarGaji">Dasar Gaji :</label>
+          <input type="text" class="kdg-input" id="kdgDasarGaji" placeholder="*Masukkan Dasar Gaji..." autocomplete="off">
+        </div>
+
+        <div class="kdg-field">
+          <label class="kdg-label" for="kdgKoefisien">Koefisien Dasar Gaji :</label>
+          <input type="text" class="kdg-input" id="kdgKoefisien" placeholder="*Masukkan Koefisien Dasar Gaji..." inputmode="decimal" autocomplete="off">
+        </div>
+
+        <div class="kdg-form-actions">
+          <button type="button" class="kdg-btn kdg-btn-submit" id="kdgBtnSubmit">
+            <span id="kdgBtnSubmitLabel">Tambahkan</span>
+          </button>
+          <button type="button" class="kdg-btn kdg-btn-cancel" id="kdgBtnCancel" style="display: none;">
+            Batal
+          </button>
+          <span class="kdg-form-hint" id="kdgFormHint"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="kdg-table-card">
+      <div class="kdg-table-body-wrap">
+        <div class="table-responsive">
+          <table class="kdg-table">
+            <thead>
+              <tr>
+                <th style="width: 60px;">#</th>
+                <th style="width: 160px;">Kode</th>
+                <th>Dasar Gaji</th>
+                <th style="width: 260px;">Koefisien Dasar Gaji</th>
+                <th style="width: 110px; text-align: center;"></th>
+              </tr>
+            </thead>
+            <tbody id="kdgTableBody">
+              <tr>
+                <td colspan="5" class="kdg-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data koefisien dasar gaji...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="kdg-footer">
+        <span id="kdgPaginationInfo">Menampilkan 0 data</span>
+        <div class="kdg-pages" id="kdgPagination"></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  (function initKoefisienDasarGajiModule() {
+    const localLoader = new EvoLoader('kdgLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `kdgDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
+
+    // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
+    delete window.payroll_koefisien_dasar_gaji;
+    delete document.payroll_koefisien_dasar_gaji;
+
+    const PAGE_SIZE = 10;
+    const state = {
+      rows: [],
+      page: 1,
+      editId: 0,
+      collapsed: false,
+      isLoading: false,
+      isSaving: false
+    };
+
+    const elFormCard = document.getElementById('kdgFormCard');
+    const elBtnCollapse = document.getElementById('kdgBtnCollapse');
+    const elFormBody = document.getElementById('kdgFormBody');
+    const elEditId = document.getElementById('kdgEditId');
+    const elDasarGaji = document.getElementById('kdgDasarGaji');
+    const elKoefisien = document.getElementById('kdgKoefisien');
+    const elBtnSubmit = document.getElementById('kdgBtnSubmit');
+    const elBtnSubmitLabel = document.getElementById('kdgBtnSubmitLabel');
+    const elBtnCancel = document.getElementById('kdgBtnCancel');
+    const elFormHint = document.getElementById('kdgFormHint');
+    const elTableBody = document.getElementById('kdgTableBody');
+    const elPagination = document.getElementById('kdgPagination');
+    const elPaginationInfo = document.getElementById('kdgPaginationInfo');
+
+    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+
+    const numFmt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 6 });
+    const fmtKoef = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? numFmt.format(n) : escHtml(v ?? '0');
+    };
+
+    function getPageItems(current, total) {
+      if (total <= 5) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+      }
+      const items = [1];
+      const start = Math.max(2, current - 1);
+      const end = Math.min(total - 1, current + 1);
+      if (start > 2) items.push('...');
+      for (let i = start; i <= end; i++) items.push(i);
+      if (end < total - 1) items.push('...');
+      items.push(total);
+      return items;
+    }
+
+    function renderPagination(total, totalPages, start, shown) {
+      elPaginationInfo.textContent = `Menampilkan ${start + 1} - ${start + shown} dari ${total} data`;
+
+      const pageItems = getPageItems(state.page, totalPages);
+      let html = `<button type="button" class="kdg-page" data-page="prev" ${state.page === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+      for (const item of pageItems) {
+        if (item === '...') {
+          html += '<span class="kdg-page-ellipsis" aria-hidden="true">...</span>';
+        } else {
+          html += `<button type="button" class="kdg-page ${item === state.page ? 'active' : ''}" data-page="${item}">${item}</button>`;
+        }
+      }
+      html += `<button type="button" class="kdg-page" data-page="next" ${state.page === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button>`;
+      elPagination.innerHTML = html;
+
+      elPagination.querySelectorAll('[data-page]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.page;
+          if (target === 'prev') state.page = Math.max(1, state.page - 1);
+          else if (target === 'next') state.page = Math.min(totalPages, state.page + 1);
+          else state.page = Number(target);
+          renderTable();
+        });
+      });
+    }
+
+    function renderTable() {
+      const total = state.rows.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * PAGE_SIZE;
+      const pageRows = state.rows.slice(start, start + PAGE_SIZE);
+
+      if (!pageRows.length) {
+        elTableBody.innerHTML = '<tr><td colspan="5" class="kdg-empty"><i class="fas fa-folder-open me-2"></i>Belum ada data koefisien dasar gaji</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        return;
+      }
+
+      elTableBody.innerHTML = pageRows.map((row, idx) => `<tr>
+        <td>${start + idx + 1}</td>
+        <td>${escHtml(row.kode)}</td>
+        <td>${escHtml(row.dasar_gaji)}</td>
+        <td>${fmtKoef(row.koefisien)}</td>
+        <td>
+          <div class="kdg-actions">
+            <button type="button" class="kdg-icon-btn kdg-icon-edit" data-edit="${Number(row.id)}" title="Edit">
+              <i class="fas fa-pen"></i>
+            </button>
+            <button type="button" class="kdg-icon-btn kdg-icon-delete" data-delete="${Number(row.id)}" title="Hapus">
+              <i class="fas fa-trash"></i>
+            </button>
+          </div>
+        </td>
+      </tr>`).join('');
+
+      elTableBody.querySelectorAll('[data-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => startEdit(Number(btn.dataset.edit)));
+      });
+      elTableBody.querySelectorAll('[data-delete]').forEach((btn) => {
+        btn.addEventListener('click', () => confirmDelete(Number(btn.dataset.delete)));
+      });
+
+      renderPagination(total, totalPages, start, pageRows.length);
+    }
+
+    function resetForm() {
+      state.editId = 0;
+      elEditId.value = '';
+      elDasarGaji.value = '';
+      elKoefisien.value = '';
+      elBtnSubmitLabel.textContent = 'Tambahkan';
+      elBtnCancel.style.display = 'none';
+      elFormHint.textContent = '';
+    }
+
+    function startEdit(id) {
+      const row = state.rows.find((r) => Number(r.id) === id);
+      if (!row) return;
+
+      if (state.collapsed) {
+        state.collapsed = false;
+        elFormBody.style.display = '';
+        elBtnCollapse.setAttribute('aria-expanded', 'true');
+      }
+
+      state.editId = id;
+      elEditId.value = String(id);
+      elDasarGaji.value = row.dasar_gaji || '';
+      elKoefisien.value = row.koefisien_raw !== undefined ? String(row.koefisien_raw) : String(row.koefisien ?? '');
+      elBtnSubmitLabel.textContent = 'Simpan';
+      elBtnCancel.style.display = 'inline-flex';
+      elFormHint.textContent = `Mode edit kode ${row.kode || id}`;
+      elFormCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      elDasarGaji.focus();
+    }
+
+    async function loadData(resetPage = false) {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      elTableBody.innerHTML = '<tr><td colspan="5" class="kdg-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data koefisien dasar gaji...</td></tr>';
+
+      try {
+        const res = await httpGet(`${config.api_url}/payroll/koefisien-dasar-gaji`);
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal memuat koefisien dasar gaji');
+        }
+
+        const payload = res.data || {};
+        state.rows = Array.isArray(payload.data) ? payload.data : [];
+        if (resetPage) state.page = 1;
+        renderTable();
+      } catch (err) {
+        console.error('Error load koefisien dasar gaji:', err);
+        state.rows = [];
+        elTableBody.innerHTML = '<tr><td colspan="5" class="kdg-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data koefisien dasar gaji</td></tr>';
+        elPagination.innerHTML = '';
+        elPaginationInfo.textContent = 'Menampilkan 0 data';
+        throw err;
+      } finally {
+        state.isLoading = false;
+      }
+    }
+
+    async function saveRecord() {
+      if (state.isSaving) return;
+
+      const dasarGaji = (elDasarGaji.value || '').trim();
+      if (!dasarGaji) {
+        await showMsg('Dasar Gaji wajib diisi.', 'warning');
+        elDasarGaji.focus();
+        return;
+      }
+
+      let koefText = (elKoefisien.value || '').trim();
+      if (koefText && !koefText.includes('.') && koefText.split(',').length === 2) {
+        koefText = koefText.replace(',', '.');
+      }
+      const koefNum = Number(koefText);
+      if (!koefText || !Number.isFinite(koefNum)) {
+        await showMsg('Koefisien Dasar Gaji wajib diisi dengan angka yang valid.', 'warning');
+        elKoefisien.focus();
+        return;
+      }
+
+      state.isSaving = true;
+      elBtnSubmit.disabled = true;
+      const isEdit = state.editId > 0;
+      startLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan data...');
+
+      try {
+        const payload = {
+          dasar_gaji: dasarGaji,
+          koefisien: koefText
+        };
+        if (isEdit) payload.id = state.editId;
+
+        const res = await httpPost(`${config.api_url}/payroll/koefisien-dasar-gaji/save`, payload);
+        if (!res || res.code !== 200) {
+          await showMsg(res?.message || 'Gagal menyimpan koefisien dasar gaji.', 'warning');
+          return;
+        }
+
+        resetForm();
+        await loadData(false);
+        await showMsg(res.message || (isEdit ? 'Koefisien dasar gaji berhasil diperbarui.' : 'Koefisien dasar gaji berhasil ditambahkan.'), 'success');
+      } catch (err) {
+        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+      } finally {
+        state.isSaving = false;
+        elBtnSubmit.disabled = false;
+        stopLoader();
+      }
+    }
+
+    async function confirmDelete(id) {
+      const row = state.rows.find((r) => Number(r.id) === id);
+      const label = row ? `${row.kode ? row.kode + ' - ' : ''}${row.dasar_gaji}` : `#${id}`;
+
+      const choice = await openDialog({
+        type: 'warning',
+        title: 'Hapus Koefisien Dasar Gaji',
+        label: `Hapus data <b>${escHtml(label)}</b>?`,
+        buttons: [
+          { label: 'Batal', class: 'btn-outline-secondary' },
+          { label: 'Hapus', class: 'btn-danger' }
+        ]
+      });
+
+      if (choice !== 1) return;
+
+      startLoader('Menghapus koefisien dasar gaji...');
+      try {
+        const res = await httpPost(`${config.api_url}/payroll/koefisien-dasar-gaji/delete/${id}`, { id });
+        if (!res || res.code !== 200) {
+          await showMsg(res?.message || 'Gagal menghapus koefisien dasar gaji.', 'warning');
+          return;
+        }
+
+        if (state.editId === id) resetForm();
+        await loadData(false);
+        await showMsg(res.message || 'Koefisien dasar gaji berhasil dihapus.', 'success');
+      } catch (err) {
+        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    }
+
+    elBtnCollapse.addEventListener('click', () => {
+      state.collapsed = !state.collapsed;
+      elFormBody.style.display = state.collapsed ? 'none' : '';
+      elBtnCollapse.setAttribute('aria-expanded', state.collapsed ? 'false' : 'true');
+    });
+
+    elBtnSubmit.addEventListener('click', saveRecord);
+    elBtnCancel.addEventListener('click', resetForm);
+
+    elDasarGaji.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        elKoefisien.focus();
+      } else if (e.key === 'Escape' && state.editId > 0) {
+        resetForm();
+      }
+    });
+
+    elKoefisien.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        saveRecord();
+      } else if (e.key === 'Escape' && state.editId > 0) {
+        resetForm();
+      }
+    });
+
+    (async () => {
+      startLoader('Memuat koefisien dasar gaji...');
+      try {
+        await loadData(true);
+      } catch (err) {
+        await showMsg('Gagal memuat koefisien dasar gaji: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    })();
+  })();
+</script>

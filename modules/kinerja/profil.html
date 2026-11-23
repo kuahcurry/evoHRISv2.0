@@ -1,0 +1,425 @@
+<template>
+  <style>
+    :root {
+      --pr-bg: #f8fafc;
+      --pr-surface: #ffffff;
+      --pr-text: #1e293b;
+      --pr-muted: #64748b;
+      --pr-border: #e2e8f0;
+      --pr-radius: 0.75rem;
+    }
+
+    .pr-wrapper {
+      background-color: var(--pr-bg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 2rem;
+      min-height: 100vh;
+      color: var(--pr-text);
+    }
+
+    .pr-card {
+      background: var(--pr-surface);
+      border: 1px solid var(--pr-border);
+      border-top: 3px solid #d0a711;
+      border-radius: var(--pr-radius);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+    }
+
+    .pr-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.95rem 1.25rem;
+      border-bottom: 1px solid #f1f5f9;
+      background: #ffffff;
+      flex-wrap: wrap;
+    }
+
+    .pr-title {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 500;
+      color: #334155;
+      letter-spacing: -0.01em;
+    }
+
+    .pr-btn-excel {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.35rem;
+      padding: 0.42rem 0.9rem;
+      font-size: 0.84rem;
+      font-weight: 500;
+      color: #334155;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .pr-btn-excel:hover {
+      background: #e2e8f0;
+      border-color: #94a3b8;
+    }
+
+    .pr-btn-excel:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .pr-body {
+      padding: 1.15rem 1.25rem 1.35rem;
+    }
+
+    .pr-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      margin: 0;
+      background: #ffffff;
+    }
+
+    .pr-table th,
+    .pr-table td {
+      border: 1px solid #eef2f6;
+      padding: 0.55rem 0.75rem;
+      vertical-align: middle;
+    }
+
+    .pr-table thead th {
+      background: #ffffff;
+      color: #1e293b;
+      font-weight: 700;
+      font-size: 0.84rem;
+      text-align: center;
+    }
+
+    .pr-table.pr-table-compact thead th.pr-th-tahun {
+      padding: 1.1rem 0.75rem;
+    }
+
+    .pr-table tbody tr:hover td {
+      background: #f8fafc;
+    }
+
+    .pr-td-tahun {
+      text-align: left;
+      color: #334155;
+      min-width: 110px;
+    }
+
+    .pr-td-num {
+      text-align: right;
+      color: #334155;
+      font-variant-numeric: tabular-nums;
+      min-width: 68px;
+    }
+
+    .pr-total-row td {
+      font-weight: 700;
+      color: #1e293b;
+      background: #ffffff;
+    }
+
+    .pr-empty {
+      padding: 1.25rem;
+      text-align: center;
+      color: var(--pr-muted);
+      font-size: 0.84rem;
+    }
+
+    .pr-keterangan {
+      margin-top: 1.5rem;
+      border-left: 4px solid #eef2f6;
+      padding: 0.65rem 1.05rem;
+      color: #334155;
+      font-size: 0.86rem;
+      line-height: 1.6;
+    }
+
+    .pr-ket-title {
+      margin-bottom: 0.35rem;
+      font-weight: 500;
+      color: #334155;
+    }
+
+    .pr-ket-row {
+      display: grid;
+      grid-template-columns: 1.25rem 0.7rem auto;
+      align-items: baseline;
+    }
+
+    @media (max-width: 768px) {
+      .pr-wrapper {
+        padding: 1rem;
+      }
+    }
+  </style>
+
+  <div class="pr-wrapper">
+    <div class="pr-card">
+      <div class="pr-header">
+        <h2 class="pr-title">Laporan Buku Tanah</h2>
+        <button type="button" class="pr-btn-excel" id="prBtnExcel">
+          <i class="far fa-file-excel"></i> To Excel
+        </button>
+      </div>
+
+      <div class="pr-body">
+        <div class="table-responsive">
+          <table class="pr-table pr-table-compact" id="prTable">
+            <thead id="prTableHead">
+              <tr>
+                <th class="pr-th-tahun">Tahun</th>
+              </tr>
+            </thead>
+            <tbody id="prTableBody">
+              <tr>
+                <td class="pr-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat laporan buku tanah...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pr-keterangan" id="prKeterangan">
+          <div class="pr-ket-title">Keterangan :</div>
+          <div id="prKeteranganList">
+            <div class="pr-ket-row"><span>A</span><span>:</span><span>Aktif</span></div>
+            <div class="pr-ket-row"><span>M</span><span>:</span><span>Mati</span></div>
+            <div class="pr-ket-row"><span>L</span><span>:</span><span>Luas</span></div>
+            <div class="pr-ket-row"><span>N</span><span>:</span><span>Nilai</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" defer>
+  import { httpGet } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  (function initProfilModule() {
+    const localLoader = new EvoLoader('prLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
+
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `prDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
+
+    // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
+    delete window.kinerja_profil;
+    delete document.kinerja_profil;
+
+    const state = {
+      hakList: [],
+      rows: [],
+      totals: [],
+      keterangan: [],
+      isLoading: false,
+      isExporting: false
+    };
+
+    const elTable = document.getElementById('prTable');
+    const elTableHead = document.getElementById('prTableHead');
+    const elTableBody = document.getElementById('prTableBody');
+    const elKetList = document.getElementById('prKeteranganList');
+    const elBtnExcel = document.getElementById('prBtnExcel');
+
+    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+
+    const numFormatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
+    const fmtNum = (v) => {
+      const n = Number(v ?? 0);
+      return Number.isFinite(n) ? numFormatter.format(n) : '0';
+    };
+
+    function renderKeterangan() {
+      const items = Array.isArray(state.keterangan) && state.keterangan.length
+        ? state.keterangan
+        : [
+            { kode: 'A', label: 'Aktif' },
+            { kode: 'M', label: 'Mati' },
+            { kode: 'L', label: 'Luas' },
+            { kode: 'N', label: 'Nilai' }
+          ];
+
+      elKetList.innerHTML = items.map((item) => (
+        `<div class="pr-ket-row"><span>${escHtml(item.kode)}</span><span>:</span><span>${escHtml(item.label)}</span></div>`
+      )).join('');
+    }
+
+    function renderTable() {
+      const hakList = Array.isArray(state.hakList) ? state.hakList : [];
+      const rows = Array.isArray(state.rows) ? state.rows : [];
+      const totals = Array.isArray(state.totals) ? state.totals : [];
+
+      if (hakList.length === 0) {
+        elTable.classList.add('pr-table-compact');
+        elTableHead.innerHTML = '<tr><th class="pr-th-tahun">Tahun</th></tr>';
+      } else {
+        elTable.classList.remove('pr-table-compact');
+        const row1 = '<th rowspan="2" class="pr-th-tahun">Tahun</th>' +
+          hakList.map((h) => `<th colspan="4">${escHtml(h.jenis_hak || '-')}</th>`).join('');
+        const row2 = hakList.map(() => '<th>A</th><th>M</th><th>L</th><th>N</th>').join('');
+        elTableHead.innerHTML = `<tr>${row1}</tr><tr>${row2}</tr>`;
+      }
+
+      if (!rows.length) {
+        const colspan = 1 + hakList.length * 4;
+        elTableBody.innerHTML = `<tr><td colspan="${colspan}" class="pr-empty"><i class="fas fa-folder-open me-2"></i>Tidak ada data buku tanah</td></tr>`;
+        return;
+      }
+
+      const bodyRowsHtml = rows.map((row) => {
+        const cells = Array.isArray(row.cells) ? row.cells : [];
+        const metricsHtml = hakList.map((h, idx) => {
+          const cell = cells[idx] || { aktif: 0, mati: 0, luas: 0, nilai: 0 };
+          return `<td class="pr-td-num">${fmtNum(cell.aktif)}</td>` +
+            `<td class="pr-td-num">${fmtNum(cell.mati)}</td>` +
+            `<td class="pr-td-num">${fmtNum(cell.luas)}</td>` +
+            `<td class="pr-td-num">${fmtNum(cell.nilai)}</td>`;
+        }).join('');
+        return `<tr><td class="pr-td-tahun">${escHtml(row.tahun ?? '')}</td>${metricsHtml}</tr>`;
+      }).join('');
+
+      const totalMetricsHtml = hakList.map((h, idx) => {
+        const tot = totals[idx] || { aktif: 0, mati: 0, luas: 0, nilai: 0 };
+        return `<td class="pr-td-num">${fmtNum(tot.aktif)}</td>` +
+          `<td class="pr-td-num">${fmtNum(tot.mati)}</td>` +
+          `<td class="pr-td-num">${fmtNum(tot.luas)}</td>` +
+          `<td class="pr-td-num">${fmtNum(tot.nilai)}</td>`;
+      }).join('');
+      const totalRowHtml = `<tr class="pr-total-row"><td class="pr-td-tahun">Jumlah</td>${totalMetricsHtml}</tr>`;
+
+      elTableBody.innerHTML = bodyRowsHtml + totalRowHtml;
+      renderKeterangan();
+    }
+
+    async function loadData() {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      elTableBody.innerHTML = '<tr><td class="pr-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat laporan buku tanah...</td></tr>';
+
+      try {
+        const res = await httpGet(`${config.api_url}/kinerja/laporan-buku-tanah`);
+        if (!res || res.code !== 200) {
+          throw new Error(res?.message || 'Gagal memuat laporan buku tanah');
+        }
+
+        const payload = res.data || {};
+        state.hakList = Array.isArray(payload.hak_list) ? payload.hak_list : [];
+        state.rows = Array.isArray(payload.rows) ? payload.rows : [];
+        state.totals = Array.isArray(payload.totals) ? payload.totals : [];
+        state.keterangan = Array.isArray(payload.keterangan) ? payload.keterangan : [];
+
+        renderTable();
+      } catch (err) {
+        console.error('Error load laporan buku tanah:', err);
+        state.hakList = [];
+        state.rows = [];
+        state.totals = [];
+        elTable.classList.add('pr-table-compact');
+        elTableHead.innerHTML = '<tr><th class="pr-th-tahun">Tahun</th></tr>';
+        elTableBody.innerHTML = '<tr><td class="pr-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat laporan buku tanah</td></tr>';
+        throw err;
+      } finally {
+        state.isLoading = false;
+      }
+    }
+
+    async function exportExcel() {
+      if (state.isExporting) return;
+      state.isExporting = true;
+      const origHtml = elBtnExcel.innerHTML;
+      elBtnExcel.disabled = true;
+      elBtnExcel.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Mengunduh...';
+
+      try {
+        const isProd = typeof config !== 'undefined' && config.environment === 'production' && (config.debug === undefined || config.debug === false);
+        const rawKey = (typeof config !== 'undefined' && config.auth_key) ? String(config.auth_key) : '';
+        const authKey = isProd && rawKey ? btoa(rawKey) : rawKey;
+
+        const resp = await fetch(`${config.api_url}/kinerja/laporan-buku-tanah/excel`, {
+          method: 'GET',
+          headers: authKey ? { 'Authorization-Key': authKey } : {}
+        });
+
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const now = new Date();
+        const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Laporan_Buku_Tanah_${ymd}.xls`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (err) {
+        console.error('Error export Excel buku tanah:', err);
+        await showMsg('Gagal mengekspor Excel: ' + (err?.message || err), 'warning');
+      } finally {
+        elBtnExcel.disabled = false;
+        elBtnExcel.innerHTML = origHtml;
+        state.isExporting = false;
+      }
+    }
+
+    elBtnExcel.addEventListener('click', exportExcel);
+
+    (async () => {
+      startLoader('Memuat laporan buku tanah...');
+      try {
+        await loadData();
+      } catch (err) {
+        await showMsg('Gagal memuat laporan buku tanah: ' + (err?.message || err), 'warning');
+      } finally {
+        stopLoader();
+      }
+    })();
+  })();
+</script>

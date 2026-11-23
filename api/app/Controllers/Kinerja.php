@@ -601,6 +601,128 @@ class Kinerja extends BaseController
     }
 
     /**
+     * 4c. LAPORAN BUKU TANAH (PROFIL)
+     * GET /api/kinerja/laporan-buku-tanah
+     */
+    public function laporanBukuTanah()
+    {
+        $data = $this->mKinerja->getLaporanBukuTanah();
+        return sendResponse(200, $data);
+    }
+
+    /**
+     * Export Excel Laporan Buku Tanah (Profil)
+     * GET/POST /api/kinerja/laporan-buku-tanah/excel
+     */
+    public function laporanBukuTanahExcel()
+    {
+        $data = $this->mKinerja->getLaporanBukuTanah();
+        $hakList = $data['hak_list'] ?? [];
+        $rows = $data['rows'] ?? [];
+        $totals = $data['totals'] ?? [];
+        $keterangan = $data['keterangan'] ?? [
+            ['kode' => 'A', 'label' => 'Aktif'],
+            ['kode' => 'M', 'label' => 'Mati'],
+            ['kode' => 'L', 'label' => 'Luas'],
+            ['kode' => 'N', 'label' => 'Nilai'],
+        ];
+
+        $fmtNum = static function ($val): string {
+            $num = (float) ($val ?? 0);
+            if (fmod($num, 1.0) === 0.0) {
+                return (string) (int) round($num);
+            }
+            return number_format($num, 2, '.', '');
+        };
+
+        $headHtml = '';
+        if (empty($hakList)) {
+            $headHtml = '<tr><th style="width:140px;text-align:center;">Tahun</th></tr>';
+        } else {
+            $row1 = '<th rowspan="2" style="width:110px;text-align:center;vertical-align:middle;">Tahun</th>';
+            $row2 = '';
+            foreach ($hakList as $hak) {
+                $jenisHak = htmlspecialchars((string) ($hak['jenis_hak'] ?? '-'), ENT_QUOTES, 'UTF-8');
+                $row1 .= '<th colspan="4" style="text-align:center;">' . $jenisHak . '</th>';
+                $row2 .= '<th>A</th><th>M</th><th>L</th><th>N</th>';
+            }
+            $headHtml = '<tr>' . $row1 . '</tr><tr>' . $row2 . '</tr>';
+        }
+
+        $bodyHtml = '';
+        foreach ($rows as $row) {
+            $tahun = (int) ($row['tahun'] ?? 0);
+            $bodyHtml .= '<tr><td style="text-align:left;mso-number-format:\'0\';">' . $tahun . '</td>';
+            foreach (($row['cells'] ?? []) as $cell) {
+                $bodyHtml .= '<td class="num">' . (int) ($cell['aktif'] ?? 0) . '</td>'
+                    . '<td class="num">' . (int) ($cell['mati'] ?? 0) . '</td>'
+                    . '<td class="num">' . htmlspecialchars($fmtNum($cell['luas'] ?? 0), ENT_QUOTES, 'UTF-8') . '</td>'
+                    . '<td class="num">' . htmlspecialchars($fmtNum($cell['nilai'] ?? 0), ENT_QUOTES, 'UTF-8') . '</td>';
+            }
+            $bodyHtml .= '</tr>';
+        }
+
+        $totalHtml = '<tr class="total-row"><td style="text-align:left;"><strong>Jumlah</strong></td>';
+        foreach ($totals as $tot) {
+            $totalHtml .= '<td class="num"><strong>' . (int) ($tot['aktif'] ?? 0) . '</strong></td>'
+                . '<td class="num"><strong>' . (int) ($tot['mati'] ?? 0) . '</strong></td>'
+                . '<td class="num"><strong>' . htmlspecialchars($fmtNum($tot['luas'] ?? 0), ENT_QUOTES, 'UTF-8') . '</strong></td>'
+                . '<td class="num"><strong>' . htmlspecialchars($fmtNum($tot['nilai'] ?? 0), ENT_QUOTES, 'UTF-8') . '</strong></td>';
+        }
+        $totalHtml .= '</tr>';
+
+        $ketHtml = '<div><strong>Keterangan :</strong></div>';
+        foreach ($keterangan as $item) {
+            $kode = htmlspecialchars((string) ($item['kode'] ?? ''), ENT_QUOTES, 'UTF-8');
+            $label = htmlspecialchars((string) ($item['label'] ?? ''), ENT_QUOTES, 'UTF-8');
+            $ketHtml .= '<div>' . $kode . ' : ' . $label . '</div>';
+        }
+
+        $filename = 'Laporan_Buku_Tanah_' . date('Ymd_His') . '.xls';
+        $html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="application/vnd.ms-excel; charset=utf-8">
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>Laporan Buku Tanah</x:Name>
+          <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: Arial, sans-serif; font-size: 11pt; color: #1e293b; }
+    h3 { margin: 0 0 12px 0; font-size: 13pt; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 10px; }
+    th { background-color: #f8fafc; font-weight: bold; text-align: center; }
+    td.num { text-align: right; mso-number-format:"#,##0.##"; }
+    tr.total-row td { background-color: #f8fafc; font-weight: bold; }
+    .ket { margin-top: 16px; border-left: 4px solid #cbd5e1; padding: 6px 12px; }
+  </style>
+</head>
+<body>
+  <h3>Laporan Buku Tanah</h3>
+  <table border="1">
+    <thead>' . $headHtml . '</thead>
+    <tbody>' . $bodyHtml . $totalHtml . '</tbody>
+  </table>
+  <div class="ket">' . $ketHtml . '</div>
+</body>
+</html>';
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.ms-excel; charset=utf-8')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->setHeader('Cache-Control', 'max-age=0')
+            ->setBody("\xEF\xBB\xBF" . $html);
+    }
+
+    /**
      * 5. PENILAIAN & EVALUASI KINERJA
      * GET /api/kinerja/penilaian
      */

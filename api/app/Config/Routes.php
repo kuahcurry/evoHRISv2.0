@@ -404,6 +404,8 @@ $routes->get('/kinerja/laporan-aktifitas', 'Kinerja::laporanAktifitas');
 $routes->match(['get', 'post'], '/kinerja/laporan-aktifitas/cetak', 'Kinerja::laporanAktifitasCetak');
 $routes->get('/kinerja/laporan-skp', 'Kinerja::laporanSkp');
 $routes->match(['get', 'post'], '/kinerja/laporan-skp/cetak', 'Kinerja::laporanSkpCetak');
+$routes->get('/kinerja/laporan-buku-tanah', 'Kinerja::laporanBukuTanah');
+$routes->match(['get', 'post'], '/kinerja/laporan-buku-tanah/excel', 'Kinerja::laporanBukuTanahExcel');
 $routes->get('/kinerja/realisasi-skp', 'Kinerja::realisasiSkp');
 $routes->post('/kinerja/realisasi-skp/save', 'Kinerja::saveRealisasiSkp');
 $routes->post('/kinerja/realisasi-skp/approve', 'Kinerja::approveRealisasiSkp');
@@ -448,6 +450,15 @@ $routes->post('/payroll/master-tarif/umk', 'Payroll::saveTarifUmk');
 $routes->post('/payroll/master-tarif/potongan', 'Payroll::saveTarifPotongan');
 $routes->post('/payroll/master-tarif/potongan/delete', 'Payroll::deleteTarifPotongan');
 $routes->post('/payroll/master-tarif/potongan/delete/(:num)', 'Payroll::deleteTarifPotongan/$1');
+$routes->get('/payroll/koefisien-dasar-gaji', 'Payroll::koefisienDasarGaji');
+$routes->post('/payroll/koefisien-dasar-gaji/save', 'Payroll::saveKoefisienDasarGaji');
+$routes->post('/payroll/koefisien-dasar-gaji/delete', 'Payroll::deleteKoefisienDasarGaji');
+$routes->post('/payroll/koefisien-dasar-gaji/delete/(:num)', 'Payroll::deleteKoefisienDasarGaji/$1');
+$routes->get('/payroll/kenaikan-golongan/master', 'Payroll::kenaikanGolonganMaster');
+$routes->get('/payroll/kenaikan-golongan', 'Payroll::kenaikanGolongan');
+$routes->post('/payroll/kenaikan-golongan/save', 'Payroll::saveKenaikanGolongan');
+$routes->post('/payroll/kenaikan-golongan/delete', 'Payroll::deleteKenaikanGolongan');
+$routes->post('/payroll/kenaikan-golongan/delete/(:num)', 'Payroll::deleteKenaikanGolongan/$1');
 
 // Konfigurasi Modernized Endpoints
 $routes->get('/konfigurasi/master', 'Konfigurasi::getMaster');

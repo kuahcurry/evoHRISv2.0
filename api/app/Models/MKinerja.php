@@ -1677,4 +1677,137 @@ class MKinerja extends Model
             'tahun'            => $tahun,
         ];
     }
+
+    /**
+     * 7. LAPORAN BUKU TANAH (PROFIL)
+     */
+    public function getLaporanBukuTanah(): array
+    {
+        $hakList = [];
+        if ($this->db->tableExists('tb_hak_milik')) {
+            $hakRows = $this->db->table('tb_hak_milik')
+                ->select('id_hak, jenis_hak, slug_jenis_hak')
+                ->orderBy('id_hak', 'ASC')
+                ->get()
+                ->getResultArray();
+            foreach ($hakRows as $h) {
+                $hakList[] = [
+                    'id_hak'    => (int) ($h['id_hak'] ?? 0),
+                    'jenis_hak' => (string) ($h['jenis_hak'] ?? ''),
+                ];
+            }
+        }
+
+        $years = [];
+        $groupedMap = [];
+
+        if ($this->db->tableExists('tb_buku_tanah')) {
+            $yearRows = $this->db->table('tb_buku_tanah')
+                ->select('tahun')
+                ->distinct()
+                ->where('tahun IS NOT NULL')
+                ->where('tahun >', 0)
+                ->orderBy('tahun', 'ASC')
+                ->get()
+                ->getResultArray();
+
+            foreach ($yearRows as $yr) {
+                $y = (int) ($yr['tahun'] ?? 0);
+                if ($y > 0) {
+                    $years[] = $y;
+                }
+            }
+
+            if (!empty($hakList)) {
+                $hasNilai = $this->db->fieldExists('nilai', 'tb_buku_tanah');
+                $nilaiExpr = $hasNilai ? 'COALESCE(SUM(nilai), 0)' : '0';
+
+                $aggRows = $this->db->table('tb_buku_tanah')
+                    ->select(
+                        "tahun, id_hak, "
+                        . "SUM(CASE WHEN UPPER(COALESCE(status_buku, '')) = 'Y' THEN 1 ELSE 0 END) AS aktif, "
+                        . "SUM(CASE WHEN UPPER(COALESCE(status_buku, '')) = 'N' THEN 1 ELSE 0 END) AS mati, "
+                        . "COALESCE(SUM(luas), 0) AS luas, "
+                        . "{$nilaiExpr} AS nilai",
+                        false
+                    )
+                    ->where('tahun IS NOT NULL')
+                    ->where('tahun >', 0)
+                    ->groupBy('tahun, id_hak')
+                    ->get()
+                    ->getResultArray();
+
+                foreach ($aggRows as $agg) {
+                    $y = (int) ($agg['tahun'] ?? 0);
+                    $idHak = (int) ($agg['id_hak'] ?? 0);
+                    if ($y <= 0 || $idHak <= 0) {
+                        continue;
+                    }
+                    $groupedMap[$y][$idHak] = [
+                        'aktif' => (int) ($agg['aktif'] ?? 0),
+                        'mati'  => (int) ($agg['mati'] ?? 0),
+                        'luas'  => (float) ($agg['luas'] ?? 0),
+                        'nilai' => (float) ($agg['nilai'] ?? 0),
+                    ];
+                }
+            }
+        }
+
+        if (empty($years)) {
+            $years = [(int) date('Y')];
+        }
+
+        $totalsMap = [];
+        foreach ($hakList as $h) {
+            $totalsMap[$h['id_hak']] = [
+                'id_hak' => $h['id_hak'],
+                'aktif'  => 0,
+                'mati'   => 0,
+                'luas'   => 0.0,
+                'nilai'  => 0.0,
+            ];
+        }
+
+        $rows = [];
+        foreach ($years as $y) {
+            $cells = [];
+            foreach ($hakList as $h) {
+                $idHak = $h['id_hak'];
+                $entry = $groupedMap[$y][$idHak] ?? [
+                    'aktif' => 0,
+                    'mati'  => 0,
+                    'luas'  => 0.0,
+                    'nilai' => 0.0,
+                ];
+                $cells[] = [
+                    'id_hak' => $idHak,
+                    'aktif'  => $entry['aktif'],
+                    'mati'   => $entry['mati'],
+                    'luas'   => $entry['luas'],
+                    'nilai'  => $entry['nilai'],
+                ];
+                $totalsMap[$idHak]['aktif'] += $entry['aktif'];
+                $totalsMap[$idHak]['mati']  += $entry['mati'];
+                $totalsMap[$idHak]['luas']  += $entry['luas'];
+                $totalsMap[$idHak]['nilai'] += $entry['nilai'];
+            }
+            $rows[] = [
+                'tahun' => $y,
+                'cells' => $cells,
+            ];
+        }
+
+        return [
+            'hak_list'     => $hakList,
+            'rows'         => $rows,
+            'totals'       => array_values($totalsMap),
+            'keterangan'   => [
+                ['kode' => 'A', 'label' => 'Aktif'],
+                ['kode' => 'M', 'label' => 'Mati'],
+                ['kode' => 'L', 'label' => 'Luas'],
+                ['kode' => 'N', 'label' => 'Nilai'],
+            ],
+            'generated_at' => date('Y-m-d H:i:s'),
+        ];
+    }
 }
