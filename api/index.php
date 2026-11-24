@@ -1,5 +1,17 @@
 <?php
-header('Access-Control-Allow-Origin: *');
+$allowedOriginsEnv = getenv('CORS_ALLOWED_ORIGINS');
+$allowedOrigins = $allowedOriginsEnv
+    ? array_map('trim', explode(',', $allowedOriginsEnv))
+    : ['http://localhost', 'http://127.0.0.1', 'http://localhost:8099', 'http://127.0.0.1:8099'];
+if (!empty($_SERVER['HTTP_HOST'])) {
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $allowedOrigins[] = $scheme . '://' . $_SERVER['HTTP_HOST'];
+}
+$requestOrigin = $_SERVER['HTTP_ORIGIN'] ?? '';
+if ($requestOrigin !== '' && in_array($requestOrigin, $allowedOrigins, true)) {
+    header('Access-Control-Allow-Origin: ' . $requestOrigin);
+    header('Vary: Origin');
+}
 header("Access-Control-Allow-Headers: X-Token, Accept, Authorization-Key");
 header("Access-Control-Allow-Methods: OPTIONS, POST, GET, DELETE");
 $method = $_SERVER['REQUEST_METHOD'];

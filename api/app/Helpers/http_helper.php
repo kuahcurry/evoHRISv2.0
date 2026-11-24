@@ -27,8 +27,8 @@ if ( ! function_exists('http_get'))
   curl_setopt($curl, CURLOPT_URL, $targetUrl);
   curl_setopt($curl, CURLOPT_HTTPHEADER, $headers);
   curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-  curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
-  curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);  
+  curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, true);
+  curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 2);  
   $response = curl_exec($curl);
   curl_close($curl);  
   return json_decode($response,true);
@@ -52,8 +52,8 @@ if ( ! function_exists('http_post'))
   curl_setopt($curl, CURLOPT_POST, true);
   curl_setopt($curl, CURLOPT_POSTFIELDS, $data);
   curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-  curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
-  curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);  
+  curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, true);
+  curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 2);  
   $response = curl_exec($curl);
   curl_close($curl);
   return json_decode($response,true);
@@ -74,12 +74,10 @@ if ( ! function_exists('http_postfile'))
   curl_setopt($handle, CURLOPT_URL, $url);
   curl_setopt($handle, CURLOPT_RETURNTRANSFER, true);
   curl_setopt($handle, CURLOPT_CUSTOMREQUEST, "POST");
-  curl_setopt($handle, CURLOPT_SSL_VERIFYPEER, false);
   curl_setopt($handle, CURLOPT_HTTPHEADER, $headers);
   curl_setopt($handle, CURLOPT_POSTFIELDS, $params);
-  curl_setopt($handle, CURLOPT_RETURNTRANSFER, true);
-  curl_setopt($handle, CURLOPT_SSL_VERIFYPEER, 0);
-  curl_setopt($handle, CURLOPT_SSL_VERIFYHOST, 0);  
+  curl_setopt($handle, CURLOPT_SSL_VERIFYPEER, true);
+  curl_setopt($handle, CURLOPT_SSL_VERIFYHOST, 2);  
   $response = curl_exec($handle);
   curl_close ($handle);
   return $response;
@@ -103,8 +101,8 @@ if ( ! function_exists('http_del'))
   curl_setopt($curl, CURLOPT_HTTPHEADER, $headers);
   curl_setopt($curl, CURLOPT_DELETE, true);
   curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-  curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
-  curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);  
+  curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, true);
+  curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 2);  
   $response = curl_exec($curl);
   curl_close($curl);  
   return json_decode($response,true);

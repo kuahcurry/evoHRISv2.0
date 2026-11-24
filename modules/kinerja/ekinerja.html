@@ -23,7 +23,7 @@
       border: 1px solid var(--eki-border);
       border-radius: var(--eki-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
       margin-bottom: 1.5rem;
     }
 
@@ -196,15 +196,15 @@
         <div class="row g-3">
           <div class="col-md-4">
             <label class="eki-label" for="ekiBulan">Bulan :</label>
-            <select class="form-select eki-input" id="ekiBulan"></select>
+            <div class="form-select eki-input" id="ekiBulan"></div>
           </div>
           <div class="col-md-4">
             <label class="eki-label" for="ekiTahun">Tahun :</label>
-            <select class="form-select eki-input" id="ekiTahun"></select>
+            <div class="form-select eki-input" id="ekiTahun"></div>
           </div>
           <div class="col-md-4">
             <label class="eki-label" for="ekiPegawai">Nama Pegawai :</label>
-            <select class="form-select eki-input" id="ekiPegawai"></select>
+            <div class="form-select eki-input" id="ekiPegawai"></div>
           </div>
         </div>
 
@@ -233,15 +233,15 @@
         <div class="row g-3 align-items-end">
           <div class="col-md-4">
             <label class="eki-label" for="ekiCetakPegawai">PEGAWAI :</label>
-            <select class="form-select eki-input" id="ekiCetakPegawai"></select>
+            <div class="form-select eki-input" id="ekiCetakPegawai"></div>
           </div>
           <div class="col-md-3">
             <label class="eki-label" for="ekiCetakTahun">Tahun :</label>
-            <select class="form-select eki-input" id="ekiCetakTahun"></select>
+            <div class="form-select eki-input" id="ekiCetakTahun"></div>
           </div>
           <div class="col-md-3">
             <label class="eki-label" for="ekiCetakBulan">Bulan :</label>
-            <select class="form-select eki-input" id="ekiCetakBulan"></select>
+            <div class="form-select eki-input" id="ekiCetakBulan"></div>
           </div>
           <div class="col-md-2 d-flex gap-2">
             <button type="button" class="eki-btn eki-btn-dark" id="ekiBtnCetak">
@@ -264,11 +264,11 @@
         <div class="row g-3 align-items-end">
           <div class="col-md-4">
             <label class="eki-label" for="ekiRekapUnit">Unit :</label>
-            <select class="form-select eki-input" id="ekiRekapUnit"></select>
+            <div class="form-select eki-input" id="ekiRekapUnit"></div>
           </div>
           <div class="col-md-3">
             <label class="eki-label" for="ekiRekapTahun">Tahun :</label>
-            <select class="form-select eki-input" id="ekiRekapTahun"></select>
+            <div class="form-select eki-input" id="ekiRekapTahun"></div>
           </div>
           <div class="col-md-4 d-flex gap-2">
             <button type="button" class="eki-btn eki-btn-dark" id="ekiBtnCetakRekap">
@@ -288,6 +288,7 @@
 <script type="module" defer>
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
+  import EvoSelector from './components/EvoSelector.js';
 
   const apiBase = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -339,6 +340,11 @@
     const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
     const elFile = document.getElementById('ekiFile');
+    // Initialize EvoSelector instances
+    const evoSelectors = {};
+    ['ekiBulan', 'ekiTahun', 'ekiPegawai', 'ekiCetakPegawai', 'ekiCetakTahun', 'ekiCetakBulan', 'ekiRekapUnit', 'ekiRekapTahun'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
+
+
     const elBulan = document.getElementById('ekiBulan');
     const elTahun = document.getElementById('ekiTahun');
     const elPegawai = document.getElementById('ekiPegawai');

@@ -25,7 +25,7 @@
       border: 1px solid var(--pgj-border);
       border-radius: var(--pgj-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
       margin-bottom: 1.5rem;
     }
 
@@ -156,7 +156,7 @@
       border-top: 3px solid #d0a711;
       border-radius: var(--pgj-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
     }
 
     .pgj-table-body-wrap {
@@ -317,16 +317,16 @@
 
         <div class="pgj-field">
           <label class="pgj-label" for="pgjBagian">BAGIAN :</label>
-          <select class="pgj-select" id="pgjBagian">
+          <div class="pgj-select" id="pgjBagian" placeholder="--Pilih--">
             <option value="">--Pilih--</option>
-          </select>
+          </div>
         </div>
 
         <div class="pgj-field">
           <label class="pgj-label" for="pgjPegawai">PEGAWAI :</label>
-          <select class="pgj-select" id="pgjPegawai">
+          <div class="pgj-select" id="pgjPegawai" placeholder="--Pilih--">
             <option value="">--Pilih--</option>
-          </select>
+          </div>
         </div>
 
         <div class="pgj-field">
@@ -421,6 +421,7 @@
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
+  import EvoSelector from './components/EvoSelector.js';
 
   (function initPotonganGajiModule() {
     const localLoader = new EvoLoader('pgjLocalLoader');
@@ -478,6 +479,11 @@
     const elBtnCollapse = document.getElementById('pgjBtnCollapse');
     const elFormBody = document.getElementById('pgjFormBody');
     const elEditId = document.getElementById('pgjEditId');
+    // Initialize EvoSelector instances
+    const evoSelectors = {};
+    ['pgjBagian', 'pgjPegawai'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
+
+
     const elBagian = document.getElementById('pgjBagian');
     const elPegawai = document.getElementById('pgjPegawai');
     const elBtnSubmit = document.getElementById('pgjBtnSubmit');

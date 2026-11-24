@@ -1,497 +1,811 @@
-<template id="template-konfig-hak-akses">
-    <div class="container-fluid py-4 px-3 px-md-4">
+<template>
+  <style>
+    .ha-wrapper {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      font-size: 12.5px;
+      color: #333;
+      padding: 16px;
+    }
+    .ha-card-top {
+      border: 1px solid #3c8dbc;
+      border-radius: 3px;
+      background: #fff;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+      overflow: visible;
+    }
+    .ha-card-header {
+      background: #5c5c5c;
+      color: #fff;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .ha-card-header .ha-header-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ha-collapse-btn {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      color: #fff;
+      width: 24px;
+      height: 24px;
+      border-radius: 2px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 11px;
+      line-height: 1;
+      padding: 0;
+    }
+    .ha-collapse-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+    .ha-card-body {
+      padding: 14px 16px 18px;
+      overflow: visible;
+    }
+    .ha-form-group {
+      margin-bottom: 4px;
+    }
+    .ha-form-group label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #222;
+      margin-bottom: 6px;
+    }
+    .ha-filter-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .ha-filter-select-wrap {
+      flex: 1 1 auto;
+      min-width: 240px;
+      position: relative;
+      z-index: 20;
+    }
+    .ha-btn-preview {
+      background: #555555;
+      color: #fff;
+      border: 1px solid #444;
+      border-radius: 3px;
+      padding: 6px 15px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      height: 31px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+    .ha-btn-preview:hover {
+      background: #424242;
+    }
 
-        <!-- HEADER -->
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
-            <div>
-                <h3 class="fw-bold text-dark mb-1">Matriks Hak Akses Modul</h3>
-                <p class="text-secondary mb-0">Atur hak akses navigasi dan otorisasi tindakan (Lihat, Tambah, Edit, Hapus) per peran sistem.</p>
-            </div>
-            <div>
-                <button class="btn btn-primary rounded-pill px-4 py-2 fw-semibold shadow-sm d-flex align-items-center gap-2" id="btn-save-batch-hak-akses">
-                    <i class="fas fa-save"></i> Simpan Matriks
-                </button>
-            </div>
+    /* Bottom tree-multiselect card */
+    .ha-card-bottom {
+      border: 1px solid #d2d6de;
+      border-top: 2px solid #eab308;
+      border-radius: 3px;
+      background: #fff;
+      padding: 16px 18px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+    .ha-tree-multiselect {
+      display: flex;
+      border: 1px solid #cbd5e1;
+      border-radius: 2px;
+      background: #fff;
+      min-height: 520px;
+    }
+    .ha-tree-left {
+      width: 50%;
+      border-right: 1px solid #cbd5e1;
+      padding: 8px 10px 14px;
+      box-sizing: border-box;
+    }
+    .ha-tree-right {
+      width: 50%;
+      padding: 8px 10px 14px;
+      box-sizing: border-box;
+    }
+    .ha-search-input {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 2px;
+      padding: 5px 9px;
+      font-size: 12px;
+      color: #333;
+      margin-bottom: 6px;
+      box-sizing: border-box;
+    }
+    .ha-search-input:focus {
+      outline: none;
+      border-color: #2095f2;
+    }
+
+    /* Left Pane Category Section */
+    .ha-section {
+      margin-bottom: 3px;
+    }
+    .ha-section-header {
+      background: #2095f2;
+      color: #fff;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      user-select: none;
+      border-radius: 1px;
+      cursor: pointer;
+    }
+    .ha-section-header:hover {
+      background: #1986df;
+    }
+    .ha-section-toggle {
+      width: 12px;
+      display: inline-block;
+      text-align: center;
+      font-family: monospace;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+      color: #fff;
+      cursor: pointer;
+    }
+    .ha-group-checkbox {
+      width: 13px;
+      height: 13px;
+      border-radius: 2px;
+      background: #fff;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      color: #fff;
+      font-size: 9px;
+      position: relative;
+    }
+    .ha-group-checkbox.is-checked,
+    .ha-group-checkbox.is-indeterminate {
+      background: #1565c0;
+      border-color: #0d47a1;
+      color: #fff;
+    }
+    .ha-section-title {
+      flex: 1;
+      line-height: 1.25;
+    }
+
+    /* Left Pane Child Items */
+    .ha-section-children {
+      border-left: 1px solid #e2e8f0;
+      border-right: 1px solid #e2e8f0;
+      border-bottom: 1px solid #e2e8f0;
+      background: #fafafa;
+      padding: 3px 0;
+    }
+    .ha-child-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 3px 10px 3px 22px;
+      font-size: 11.5px;
+      color: #222;
+      cursor: pointer;
+    }
+    .ha-child-item:hover {
+      background: #eef6ff;
+    }
+    .ha-child-item input[type="checkbox"] {
+      width: 13px;
+      height: 13px;
+      margin: 0;
+      cursor: pointer;
+      accent-color: #2095f2;
+    }
+    .ha-child-label {
+      flex: 1;
+      user-select: none;
+    }
+
+    /* Right Pane Selected Items */
+    .ha-selected-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .ha-selected-item {
+      background: #e5e7eb;
+      color: #222;
+      padding: 3.5px 8px 3.5px 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      border-radius: 1px;
+    }
+    .ha-selected-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .ha-remove-btn {
+      background: #737373;
+      color: #fff;
+      border: none;
+      border-radius: 2px;
+      width: 14px;
+      height: 14px;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .ha-remove-btn:hover {
+      background: #dc2626;
+    }
+    .ha-selected-name {
+      font-weight: 500;
+      color: #1f2937;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ha-selected-section {
+      font-style: italic;
+      color: #4b5563;
+      font-size: 11px;
+      margin-left: 10px;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 768px) {
+      .ha-tree-multiselect {
+        flex-direction: column;
+      }
+      .ha-tree-left,
+      .ha-tree-right {
+        width: 100%;
+        border-right: none;
+      }
+      .ha-tree-left {
+        border-bottom: 1px solid #cbd5e1;
+      }
+    }
+  </style>
+
+  <div class="container-fluid ha-wrapper">
+    <!-- TOP FILTER CARD -->
+    <div class="ha-card-top">
+      <div class="ha-card-header">
+        <div class="ha-header-title">
+          <i class="fas fa-user-cog"></i>
+          <span>Hak Akses</span>
         </div>
-
-        <!-- ROLE SELECTOR & QUICK ACTIONS -->
-        <div class="card border-0 shadow-sm rounded-4 mb-4">
-            <div class="card-body p-4">
-                <div class="row g-3 align-items-center">
-                    
-                    <!-- Pilih Peran -->
-                    <div class="col-md-5">
-                        <label class="form-label fw-semibold text-secondary small mb-2">Pilih Peran / Level Pengguna</label>
-                        <div class="input-group shadow-sm rounded-3">
-                            <span class="input-group-text bg-light border-end-0 text-primary"><i class="fas fa-user-shield"></i></span>
-                            <select class="form-select bg-light border-start-0 fw-bold text-primary" id="select-active-role">
-                                <option value="">-- Memuat Peran... --</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- Tombol Aksi Cepat -->
-                    <div class="col-md-7 text-md-end pt-md-3">
-                        <div class="btn-group shadow-sm rounded-pill overflow-hidden border">
-                            <button class="btn btn-white btn-sm border-end text-dark fw-semibold py-2 px-3" id="btn-check-all-view" title="Berikan akses lihat untuk semua modul">
-                                <i class="fas fa-eye text-primary me-1"></i> Semua View
-                            </button>
-                            <button class="btn btn-white btn-sm border-end text-dark fw-semibold py-2 px-3" id="btn-check-all-full" title="Berikan akses penuh semua modul">
-                                <i class="fas fa-check-double text-success me-1"></i> Akses Penuh
-                            </button>
-                            <button class="btn btn-white btn-sm border-end text-dark fw-semibold py-2 px-3" id="btn-uncheck-all" title="Kosongkan semua akses peran ini">
-                                <i class="fas fa-times text-danger me-1"></i> Kosongkan
-                            </button>
-                            <button class="btn btn-white btn-sm text-dark fw-semibold py-2 px-3" id="btn-reload-matrix" title="Muat ulang matriks">
-                                <i class="fas fa-sync-alt text-secondary"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                </div>
+        <button type="button" class="ha-collapse-btn" id="haCollapseTopBtn" title="Collapse">
+          <i class="fas fa-minus" id="haCollapseTopIcon"></i>
+        </button>
+      </div>
+      <div class="ha-card-body" id="haTopCardBody">
+        <div class="ha-form-group">
+          <label for="haLevelUser">Level User</label>
+          <div class="ha-filter-row">
+            <div class="ha-filter-select-wrap">
+              <div id="haLevelUser" placeholder="--Pilih--">
+                <option value="">--Pilih--</option>
+                <option value="21">Staf</option>
+                <option value="12">Manajer</option>
+                <option value="13">Administrator</option>
+                <option value="14">Direktur</option>
+                <option value="15">GM</option>
+                <option value="16">Wakil Direktur Umum dan Keuangan</option>
+                <option value="17">Wakil Direktur Pelayanan</option>
+                <option value="18">HRD</option>
+                <option value="19">Security</option>
+                <option value="20">Kepru</option>
+              </div>
             </div>
+            <button type="button" class="ha-btn-preview" id="haBtnPreview">Preview</button>
+          </div>
         </div>
-
-        <!-- MATRIX CONTAINER -->
-        <div id="matrix-container">
-            <!-- Loading State -->
-            <div class="card border-0 shadow-sm rounded-4">
-                <div class="card-body text-center py-5">
-                    <div class="spinner-border text-primary mb-3" role="status" style="width: 2rem; height: 2rem;"></div>
-                    <h6 class="text-muted fw-semibold mb-0">Memuat matriks hak akses...</h6>
-                </div>
-            </div>
-        </div>
-
+      </div>
     </div>
+
+    <!-- BOTTOM TREE MULTISELECT CARD -->
+    <div class="ha-card-bottom">
+      <div class="ha-tree-multiselect">
+        <!-- LEFT PANE: Search + 16 Collapsible Blue Category Bars -->
+        <div class="ha-tree-left">
+          <input type="text" class="ha-search-input" id="haSearchInput" placeholder="Search..." autocomplete="off">
+          <div id="haTreeLeftContainer"></div>
+        </div>
+
+        <!-- RIGHT PANE: Selected Items with [x] and Italic Category Name -->
+        <div class="ha-tree-right">
+          <div class="ha-selected-list" id="haTreeRightContainer"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 </template>
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+  import EvoSelector from './components/EvoSelector.js';
 
-  let rolesList = [];
-  let currentRoleId = null;
-  let matrixData = []; // Array of parent menus with children
-  let dirtyChanges = new Map(); // key: "menuId_field", value: { id_user_level, id_menu, field, value }
+  (function initKonfigHakAksesModule() {
+    const localLoader = new EvoLoader('haLocalLoader');
+    const startLoader = (label = 'Memuat data...') => {
+      if (typeof window.showLoader === 'function') window.showLoader();
+      else localLoader.show({ label });
+    };
+    const stopLoader = () => {
+      if (typeof window.hideLoader === 'function') window.hideLoader();
+      else localLoader.hide();
+    };
 
-  const loadRoles = async () => {
-    try {
-      const resp = await httpGet(`${config.api_url}/konfigurasi/roles/list`);
-      if (resp && resp.data) {
-        rolesList = resp.data || [];
-        const selectEl = document.getElementById('select-active-role');
-        if (selectEl) {
-          selectEl.innerHTML = rolesList.map(r => `
-            <option value="${r.ID}" ${r.ID == 13 ? 'selected' : ''}>${r.LEVEL} (Level ${r.KD_LEVEL})</option>
-          `).join('');
+    let dialogSeq = 0;
+    const openDialog = (params) => new Promise((resolve) => {
+      const id = `haDialog${++dialogSeq}`;
+      const instance = new EvoDialog(id);
+      const closeWith = (index) => {
+        instance.close();
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 400);
+        resolve(index);
+      };
+      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+        ...btn,
+        onClick: () => closeWith(idx)
+      }));
+      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+        type: params.type || 'info',
+        title: params.title,
+        label: params.label,
+        buttons
+      });
+    });
+    const showMsg = (label, type = 'warning') => openDialog({ label, type });
 
-          currentRoleId = selectEl.value || (rolesList[0] ? rolesList[0].ID : null);
-          loadMatrix();
+    const esc = (str) => String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+    delete window.konfig_hak_admin;
+    delete document.konfig_hak_admin;
+    delete window.konfig_hak_akses;
+    delete document.konfig_hak_akses;
+
+    const DEFAULT_ROLE_OPTIONS = [
+      { text: '--Pilih--', value: '' },
+      { text: 'Staf', value: '21' },
+      { text: 'Manajer', value: '12' },
+      { text: 'Administrator', value: '13' },
+      { text: 'Direktur', value: '14' },
+      { text: 'GM', value: '15' },
+      { text: 'Wakil Direktur Umum dan Keuangan', value: '16' },
+      { text: 'Wakil Direktur Pelayanan', value: '17' },
+      { text: 'HRD', value: '18' },
+      { text: 'Security', value: '19' },
+      { text: 'Kepru', value: '20' },
+    ];
+
+    let rolesList = [];
+    let currentLevelId = '13'; // Default Administrator (matches Screenshot 1)
+    let groupsData = [];
+    let itemsData = [];
+    let expandedGroups = new Set();
+    let searchQuery = '';
+
+    // Initialize EvoSelector after template is mounted in DOM by loadModule
+    const selLevelUser = new EvoSelector('haLevelUser', DEFAULT_ROLE_OPTIONS);
+    selLevelUser.value = '13';
+
+    const setupTopCollapse = () => {
+      const btn = document.getElementById('haCollapseTopBtn');
+      const icon = document.getElementById('haCollapseTopIcon');
+      const body = document.getElementById('haTopCardBody');
+      if (!btn || !body) return;
+      btn.addEventListener('click', () => {
+        const hidden = body.style.display === 'none';
+        body.style.display = hidden ? '' : 'none';
+        if (icon) {
+          icon.className = hidden ? 'fas fa-minus' : 'fas fa-plus';
         }
+      });
+    };
+
+    const loadRoles = async () => {
+      try {
+        const resp = await httpGet(`${config.api_url}/konfigurasi/roles/list`);
+        const list = Array.isArray(resp?.data) ? resp.data : (Array.isArray(resp) ? resp : []);
+        if (list.length > 0) {
+          rolesList = list;
+          const options = [{ text: '--Pilih--', value: '' }];
+          rolesList.forEach((r) => {
+            const id = String(r.ID ?? r.KD_LEVEL ?? '');
+            const label = String(r.LEVEL ?? '').trim();
+            if (id && label) {
+              options.push({ text: label, value: id });
+            }
+          });
+          selLevelUser.addOptions(options);
+
+          const adminOption = options.find((o) => o.text.toLowerCase() === 'administrator') || options.find((o) => o.value === '13');
+          if (adminOption) {
+            selLevelUser.value = adminOption.value;
+            currentLevelId = adminOption.value;
+          } else if (options.length > 1) {
+            selLevelUser.value = options[1].value;
+            currentLevelId = options[1].value;
+          }
+        }
+      } catch (err) {
+        console.error('Error loading roles (using default role options):', err);
       }
-    } catch (err) {
-      console.error('Error loading roles:', err);
-    }
-  };
 
-  const loadMatrix = async () => {
-    const container = document.getElementById('matrix-container');
-    if (!container || !currentRoleId) return;
+      await loadMatrix(currentLevelId);
+    };
 
-    container.innerHTML = `
-      <div class="card">
-        <div class="card-body text-center py-5 text-muted">
-          <div class="spinner-border spinner-border-sm text-primary me-2"></div>Memuat matriks hak akses...
-        </div>
-      </div>
-    `;
+    const loadMatrix = async (levelId) => {
+      const leftEl = document.getElementById('haTreeLeftContainer');
+      const rightEl = document.getElementById('haTreeRightContainer');
+      if (!leftEl || !rightEl) return;
 
-    try {
-      const resp = await httpGet(`${config.api_url}/konfigurasi/hak-akses/matrix/${currentRoleId}`);
-      if (resp && resp.data) {
-        matrixData = resp.data || [];
-        dirtyChanges.clear();
-        renderMatrix();
+      if (!levelId) {
+        groupsData = [];
+        itemsData = [];
+        leftEl.innerHTML = '<div class="text-muted py-3 px-2">Silakan pilih Level User terlebih dahulu.</div>';
+        rightEl.innerHTML = '';
+        return;
       }
-    } catch (err) {
-      container.innerHTML = `
-        <div class="alert alert-danger py-3">
-          <i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat matriks hak akses: ${err.message}
-        </div>
-      `;
-    }
-  };
 
-  const renderMatrix = () => {
-    const container = document.getElementById('matrix-container');
-    if (!container) return;
+      startLoader('Memuat hak akses...');
+      try {
+        const resp = await httpGet(`${config.api_url}/konfigurasi/hak-akses/matrix/${encodeURIComponent(levelId)}`);
+        const payload = resp?.data || resp || {};
 
-    if (matrixData.length === 0) {
-      container.innerHTML = `
-        <div class="card">
-          <div class="card-body text-center py-5 text-muted">
-            <i class="fas fa-folder-open me-2"></i>Tidak ada struktur menu yang tersedia di sistem.
-          </div>
-        </div>
-      `;
-      return;
-    }
+        if (Array.isArray(payload.groups) && Array.isArray(payload.items)) {
+          groupsData = payload.groups;
+          itemsData = payload.items;
+        } else if (Array.isArray(payload)) {
+          groupsData = payload.map((p) => ({
+            group_name: p.group_name || p.parent_menu || 'Menu',
+            children: Array.isArray(p.children) ? p.children : []
+          }));
+          itemsData = [];
+          groupsData.forEach((g) => {
+            (g.children || []).forEach((c) => {
+              itemsData.push({
+                ...c,
+                group_name: c.group_name || g.group_name
+              });
+            });
+          });
+        } else {
+          groupsData = [];
+          itemsData = [];
+        }
 
-    let html = '';
+        syncGroupsFromItems();
+        renderBothPanes();
+      } catch (err) {
+        console.error('Error loading hak akses matrix:', err);
+        await showMsg('Gagal memuat data hak akses: ' + (err.message || err), 'error');
+      } finally {
+        stopLoader();
+      }
+    };
 
-    matrixData.forEach((parent, pIdx) => {
-      const children = parent.children || [];
-      const parentViewChecked = parseInt(parent.parent_view) === 1 ? 'checked' : '';
+    const syncGroupsFromItems = () => {
+      const itemById = new Map();
+      itemsData.forEach((it) => {
+        itemById.set(Number(it.id_menu), it);
+      });
 
-      html += `
-        <div class="card hak-card-parent mb-3">
-          <div class="card-header bg-light py-2">
-            <div class="row align-items-center justify-content-between">
-              <div class="col-auto">
-                <div class="d-flex align-items-center">
-                  <span class="badge bg-primary me-2"><i class="${parent.icon || 'fas fa-bars'}"></i></span>
-                  <h6 class="mb-0 fw-bold text-900">${parent.parent_menu}</h6>
-                  <span class="badge bg-100 text-secondary border ms-2">${children.length} Submenu</span>
-                </div>
-              </div>
-              <div class="col-auto">
-                <div class="d-flex align-items-center">
-                  <div class="form-check form-switch mb-0 me-3">
-                    <input class="form-check-input switch-parent-view" type="checkbox" id="switch-parent-${parent.parent_id}" data-parent-id="${parent.parent_id}" ${parentViewChecked}>
-                    <label class="form-check-label small fw-bold" for="switch-parent-${parent.parent_id}">Akses Modul Utama</label>
-                  </div>
-                  <button class="btn btn-xs btn-outline-secondary btn-parent-select-all" data-parent-idx="${pIdx}" title="Pilih Semua di grup ini">
-                    <i class="fas fa-check-square me-1"></i>Pilih Semua
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="card-body p-0">
-            <div class="table-responsive">
-              <table class="table table-sm table-hover mb-0 fs--1">
-                <thead class="bg-200 text-700">
-                  <tr>
-                    <th class="ps-3 py-2" style="width: 35%;">Nama Submenu & Navigasi</th>
-                    <th class="text-center py-2" style="width: 15%;">Lihat (View)</th>
-                    <th class="text-center py-2" style="width: 15%;">Tambah (Add)</th>
-                    <th class="text-center py-2" style="width: 15%;">Ubah (Edit)</th>
-                    <th class="text-center py-2 pe-3" style="width: 15%;">Hapus (Delete)</th>
-                  </tr>
-                </thead>
-                <tbody>
-      `;
+      groupsData.forEach((g) => {
+        const children = Array.isArray(g.children) ? g.children : [];
+        let checkedCount = 0;
+        children.forEach((child) => {
+          const master = itemById.get(Number(child.id_menu));
+          if (master) {
+            child.flag_view = Number(master.flag_view) ? 1 : 0;
+          }
+          if (Number(child.flag_view) === 1) {
+            checkedCount++;
+          }
+        });
+        g.total_count = children.length;
+        g.checked_count = checkedCount;
+        g.state = checkedCount === 0
+          ? 'unchecked'
+          : (checkedCount === children.length ? 'checked' : 'indeterminate');
+      });
+    };
 
-      if (children.length === 0) {
+    const renderBothPanes = () => {
+      renderLeftPane();
+      renderRightPane();
+    };
+
+    const renderLeftPane = () => {
+      const leftEl = document.getElementById('haTreeLeftContainer');
+      if (!leftEl) return;
+
+      const q = searchQuery.trim().toLowerCase();
+      let html = '';
+
+      groupsData.forEach((g) => {
+        const groupName = String(g.group_name || '');
+        const children = Array.isArray(g.children) ? g.children : [];
+
+        const matchingChildren = q === ''
+          ? children
+          : children.filter((c) =>
+              String(c.menu || '').toLowerCase().includes(q) ||
+              groupName.toLowerCase().includes(q)
+            );
+
+        if (q !== '' && matchingChildren.length === 0) {
+          return;
+        }
+
+        const isExpanded = q !== '' || expandedGroups.has(groupName);
+        const toggleSymbol = isExpanded ? '−' : '+';
+
+        let boxClass = 'ha-group-checkbox';
+        let boxIcon = '';
+        if (g.state === 'checked') {
+          boxClass += ' is-checked';
+          boxIcon = '<i class="fas fa-check"></i>';
+        } else if (g.state === 'indeterminate') {
+          boxClass += ' is-indeterminate';
+          boxIcon = '<i class="fas fa-minus"></i>';
+        }
+
         html += `
-          <tr>
-            <td colspan="5" class="text-center py-2 text-muted fst-italic">Tidak ada submenu di kategori ini.</td>
-          </tr>
+          <div class="ha-section" data-group="${esc(groupName)}">
+            <div class="ha-section-header" data-group="${esc(groupName)}">
+              <span class="ha-section-toggle" data-action="toggle-expand" data-group="${esc(groupName)}">${toggleSymbol}</span>
+              <span class="${boxClass}" data-action="toggle-group-check" data-group="${esc(groupName)}">${boxIcon}</span>
+              <span class="ha-section-title" data-action="toggle-expand" data-group="${esc(groupName)}">${esc(groupName)}</span>
+            </div>
+            <div class="ha-section-children" style="display: ${isExpanded ? 'block' : 'none'};">
         `;
-      } else {
-        children.forEach((child, cIdx) => {
-          const vCheck = parseInt(child.flag_view) === 1 ? 'checked' : '';
-          const aCheck = parseInt(child.flag_add) === 1 ? 'checked' : '';
-          const eCheck = parseInt(child.flag_edit) === 1 ? 'checked' : '';
-          const dCheck = parseInt(child.flag_delete) === 1 ? 'checked' : '';
 
+        matchingChildren.forEach((child) => {
+          const isChecked = Number(child.flag_view) === 1;
           html += `
-            <tr class="align-middle" data-menu-id="${child.id_menu}">
-              <td class="ps-3">
-                <div class="fw-bold text-dark"><i class="${child.icon || 'far fa-circle'} text-primary me-2"></i>${child.menu || '-'}</div>
-                <div class="text-muted small"><code>${child.link_controller || '-'}</code></div>
-              </td>
-              <td class="text-center">
-                <div class="form-check form-switch d-inline-block mb-0">
-                  <input class="form-check-input hak-switch" type="checkbox" data-menu-id="${child.id_menu}" data-field="flag_view" ${vCheck}>
-                </div>
-              </td>
-              <td class="text-center">
-                <div class="form-check form-switch d-inline-block mb-0">
-                  <input class="form-check-input hak-switch" type="checkbox" data-menu-id="${child.id_menu}" data-field="flag_add" ${aCheck}>
-                </div>
-              </td>
-              <td class="text-center">
-                <div class="form-check form-switch d-inline-block mb-0">
-                  <input class="form-check-input hak-switch" type="checkbox" data-menu-id="${child.id_menu}" data-field="flag_edit" ${eCheck}>
-                </div>
-              </td>
-              <td class="text-center pe-3">
-                <div class="form-check form-switch d-inline-block mb-0">
-                  <input class="form-check-input hak-switch" type="checkbox" data-menu-id="${child.id_menu}" data-field="flag_delete" ${dCheck}>
-                </div>
-              </td>
-            </tr>
+            <label class="ha-child-item">
+              <input type="checkbox" class="ha-child-checkbox" data-id-menu="${Number(child.id_menu)}" ${isChecked ? 'checked' : ''}>
+              <span class="ha-child-label">${esc(child.menu)}</span>
+            </label>
           `;
         });
-      }
 
-      html += `
-                </tbody>
-              </table>
+        html += `
             </div>
           </div>
-        </div>
-      `;
-    });
+        `;
+      });
 
-    container.innerHTML = html;
-    bindMatrixEvents();
-  };
+      if (!html) {
+        html = '<div class="text-muted py-2 px-2">Tidak ada menu yang cocok dengan pencarian.</div>';
+      }
 
-  const bindMatrixEvents = () => {
-    // Individual switch change
-    document.querySelectorAll('.hak-switch').forEach(sw => {
-      sw.addEventListener('change', async (e) => {
-        const menuId = sw.getAttribute('data-menu-id');
-        const field = sw.getAttribute('data-field');
-        const val = sw.checked ? 1 : 0;
+      leftEl.innerHTML = html;
 
-        dirtyChanges.set(`${menuId}_${field}`, {
-          id_user_level: currentRoleId,
-          id_menu: menuId,
-          field: field,
-          value: val
+      leftEl.querySelectorAll('[data-action="toggle-expand"]').forEach((el) => {
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const gName = el.getAttribute('data-group');
+          if (!gName) return;
+          if (expandedGroups.has(gName)) {
+            expandedGroups.delete(gName);
+          } else {
+            expandedGroups.add(gName);
+          }
+          renderLeftPane();
         });
+      });
 
-        // Instant API update
-        try {
-          await httpPost(`${config.api_url}/konfigurasi/hak-akses/toggle`, {
-            id_user_level: currentRoleId,
-            id_menu: menuId,
-            field: field,
-            value: val
-          });
-        } catch (err) {
-          console.error('Error saving single hak akses:', err);
-          // Rollback checkbox on error
-          sw.checked = !sw.checked;
-          alert('Gagal memperbarui hak akses: ' + err.message);
+      leftEl.querySelectorAll('[data-action="toggle-group-check"]').forEach((el) => {
+        el.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const gName = el.getAttribute('data-group');
+          if (!gName) return;
+          await handleGroupCheckToggle(gName);
+        });
+      });
+
+      leftEl.querySelectorAll('.ha-child-checkbox').forEach((cb) => {
+        cb.addEventListener('change', async () => {
+          const idMenu = Number(cb.getAttribute('data-id-menu'));
+          const newVal = cb.checked ? 1 : 0;
+          await handleSingleItemToggle(idMenu, newVal);
+        });
+      });
+    };
+
+    const renderRightPane = () => {
+      const rightEl = document.getElementById('haTreeRightContainer');
+      if (!rightEl) return;
+
+      const selectedItems = itemsData.filter((it) => Number(it.flag_view) === 1);
+
+      if (selectedItems.length === 0) {
+        rightEl.innerHTML = '';
+        return;
+      }
+
+      let html = '';
+      selectedItems.forEach((it) => {
+        html += `
+          <div class="ha-selected-item" data-id-menu="${Number(it.id_menu)}">
+            <div class="ha-selected-left">
+              <button type="button" class="ha-remove-btn" data-id-menu="${Number(it.id_menu)}" title="Hapus hak akses">&times;</button>
+              <span class="ha-selected-name">${esc(it.menu)}</span>
+            </div>
+            <span class="ha-selected-section">${esc(it.group_name)}</span>
+          </div>
+        `;
+      });
+
+      rightEl.innerHTML = html;
+
+      rightEl.querySelectorAll('.ha-remove-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const idMenu = Number(btn.getAttribute('data-id-menu'));
+          await handleSingleItemToggle(idMenu, 0);
+        });
+      });
+    };
+
+    const handleSingleItemToggle = async (idMenu, newVal) => {
+      if (!currentLevelId) {
+        await showMsg('Pilih Level User terlebih dahulu.', 'warning');
+        return;
+      }
+
+      const targetItem = itemsData.find((it) => Number(it.id_menu) === Number(idMenu));
+      if (!targetItem) return;
+
+      const prevVal = Number(targetItem.flag_view) ? 1 : 0;
+      targetItem.flag_view = newVal ? 1 : 0;
+      syncGroupsFromItems();
+      renderBothPanes();
+
+      try {
+        await httpPost(`${config.api_url}/konfigurasi/hak-akses/toggle`, {
+          id_user_level: currentLevelId,
+          id_menu: idMenu,
+          field: 'flag_view',
+          value: newVal ? 1 : 0
+        });
+      } catch (err) {
+        console.error('Error toggling single hak akses:', err);
+        targetItem.flag_view = prevVal;
+        syncGroupsFromItems();
+        renderBothPanes();
+        await showMsg('Gagal menyimpan perubahan hak akses: ' + (err.message || err), 'error');
+      }
+    };
+
+    const handleGroupCheckToggle = async (groupName) => {
+      if (!currentLevelId) {
+        await showMsg('Pilih Level User terlebih dahulu.', 'warning');
+        return;
+      }
+
+      const grp = groupsData.find((g) => String(g.group_name) === String(groupName));
+      if (!grp || !Array.isArray(grp.children) || grp.children.length === 0) return;
+
+      const targetVal = grp.state === 'checked' ? 0 : 1;
+      const childIds = new Set(grp.children.map((c) => Number(c.id_menu)));
+
+      const prevStates = new Map();
+      itemsData.forEach((it) => {
+        const id = Number(it.id_menu);
+        if (childIds.has(id)) {
+          prevStates.set(id, Number(it.flag_view) ? 1 : 0);
+          it.flag_view = targetVal;
         }
       });
-    });
 
-    // Parent group switch
-    document.querySelectorAll('.switch-parent-view').forEach(sw => {
-      sw.addEventListener('change', async (e) => {
-        const parentId = sw.getAttribute('data-parent-id');
-        const val = sw.checked ? 1 : 0;
+      syncGroupsFromItems();
+      renderBothPanes();
 
-        try {
-          await httpPost(`${config.api_url}/konfigurasi/hak-akses/toggle`, {
-            id_user_level: currentRoleId,
-            id_menu: parentId,
-            field: 'flag_view',
-            value: val
-          });
-        } catch (err) {
-          sw.checked = !sw.checked;
-          alert('Gagal memperbarui menu modul: ' + err.message);
-        }
-      });
-    });
+      const batchPayload = Array.from(childIds).map((idMenu) => ({
+        id_menu: idMenu,
+        flag_view: targetVal,
+        flag_add: targetVal,
+        flag_edit: targetVal,
+        flag_delete: targetVal
+      }));
 
-    // Parent select all
-    document.querySelectorAll('.btn-parent-select-all').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const pIdx = btn.getAttribute('data-parent-idx');
-        const parent = matrixData[pIdx];
-        if (!parent) return;
-
-        const parentCard = btn.closest('.hak-card-parent');
-        if (!parentCard) return;
-
-        parentCard.querySelectorAll('.hak-switch').forEach(sw => {
-          if (!sw.checked) {
-            sw.checked = true;
-            const menuId = sw.getAttribute('data-menu-id');
-            const field = sw.getAttribute('data-field');
-            dirtyChanges.set(`${menuId}_${field}`, {
-              id_user_level: currentRoleId,
-              id_menu: menuId,
-              field: field,
-              value: 1
-            });
+      try {
+        await httpPost(`${config.api_url}/konfigurasi/hak-akses/save-batch`, {
+          id_user_level: currentLevelId,
+          items: JSON.stringify(batchPayload)
+        });
+      } catch (err) {
+        console.error('Error toggling group hak akses:', err);
+        itemsData.forEach((it) => {
+          const id = Number(it.id_menu);
+          if (prevStates.has(id)) {
+            it.flag_view = prevStates.get(id);
           }
         });
-      });
-    });
-  };
+        syncGroupsFromItems();
+        renderBothPanes();
+        await showMsg('Gagal menyimpan hak akses kategori: ' + (err.message || err), 'error');
+      }
+    };
 
-  const bindTopEvents = () => {
-    // Role change
-    const selectRole = document.getElementById('select-active-role');
-    if (selectRole) {
-      selectRole.addEventListener('change', (e) => {
-        currentRoleId = e.target.value;
-        loadMatrix();
-      });
-    }
+    const bindControls = () => {
+      setupTopCollapse();
 
-    // Reload matrix
-    const btnReload = document.getElementById('btn-reload-matrix');
-    if (btnReload) {
-      btnReload.addEventListener('click', () => {
-        loadMatrix();
-      });
-    }
-
-    // Check all view
-    const btnCheckAllView = document.getElementById('btn-check-all-view');
-    if (btnCheckAllView) {
-      btnCheckAllView.addEventListener('click', () => {
-        document.querySelectorAll('.hak-switch[data-field="flag_view"]').forEach(sw => {
-          sw.checked = true;
-          const menuId = sw.getAttribute('data-menu-id');
-          dirtyChanges.set(`${menuId}_flag_view`, {
-            id_user_level: currentRoleId,
-            id_menu: menuId,
-            field: 'flag_view',
-            value: 1
-          });
+      const btnPreview = document.getElementById('haBtnPreview');
+      if (btnPreview) {
+        btnPreview.addEventListener('click', async () => {
+          const selectedVal = selLevelUser.value;
+          if (!selectedVal) {
+            await showMsg('Silakan pilih Level User terlebih dahulu.', 'warning');
+            return;
+          }
+          currentLevelId = selectedVal;
+          await loadMatrix(currentLevelId);
         });
-        document.querySelectorAll('.switch-parent-view').forEach(sw => {
-          sw.checked = true;
-          const pId = sw.getAttribute('data-parent-id');
-          dirtyChanges.set(`${pId}_flag_view`, {
-            id_user_level: currentRoleId,
-            id_menu: pId,
-            field: 'flag_view',
-            value: 1
-          });
-        });
-      });
-    }
+      }
 
-    // Check all full access
-    const btnCheckAllFull = document.getElementById('btn-check-all-full');
-    if (btnCheckAllFull) {
-      btnCheckAllFull.addEventListener('click', () => {
-        document.querySelectorAll('.hak-switch').forEach(sw => {
-          sw.checked = true;
-          const menuId = sw.getAttribute('data-menu-id');
-          const field = sw.getAttribute('data-field');
-          dirtyChanges.set(`${menuId}_${field}`, {
-            id_user_level: currentRoleId,
-            id_menu: menuId,
-            field: field,
-            value: 1
-          });
-        });
-        document.querySelectorAll('.switch-parent-view').forEach(sw => {
-          sw.checked = true;
-          const pId = sw.getAttribute('data-parent-id');
-          dirtyChanges.set(`${pId}_flag_view`, {
-            id_user_level: currentRoleId,
-            id_menu: pId,
-            field: 'flag_view',
-            value: 1
-          });
-        });
-      });
-    }
-
-    // Uncheck all
-    const btnUncheckAll = document.getElementById('btn-uncheck-all');
-    if (btnUncheckAll) {
-      btnUncheckAll.addEventListener('click', () => {
-        if (confirm('Kosongkan semua izin akses untuk peran yang sedang dipilih?')) {
-          document.querySelectorAll('.hak-switch').forEach(sw => {
-            sw.checked = false;
-            const menuId = sw.getAttribute('data-menu-id');
-            const field = sw.getAttribute('data-field');
-            dirtyChanges.set(`${menuId}_${field}`, {
-              id_user_level: currentRoleId,
-              id_menu: menuId,
-              field: field,
-              value: 0
-            });
-          });
-          document.querySelectorAll('.switch-parent-view').forEach(sw => {
-            sw.checked = false;
-            const pId = sw.getAttribute('data-parent-id');
-            dirtyChanges.set(`${pId}_flag_view`, {
-              id_user_level: currentRoleId,
-              id_menu: pId,
-              field: 'flag_view',
-              value: 0
-            });
-          });
-        }
-      });
-    }
-
-    // Batch Save
-    const btnBatchSave = document.getElementById('btn-save-batch-hak-akses');
-    if (btnBatchSave) {
-      btnBatchSave.addEventListener('click', async () => {
-        // Collect current state of all checkboxes in DOM
-        const items = [];
-        const menuIds = new Set();
-
-        document.querySelectorAll('tr[data-menu-id]').forEach(row => {
-          const menuId = row.getAttribute('data-menu-id');
-          if (menuId && !menuIds.has(menuId)) {
-            menuIds.add(menuId);
-            const flag_view = row.querySelector('.hak-switch[data-field="flag_view"]')?.checked ? 1 : 0;
-            const flag_add = row.querySelector('.hak-switch[data-field="flag_add"]')?.checked ? 1 : 0;
-            const flag_edit = row.querySelector('.hak-switch[data-field="flag_edit"]')?.checked ? 1 : 0;
-            const flag_delete = row.querySelector('.hak-switch[data-field="flag_delete"]')?.checked ? 1 : 0;
-
-            items.push({
-              id_menu: menuId,
-              flag_view,
-              flag_add,
-              flag_edit,
-              flag_delete
-            });
+      const levelEl = document.getElementById('haLevelUser');
+      if (levelEl) {
+        levelEl.addEventListener('change', async () => {
+          const selectedVal = selLevelUser.value;
+          if (selectedVal) {
+            currentLevelId = selectedVal;
+            await loadMatrix(currentLevelId);
           }
         });
+      }
 
-        // Also include parent view switches
-        document.querySelectorAll('.switch-parent-view').forEach(sw => {
-          const parentId = sw.getAttribute('data-parent-id');
-          if (parentId && !menuIds.has(parentId)) {
-            menuIds.add(parentId);
-            items.push({
-              id_menu: parentId,
-              flag_view: sw.checked ? 1 : 0,
-              flag_add: 0,
-              flag_edit: 0,
-              flag_delete: 0
-            });
-          }
+      const searchInput = document.getElementById('haSearchInput');
+      if (searchInput) {
+        searchInput.addEventListener('input', () => {
+          searchQuery = searchInput.value || '';
+          renderLeftPane();
         });
+      }
+    };
 
-        try {
-          btnBatchSave.disabled = true;
-          btnBatchSave.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...';
-
-          const response = await httpPost(`${config.api_url}/konfigurasi/hak-akses/save-batch`, {
-            id_user_level: currentRoleId,
-            items: items
-          });
-
-          if (!response || Number(response.code) !== 200) {
-            throw new Error(response?.message || response?.status || 'Respons server tidak valid');
-          }
-
-          alert('Matriks hak akses peran berhasil disimpan.');
-          dirtyChanges.clear();
-        } catch (err) {
-          alert('Gagal menyimpan matriks: ' + err.message);
-        } finally {
-          btnBatchSave.disabled = false;
-          btnBatchSave.innerHTML = '<i class="fas fa-save me-1"></i>Simpan Perubahan Matriks';
-        }
-      });
-    }
-  };
-
-  const initModule = () => {
-    bindTopEvents();
+    bindControls();
     loadRoles();
-  };
-
-  initModule();
+  })();
 </script>

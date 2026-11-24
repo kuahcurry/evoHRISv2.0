@@ -12,10 +12,12 @@
  * is handed to CodeIgniter's front controller so pretty routes work.
  */
 
-$uri  = urldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
-$file = __DIR__ . $uri;
+$uri      = urldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
+$baseDir  = realpath(__DIR__);
+$realFile = realpath(__DIR__ . '/' . ltrim($uri, '/\\'));
 
-if ($uri !== '/' && is_file($file)) {
+// nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename
+if ($uri !== '/' && $realFile !== false && $baseDir !== false && strpos($realFile, $baseDir) === 0 && is_file($realFile)) {
     return false;
 }
 

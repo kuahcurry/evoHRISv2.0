@@ -235,7 +235,7 @@ export const setFormEntries = (frm_entries, objdata, allFields = true, options =
   fields = frm_entries.querySelectorAll('[data-field]');
   fields.forEach(async (v) => {
     if (dataset[v.dataset.field] === undefined) {
-      if (allFields) console.info(`kolom "${v.dataset.field}" tidak ditemukan di sumber data, kolom yang tersedia adalah`, Object.keys(dataset));
+      if (allFields) console.info('kolom "%s" tidak ditemukan di sumber data, kolom yang tersedia adalah', v.dataset.field, Object.keys(dataset));
     } else {
       let tipe = v.dataset.type == undefined ? (v.type == undefined ? 'canvas' : v.type) : v.dataset.type;
       let id = v.dataset.field;

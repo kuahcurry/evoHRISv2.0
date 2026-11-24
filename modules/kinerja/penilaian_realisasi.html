@@ -25,7 +25,7 @@
       border: 1px solid var(--pr-border);
       border-radius: var(--pr-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
     }
 
     .pr-card-header {
@@ -277,15 +277,15 @@
         <div class="pr-filters">
           <div class="pr-filter-group">
             <label class="pr-label" for="prFilterTahun">Tahun :</label>
-            <select class="pr-select" id="prFilterTahun">
+            <div class="pr-select" id="prFilterTahun" placeholder="--Pilih Tahun--">
               <option value="">--Pilih Tahun--</option>
-            </select>
+            </div>
           </div>
           <div class="pr-filter-group">
             <label class="pr-label" for="prFilterPegawai">PEGAWAI :</label>
-            <select class="pr-select" id="prFilterPegawai">
+            <div class="pr-select" id="prFilterPegawai" placeholder="--Pilih Pegawai--">
               <option value="">--Pilih Pegawai--</option>
-            </select>
+            </div>
           </div>
         </div>
 
@@ -342,6 +342,7 @@
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
+  import EvoSelector from './components/EvoSelector.js';
 
   (function initPenilaianRealisasiModule() {
     const localLoader = new EvoLoader('prLocalLoader');
@@ -392,6 +393,11 @@
       selected: new Set(),
       isLoading: false
     };
+    // Initialize EvoSelector instances
+    const evoSelectors = {};
+    ['prFilterTahun', 'prFilterPegawai'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
+
+
 
     const elTahun = document.getElementById('prFilterTahun');
     const elPegawai = document.getElementById('prFilterPegawai');

@@ -25,7 +25,7 @@
       border: 1px solid var(--pen-border);
       border-radius: var(--pen-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
     }
 
     .pen-card-header {
@@ -277,15 +277,15 @@
         <div class="pen-filters">
           <div class="pen-filter-group">
             <label class="pen-label" for="penFilterTahun">Tahun :</label>
-            <select class="pen-select" id="penFilterTahun">
+            <div class="pen-select" id="penFilterTahun" placeholder="--Pilih Tahun--">
               <option value="">--Pilih Tahun--</option>
-            </select>
+            </div>
           </div>
           <div class="pen-filter-group">
             <label class="pen-label" for="penFilterPegawai">PEGAWAI :</label>
-            <select class="pen-select" id="penFilterPegawai">
+            <div class="pen-select" id="penFilterPegawai" placeholder="--Pilih Pegawai--">
               <option value="">--Pilih Pegawai--</option>
-            </select>
+            </div>
           </div>
         </div>
 
@@ -340,6 +340,7 @@
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
+  import EvoSelector from './components/EvoSelector.js';
 
   (function initPenetapanModule() {
     const localLoader = new EvoLoader('penLocalLoader');
@@ -390,6 +391,11 @@
       selected: new Set(),
       isLoading: false
     };
+    // Initialize EvoSelector instances
+    const evoSelectors = {};
+    ['penFilterTahun', 'penFilterPegawai'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
+
+
 
     const elTahun = document.getElementById('penFilterTahun');
     const elPegawai = document.getElementById('penFilterPegawai');

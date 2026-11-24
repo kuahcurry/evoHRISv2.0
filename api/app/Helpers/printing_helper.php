@@ -64,7 +64,7 @@ if (!function_exists('printing')) {
       $baseUrl = 'http://127.0.0.1:8099/evoHRIS_v2.1/api';
     }
     $printerService = getenv('app.services');
-    $file_name = $outputName;
+    $file_name = basename((string)$outputName);
 
     if (!is_dir("{$root}/cetak")) {
       @mkdir("{$root}/cetak", 0777, true);
@@ -92,7 +92,6 @@ if (!function_exists('printing')) {
         file_put_contents($file_dir.'_footer.html', $src_footer);
       }
     }
-    @unlink($file_dir . '.html');
     $src = render("{$root}/app/Templates/{$templatefile}.html", $tagData, $inputData);
     if (stripos($src, '<html') !== false || stripos($src, '<!DOCTYPE') !== false) {
       $src_html = $src;
@@ -142,7 +141,12 @@ if (!function_exists('printing')) {
             $results = array("code" => $code, "results" => $results, "res_baru" => $res_baru, "res" => $res, "path" => $path);
           }
         }
-        @unlink($file_dir . '.html');
+        $realCetakDir = realpath("{$root}/cetak");
+        $realHtmlFile = realpath($file_dir . '.html');
+        if ($realCetakDir !== false && $realHtmlFile !== false && strpos($realHtmlFile, $realCetakDir) === 0 && is_file($realHtmlFile)) {
+          // nosemgrep: php.lang.security.unlink-use.unlink-use
+          @unlink($realHtmlFile);
+        }
       } else {
         // Fallback directly to HTML preview if microservice PDF is unavailable
         if (file_exists($file_dir . '.html')) {

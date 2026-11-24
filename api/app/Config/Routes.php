@@ -505,6 +505,7 @@ $routes->post('/konfigurasi/kelompok/delete/(:segment)', 'Konfigurasi::deleteKel
 $routes->delete('/konfigurasi/kelompok/delete/(:segment)', 'Konfigurasi::deleteKelompok/$1');
 
 // Hak Akses
+$routes->get('/konfigurasi/hak-akses/matrix', 'Konfigurasi::getHakAkses');
 $routes->get('/konfigurasi/hak-akses/matrix/(:num)', 'Konfigurasi::getHakAkses/$1');
 $routes->post('/konfigurasi/hak-akses/toggle', 'Konfigurasi::saveHakAkses');
 $routes->post('/konfigurasi/hak-akses/save-batch', 'Konfigurasi::saveHakAksesBatch');

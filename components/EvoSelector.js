@@ -50,8 +50,25 @@ export default class EvoSelector extends BaseComponent {
   };
   const isItArray = Array.isArray(items);
   if (isItArray == false) this.#header = items.header;
-  const options = (elem.querySelectorAll('option')).length > 0 ? elem.querySelectorAll('option') : (isItArray ? items : (items.options == undefined ? [] : items.options));
-  this.#options = Array.from(options);
+  let initialOpts = [];
+  if (elem && (elem.querySelectorAll('option')).length > 0) {
+   initialOpts = Array.from(elem.querySelectorAll('option')).map(opt => {
+    const rawVal = opt.getAttribute('value');
+    return {
+     text: (opt.textContent || '').trim(),
+     value: rawVal === null ? (opt.value ?? '') : rawVal
+    };
+   });
+   if (this.#config.placeholder === '' && initialOpts.length > 0 && (initialOpts[0].value === '' || initialOpts[0].value === '-')) {
+    this.#config.placeholder = initialOpts[0].text;
+   }
+  } else {
+   initialOpts = isItArray ? items : (items.options == undefined ? [] : items.options);
+   if (this.#config.placeholder === '' && initialOpts.length > 0 && (initialOpts[0].value === '' || initialOpts[0].value === '-')) {
+    this.#config.placeholder = initialOpts[0].text || '';
+   }
+  }
+  this.#options = Array.from(initialOpts);
   this.#_init();
  }
  #_upEvent = async (e) => {
@@ -166,18 +183,29 @@ export default class EvoSelector extends BaseComponent {
   dropdownList.forEach(a => a.removeEventListener('click', e => {}));
   dropdownList.forEach(a => {
    a.addEventListener('click', e => {
-    let dataset = e.target.dataset;
+    e.preventDefault();
+    if (a.hasAttribute('inert')) return false;
+    let dataset = a.dataset;
     const mode = this.#config.dropdownMode;
-    if (mode == 'grid') dataset = e.target.parentElement.dataset;  
-    if (dataset.value == '' || dataset.value == '-') return false;
+    if (mode == 'grid') dataset = a.closest('ul')?.dataset || e.target.parentElement.dataset;
+    if (!dataset) return false;
+    if (dataset.value == '' || dataset.value == '-') {
+     this.#_reset();
+     this.onSelected({ value: '', text: dataset.text || '' });
+     this.#element.dispatchEvent(new Event('change', { bubbles: true }));
+     return false;
+    }
     const input = this.#element.querySelector('input[class$="dropdown-toggle show"]') || this.#element.querySelector('input.dropdown-toggle') || this.#element.querySelector('input');
     if (input) {
       input.value = dataset.text;
       input.dataset.text = dataset.text;
       input.dataset.value = dataset.value;
+      const btnclose = this.#element.querySelector('a[href="#!selectorclose"]');
+      if (this.#config.clearable && btnclose) btnclose.classList.remove('d-none');
       input.focus();
     }
     this.onSelected(dataset);
+    this.#element.dispatchEvent(new Event('change', { bubbles: true }));
    })
   })
  }
@@ -215,8 +243,11 @@ export default class EvoSelector extends BaseComponent {
   input.addEventListener('input', handleFilter);
   input.addEventListener('keyup', e => this.#_upEvent(e));
   btnclose.addEventListener('click', e => {
+   e.preventDefault();
+   e.stopPropagation();
    this.#_reset();
    this.onClear();
+   this.#element.dispatchEvent(new Event('change', { bubbles: true }));
   })
   const mode = this.#config.dropdownMode;
   if (mode == 'list') {
@@ -231,15 +262,62 @@ export default class EvoSelector extends BaseComponent {
   if (mode == 'grid') {
    firsta = this.#element.querySelector('div[class^="grid-body"] > ul > li');
   }
-  if (firsta && firsta.dataset.value != '-') {
+  if (firsta && firsta.dataset.value != '-' && firsta.dataset.value != '') {
     input.value = firsta.textContent;
     input.dataset.text = firsta.dataset.text;
     input.dataset.value = firsta.dataset.value;
+  } else {
+    input.dataset.value = '';
   }
   try {
+    this.#element.evoSelector = this;
     Object.defineProperty(this.#element, 'value', {
       get: () => this.value,
       set: (val) => { this.value = val; },
+      configurable: true
+    });
+    Object.defineProperty(this.#element, 'options', {
+      get: () => (this.#options || []).map(o => ({
+        value: (o.value === '-' || o.value == null) ? '' : String(o.value),
+        text: String(o.text ?? '')
+      })),
+      configurable: true
+    });
+    Object.defineProperty(this.#element, 'selectedIndex', {
+      get: () => {
+        const cur = this.value;
+        return (this.#options || []).findIndex(o => ((o.value === '-' || o.value == null) ? '' : String(o.value)) === cur);
+      },
+      set: (idx) => {
+        const opt = (this.#options || [])[idx];
+        this.value = opt ? opt.value : '';
+      },
+      configurable: true
+    });
+    Object.defineProperty(this.#element, 'disabled', {
+      get: () => !!input?.disabled,
+      set: (v) => { if (input) input.disabled = !!v; },
+      configurable: true
+    });
+    this.#element.focus = () => { input?.focus(); };
+    const nativeInnerHTML = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+    Object.defineProperty(this.#element, 'innerHTML', {
+      get: () => nativeInnerHTML ? nativeInnerHTML.get.call(this.#element) : '',
+      set: (htmlStr) => {
+        const str = String(htmlStr ?? '');
+        if (str.includes('<option')) {
+          const temp = document.createElement('select');
+          temp.innerHTML = str;
+          const parsed = Array.from(temp.querySelectorAll('option')).map(opt => {
+            const rawVal = opt.getAttribute('value');
+            return {
+              text: (opt.textContent || '').trim(),
+              value: rawVal === null ? (opt.value ?? '') : rawVal
+            };
+          });
+          this.addOptions(parsed);
+        }
+      },
       configurable: true
     });
   } catch (err) {}
@@ -248,9 +326,9 @@ export default class EvoSelector extends BaseComponent {
   const input = this.#element.querySelector('input[class$="dropdown-toggle"]');
   if (input !== null) input.value = '';
   if (input !== null) input.dataset.text = '';
-  if (input !== null) input.dataset.value = '-';
+  if (input !== null) input.dataset.value = '';
   const btnclose = this.#element.querySelector('a[href="#!selectorclose"]');
-  if (this.#config.clearable) btnclose.classList.add('d-none');
+  if (this.#config.clearable && btnclose) btnclose.classList.add('d-none');
  }
  addOption(item) {
   const mode = this.#config.dropdownMode;
@@ -260,31 +338,63 @@ export default class EvoSelector extends BaseComponent {
  addOptions(items) {
   const mode = this.#config.dropdownMode;
   if (mode == 'grid') this.#_setHeader();
-  this.#options = Array.isArray(items) ? Array.from(items) : [];
-  this.#_setOptions(items);
+  const arr = Array.isArray(items) ? Array.from(items) : [];
+  this.#options = arr;
+  this.#_setOptions(arr);
+  const input = this.#element.querySelector('input.dropdown-toggle') || this.#element.querySelector('input[class$="dropdown-toggle"]');
+  if (input && arr.length > 0) {
+   const firstVal = String(arr[0].value ?? '');
+   if (firstVal === '' || firstVal === '-') {
+    if (arr[0].text) input.setAttribute('placeholder', arr[0].text);
+    const curVal = this.value;
+    if (!curVal || !arr.some(o => String(o.value ?? '') === curVal)) {
+     this.#_reset();
+    }
+   } else {
+    const curVal = this.value;
+    if (!curVal || !arr.some(o => String(o.value ?? '') === curVal)) {
+     this.value = firstVal;
+    }
+   }
+  }
  }
  clearOptions() {
   this.#options = [];
   this.#_setOptions([]);
+  this.#_reset();
  }
  set value(data) {
   const mode = this.#config.dropdownMode;
   let aliul = this.#element.querySelectorAll('.dropdown-menu > li a[class^="dropdown-item"]');
   if (mode == 'grid') aliul = this.#element.querySelectorAll('div[class^="grid-body"] > ul');
   const input = this.#element.querySelector('input.dropdown-toggle') || this.#element.querySelector('input[class$="dropdown-toggle"]');
-  const targetVal = (data == null) ? '' : String(data).trim().toLowerCase();
+  const targetVal = (data == null || data === '-') ? '' : String(data).trim().toLowerCase();
+  if (targetVal === '') {
+   this.#_reset();
+   return true;
+  }
   const matched = Array.from(aliul).find(a => (a.dataset.value || '').trim().toLowerCase() === targetVal);
   if (matched && input) {
    input.value = matched.dataset.text || matched.textContent;
    input.dataset.text = matched.dataset.text || matched.textContent;
    input.dataset.value = matched.dataset.value;
-  } else if (!data || data === '-' || data === '') {
-   this.#_reset();
+   const btnclose = this.#element.querySelector('a[href="#!selectorclose"]');
+   if (this.#config.clearable && btnclose) btnclose.classList.remove('d-none');
+  } else {
+   const optMatch = (this.#options || []).find(o => String(o.value ?? '').trim().toLowerCase() === targetVal);
+   if (optMatch && input && optMatch.value !== '' && optMatch.value !== '-') {
+    input.value = optMatch.text;
+    input.dataset.text = optMatch.text;
+    input.dataset.value = optMatch.value;
+   } else {
+    this.#_reset();
+   }
   }
   return true;
  }
  get value() {
-  const input = this.#element.querySelector('input[class$="dropdown-toggle"]');
-  return input?.dataset.value;
+  const input = this.#element.querySelector('input.dropdown-toggle') || this.#element.querySelector('input[class$="dropdown-toggle"]');
+  const raw = input?.dataset?.value;
+  return (raw === '-' || raw == null) ? '' : raw;
  }
 }

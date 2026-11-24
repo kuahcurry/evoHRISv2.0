@@ -25,7 +25,7 @@
       border: 1px solid var(--ri-border);
       border-radius: var(--ri-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
       margin-bottom: 1.5rem;
     }
 
@@ -156,7 +156,7 @@
       border-top: 3px solid #d0a711;
       border-radius: var(--ri-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
     }
 
     .ri-table-body-wrap {
@@ -311,21 +311,21 @@
 
         <div class="ri-field">
           <label class="ri-label" for="riBagian">BAGIAN :</label>
-          <select class="ri-select" id="riBagian">
+          <div class="ri-select" id="riBagian" placeholder="--Pilih--">
             <option value="">--Pilih--</option>
-          </select>
+          </div>
         </div>
 
         <div class="ri-field">
           <label class="ri-label" for="riPegawai">PEGAWAI :</label>
-          <select class="ri-select" id="riPegawai">
+          <div class="ri-select" id="riPegawai" placeholder="--Pilih--">
             <option value="">--Pilih--</option>
-          </select>
+          </div>
         </div>
 
         <div class="ri-field">
           <label class="ri-label" for="riIndex">INDEX :</label>
-          <select class="ri-select" id="riIndex">
+          <div class="ri-select" id="riIndex" placeholder="Pilih INDEX">
             <option value="">Pilih INDEX</option>
             <option value="Basic Index">Basic Index</option>
             <option value="Comp">Comp</option>
@@ -334,17 +334,17 @@
             <option value="Position">Position</option>
             <option value="Revenu&Cost">Revenu&amp;Cost</option>
             <option value="Perf">Perf</option>
-          </select>
+          </div>
         </div>
 
         <div class="ri-field">
           <label class="ri-label" for="riJenisIndex">JENIS INDEX :</label>
-          <select class="ri-select" id="riJenisIndex">
+          <div class="ri-select" id="riJenisIndex" placeholder="Pilih JENIS INDEX">
             <option value="">Pilih JENIS INDEX</option>
             <option value="IDK">IDK</option>
             <option value="RAT">RAT</option>
             <option value="SC">SC</option>
-          </select>
+          </div>
         </div>
 
         <div class="ri-field">
@@ -399,6 +399,7 @@
   import { httpGet } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
+  import EvoSelector from './components/EvoSelector.js';
 
   (function initRemunerasiIndexModule() {
     const localLoader = new EvoLoader('riLocalLoader');
@@ -456,6 +457,11 @@
     const elBtnCollapse = document.getElementById('riBtnCollapse');
     const elFormBody = document.getElementById('riFormBody');
     const elEditId = document.getElementById('riEditId');
+    // Initialize EvoSelector instances
+    const evoSelectors = {};
+    ['riBagian', 'riPegawai', 'riIndex', 'riJenisIndex'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
+
+
     const elBagian = document.getElementById('riBagian');
     const elPegawai = document.getElementById('riPegawai');
     const elIndex = document.getElementById('riIndex');

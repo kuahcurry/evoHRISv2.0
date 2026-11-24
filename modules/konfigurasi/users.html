@@ -25,7 +25,7 @@
       border-top: 2px solid #eab308;
       border-radius: var(--mu-radius);
       box-shadow: 0 3px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
       padding: 1.15rem 1.25rem 1.35rem;
     }
 
@@ -238,67 +238,6 @@
       color: var(--mu-muted);
     }
 
-    /* Edit Modal Overlay */
-    .mu-modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.45);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 1055;
-      padding: 1rem;
-    }
-
-    .mu-modal-backdrop.show {
-      display: flex;
-    }
-
-    .mu-modal {
-      background: #ffffff;
-      border-radius: 0.45rem;
-      border: 1px solid #cbd5e1;
-      width: 100%;
-      max-width: 480px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
-      overflow: hidden;
-    }
-
-    .mu-modal-header {
-      background: var(--mu-header);
-      color: #ffffff;
-      padding: 0.75rem 1.15rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .mu-modal-title {
-      margin: 0;
-      font-size: 0.92rem;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .mu-modal-close {
-      background: transparent;
-      border: none;
-      color: #ffffff;
-      font-size: 1rem;
-      cursor: pointer;
-      opacity: 0.85;
-    }
-
-    .mu-modal-close:hover {
-      opacity: 1;
-    }
-
-    .mu-modal-body {
-      padding: 1.15rem 1.25rem;
-    }
-
     .mu-field {
       margin-bottom: 0.85rem;
     }
@@ -311,8 +250,7 @@
       margin-bottom: 0.3rem;
     }
 
-    .mu-input,
-    .mu-select {
+    .mu-input {
       width: 100%;
       border-radius: 0.3rem;
       border: 1px solid #cbd5e1;
@@ -322,49 +260,10 @@
       background: #ffffff;
     }
 
-    .mu-input:focus,
-    .mu-select:focus {
+    .mu-input:focus {
       outline: none;
       border-color: #5c5c5c;
       box-shadow: 0 0 0 2px rgba(92, 92, 92, 0.18);
-    }
-
-    .mu-modal-footer {
-      padding: 0.75rem 1.25rem;
-      background: #f8fafc;
-      border-top: 1px solid #e2e8f0;
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.5rem;
-    }
-
-    .mu-btn {
-      border-radius: 0.3rem;
-      padding: 0.45rem 0.95rem;
-      font-size: 0.82rem;
-      font-weight: 500;
-      cursor: pointer;
-      border: 1px solid transparent;
-    }
-
-    .mu-btn-primary {
-      background: #555555;
-      border-color: #444444;
-      color: #ffffff;
-    }
-
-    .mu-btn-primary:hover {
-      background: #404040;
-    }
-
-    .mu-btn-secondary {
-      background: #ffffff;
-      border-color: #cbd5e1;
-      color: #475569;
-    }
-
-    .mu-btn-secondary:hover {
-      background: #f1f5f9;
     }
   </style>
 
@@ -411,53 +310,6 @@
         <div class="mu-page-info" id="muPageInfo"></div>
       </div>
     </div>
-
-    <!-- Edit User Modal -->
-    <div class="mu-modal-backdrop" id="muModalBackdrop">
-      <div class="mu-modal">
-        <div class="mu-modal-header">
-          <h3 class="mu-modal-title">
-            <i class="fas fa-user-edit"></i> Edit Manajemen User
-          </h3>
-          <button type="button" class="mu-modal-close" id="muBtnCloseModal">&times;</button>
-        </div>
-        <div class="mu-modal-body">
-          <div class="mu-field">
-            <label class="mu-label" for="muEditNip">User Nip :</label>
-            <input type="text" class="mu-input" id="muEditNip" autocomplete="off">
-          </div>
-          <div class="mu-field">
-            <label class="mu-label" for="muEditNama">Nama Lengkap :</label>
-            <input type="text" class="mu-input" id="muEditNama" autocomplete="off">
-          </div>
-          <div class="mu-field">
-            <label class="mu-label" for="muEditUsername">Username :</label>
-            <input type="text" class="mu-input" id="muEditUsername" autocomplete="off">
-          </div>
-          <div class="mu-field">
-            <label class="mu-label" for="muEditPassword">Password :</label>
-            <input type="text" class="mu-input" id="muEditPassword" autocomplete="off">
-          </div>
-          <div class="mu-field">
-            <label class="mu-label" for="muEditLevel">Level Akses :</label>
-            <select class="mu-select" id="muEditLevel">
-              <option value="0">- Pilih Level Akses -</option>
-            </select>
-          </div>
-          <div class="mu-field" style="margin-bottom:0;">
-            <label class="mu-label" for="muEditStatus">Status :</label>
-            <select class="mu-select" id="muEditStatus">
-              <option value="valid">Aktif</option>
-              <option value="not">Non-Aktif</option>
-            </select>
-          </div>
-        </div>
-        <div class="mu-modal-footer">
-          <button type="button" class="mu-btn mu-btn-secondary" id="muBtnCancelModal">Batal</button>
-          <button type="button" class="mu-btn mu-btn-primary" id="muBtnSaveModal">Simpan</button>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -465,6 +317,8 @@
   import { httpGet } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
+  import EvoPopup from './components/EvoPopup.js';
+  import EvoSelector from './components/EvoSelector.js';
 
   (function initKonfigUsersModule() {
     const localLoader = new EvoLoader('muLocalLoader');
@@ -517,22 +371,15 @@
       isSaving: false
     };
 
+    let popupEdit = null;
+    let selEditLevel = null;
+    let selEditStatus = null;
+
     const elSearchInput = document.getElementById('muSearchInput');
     const elBtnSearch = document.getElementById('muBtnSearch');
     const elTableBody = document.getElementById('muTableBody');
     const elPagination = document.getElementById('muPagination');
     const elPageInfo = document.getElementById('muPageInfo');
-
-    const elModalBackdrop = document.getElementById('muModalBackdrop');
-    const elBtnCloseModal = document.getElementById('muBtnCloseModal');
-    const elBtnCancelModal = document.getElementById('muBtnCancelModal');
-    const elBtnSaveModal = document.getElementById('muBtnSaveModal');
-    const elEditNip = document.getElementById('muEditNip');
-    const elEditNama = document.getElementById('muEditNama');
-    const elEditUsername = document.getElementById('muEditUsername');
-    const elEditPassword = document.getElementById('muEditPassword');
-    const elEditLevel = document.getElementById('muEditLevel');
-    const elEditStatus = document.getElementById('muEditStatus');
 
     const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
       '&': '&amp;',
@@ -566,12 +413,6 @@
         if (res && res.code === 200) {
           const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
           state.rolesList = list;
-          elEditLevel.innerHTML = '<option value="0">-</option>' +
-            list.map((r) => {
-              const kd = String(r.KD_LEVEL ?? r.ID ?? '');
-              const lvl = String(r.LEVEL ?? '');
-              return `<option value="${escHtml(kd)}">${escHtml(lvl)}</option>`;
-            }).join('');
         }
       } catch (err) {
         console.error('Error load roles:', err);
@@ -813,42 +654,99 @@
       }
     }
 
-    function openEditModal(id) {
+    async function openEditModal(id) {
       const row = state.allRows.find((r) => Number(r.id) === id);
       if (!row) return;
 
       state.editId = id;
-      elEditNip.value = String(row.nip ?? '');
-      elEditNama.value = String(row.nama_lengkap ?? '');
-      elEditUsername.value = String(row.username ?? row.nip ?? '');
-      elEditPassword.value = String(row.pass_real ?? row.password ?? '123456');
-
+      const nip = String(row.nip ?? '');
+      const nama = String(row.nama_lengkap ?? '');
+      const username = String(row.username ?? row.nip ?? '');
+      const password = String(row.pass_real ?? row.password ?? '123456');
       const kdLevel = String(row.kd_userlevel ?? '0');
-      if ([...elEditLevel.options].some((o) => o.value === kdLevel)) {
-        elEditLevel.value = kdLevel;
-      } else {
-        elEditLevel.value = '0';
+      const statusVal = String(row.status_user || 'valid') === 'valid' ? 'valid' : 'not';
+
+      if (!popupEdit) {
+        popupEdit = new EvoPopup('muPopupEditUser');
       }
 
-      elEditStatus.value = String(row.status_user || 'valid') === 'valid' ? 'valid' : 'not';
-      elModalBackdrop.classList.add('show');
-      elEditNama.focus();
-    }
+      const contentHtml = `
+        <div class="p-2">
+          <div class="mu-field">
+            <label class="mu-label" for="muEditNip">User Nip :</label>
+            <input type="text" class="mu-input" id="muEditNip" value="${escHtml(nip)}" autocomplete="off">
+          </div>
+          <div class="mu-field">
+            <label class="mu-label" for="muEditNama">Nama Lengkap :</label>
+            <input type="text" class="mu-input" id="muEditNama" value="${escHtml(nama)}" autocomplete="off">
+          </div>
+          <div class="mu-field">
+            <label class="mu-label" for="muEditUsername">Username :</label>
+            <input type="text" class="mu-input" id="muEditUsername" value="${escHtml(username)}" autocomplete="off">
+          </div>
+          <div class="mu-field">
+            <label class="mu-label" for="muEditPassword">Password :</label>
+            <input type="text" class="mu-input" id="muEditPassword" value="${escHtml(password)}" autocomplete="off">
+          </div>
+          <div class="mu-field">
+            <label class="mu-label" for="muEditLevel">Level Akses :</label>
+            <div id="muEditLevel" placeholder="- Pilih Level Akses -"></div>
+          </div>
+          <div class="mu-field" style="margin-bottom:0;">
+            <label class="mu-label" for="muEditStatus">Status :</label>
+            <div id="muEditStatus" placeholder="Pilih Status"></div>
+          </div>
+        </div>
+      `;
 
-    function closeEditModal() {
-      state.editId = 0;
-      elModalBackdrop.classList.remove('show');
+      await popupEdit.open({ size: 'medium' }, {
+        title: '<i class="fas fa-user-edit me-2"></i>Edit Manajemen User',
+        content: contentHtml,
+        buttons: [
+          {
+            label: 'Batal',
+            class: 'btn-light border',
+            onClick: () => popupEdit.close()
+          },
+          {
+            label: 'Simpan',
+            class: 'btn-dark',
+            onClick: () => saveUserModal()
+          }
+        ]
+      });
+
+      const levelOptions = [
+        { text: '-', value: '0' },
+        ...state.rolesList.map((r) => ({
+          text: String(r.LEVEL ?? ''),
+          value: String(r.KD_LEVEL ?? r.ID ?? '')
+        }))
+      ];
+      selEditLevel = new EvoSelector('muEditLevel', levelOptions);
+      selEditLevel.value = levelOptions.some((o) => o.value === kdLevel) ? kdLevel : '0';
+
+      selEditStatus = new EvoSelector('muEditStatus', [
+        { text: 'Aktif', value: 'valid' },
+        { text: 'Non-Aktif', value: 'not' }
+      ]);
+      selEditStatus.value = statusVal;
     }
 
     async function saveUserModal() {
       if (state.isSaving || !state.editId) return;
 
-      const nip = String(elEditNip.value || '').trim();
-      const namaLengkap = String(elEditNama.value || '').trim();
-      const username = String(elEditUsername.value || '').trim() || nip;
-      const password = String(elEditPassword.value || '').trim() || '123456';
-      const kdUserlevel = String(elEditLevel.value || '0');
-      const statusUser = String(elEditStatus.value || 'valid');
+      const elNip = document.getElementById('muEditNip');
+      const elNama = document.getElementById('muEditNama');
+      const elUsername = document.getElementById('muEditUsername');
+      const elPassword = document.getElementById('muEditPassword');
+
+      const nip = String(elNip?.value || '').trim();
+      const namaLengkap = String(elNama?.value || '').trim();
+      const username = String(elUsername?.value || '').trim() || nip;
+      const password = String(elPassword?.value || '').trim() || '123456';
+      const kdUserlevel = String(selEditLevel?.value || '0');
+      const statusUser = String(selEditStatus?.value || 'valid');
 
       if (!nip || !namaLengkap) {
         await showMsg('User Nip dan Nama Lengkap wajib diisi.', 'warning');
@@ -856,7 +754,6 @@
       }
 
       state.isSaving = true;
-      elBtnSaveModal.disabled = true;
       startLoader('Menyimpan perubahan user...');
 
       try {
@@ -872,7 +769,8 @@
         if (!res || res.code !== 200) {
           throw new Error(res?.message || 'Gagal menyimpan data user');
         }
-        closeEditModal();
+        if (popupEdit) popupEdit.close();
+        state.editId = 0;
         await loadData(false);
         await showMsg(res.message || 'Data user berhasil disimpan.', 'info');
       } catch (err) {
@@ -880,7 +778,6 @@
         await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
       } finally {
         state.isSaving = false;
-        elBtnSaveModal.disabled = false;
         stopLoader();
       }
     }
@@ -892,10 +789,6 @@
         applyFilter(true);
       }
     });
-
-    elBtnCloseModal.addEventListener('click', closeEditModal);
-    elBtnCancelModal.addEventListener('click', closeEditModal);
-    elBtnSaveModal.addEventListener('click', saveUserModal);
 
     (async () => {
       await loadRolesOptions();

@@ -221,6 +221,43 @@
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import EvoSelector from './components/EvoSelector.js';
+  import EvoLoader from './components/EvoLoader.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  const localLoader = new EvoLoader('vrlLocalLoader');
+  const startLoader = (label = 'Memuat data...') => {
+    if (typeof window.showLoader === 'function') window.showLoader();
+    else localLoader.show({ label });
+  };
+  const stopLoader = () => {
+    if (typeof window.hideLoader === 'function') window.hideLoader();
+    else localLoader.hide();
+  };
+
+  let dialogSeq = 0;
+  const openDialog = (params) => new Promise((resolve) => {
+    const id = `vrlDialog${++dialogSeq}`;
+    const instance = new EvoDialog(id);
+    const closeWith = (index) => {
+      instance.close();
+      setTimeout(() => {
+        const el = document.getElementById(id);
+        if (el) el.remove();
+      }, 400);
+      resolve(index);
+    };
+    const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
+      ...btn,
+      onClick: () => closeWith(idx)
+    }));
+    instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
+      type: params.type || 'info',
+      title: params.title,
+      label: params.label,
+      buttons
+    });
+  });
+  const showMsg = (label, type = 'warning') => openDialog({ label, type });
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -299,7 +336,7 @@
     const bulan = (selBulan?.value && selBulan.value !== '-') ? selBulan.value : '';
 
     if (!kdBagian || !tahun || !bulan) {
-      alert('isi terlebih dahulu');
+      showMsg('Silakan pilih Bagian, Tahun, dan Bulan terlebih dahulu.', 'warning');
       return false;
     }
     return true;
@@ -332,11 +369,12 @@
     const params = getFilterParams();
 
     if ((type === 'cuti_bulan' || type === 'ijin_bulan') && !params.bulan) {
-      alert('Silakan pilih Bulan terlebih dahulu untuk mencetak laporan bulanan.');
+      await showMsg('Silakan pilih Bulan terlebih dahulu untuk mencetak laporan bulanan.', 'warning');
       return;
     }
 
     setButtonLoading(btnElement, true);
+    startLoader('Menyiapkan dokumen cetak...');
     document.getElementById('rekap-footer-info').textContent = 'Sedang membuat berkas cetak resmi...';
 
     try {
@@ -362,7 +400,7 @@
         document.getElementById('rekap-footer-info').textContent = 'Dokumen cetak berhasil dibuka di jendela baru.';
       } else {
         const msg = (res && res.message) ? res.message : 'Gagal menghasilkan dokumen cetak.';
-        alert(msg);
+        await showMsg(msg, 'warning');
         document.getElementById('rekap-footer-info').textContent = 'Gagal mencetak dokumen.';
       }
 
@@ -371,10 +409,11 @@
       await loadPreviewData(type);
     } catch (err) {
       console.error('Error saat mencetak:', err);
-      alert('Terjadi kesalahan saat memproses cetak.');
+      await showMsg('Terjadi kesalahan saat memproses cetak.', 'warning');
       document.getElementById('rekap-footer-info').textContent = 'Terjadi kesalahan sistem.';
     } finally {
       setButtonLoading(btnElement, false);
+      stopLoader();
     }
   }
 

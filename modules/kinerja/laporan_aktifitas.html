@@ -25,7 +25,7 @@
       border-top: 3px solid #d0a711;
       border-radius: var(--la-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
     }
 
     .la-toolbar {
@@ -216,21 +216,21 @@
         <div class="la-filters">
           <div class="la-filter-group">
             <label class="la-label" for="laFilterTahun">Tahun :</label>
-            <select class="la-select" id="laFilterTahun">
+            <div class="la-select" id="laFilterTahun" placeholder="--Pilih Tahun--">
               <option value="">--Pilih Tahun--</option>
-            </select>
+            </div>
           </div>
           <div class="la-filter-group">
             <label class="la-label" for="laFilterBulan">Bulan :</label>
-            <select class="la-select" id="laFilterBulan">
+            <div class="la-select" id="laFilterBulan" placeholder="--Pilih Bulan--">
               <option value="">--Pilih Bulan--</option>
-            </select>
+            </div>
           </div>
           <div class="la-filter-group" style="min-width: 230px;">
             <label class="la-label" for="laFilterPegawai">Pegawai :</label>
-            <select class="la-select" id="laFilterPegawai">
+            <div class="la-select" id="laFilterPegawai" placeholder="--Pilih Pegawai--">
               <option value="">--Pilih Pegawai--</option>
-            </select>
+            </div>
           </div>
         </div>
 
@@ -293,6 +293,7 @@
   import { httpGet } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
+  import EvoSelector from './components/EvoSelector.js';
 
   (function initLaporanAktifitasModule() {
     const localLoader = new EvoLoader('laLocalLoader');
@@ -351,6 +352,11 @@
       allEmployees: [],
       isLoading: false
     };
+    // Initialize EvoSelector instances
+    const evoSelectors = {};
+    ['laFilterTahun', 'laFilterBulan', 'laFilterPegawai'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
+
+
 
     const elTahun = document.getElementById('laFilterTahun');
     const elBulan = document.getElementById('laFilterBulan');

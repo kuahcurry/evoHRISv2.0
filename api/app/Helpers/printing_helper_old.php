@@ -36,7 +36,7 @@ if (!function_exists('printing')) {
     $rep_html = array($src);
     $src_html = render("{$root}/app/Templates/basic.html", $tags_html, $rep_html);
     $preparedHtml = preg_replace('/\s\s+/', ' ', $src_html);
-    $file_name = $outputName;
+    $file_name = basename((string)$outputName);
     $file_dir = "{$root}/cetak/{$file_name}";
     file_put_contents($file_dir . '.html', $preparedHtml);
     $parameters = "src={$file_dir}.html&tar={$file_dir}.pdf&output={$outputType}";
@@ -65,7 +65,12 @@ if (!function_exists('printing')) {
       $res = json_decode($output, true);
       array_push($results, array("file" => $res['data'][0]['url']));
     }
-    @unlink($file_dir . '.html');
+    $realCetakDir = realpath("{$root}/cetak");
+    $realHtmlFile = realpath($file_dir . '.html');
+    if ($realCetakDir !== false && $realHtmlFile !== false && strpos($realHtmlFile, $realCetakDir) === 0 && is_file($realHtmlFile)) {
+      // nosemgrep: php.lang.security.unlink-use.unlink-use
+      @unlink($realHtmlFile);
+    }
     return array("code" => $code, "results" => $results);
   }
 }

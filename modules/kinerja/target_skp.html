@@ -23,7 +23,7 @@
       border: 1px solid var(--tskp-border);
       border-radius: var(--tskp-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
       margin-bottom: 1.5rem;
     }
 
@@ -217,11 +217,11 @@
         <div class="row g-3">
           <div class="col-md-4">
             <label class="tskp-label" for="tskpJabatan">Jabatan</label>
-            <select class="form-select tskp-input" id="tskpJabatan"></select>
+            <div class="form-select tskp-input" id="tskpJabatan"></div>
           </div>
           <div class="col-md-4">
             <label class="tskp-label" for="tskpProgram">Program Kerja</label>
-            <select class="form-select tskp-input" id="tskpProgram"></select>
+            <div class="form-select tskp-input" id="tskpProgram"></div>
           </div>
         </div>
 
@@ -240,7 +240,7 @@
           </div>
           <div class="col-6 col-md-1">
             <label class="tskp-label" for="tskpSatuanOutput">Satuan</label>
-            <select class="form-select tskp-input" id="tskpSatuanOutput"></select>
+            <div class="form-select tskp-input" id="tskpSatuanOutput"></div>
           </div>
           <div class="col-6 col-md-1">
             <label class="tskp-label" for="tskpMutu">Mutu :</label>
@@ -252,7 +252,7 @@
           </div>
           <div class="col-6 col-md-1">
             <label class="tskp-label" for="tskpSatuanWaktu">Satuan</label>
-            <select class="form-select tskp-input" id="tskpSatuanWaktu"></select>
+            <div class="form-select tskp-input" id="tskpSatuanWaktu"></div>
           </div>
           <div class="col-6 col-md-1">
             <label class="tskp-label" for="tskpBiaya">Biaya :</label>
@@ -310,6 +310,7 @@
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
+  import EvoSelector from './components/EvoSelector.js';
 
   (function initTargetSkpModule() {
     const localLoader = new EvoLoader('tskpLocalLoader');
@@ -356,6 +357,11 @@
       outputSatuan: [],
       waktuSatuan: []
     };
+    // Initialize EvoSelector instances
+    const evoSelectors = {};
+    ['tskpJabatan', 'tskpProgram', 'tskpSatuanOutput', 'tskpSatuanWaktu'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
+
+
 
     const elJabatan = document.getElementById('tskpJabatan');
     const elProgram = document.getElementById('tskpProgram');

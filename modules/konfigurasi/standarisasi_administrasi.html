@@ -24,7 +24,7 @@
       border: 1px solid var(--sa-border);
       border-radius: var(--sa-radius);
       box-shadow: 0 3px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
       margin-bottom: 1.15rem;
     }
 
@@ -186,7 +186,7 @@
       border-top: 2px solid #eab308;
       border-radius: var(--sa-radius);
       box-shadow: 0 3px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
       padding: 1rem 1.15rem 1.15rem;
     }
 
@@ -359,9 +359,9 @@
 
         <div class="sa-field">
           <label class="sa-label" for="saShift">Shift :</label>
-          <select class="sa-select" id="saShift">
+          <div class="sa-select" id="saShift" placeholder="Pilih Shift">
             <option value="">Pilih Shift</option>
-          </select>
+          </div>
         </div>
 
         <div class="sa-field">
@@ -419,6 +419,7 @@
   import { httpGet } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
+  import EvoSelector from './components/EvoSelector.js';
 
   (function initKonfigStandarisasiAdministrasiModule() {
     const localLoader = new EvoLoader('saLocalLoader');
@@ -476,6 +477,11 @@
     const elFormBody = document.getElementById('saFormBody');
     const elEditBannerText = document.getElementById('saEditBannerText');
     const elBtnBannerCancel = document.getElementById('saBtnBannerCancel');
+    // Initialize EvoSelector instances
+    const evoSelectors = {};
+    ['saShift'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
+
+
     const elShift = document.getElementById('saShift');
     const elHari = document.getElementById('saHari');
     const elJamMasuk = document.getElementById('saJamMasuk');

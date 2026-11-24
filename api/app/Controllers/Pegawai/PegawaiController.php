@@ -126,8 +126,14 @@ class PegawaiController extends CI_Controller {
 			$data['foto'] = $this->input->post('no_file');
 		else :
 			$data['foto'] = $this->upload->file_name;
-			//if($data_user->foto =! 'null')
-				@unlink("./assets/user/{$data_user->foto}");
+			if (!empty($data_user->foto) && $data_user->foto !== 'null') :
+				$oldFoto = realpath('./assets/user/' . basename($data_user->foto));
+				$baseFotoDir = realpath('./assets/user');
+				if ($oldFoto !== false && $baseFotoDir !== false && strpos($oldFoto, $baseFotoDir) === 0 && is_file($oldFoto)) :
+					// nosemgrep: php.lang.security.unlink-use.unlink-use
+					@unlink($oldFoto);
+				endif;
+			endif;
 		endif;
 
 		$this->db->update('tb_users', $data, array('nip'=> $this->nip));

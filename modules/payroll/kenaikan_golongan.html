@@ -25,7 +25,7 @@
       border: 1px solid var(--kag-border);
       border-radius: var(--kag-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
       margin-bottom: 1.5rem;
     }
 
@@ -156,7 +156,7 @@
       border-top: 3px solid #d0a711;
       border-radius: var(--kag-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
     }
 
     .kag-table-body-wrap {
@@ -296,23 +296,23 @@
 
         <div class="kag-field">
           <label class="kag-label" for="kagGolongan">Golongan :</label>
-          <select class="kag-select" id="kagGolongan">
+          <div class="kag-select" id="kagGolongan" placeholder="Pilih Golongan">
             <option value="">Pilih Golongan</option>
-          </select>
+          </div>
         </div>
 
         <div class="kag-field">
           <label class="kag-label" for="kagPendidikan">Pendidikan :</label>
-          <select class="kag-select" id="kagPendidikan">
+          <div class="kag-select" id="kagPendidikan" placeholder="Pilih Pendidikan">
             <option value="">Pilih Pendidikan</option>
-          </select>
+          </div>
         </div>
 
         <div class="kag-field">
           <label class="kag-label" for="kagMkg">MKG :</label>
-          <select class="kag-select" id="kagMkg">
+          <div class="kag-select" id="kagMkg" placeholder="Pilih MKG">
             <option value="">Pilih MKG</option>
-          </select>
+          </div>
         </div>
 
         <div class="kag-field">
@@ -368,6 +368,7 @@
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
+  import EvoSelector from './components/EvoSelector.js';
 
   (function initKenaikanGolonganModule() {
     const localLoader = new EvoLoader('kagLocalLoader');
@@ -423,6 +424,11 @@
     const elBtnCollapse = document.getElementById('kagBtnCollapse');
     const elFormBody = document.getElementById('kagFormBody');
     const elEditId = document.getElementById('kagEditId');
+    // Initialize EvoSelector instances
+    const evoSelectors = {};
+    ['kagGolongan', 'kagPendidikan', 'kagMkg'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
+
+
     const elGolongan = document.getElementById('kagGolongan');
     const elPendidikan = document.getElementById('kagPendidikan');
     const elMkg = document.getElementById('kagMkg');

@@ -562,9 +562,12 @@ class cPegawai extends BaseController
 
         if ($this->db->transStatus() === false) {
             // Hapus file yang terlanjur diunggah jika transaksi gagal
+            $baseUploadDir = realpath($uploadPath);
             foreach ($uploadedFiles as $f) {
-                if (file_exists($f)) {
-                    @unlink($f);
+                $realFile = realpath($f);
+                if ($realFile !== false && $baseUploadDir !== false && strpos($realFile, $baseUploadDir) === 0 && is_file($realFile)) {
+                    // nosemgrep: php.lang.security.unlink-use.unlink-use
+                    @unlink($realFile);
                 }
             }
             return sendResponse(500, null, 'Gagal menyimpan seluruh data pegawai ke database');

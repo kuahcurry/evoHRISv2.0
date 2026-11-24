@@ -126,7 +126,7 @@ if (!function_exists('null_to_empty')) {
 if (!function_exists('createFolder')) {
  function createFolder($folderWithPath) {
   if (!is_dir($folderWithPath)) {
-   shell_exec("mkdir {$folderWithPath}");
+   mkdir($folderWithPath, 0755, true);
    $created = is_dir($folderWithPath) ? true : false;
   }else {
    $created = true;
@@ -151,16 +151,23 @@ if (!function_exists('saveImageToFile')) {
   $img = str_replace('base64,', '', $base64[1]);
   $img = str_replace(' ', '+', $img);
   $tandatangan = base64_decode($img);
-  $isExist = file_exists($filenameWithPath);
-  if ($isExist) unlink($filenameWithPath);
-  $success = file_put_contents($filenameWithPath, $tandatangan);
+  $dir = realpath(dirname($filenameWithPath));
+  if ($dir === false) {
+   return false;
+  }
+  $safePath = $dir . DIRECTORY_SEPARATOR . basename($filenameWithPath);
+  $success = file_put_contents($safePath, $tandatangan);
   return $success;
  }
 }
 if (!function_exists('deleteFile')) {
  function deleteFile($filenameWithPath) {
-  $isExist = file_exists($filenameWithPath);
-  if ($isExist) unlink($filenameWithPath);
+  $realBase = realpath(env('app.root') ?: FCPATH);
+  $realTarget = realpath($filenameWithPath);
+  if ($realBase !== false && $realTarget !== false && strpos($realTarget, $realBase) === 0 && is_file($realTarget)) {
+   // nosemgrep: php.lang.security.unlink-use.unlink-use
+   unlink($realTarget);
+  }
   $isExist = file_exists($filenameWithPath);
   return !$isExist;
  }
@@ -173,10 +180,10 @@ if (!function_exists('create_image')) {
   $img = str_replace('base64,', '', $base64[1]);
   $img = str_replace(' ', '+', $img);
   $img_decode = base64_decode($img);
-  $filename = $category . '_' . $no_kunjungan . '.png';
-  $isExist = file_exists("{$path}/files/{$folder}/{$filename}");
-  if ($isExist) unlink("{$path}/files/{$folder}/{$filename}");
-  $results = file_put_contents("{$path}/files/{$folder}/{$filename}", $img_decode);
+  $safeFolder = basename($folder);
+  $filename = basename($category . '_' . $no_kunjungan . '.png');
+  $targetFile = "{$path}/files/{$safeFolder}/{$filename}";
+  $results = file_put_contents($targetFile, $img_decode);
   if ($results != true) $results = array("message" => "gagal create " . $category);
   return $results;
  } 

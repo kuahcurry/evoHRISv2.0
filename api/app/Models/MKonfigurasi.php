@@ -251,12 +251,69 @@ class MKonfigurasi extends Model
 
     public function getRoles()
     {
-        $roles = $this->db->table('user_level')->orderBy('KD_LEVEL', 'ASC')->get()->getResultArray();
+        $roles = $this->db->table('user_level')->orderBy('ID', 'ASC')->get()->getResultArray();
+
+        $byLevelName = [];
         foreach ($roles as &$role) {
             $kd = $role['KD_LEVEL'] ?? $role['ID'];
             $role['user_count'] = $this->db->table('tb_users')->where('kd_userlevel', $kd)->countAllResults();
+            $lvlUpper = mb_strtolower(trim((string) ($role['LEVEL'] ?? '')));
+            if ($lvlUpper !== '' && !isset($byLevelName[$lvlUpper])) {
+                $byLevelName[$lvlUpper] = $role;
+            }
         }
-        return $roles;
+        unset($role);
+
+        // Ensure Manajer (ID=12) and Staf (ID=10 or 21) exist in the exact dropdown order from Screenshot 2:
+        // Staf, Manajer, Administrator, Direktur, GM, Wakil Direktur Umum dan Keuangan, Wakil Direktur Pelayanan, HRD, Security, Kepru
+        $preferredOrder = [
+            ['name' => 'Staf', 'fallback_id' => 10, 'fallback_kd' => 12],
+            ['name' => 'Manajer', 'fallback_id' => 12, 'fallback_kd' => 3],
+            ['name' => 'Administrator', 'fallback_id' => 13, 'fallback_kd' => 4],
+            ['name' => 'Direktur', 'fallback_id' => 14, 'fallback_kd' => 5],
+            ['name' => 'GM', 'fallback_id' => 15, 'fallback_kd' => 6],
+            ['name' => 'Wakil Direktur Umum dan Keuangan', 'fallback_id' => 16, 'fallback_kd' => 7],
+            ['name' => 'Wakil Direktur Pelayanan', 'fallback_id' => 17, 'fallback_kd' => 8],
+            ['name' => 'HRD', 'fallback_id' => 18, 'fallback_kd' => 9],
+            ['name' => 'Security', 'fallback_id' => 19, 'fallback_kd' => 10],
+            ['name' => 'Kepru', 'fallback_id' => 20, 'fallback_kd' => 11],
+        ];
+
+        $ordered = [];
+        $usedIds = [];
+
+        foreach ($preferredOrder as $pref) {
+            $key = mb_strtolower($pref['name']);
+            if (isset($byLevelName[$key])) {
+                $row = $byLevelName[$key];
+                $ordered[] = $row;
+                $usedIds[(string) ($row['ID'] ?? '')] = true;
+            } else {
+                $ordered[] = [
+                    'ID'                    => (string) $pref['fallback_id'],
+                    'KD_LEVEL'              => (string) $pref['fallback_kd'],
+                    'LEVEL'                 => $pref['name'],
+                    'BAGIAN'                => '',
+                    'SUB_BAGIAN'            => '',
+                    'KETERANGAN_BAGIAN'     => '',
+                    'KETERANGAN_SUB_BAGIAN' => '',
+                    'STATUS_AKTIF'          => '1',
+                    'user_count'            => 0,
+                ];
+                $usedIds[(string) $pref['fallback_id']] = true;
+            }
+        }
+
+        // Append any extra roles created later
+        foreach ($roles as $r) {
+            $rid = (string) ($r['ID'] ?? '');
+            if (!isset($usedIds[$rid])) {
+                $ordered[] = $r;
+                $usedIds[$rid] = true;
+            }
+        }
+
+        return $ordered;
     }
 
     public function saveRole($data)
@@ -422,104 +479,214 @@ class MKonfigurasi extends Model
      * HAK AKSES MATRIX (tb_menu & user_hak_akses)
      * ============================================================ */
 
-    public function getHakAksesMatrix($idUserLevel)
+    private function resolveHakAksesUserLevelId($idUserLevel): int
     {
-        $parents = $this->db->table('tb_menu')
-            ->where('parent_id', 0)
-            ->orderBy('menu_order', 'ASC')
-            ->get()->getResultArray();
-
-        $submenus = $this->db->query("
-            SELECT m.id_menu, m.parent_id, m.menu, m.menu_order, m.icon, m.active_controller, m.link_controller,
-                   COALESCE(h.flag_view, 0) as flag_view,
-                   COALESCE(h.flag_add, 0) as flag_add,
-                   COALESCE(h.flag_edit, 0) as flag_edit,
-                   COALESCE(h.flag_delete, 0) as flag_delete
-            FROM tb_menu m
-            LEFT JOIN user_hak_akses h ON m.id_menu = h.id_menu AND h.id_user_level = ?
-            WHERE m.parent_id != 0
-            ORDER BY m.parent_id ASC, m.menu_order ASC
-        ", [$idUserLevel])->getResultArray();
-
-        // Group submenus under parent
-        $subByParent = [];
-        foreach ($submenus as $sub) {
-            $subByParent[$sub['parent_id']][] = $sub;
+        $id = (int) $idUserLevel;
+        if ($id <= 0) {
+            return 13; // Default Administrator
         }
 
-        $matrix = [];
-        foreach ($parents as $p) {
-            $pId = $p['id_menu'];
-            // Check parent view permission
-            $parentPerm = $this->db->table('user_hak_akses')
-                ->where('id_user_level', $idUserLevel)
-                ->where('id_menu', $pId)
-                ->get()->getRowArray();
+        // Check if this ID directly has rows in user_hak_akses
+        $count = $this->db->table('user_hak_akses')->where('id_user_level', $id)->countAllResults();
+        if ($count > 0) {
+            return $id;
+        }
 
-            $matrix[] = [
-                'parent_id' => $pId,
-                'parent_menu' => $p['menu'],
-                'icon' => $p['icon'],
-                'parent_view' => $parentPerm['flag_view'] ?? 0,
-                'children' => $subByParent[$pId] ?? []
+        // In user_level, Staf has ID=21 (KD_LEVEL=12), whereas legacy user_hak_akses stores Staf under id_user_level=10
+        $role = $this->db->table('user_level')->where('ID', $id)->get()->getRowArray();
+        if (!$role) {
+            $role = $this->db->table('user_level')->where('KD_LEVEL', $id)->get()->getRowArray();
+            if ($role) {
+                $roleId = (int) ($role['ID'] ?? 0);
+                if ($roleId > 0 && $this->db->table('user_hak_akses')->where('id_user_level', $roleId)->countAllResults() > 0) {
+                    return $roleId;
+                }
+            }
+        }
+
+        if ($role) {
+            $lvlName = mb_strtolower(trim((string) ($role['LEVEL'] ?? '')));
+            if ($lvlName === 'staf' || $lvlName === 'staff') {
+                if ($this->db->table('user_hak_akses')->where('id_user_level', 10)->countAllResults() > 0) {
+                    return 10;
+                }
+            }
+            if ($lvlName === 'manajer' || $lvlName === 'manager') {
+                if ($this->db->table('user_hak_akses')->where('id_user_level', 12)->countAllResults() > 0) {
+                    return 12;
+                }
+            }
+        }
+
+        return $id;
+    }
+
+    public function getHakAksesMatrix($idUserLevel)
+    {
+        $resolvedLevelId = $this->resolveHakAksesUserLevelId($idUserLevel);
+
+        $rows = $this->db->query("
+            SELECT m.id_menu, m.parent_id, m.menu, m.menu_order, m.icon, m.active_controller, m.link_controller,
+                   p.menu AS parent_menu,
+                   SUBSTRING_INDEX(TRIM(p.menu), ' ', 1) AS group_name,
+                   p.menu_order AS parent_order,
+                   COALESCE(MAX(h.flag_view), 0) AS flag_view,
+                   COALESCE(MAX(h.flag_add), 0) AS flag_add,
+                   COALESCE(MAX(h.flag_edit), 0) AS flag_edit,
+                   COALESCE(MAX(h.flag_delete), 0) AS flag_delete
+            FROM tb_menu m
+            INNER JOIN tb_menu p ON m.parent_id = p.id_menu
+            LEFT JOIN user_hak_akses h ON m.id_menu = h.id_menu AND h.id_user_level = ?
+            WHERE m.parent_id != 0
+            GROUP BY m.id_menu, m.parent_id, m.menu, m.menu_order, m.icon, m.active_controller, m.link_controller, p.menu, p.menu_order
+            ORDER BY p.menu_order ASC, m.menu_order ASC, p.id_menu DESC, m.id_menu ASC
+        ", [$resolvedLevelId])->getResultArray();
+
+        $groupsMap = [];
+        $items = [];
+
+        foreach ($rows as $index => $r) {
+            $gName = (string) ($r['group_name'] ?? 'Lainnya');
+            $item = [
+                'id_menu'           => (int) $r['id_menu'],
+                'parent_id'         => (int) $r['parent_id'],
+                'menu'              => (string) $r['menu'],
+                'menu_order'        => (int) $r['menu_order'],
+                'parent_menu'       => (string) $r['parent_menu'],
+                'group_name'        => $gName,
+                'parent_order'      => (int) $r['parent_order'],
+                'global_order'      => $index,
+                'icon'              => (string) ($r['icon'] ?? ''),
+                'active_controller' => (string) ($r['active_controller'] ?? ''),
+                'link_controller'   => (string) ($r['link_controller'] ?? ''),
+                'flag_view'         => (int) $r['flag_view'],
+                'flag_add'          => (int) $r['flag_add'],
+                'flag_edit'         => (int) $r['flag_edit'],
+                'flag_delete'       => (int) $r['flag_delete'],
+            ];
+
+            $items[] = $item;
+        }
+
+        // Order the 16 category groups in the exact canonical left-pane sequence from Screenshot 1:
+        // Dasar, Master, Laporan, Pegawai, Ijin, Cuti, eAbsensi, Perubahan, Lembur, eKinerja, Absensi, Dinas, Konfigurasi, Tes, Gaji, Payroll
+        $canonicalGroupOrder = [
+            'Dasar', 'Master', 'Laporan', 'Pegawai', 'Ijin', 'Cuti',
+            'eAbsensi', 'Perubahan', 'Lembur', 'eKinerja', 'Absensi',
+            'Dinas', 'Konfigurasi', 'Tes', 'Gaji', 'Payroll',
+        ];
+        foreach ($canonicalGroupOrder as $cg) {
+            $groupsMap[$cg] = [
+                'group_name'  => $cg,
+                'parent_id'   => 0,
+                'parent_menu' => $cg,
+                'icon'        => '',
+                'children'    => [],
             ];
         }
 
-        return $matrix;
+        foreach ($items as $item) {
+            $gName = $item['group_name'];
+            if (!isset($groupsMap[$gName])) {
+                $groupsMap[$gName] = [
+                    'group_name'  => $gName,
+                    'parent_id'   => $item['parent_id'],
+                    'parent_menu' => $gName,
+                    'icon'        => $item['icon'],
+                    'children'    => [],
+                ];
+            }
+            if ($groupsMap[$gName]['parent_id'] === 0) {
+                $groupsMap[$gName]['parent_id'] = $item['parent_id'];
+                $groupsMap[$gName]['icon'] = $item['icon'];
+            }
+            $groupsMap[$gName]['children'][] = $item;
+        }
+
+        // Filter out any empty canonical group if none exist in tb_menu
+        $groups = array_values(array_filter($groupsMap, static fn($g) => !empty($g['children'])));
+        foreach ($groups as &$g) {
+            $total = count($g['children']);
+            $checked = 0;
+            foreach ($g['children'] as $c) {
+                if ((int) $c['flag_view'] === 1) {
+                    $checked++;
+                }
+            }
+            $g['total_count'] = $total;
+            $g['checked_count'] = $checked;
+            $g['parent_view'] = ($total > 0 && $checked === $total) ? 1 : 0;
+            $g['state'] = $checked === 0 ? 'unchecked' : ($checked === $total ? 'checked' : 'indeterminate');
+        }
+        unset($g);
+
+        return [
+            'id_user_level'          => (int) $idUserLevel,
+            'resolved_id_user_level' => $resolvedLevelId,
+            'groups'                 => $groups,
+            'items'                  => $items,
+        ];
     }
 
     public function saveHakAksesSingle($idUserLevel, $idMenu, $field, $value)
     {
         $validFields = ['flag_view', 'flag_add', 'flag_edit', 'flag_delete'];
-        if (!in_array($field, $validFields)) {
+        if (!in_array($field, $validFields, true)) {
             return false;
         }
 
+        $resolvedLevelId = $this->resolveHakAksesUserLevelId($idUserLevel);
+        $targetLevels = array_unique([(int) $idUserLevel, $resolvedLevelId]);
+
         $val = $value ? 1 : 0;
-        $row = $this->db->table('user_hak_akses')
-            ->where('id_user_level', $idUserLevel)
-            ->where('id_menu', $idMenu)
-            ->get()->getRowArray();
+        $menu = $this->db->table('tb_menu')->where('id_menu', $idMenu)->get()->getRowArray();
 
-        if ($row) {
-            $this->db->table('user_hak_akses')
-                ->where('id_user_level', $idUserLevel)
+        foreach ($targetLevels as $lvlId) {
+            if ($lvlId <= 0) {
+                continue;
+            }
+            $row = $this->db->table('user_hak_akses')
+                ->where('id_user_level', $lvlId)
                 ->where('id_menu', $idMenu)
-                ->update([$field => $val]);
-        } else {
-            $insertData = [
-                'id_user_level' => $idUserLevel,
-                'id_menu' => $idMenu,
-                'flag_view' => 0,
-                'flag_add' => 0,
-                'flag_edit' => 0,
-                'flag_delete' => 0
-            ];
-            $insertData[$field] = $val;
-            $this->db->table('user_hak_akses')->insert($insertData);
-        }
+                ->get()->getRowArray();
 
-        // If enabling view on child, also ensure parent menu has flag_view = 1
-        if ($field === 'flag_view' && $val === 1) {
-            $menu = $this->db->table('tb_menu')->where('id_menu', $idMenu)->get()->getRowArray();
-            if ($menu && !empty($menu['parent_id'])) {
+            if ($row) {
+                $this->db->table('user_hak_akses')
+                    ->where('id_user_level', $lvlId)
+                    ->where('id_menu', $idMenu)
+                    ->update([$field => $val]);
+            } else {
+                $insertData = [
+                    'id_user_level' => $lvlId,
+                    'id_menu'       => $idMenu,
+                    'flag_view'     => 0,
+                    'flag_add'      => 0,
+                    'flag_edit'     => 0,
+                    'flag_delete'   => 0,
+                ];
+                $insertData[$field] = $val;
+                $this->db->table('user_hak_akses')->insert($insertData);
+            }
+
+            // If enabling view on child, also ensure parent menu has flag_view = 1
+            if ($field === 'flag_view' && $val === 1 && $menu && !empty($menu['parent_id'])) {
                 $pRow = $this->db->table('user_hak_akses')
-                    ->where('id_user_level', $idUserLevel)
+                    ->where('id_user_level', $lvlId)
                     ->where('id_menu', $menu['parent_id'])
                     ->get()->getRowArray();
                 if ($pRow) {
                     $this->db->table('user_hak_akses')
-                        ->where('id_user_level', $idUserLevel)
+                        ->where('id_user_level', $lvlId)
                         ->where('id_menu', $menu['parent_id'])
                         ->update(['flag_view' => 1]);
                 } else {
                     $this->db->table('user_hak_akses')->insert([
-                        'id_user_level' => $idUserLevel,
-                        'id_menu' => $menu['parent_id'],
-                        'flag_view' => 1,
-                        'flag_add' => 0,
-                        'flag_edit' => 0,
-                        'flag_delete' => 0
+                        'id_user_level' => $lvlId,
+                        'id_menu'       => $menu['parent_id'],
+                        'flag_view'     => 1,
+                        'flag_add'      => 0,
+                        'flag_edit'     => 0,
+                        'flag_delete'   => 0,
                     ]);
                 }
             }
@@ -530,60 +697,70 @@ class MKonfigurasi extends Model
 
     public function saveHakAksesBatch($idUserLevel, $items)
     {
+        $resolvedLevelId = $this->resolveHakAksesUserLevelId($idUserLevel);
+        $targetLevels = array_unique([(int) $idUserLevel, $resolvedLevelId]);
+
         foreach ($items as $item) {
-            $idMenu = $item['id_menu'];
-            $flagView = !empty($item['flag_view']) ? 1 : 0;
-            $flagAdd = !empty($item['flag_add']) ? 1 : 0;
-            $flagEdit = !empty($item['flag_edit']) ? 1 : 0;
-            $flagDelete = !empty($item['flag_delete']) ? 1 : 0;
-
-            $row = $this->db->table('user_hak_akses')
-                ->where('id_user_level', $idUserLevel)
-                ->where('id_menu', $idMenu)
-                ->get()->getRowArray();
-
-            if ($row) {
-                $this->db->table('user_hak_akses')
-                    ->where('id_user_level', $idUserLevel)
-                    ->where('id_menu', $idMenu)
-                    ->update([
-                        'flag_view' => $flagView,
-                        'flag_add' => $flagAdd,
-                        'flag_edit' => $flagEdit,
-                        'flag_delete' => $flagDelete
-                    ]);
-            } else {
-                $this->db->table('user_hak_akses')->insert([
-                    'id_user_level' => $idUserLevel,
-                    'id_menu' => $idMenu,
-                    'flag_view' => $flagView,
-                    'flag_add' => $flagAdd,
-                    'flag_edit' => $flagEdit,
-                    'flag_delete' => $flagDelete
-                ]);
+            $idMenu = (int) ($item['id_menu'] ?? 0);
+            if ($idMenu <= 0) {
+                continue;
             }
+            $flagView = !empty($item['flag_view']) ? 1 : 0;
+            $flagAdd = isset($item['flag_add']) ? (!empty($item['flag_add']) ? 1 : 0) : $flagView;
+            $flagEdit = isset($item['flag_edit']) ? (!empty($item['flag_edit']) ? 1 : 0) : $flagView;
+            $flagDelete = isset($item['flag_delete']) ? (!empty($item['flag_delete']) ? 1 : 0) : $flagView;
 
-            // Sync parent view
-            if ($flagView === 1) {
-                $menu = $this->db->table('tb_menu')->where('id_menu', $idMenu)->get()->getRowArray();
-                if ($menu && !empty($menu['parent_id'])) {
+            $menu = $this->db->table('tb_menu')->where('id_menu', $idMenu)->get()->getRowArray();
+
+            foreach ($targetLevels as $lvlId) {
+                if ($lvlId <= 0) {
+                    continue;
+                }
+                $row = $this->db->table('user_hak_akses')
+                    ->where('id_user_level', $lvlId)
+                    ->where('id_menu', $idMenu)
+                    ->get()->getRowArray();
+
+                if ($row) {
+                    $this->db->table('user_hak_akses')
+                        ->where('id_user_level', $lvlId)
+                        ->where('id_menu', $idMenu)
+                        ->update([
+                            'flag_view'   => $flagView,
+                            'flag_add'    => $flagAdd,
+                            'flag_edit'   => $flagEdit,
+                            'flag_delete' => $flagDelete,
+                        ]);
+                } else {
+                    $this->db->table('user_hak_akses')->insert([
+                        'id_user_level' => $lvlId,
+                        'id_menu'       => $idMenu,
+                        'flag_view'     => $flagView,
+                        'flag_add'      => $flagAdd,
+                        'flag_edit'     => $flagEdit,
+                        'flag_delete'   => $flagDelete,
+                    ]);
+                }
+
+                // Sync parent view
+                if ($flagView === 1 && $menu && !empty($menu['parent_id'])) {
                     $pRow = $this->db->table('user_hak_akses')
-                        ->where('id_user_level', $idUserLevel)
+                        ->where('id_user_level', $lvlId)
                         ->where('id_menu', $menu['parent_id'])
                         ->get()->getRowArray();
                     if ($pRow) {
                         $this->db->table('user_hak_akses')
-                            ->where('id_user_level', $idUserLevel)
+                            ->where('id_user_level', $lvlId)
                             ->where('id_menu', $menu['parent_id'])
                             ->update(['flag_view' => 1]);
                     } else {
                         $this->db->table('user_hak_akses')->insert([
-                            'id_user_level' => $idUserLevel,
-                            'id_menu' => $menu['parent_id'],
-                            'flag_view' => 1,
-                            'flag_add' => 0,
-                            'flag_edit' => 0,
-                            'flag_delete' => 0
+                            'id_user_level' => $lvlId,
+                            'id_menu'       => $menu['parent_id'],
+                            'flag_view'     => 1,
+                            'flag_add'      => 0,
+                            'flag_edit'     => 0,
+                            'flag_delete'   => 0,
                         ]);
                     }
                 }

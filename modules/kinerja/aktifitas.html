@@ -23,7 +23,7 @@
       border: 1px solid var(--akt-border);
       border-radius: var(--akt-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
       margin-bottom: 1.5rem;
     }
 
@@ -246,7 +246,7 @@
           <div class="col-md-6">
             <div class="akt-relasi">
               <input type="checkbox" id="aktRelasiTarget" checked title="Hubungkan aktifitas dengan target SKP">
-              <select class="form-select akt-input" id="aktTarget"></select>
+              <div class="form-select akt-input" id="aktTarget"></div>
             </div>
           </div>
         </div>
@@ -259,7 +259,7 @@
             <input type="text" class="form-control akt-input" id="aktOutput" placeholder="Output">
           </div>
           <div class="col-md-4">
-            <select class="form-select akt-input" id="aktSatuanOutput"></select>
+            <div class="form-select akt-input" id="aktSatuanOutput"></div>
           </div>
         </div>
 
@@ -295,11 +295,11 @@
       <div class="akt-filter-row">
         <div class="akt-filter">
           <label class="akt-label" for="aktFilterTahun">Tahun :</label>
-          <select class="form-select akt-input" id="aktFilterTahun"></select>
+          <div class="form-select akt-input" id="aktFilterTahun"></div>
         </div>
         <div class="akt-filter">
           <label class="akt-label" for="aktFilterBulan">Bulan :</label>
-          <select class="form-select akt-input" id="aktFilterBulan"></select>
+          <div class="form-select akt-input" id="aktFilterBulan"></div>
         </div>
       </div>
 
@@ -334,6 +334,7 @@
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
+  import EvoSelector from './components/EvoSelector.js';
 
   (function initAktivitasModule() {
     const localLoader = new EvoLoader('aktLocalLoader');
@@ -387,6 +388,11 @@
     const elAktivitas = document.getElementById('aktAktivitas');
     const elCatatan = document.getElementById('aktCatatan');
     const elRelasi = document.getElementById('aktRelasiTarget');
+    // Initialize EvoSelector instances
+    const evoSelectors = {};
+    ['aktTarget', 'aktSatuanOutput', 'aktFilterTahun', 'aktFilterBulan'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
+
+
     const elTarget = document.getElementById('aktTarget');
     const elOutput = document.getElementById('aktOutput');
     const elSatuanOutput = document.getElementById('aktSatuanOutput');

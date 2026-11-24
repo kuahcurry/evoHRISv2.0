@@ -25,7 +25,7 @@
       border: 1px solid var(--tgj-border);
       border-radius: var(--tgj-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
       margin-bottom: 1.5rem;
     }
 
@@ -156,7 +156,7 @@
       border-top: 3px solid #d0a711;
       border-radius: var(--tgj-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
     }
 
     .tgj-table-body-wrap {
@@ -317,16 +317,16 @@
 
         <div class="tgj-field">
           <label class="tgj-label" for="tgjBagian">BAGIAN :</label>
-          <select class="tgj-select" id="tgjBagian">
+          <div class="tgj-select" id="tgjBagian" placeholder="--Pilih--">
             <option value="">--Pilih--</option>
-          </select>
+          </div>
         </div>
 
         <div class="tgj-field">
           <label class="tgj-label" for="tgjPegawai">PEGAWAI :</label>
-          <select class="tgj-select" id="tgjPegawai">
+          <div class="tgj-select" id="tgjPegawai" placeholder="--Pilih--">
             <option value="">--Pilih--</option>
-          </select>
+          </div>
         </div>
 
         <div class="tgj-field">
@@ -403,6 +403,7 @@
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
+  import EvoSelector from './components/EvoSelector.js';
 
   (function initTunjanganGajiModule() {
     const localLoader = new EvoLoader('tgjLocalLoader');
@@ -460,6 +461,11 @@
     const elBtnCollapse = document.getElementById('tgjBtnCollapse');
     const elFormBody = document.getElementById('tgjFormBody');
     const elEditId = document.getElementById('tgjEditId');
+    // Initialize EvoSelector instances
+    const evoSelectors = {};
+    ['tgjBagian', 'tgjPegawai'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
+
+
     const elBagian = document.getElementById('tgjBagian');
     const elPegawai = document.getElementById('tgjPegawai');
     const elBtnSubmit = document.getElementById('tgjBtnSubmit');

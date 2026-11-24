@@ -41,8 +41,7 @@ export class BaseComponent {
    }
 //    const classAttr = elem.getAttribute('class');
    const styleAttr = elem.getAttribute('style');
-//    if (classAttr !== undefined) html.setAttribute('class', classAttr);
-   if (styleAttr !== undefined) html.setAttribute('style', styleAttr);
+   if (styleAttr !== undefined && styleAttr !== null && styleAttr !== '') html.setAttribute('style', styleAttr);
    elem.replaceWith(html);
    created = html;
   }

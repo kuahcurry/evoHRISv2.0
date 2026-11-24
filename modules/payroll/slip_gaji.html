@@ -23,7 +23,7 @@
       border: 1px solid var(--sg-border);
       border-radius: var(--sg-radius);
       box-shadow: 0 3px 6px -1px rgba(0, 0, 0, 0.05);
-      overflow: hidden;
+      overflow: visible;
     }
 
     .sg-card-header {
@@ -196,29 +196,29 @@
       <div class="sg-body" id="sgBody">
         <div class="sg-form-group">
           <label class="sg-label" for="sgBagian">BAGIAN :</label>
-          <select id="sgBagian" class="sg-select">
+          <div id="sgBagian" class="sg-select" placeholder="--Pilih--">
             <option value="">--Pilih--</option>
-          </select>
+          </div>
         </div>
 
         <div class="sg-form-group">
           <label class="sg-label" for="sgPegawai">PEGAWAI :</label>
-          <select id="sgPegawai" class="sg-select">
+          <div id="sgPegawai" class="sg-select" placeholder="--Pilih--">
             <option value="">--Pilih--</option>
-          </select>
+          </div>
         </div>
 
         <div class="sg-row-filter">
           <div class="sg-col-filter">
             <label class="sg-label" for="sgTahun">Tahun :</label>
-            <select id="sgTahun" class="sg-select">
+            <div id="sgTahun" class="sg-select" placeholder="--Pilih Tahun--">
               <option value="">--Pilih Tahun--</option>
-            </select>
+            </div>
           </div>
 
           <div class="sg-col-filter">
             <label class="sg-label" for="sgBulan">Bulan :</label>
-            <select id="sgBulan" class="sg-select">
+            <div id="sgBulan" class="sg-select" placeholder="--Pilih Bulan--">
               <option value="">--Pilih Bulan--</option>
               <option value="1">Januari</option>
               <option value="2">Februari</option>
@@ -232,7 +232,7 @@
               <option value="10">Oktober</option>
               <option value="11">November</option>
               <option value="12">Desember</option>
-            </select>
+            </div>
           </div>
 
           <div class="sg-col-filter sg-btn-wrapper">
@@ -250,6 +250,7 @@
   import { httpGet } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
+  import EvoSelector from './components/EvoSelector.js';
 
   (function initSlipGajiModule() {
     const localLoader = new EvoLoader('sgLocalLoader');
@@ -300,6 +301,11 @@
 
     const elBtnCollapse = document.getElementById('sgBtnCollapse');
     const elBody = document.getElementById('sgBody');
+    // Initialize EvoSelector instances
+    const evoSelectors = {};
+    ['sgBagian', 'sgPegawai', 'sgTahun', 'sgBulan'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
+
+
     const elBagian = document.getElementById('sgBagian');
     const elPegawai = document.getElementById('sgPegawai');
     const elTahun = document.getElementById('sgTahun');
