@@ -196,6 +196,13 @@
       }
       return await localDialog.open({ ui: 'interactive', type }, { label, buttons: [{ label: 'OK' }] });
     };
+    const escHtml = (str) => String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
     const showConfirm = async (label) => {
       if (typeof window.showDialog === 'function') {
         return await window.showDialog({
@@ -275,24 +282,24 @@
             <div class="col-md-6">
               <div class="border rounded p-3 bg-light">
                 <h6 class="fw-bold text-primary mb-2">Pegawai Pemohon</h6>
-                <div class="fs--1 mb-1"><strong>NIP:</strong> ${item.NIP || '-'}</div>
-                <div class="fs--1 mb-1"><strong>Nama:</strong> ${item.NAMA || '-'}</div>
-                <div class="fs--1 mb-1"><strong>Ruang:</strong> ${item.BAGIAN || item.nama_bagian || '-'}</div>
-                <div class="fs--1"><strong>Tgl Dinas:</strong> ${item.TGL_JADWAL || '-'}</div>
+                <div class="fs--1 mb-1"><strong>NIP:</strong> ${escHtml(item.NIP || '-')}</div>
+                <div class="fs--1 mb-1"><strong>Nama:</strong> ${escHtml(item.NAMA || '-')}</div>
+                <div class="fs--1 mb-1"><strong>Ruang:</strong> ${escHtml(item.BAGIAN || item.nama_bagian || '-')}</div>
+                <div class="fs--1"><strong>Tgl Dinas:</strong> ${escHtml(item.TGL_JADWAL || '-')}</div>
               </div>
             </div>
             <div class="col-md-6">
               <div class="border rounded p-3 bg-light">
                 <h6 class="fw-bold text-success mb-2">Pegawai Pengganti</h6>
-                <div class="fs--1 mb-1"><strong>NIP:</strong> ${item.NIP_PENGGANTI || '-'}</div>
-                <div class="fs--1 mb-1"><strong>Nama:</strong> ${item.NAMA_PENGGANTI || '-'}</div>
-                <div class="fs--1 mb-1"><strong>Ruang:</strong> ${item.BAGIAN_PENGGANTI || item.nama_bagian_pengganti || '-'}</div>
-                <div class="fs--1"><strong>Tgl Tukar Dinas:</strong> ${item.TGL_JADWAL_PENGGANTI || '-'}</div>
+                <div class="fs--1 mb-1"><strong>NIP:</strong> ${escHtml(item.NIP_PENGGANTI || '-')}</div>
+                <div class="fs--1 mb-1"><strong>Nama:</strong> ${escHtml(item.NAMA_PENGGANTI || '-')}</div>
+                <div class="fs--1 mb-1"><strong>Ruang:</strong> ${escHtml(item.BAGIAN_PENGGANTI || item.nama_bagian_pengganti || '-')}</div>
+                <div class="fs--1"><strong>Tgl Tukar Dinas:</strong> ${escHtml(item.TGL_JADWAL_PENGGANTI || '-')}</div>
               </div>
             </div>
             <div class="col-12">
               <div class="border rounded p-3">
-                <div class="mb-2"><strong>Keperluan:</strong> ${item.KETERANGAN || '-'}</div>
+                <div class="mb-2"><strong>Keperluan:</strong> ${escHtml(item.KETERANGAN || '-')}</div>
                 <div><strong>Status Approval Pengganti:</strong> ${statusPenggantiBadge(item.STATUS_APPROVE_PENGGANTI)}</div>
               </div>
             </div>
@@ -302,16 +309,16 @@
       if (typeof window.showPopup === 'function') {
         let p = null;
         p = window.showPopup({
-          options: { size: 'lg', draggable: true },
-          title: `<span class="fw-bold">Detail Tukar Shift Pengganti #${item.ID_APPROVAL}</span>`,
+          options: { size: 'large', draggable: true },
+          title: `<span class="fw-bold">Detail Tukar Shift Pengganti #${escHtml(item.ID_APPROVAL)}</span>`,
           content: { type: 'html', text: html },
           buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => p.close() }]
         });
       } else {
         localPopup.open(
-          { size: 'lg', draggable: true },
+          { size: 'large', draggable: true },
           {
-            title: `<span class="fw-bold">Detail Tukar Shift Pengganti #${item.ID_APPROVAL}</span>`,
+            title: `<span class="fw-bold">Detail Tukar Shift Pengganti #${escHtml(item.ID_APPROVAL)}</span>`,
             content: html,
             buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => localPopup.close() }]
           }
@@ -376,30 +383,30 @@
         return `
           <tr>
             <td class="text-center fw-semibold text-muted">${idx + 1}</td>
-            <td class="fw-bold text-dark">${r.NIP || '-'}</td>
+            <td class="fw-bold text-dark">${escHtml(r.NIP || '-')}</td>
             <td>
-              <div class="fw-semibold">${r.NAMA || '-'}</div>
-              <small class="text-muted">${r.BAGIAN || r.nama_bagian || ''}</small>
+              <div class="fw-semibold">${escHtml(r.NAMA || '-')}</div>
+              <small class="text-muted">${escHtml(r.BAGIAN || r.nama_bagian || '')}</small>
             </td>
-            <td class="fw-bold text-dark">${r.NIP_PENGGANTI || '-'}</td>
+            <td class="fw-bold text-dark">${escHtml(r.NIP_PENGGANTI || '-')}</td>
             <td>
-              <div class="fw-semibold">${r.NAMA_PENGGANTI || '-'}</div>
-              <small class="text-muted">${r.BAGIAN_PENGGANTI || r.nama_bagian_pengganti || ''}</small>
+              <div class="fw-semibold">${escHtml(r.NAMA_PENGGANTI || '-')}</div>
+              <small class="text-muted">${escHtml(r.BAGIAN_PENGGANTI || r.nama_bagian_pengganti || '')}</small>
             </td>
-            <td class="text-center"><span class="badge bg-soft-primary text-primary">${r.TGL_JADWAL || '-'}</span></td>
-            <td class="text-center"><span class="badge bg-soft-info text-info">${r.TGL_JADWAL_PENGGANTI || '-'}</span></td>
-            <td>${r.KETERANGAN || '-'}</td>
+            <td class="text-center"><span class="badge bg-soft-primary text-primary">${escHtml(r.TGL_JADWAL || '-')}</span></td>
+            <td class="text-center"><span class="badge bg-soft-info text-info">${escHtml(r.TGL_JADWAL_PENGGANTI || '-')}</span></td>
+            <td>${escHtml(r.KETERANGAN || '-')}</td>
             <td class="text-center">
               <div class="d-flex align-items-center justify-content-center gap-1 flex-wrap">
                 ${statusPenggantiBadge(curSt)}
                 <div class="btn-group btn-group-sm ms-1">
-                  <button type="button" class="btn ${curSt === '1' ? 'btn-success' : 'btn-outline-success'} btn-act-pengganti" data-id="${r.ID_APPROVAL}" data-status="1" title="Bersedia Menggantikan">
+                  <button type="button" class="btn ${curSt === '1' ? 'btn-success' : 'btn-outline-success'} btn-act-pengganti" data-id="${escHtml(r.ID_APPROVAL)}" data-status="1" title="Bersedia Menggantikan">
                     <i class="fas fa-check"></i>
                   </button>
-                  <button type="button" class="btn ${curSt === '2' ? 'btn-danger' : 'btn-outline-danger'} btn-act-pengganti" data-id="${r.ID_APPROVAL}" data-status="2" title="Menolak Menggantikan">
+                  <button type="button" class="btn ${curSt === '2' ? 'btn-danger' : 'btn-outline-danger'} btn-act-pengganti" data-id="${escHtml(r.ID_APPROVAL)}" data-status="2" title="Menolak Menggantikan">
                     <i class="fas fa-times"></i>
                   </button>
-                  <button type="button" class="btn btn-outline-secondary btn-act-detail" data-id="${r.ID_APPROVAL}" title="Detail">
+                  <button type="button" class="btn btn-outline-secondary btn-act-detail" data-id="${escHtml(r.ID_APPROVAL)}" title="Detail">
                     <i class="fas fa-eye"></i>
                   </button>
                 </div>
@@ -436,11 +443,11 @@
               await showMsg(res.data?.message || 'Konfirmasi tukar shift pengganti berhasil disimpan.', 'info');
               await loadData();
             } else {
-              await showMsg(res?.data?.message || res?.message || 'Gagal menyimpan konfirmasi pengganti.', 'error');
+              await showMsg(res?.data?.message || res?.message || 'Gagal menyimpan konfirmasi pengganti.', 'warning');
             }
           } catch (err) {
             stopLoader();
-            await showMsg('Terjadi kesalahan saat menyimpan konfirmasi tukar shift pengganti.', 'error');
+            await showMsg('Terjadi kesalahan saat menyimpan konfirmasi tukar shift pengganti.', 'warning');
           }
         });
       });

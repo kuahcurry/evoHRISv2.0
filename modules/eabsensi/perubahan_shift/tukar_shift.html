@@ -283,6 +283,13 @@
     const localDialog = new EvoDialog('tsLocalDialog');
     const localPopup = new EvoPopup('tsLocalPopup');
 
+    const escHtml = (str) => String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
     const startLoader = (label = 'Memuat data...') => {
       if (typeof window.showLoader === 'function') window.showLoader();
       else localLoader.show({ label });
@@ -386,11 +393,11 @@
         const res = await httpGet(`${apiBase}/absensi/perubahan-shift/shift-pegawai?id_pegawai=${encodeURIComponent(idPegawai)}&tanggal=${encodeURIComponent(tanggal)}`);
         const d = res?.data;
         if (d && (d.STANDARISASI || d.nama_shift)) {
-          const jam = (d.JAM_MASUK && d.JAM_PULANG) ? ` (${d.JAM_MASUK} - ${d.JAM_PULANG})` : '';
-          const tim = d.NAMA_TIM ? ` • Tim: ${d.NAMA_TIM}` : '';
-          targetEl.innerHTML = `<span class="shift-info-pill"><i class="fas fa-clock me-1"></i>Jadwal Shift: <strong>${d.STANDARISASI || d.nama_shift}</strong>${jam}${tim}</span>`;
+          const jam = (d.JAM_MASUK && d.JAM_PULANG) ? ` (${escHtml(d.JAM_MASUK)} - ${escHtml(d.JAM_PULANG)})` : '';
+          const tim = d.NAMA_TIM ? ` &bull; Tim: ${escHtml(d.NAMA_TIM)}` : '';
+          targetEl.innerHTML = `<span class="shift-info-pill"><i class="fas fa-clock me-1"></i>Jadwal Shift: <strong>${escHtml(d.STANDARISASI || d.nama_shift)}</strong>${jam}${tim}</span>`;
         } else {
-          targetEl.innerHTML = `<span class="text-muted fs--2"><i class="fas fa-info-circle me-1"></i>Belum ada jadwal terdata pada tanggal ${tanggal}</span>`;
+          targetEl.innerHTML = `<span class="text-muted fs--2"><i class="fas fa-info-circle me-1"></i>Belum ada jadwal terdata pada tanggal ${escHtml(tanggal)}</span>`;
         }
       } catch (e) {
         targetEl.innerHTML = '';
@@ -541,10 +548,10 @@
               <div class="border rounded p-3 bg-light h-100">
                 <h6 class="fw-bold text-primary mb-2"><i class="fas fa-user me-1"></i>Pegawai Pemohon</h6>
                 <table class="table table-sm table-borderless mb-0 fs--1">
-                  <tr><td class="text-muted" style="width:110px;">NIP</td><td class="fw-bold">: ${item.NIP || '-'}</td></tr>
-                  <tr><td class="text-muted">Nama</td><td>: ${item.NAMA || '-'}</td></tr>
-                  <tr><td class="text-muted">Ruang</td><td>: ${item.BAGIAN || item.nama_bagian || '-'}</td></tr>
-                  <tr><td class="text-muted">Tanggal Shift</td><td>: <span class="badge bg-soft-primary text-primary">${item.TGL_JADWAL || '-'}</span></td></tr>
+                  <tr><td class="text-muted" style="width:110px;">NIP</td><td class="fw-bold">: ${escHtml(item.NIP || '-')}</td></tr>
+                  <tr><td class="text-muted">Nama</td><td>: ${escHtml(item.NAMA || '-')}</td></tr>
+                  <tr><td class="text-muted">Ruang</td><td>: ${escHtml(item.BAGIAN || item.nama_bagian || '-')}</td></tr>
+                  <tr><td class="text-muted">Tanggal Shift</td><td>: <span class="badge bg-soft-primary text-primary">${escHtml(item.TGL_JADWAL || '-')}</span></td></tr>
                 </table>
               </div>
             </div>
@@ -552,16 +559,16 @@
               <div class="border rounded p-3 bg-light h-100">
                 <h6 class="fw-bold text-success mb-2"><i class="fas fa-user-friends me-1"></i>Pegawai Pengganti</h6>
                 <table class="table table-sm table-borderless mb-0 fs--1">
-                  <tr><td class="text-muted" style="width:110px;">NIP</td><td class="fw-bold">: ${item.NIP_PENGGANTI || '-'}</td></tr>
-                  <tr><td class="text-muted">Nama</td><td>: ${item.NAMA_PENGGANTI || '-'}</td></tr>
-                  <tr><td class="text-muted">Ruang</td><td>: ${item.BAGIAN_PENGGANTI || item.nama_bagian_pengganti || '-'}</td></tr>
-                  <tr><td class="text-muted">Tanggal Tukar</td><td>: <span class="badge bg-soft-info text-info">${item.TGL_JADWAL_PENGGANTI || '-'}</span></td></tr>
+                  <tr><td class="text-muted" style="width:110px;">NIP</td><td class="fw-bold">: ${escHtml(item.NIP_PENGGANTI || '-')}</td></tr>
+                  <tr><td class="text-muted">Nama</td><td>: ${escHtml(item.NAMA_PENGGANTI || '-')}</td></tr>
+                  <tr><td class="text-muted">Ruang</td><td>: ${escHtml(item.BAGIAN_PENGGANTI || item.nama_bagian_pengganti || '-')}</td></tr>
+                  <tr><td class="text-muted">Tanggal Tukar</td><td>: <span class="badge bg-soft-info text-info">${escHtml(item.TGL_JADWAL_PENGGANTI || '-')}</span></td></tr>
                 </table>
               </div>
             </div>
             <div class="col-12">
               <div class="border rounded p-3">
-                <div class="mb-2"><strong>Keperluan:</strong> <span>${item.KETERANGAN || '-'}</span></div>
+                <div class="mb-2"><strong>Keperluan:</strong> <span>${escHtml(item.KETERANGAN || '-')}</span></div>
                 <div class="d-flex flex-wrap gap-3">
                   <div><strong>Status Pengganti:</strong> ${statusPengganti}</div>
                   <div><strong>Status Approval:</strong> ${statusApproval}</div>
@@ -574,16 +581,16 @@
       if (typeof window.showPopup === 'function') {
         let popupInstance = null;
         popupInstance = window.showPopup({
-          options: { size: 'lg', draggable: true },
-          title: `<span class="fw-bold">Detail Tukar Shift #${item.ID_APPROVAL}</span>`,
+          options: { size: 'large', draggable: true },
+          title: `<span class="fw-bold">Detail Tukar Shift #${escHtml(item.ID_APPROVAL)}</span>`,
           content: { type: 'html', text: htmlContent },
           buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => popupInstance.close() }]
         });
       } else {
         localPopup.open(
-          { size: 'lg', draggable: true },
+          { size: 'large', draggable: true },
           {
-            title: `<span class="fw-bold">Detail Tukar Shift #${item.ID_APPROVAL}</span>`,
+            title: `<span class="fw-bold">Detail Tukar Shift #${escHtml(item.ID_APPROVAL)}</span>`,
             content: htmlContent,
             buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => localPopup.close() }]
           }
@@ -605,24 +612,24 @@
       elTableBody.innerHTML = rows.map((r, idx) => `
         <tr>
           <td class="text-center fw-semibold text-muted">${idx + 1}</td>
-          <td class="fw-bold text-dark">${r.NIP || '-'}</td>
-          <td>${r.NAMA || '-'}</td>
-          <td>${r.BAGIAN || r.nama_bagian || '-'}</td>
-          <td class="fw-bold text-dark">${r.NIP_PENGGANTI || '-'}</td>
-          <td>${r.NAMA_PENGGANTI || '-'}</td>
-          <td>${r.BAGIAN_PENGGANTI || r.nama_bagian_pengganti || r.BAGIAN || '-'}</td>
-          <td class="text-center"><span class="badge bg-soft-primary text-primary">${r.TGL_JADWAL || '-'}</span></td>
-          <td class="text-center"><span class="badge bg-soft-info text-info">${r.TGL_JADWAL_PENGGANTI || '-'}</span></td>
-          <td>${r.KETERANGAN || '-'}</td>
+          <td class="fw-bold text-dark">${escHtml(r.NIP || '-')}</td>
+          <td>${escHtml(r.NAMA || '-')}</td>
+          <td>${escHtml(r.BAGIAN || r.nama_bagian || '-')}</td>
+          <td class="fw-bold text-dark">${escHtml(r.NIP_PENGGANTI || '-')}</td>
+          <td>${escHtml(r.NAMA_PENGGANTI || '-')}</td>
+          <td>${escHtml(r.BAGIAN_PENGGANTI || r.nama_bagian_pengganti || r.BAGIAN || '-')}</td>
+          <td class="text-center"><span class="badge bg-soft-primary text-primary">${escHtml(r.TGL_JADWAL || '-')}</span></td>
+          <td class="text-center"><span class="badge bg-soft-info text-info">${escHtml(r.TGL_JADWAL_PENGGANTI || '-')}</span></td>
+          <td>${escHtml(r.KETERANGAN || '-')}</td>
           <td class="text-center">
             <div class="btn-group btn-group-sm">
-              <button type="button" class="btn btn-falcon-default btn-detail-ts" data-id="${r.ID_APPROVAL}" title="Detail">
+              <button type="button" class="btn btn-falcon-default btn-detail-ts" data-id="${escHtml(r.ID_APPROVAL)}" title="Detail">
                 <i class="fas fa-eye text-info"></i>
               </button>
-              <button type="button" class="btn btn-falcon-default btn-edit-ts" data-id="${r.ID_APPROVAL}" title="Edit">
+              <button type="button" class="btn btn-falcon-default btn-edit-ts" data-id="${escHtml(r.ID_APPROVAL)}" title="Edit">
                 <i class="fas fa-edit text-primary"></i>
               </button>
-              <button type="button" class="btn btn-falcon-default btn-delete-ts" data-id="${r.ID_APPROVAL}" title="Hapus">
+              <button type="button" class="btn btn-falcon-default btn-delete-ts" data-id="${escHtml(r.ID_APPROVAL)}" title="Hapus">
                 <i class="fas fa-trash-alt text-danger"></i>
               </button>
             </div>
@@ -674,11 +681,11 @@
               await showMsg(res.data?.message || 'Data tukar shift berhasil dihapus.', 'info');
               await loadTukarShift();
             } else {
-              await showMsg(res?.data?.message || res?.message || 'Gagal menghapus data tukar shift.', 'error');
+              await showMsg(res?.data?.message || res?.message || 'Gagal menghapus data tukar shift.', 'warning');
             }
           } catch (err) {
             stopLoader();
-            await showMsg('Terjadi kesalahan saat menghapus data tukar shift.', 'error');
+            await showMsg('Terjadi kesalahan saat menghapus data tukar shift.', 'warning');
           }
         });
       });
@@ -775,11 +782,11 @@
           resetForm();
           await loadTukarShift();
         } else {
-          await showMsg(res?.data?.message || res?.message || 'Gagal menyimpan pengajuan tukar shift.', 'error');
+          await showMsg(res?.data?.message || res?.message || 'Gagal menyimpan pengajuan tukar shift.', 'warning');
         }
       } catch (err) {
         stopLoader();
-        await showMsg('Terjadi kesalahan komunikasi saat menyimpan tukar shift.', 'error');
+        await showMsg('Terjadi kesalahan komunikasi saat menyimpan tukar shift.', 'warning');
       }
     });
 

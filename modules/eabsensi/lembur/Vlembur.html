@@ -54,10 +54,13 @@
     body * {
       visibility: hidden !important;
     }
+    #evoSplPreviewPopup,
+    #evoSplPreviewPopup *,
     #modal-preview-spl,
     #modal-preview-spl * {
       visibility: visible !important;
     }
+    #evoSplPreviewPopup,
     #modal-preview-spl {
       position: absolute !important;
       left: 0 !important;
@@ -176,9 +179,7 @@
             </div>
             <div class="col-md-4">
               <label class="form-label form-label-bold" for="lembur_ket_hari">Ket. Hari</label>
-              <select id="lembur_ket_hari" class="form-select form-select-sm" required>
-                <option value="" selected disabled>Pilih Jenis Hari</option>
-              </select>
+              <div id="lembur_ket_hari" placeholder="Pilih Jenis Hari"></div>
             </div>
             <div class="col-md-4">
               <label class="form-label form-label-bold" for="lembur_durasi">Durasi</label>
@@ -273,127 +274,72 @@
       </div>
     </div>
   </div>
-
-  <!-- MODAL PREVIEW & CETAK SURAT PERINTAH LEMBUR (SPL) -->
-  <div class="modal fade" id="modal-preview-spl" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-      <div class="modal-content shadow border-0">
-        <div class="modal-header bg-light py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
-          <h6 class="modal-title fw-bold text-700">
-            <i class="fas fa-file-contract text-primary me-2"></i>Surat Perintah Lembur (SPL)
-          </h6>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body p-4" id="spl-modal-body">
-          <div class="print-area">
-            <!-- Kop Surat -->
-            <div class="surat-header-kop text-center">
-              <h5 class="fw-bold">RUMAH SAKIT UMUM DAERAH</h5>
-              <p class="mb-0">Jl. Kesehatan No. 10 | Telp. (021) 1234567 | Email: hrd@rsud.go.id</p>
-            </div>
-
-            <!-- Judul Surat -->
-            <div class="surat-title">
-              <h6 class="fw-bold text-uppercase">SURAT PERINTAH KERJA LEMBUR</h6>
-              <div class="fs--1 text-muted" id="spl_no_surat">Nomor: SPL/HRD/2026/0000</div>
-            </div>
-
-            <p class="fs--1 mb-3">Yang bertanda tangan di bawah ini memberikan perintah kerja lembur kepada:</p>
-
-            <table class="table table-borderless table-sm table-surat mb-3">
-              <tbody>
-                <tr>
-                  <td style="width: 160px;"><strong>NIP</strong></td>
-                  <td style="width: 15px;">:</td>
-                  <td id="spl_nip">-</td>
-                </tr>
-                <tr>
-                  <td><strong>Nama Pegawai</strong></td>
-                  <td>:</td>
-                  <td id="spl_nama" class="fw-bold">-</td>
-                </tr>
-                <tr>
-                  <td><strong>Bagian / Unit</strong></td>
-                  <td>:</td>
-                  <td id="spl_bagian">-</td>
-                </tr>
-                <tr>
-                  <td><strong>Tanggal Lembur</strong></td>
-                  <td>:</td>
-                  <td id="spl_tanggal">-</td>
-                </tr>
-                <tr>
-                  <td><strong>Jenis Hari</strong></td>
-                  <td>:</td>
-                  <td id="spl_ket_hari">-</td>
-                </tr>
-                <tr>
-                  <td><strong>Jam Pelaksanaan</strong></td>
-                  <td>:</td>
-                  <td id="spl_jam">-</td>
-                </tr>
-                <tr>
-                  <td><strong>Durasi</strong></td>
-                  <td>:</td>
-                  <td id="spl_durasi" class="fw-bold text-primary">-</td>
-                </tr>
-                <tr>
-                  <td><strong>Uraian Pekerjaan / Keterangan</strong></td>
-                  <td>:</td>
-                  <td id="spl_keterangan" class="fst-italic">-</td>
-                </tr>
-                <tr>
-                  <td><strong>Status Approval</strong></td>
-                  <td>:</td>
-                  <td id="spl_status"><span class="badge bg-secondary">-</span></td>
-                </tr>
-              </tbody>
-            </table>
-
-            <!-- Area Tanda Tangan -->
-            <div class="row text-center mt-4 pt-3" style="color: #000;">
-              <div class="col-4">
-                <p class="mb-5 fs--1">Pegawai Yang Melaksanakan,</p>
-                <p class="fw-bold text-decoration-underline mb-0" id="spl_ttd_pegawai">-</p>
-                <small class="text-muted" id="spl_ttd_nip_pegawai">NIP. -</small>
-              </div>
-              <div class="col-4">
-                <p class="mb-5 fs--1">Mengetahui Atasan Langsung,</p>
-                <p class="fw-bold text-decoration-underline mb-0" id="spl_ttd_atasan">-</p>
-                <small class="text-muted">Kepala Unit / Ruangan</small>
-              </div>
-              <div class="col-4">
-                <p class="mb-5 fs--1">Menyetujui,</p>
-                <p class="fw-bold text-decoration-underline mb-0">Bagian HRD / SDM</p>
-                <small class="text-muted">RSUD</small>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="modal-footer bg-light py-2 px-3 border-top no-print d-flex justify-content-between">
-          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">
-            <i class="fas fa-times me-1"></i> Tutup
-          </button>
-          <button type="button" class="btn btn-sm btn-primary" id="btn-print-spl">
-            <i class="fas fa-print me-1"></i> Cetak Dokumen SPL
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
 </template>
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
+  import EvoSelector from './components/EvoSelector.js';
+  import EvoPopup from './components/EvoPopup.js';
+  import EvoDialog from './components/EvoDialog.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
 
   let currentUserData = {};
   let listLemburPegawai = [];
-  let modalSplInstance = null;
+  let selKetHari = null;
+  const splPopup = new EvoPopup('evoSplPreviewPopup');
+  const lemburDialog = new EvoDialog('evoLemburDialog');
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showMsgDialog(title, message, type = 'info') {
+    return new Promise((resolve) => {
+      let resolved = false;
+      const done = () => {
+        if (resolved) return;
+        resolved = true;
+        resolve();
+      };
+      lemburDialog.open({ size: 'small', theme: 'onleftborder' }, {
+        type,
+        title,
+        label: `<div class="p-1 text-dark">${escapeHtml(message)}</div>`,
+        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { lemburDialog.close(); done(); } }]
+      });
+    });
+  }
+
+  function showConfirmDialog(title, message, confirmLabel = 'Ya, Lanjutkan', confirmClass = 'btn-danger') {
+    return new Promise((resolve) => {
+      let decided = false;
+      lemburDialog.open({ size: 'small', theme: 'onleftborder' }, {
+        type: 'question',
+        title,
+        label: `<div class="p-1 text-dark">${escapeHtml(message)}</div>`,
+        buttons: [
+          { label: 'Batal', class: 'btn-secondary', onClick: () => { decided = true; lemburDialog.close(); resolve(false); } },
+          { label: confirmLabel, class: confirmClass, onClick: () => { decided = true; lemburDialog.close(); resolve(true); } }
+        ]
+      });
+      const onClosed = () => {
+        lemburDialog.off('onClosed', onClosed);
+        if (!decided) resolve(false);
+      };
+      lemburDialog.on('onClosed', onClosed);
+    });
+  }
 
   // Utility Debounce
   function debounce(func, delay = 300) {
@@ -529,35 +475,36 @@
 
   // Load Jenis Hari dari Endpoint API ket-hari
   async function loadKetHariDropdown() {
-    const sel = document.getElementById('lembur_ket_hari');
-    if (!sel) return;
+    if (!selKetHari) {
+      selKetHari = new EvoSelector('lembur_ket_hari', [{ text: 'Pilih Jenis Hari', value: '' }]);
+    }
+
+    const fallbackOpts = [
+      { value: '', text: 'Pilih Jenis Hari' },
+      { value: '1', text: 'Hari Kerja' },
+      { value: '2', text: 'Hari Libur' },
+      { value: '3', text: 'Hari Raya' }
+    ];
 
     try {
       const res = await httpGet(`${apiUrl}/pegawai/lembur/ket-hari`);
-      if (res && res.code === 200 && Array.isArray(res.data)) {
-        sel.innerHTML = '<option value="" selected disabled>Pilih Jenis Hari</option>';
-        res.data.forEach(item => {
-          const opt = document.createElement('option');
-          opt.value = item.kd_kethari;
-          opt.textContent = item.kethari;
-          sel.appendChild(opt);
-        });
+      if (res && res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
+        const opts = [
+          { value: '', text: 'Pilih Jenis Hari' },
+          ...res.data.map(item => ({
+            value: String(item.kd_kethari),
+            text: item.kethari
+          }))
+        ];
+        selKetHari.clearOptions();
+        selKetHari.addOptions(opts);
       } else {
-        // Fallback default
-        sel.innerHTML = `
-          <option value="" selected disabled>Pilih Jenis Hari</option>
-          <option value="1">Hari Kerja</option>
-          <option value="2">Hari Libur</option>
-          <option value="3">Hari Raya</option>
-        `;
+        selKetHari.clearOptions();
+        selKetHari.addOptions(fallbackOpts);
       }
     } catch (e) {
-      sel.innerHTML = `
-        <option value="" selected disabled>Pilih Jenis Hari</option>
-        <option value="1">Hari Kerja</option>
-        <option value="2">Hari Libur</option>
-        <option value="3">Hari Raya</option>
-      `;
+      selKetHari.clearOptions();
+      selKetHari.addOptions(fallbackOpts);
     }
   }
 
@@ -597,16 +544,16 @@
       html += `
         <tr>
           <td class="text-center fw-semi-bold text-muted">${index + 1}</td>
-          <td class="fw-bold text-primary">${nip}</td>
-          <td class="fw-bold text-dark">${nama}</td>
-          <td>${bagian}</td>
-          <td class="text-nowrap">${tgl}</td>
-          <td class="text-center text-nowrap">${jamMulaiPengajuan}</td>
-          <td class="text-center text-nowrap">${jamSelesaiPengajuan}</td>
-          <td class="text-center text-nowrap">${jamMulaiRealisasi}</td>
-          <td class="text-center text-nowrap">${jamSelesaiRealisasi}</td>
-          <td class="text-center text-nowrap fw-bold">${waktu}</td>
-          <td class="text-break">${ket}</td>
+          <td class="fw-bold text-primary">${escapeHtml(nip)}</td>
+          <td class="fw-bold text-dark">${escapeHtml(nama)}</td>
+          <td>${escapeHtml(bagian)}</td>
+          <td class="text-nowrap">${escapeHtml(tgl)}</td>
+          <td class="text-center text-nowrap">${escapeHtml(jamMulaiPengajuan)}</td>
+          <td class="text-center text-nowrap">${escapeHtml(jamSelesaiPengajuan)}</td>
+          <td class="text-center text-nowrap">${escapeHtml(jamMulaiRealisasi)}</td>
+          <td class="text-center text-nowrap">${escapeHtml(jamSelesaiRealisasi)}</td>
+          <td class="text-center text-nowrap fw-bold">${escapeHtml(waktu)}</td>
+          <td class="text-break">${escapeHtml(ket)}</td>
           <td class="text-center">${statusBadge}</td>
         </tr>
       `;
@@ -664,64 +611,90 @@
 
   // Tampilkan Modal SPL
   function showSplModal(item) {
-    document.getElementById('spl_no_surat').textContent = `Nomor: SPL/HRD/${(item.tanggal_lembur || '2026-01-01').substring(0, 4)}/${String(item.id_lembur).padStart(4, '0')}`;
-    document.getElementById('spl_nip').textContent = item.NIP_PEGAWAI || item.id_pegawai || '-';
-    document.getElementById('spl_nama').textContent = item.NAMA_PEGAWAI || item.nama || '-';
-    document.getElementById('spl_bagian').textContent = item.BAGIAN_PEGAWAI || '-';
-    document.getElementById('spl_tanggal').textContent = formatTanggalIndo(item.tanggal_lembur);
-    document.getElementById('spl_ket_hari').textContent = item.KET_HARI || '-';
-    document.getElementById('spl_jam').textContent = `${item.jam_mulai || '-'} s/d ${item.jam_selesai || '-'}`;
-    document.getElementById('spl_durasi').textContent = item.DURASI || `${item.durasi || 2} Jam`;
-    document.getElementById('spl_keterangan').textContent = item.keterangan || '-';
-    document.getElementById('spl_status').innerHTML = getBadgeStatus(item);
+    const noSurat = `Nomor: SPL/HRD/${escapeHtml((item.tanggal_lembur || '2026-01-01').substring(0, 4))}/${escapeHtml(String(item.id_lembur).padStart(4, '0'))}`;
+    const nipVal = escapeHtml(item.NIP_PEGAWAI || item.id_pegawai || '-');
+    const namaVal = escapeHtml(item.NAMA_PEGAWAI || item.nama || '-');
+    const bagianVal = escapeHtml(item.BAGIAN_PEGAWAI || '-');
+    const tglVal = escapeHtml(formatTanggalIndo(item.tanggal_lembur));
+    const ketHariVal = escapeHtml(item.KET_HARI || '-');
+    const jamVal = `${escapeHtml(item.jam_mulai || '-')} s/d ${escapeHtml(item.jam_selesai || '-')}`;
+    const durasiVal = escapeHtml(item.DURASI || `${item.durasi || 2} Jam`);
+    const ketVal = escapeHtml(item.keterangan || '-');
+    const atasanVal = escapeHtml((item.NAMA_ATASAN_PEGAWAI && item.NAMA_ATASAN_PEGAWAI !== '-') ? item.NAMA_ATASAN_PEGAWAI : 'Atasan Langsung');
 
-    document.getElementById('spl_ttd_pegawai').textContent = item.NAMA_PEGAWAI || item.nama || '-';
-    document.getElementById('spl_ttd_nip_pegawai').textContent = `NIP. ${item.NIP_PEGAWAI || item.id_pegawai || '-'}`;
-    document.getElementById('spl_ttd_atasan').textContent = (item.NAMA_ATASAN_PEGAWAI && item.NAMA_ATASAN_PEGAWAI !== '-') ? item.NAMA_ATASAN_PEGAWAI : 'Atasan Langsung';
+    const contentHtml = `
+      <div class="p-3 print-area bg-white">
+        <div class="surat-header-kop text-center">
+          <h5 class="fw-bold">RUMAH SAKIT UMUM DAERAH</h5>
+          <p class="mb-0">Jl. Kesehatan No. 10 | Telp. (021) 1234567 | Email: hrd@rsud.go.id</p>
+        </div>
+        <div class="surat-title">
+          <h6 class="fw-bold text-uppercase">SURAT PERINTAH KERJA LEMBUR</h6>
+          <div class="fs--1 text-muted">${noSurat}</div>
+        </div>
+        <p class="fs--1 mb-3">Yang bertanda tangan di bawah ini memberikan perintah kerja lembur kepada:</p>
+        <table class="table table-borderless table-sm table-surat mb-3">
+          <tbody>
+            <tr><td style="width: 160px;"><strong>NIP</strong></td><td style="width: 15px;">:</td><td>${nipVal}</td></tr>
+            <tr><td><strong>Nama Pegawai</strong></td><td>:</td><td class="fw-bold">${namaVal}</td></tr>
+            <tr><td><strong>Bagian / Unit</strong></td><td>:</td><td>${bagianVal}</td></tr>
+            <tr><td><strong>Tanggal Lembur</strong></td><td>:</td><td>${tglVal}</td></tr>
+            <tr><td><strong>Jenis Hari</strong></td><td>:</td><td>${ketHariVal}</td></tr>
+            <tr><td><strong>Jam Pelaksanaan</strong></td><td>:</td><td>${jamVal}</td></tr>
+            <tr><td><strong>Durasi</strong></td><td>:</td><td class="fw-bold text-primary">${durasiVal}</td></tr>
+            <tr><td><strong>Uraian Pekerjaan / Keterangan</strong></td><td>:</td><td class="fst-italic">${ketVal}</td></tr>
+            <tr><td><strong>Status Approval</strong></td><td>:</td><td>${getBadgeStatus(item)}</td></tr>
+          </tbody>
+        </table>
+        <div class="row text-center mt-4 pt-3" style="color: #000;">
+          <div class="col-4">
+            <p class="mb-5 fs--1">Pegawai Yang Melaksanakan,</p>
+            <p class="fw-bold text-decoration-underline mb-0">${namaVal}</p>
+            <small class="text-muted">NIP. ${nipVal}</small>
+          </div>
+          <div class="col-4">
+            <p class="mb-5 fs--1">Mengetahui Atasan Langsung,</p>
+            <p class="fw-bold text-decoration-underline mb-0">${atasanVal}</p>
+            <small class="text-muted">Kepala Unit / Ruangan</small>
+          </div>
+          <div class="col-4">
+            <p class="mb-5 fs--1">Menyetujui,</p>
+            <p class="fw-bold text-decoration-underline mb-0">Bagian HRD / SDM</p>
+            <small class="text-muted">RSUD</small>
+          </div>
+        </div>
+      </div>`;
 
-    const modalEl = document.getElementById('modal-preview-spl');
-    if (!modalSplInstance) {
-      modalSplInstance = new bootstrap.Modal(modalEl);
-    }
-    modalSplInstance.show();
+    splPopup.open({ size: 'large' }, {
+      title: '<i class="fas fa-file-contract text-primary me-2"></i>Surat Perintah Lembur (SPL)',
+      content: contentHtml,
+      buttons: [
+        { label: 'Tutup', class: 'btn-secondary', onClick: () => splPopup.close() },
+        { label: 'Cetak Dokumen SPL', class: 'btn-primary', onClick: () => window.print() }
+      ]
+    });
   }
 
   // Handle Delete Lembur
   async function handleDeleteLembur(idLembur) {
-    if (typeof Swal !== 'undefined') {
-      const confirm = await Swal.fire({
-        title: 'Batalkan Pengajuan Lembur?',
-        text: 'Data lembur yang dibatalkan tidak dapat dikembalikan.',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#d33',
-        cancelButtonColor: '#6c757d',
-        confirmButtonText: 'Ya, Batalkan',
-        cancelButtonText: 'Batal'
-      });
-      if (!confirm.isConfirmed) return;
-    } else {
-      if (!window.confirm('Yakin ingin membatalkan pengajuan lembur ini?')) return;
-    }
+    const confirmed = await showConfirmDialog(
+      'Batalkan Pengajuan Lembur?',
+      'Data lembur yang dibatalkan tidak dapat dikembalikan.',
+      'Ya, Batalkan',
+      'btn-danger'
+    );
+    if (!confirmed) return;
 
     try {
       const res = await httpPost(`${apiUrl}/pegawai/lembur/delete`, { id_lembur: idLembur });
       if (res && res.code === 200) {
-        if (typeof Swal !== 'undefined') {
-          Swal.fire({
-            title: 'Berhasil',
-            text: res.message || 'Pengajuan lembur berhasil dibatalkan',
-            icon: 'success',
-            timer: 1500,
-            showConfirmButton: false
-          });
-        }
+        await showMsgDialog('Berhasil', res.message || 'Pengajuan lembur berhasil dibatalkan', 'success');
         loadDataLembur(document.getElementById('lembur_cari').value);
       } else {
-        alert(res.message || 'Gagal menghapus lembur');
+        await showMsgDialog('Peringatan', res?.message || 'Gagal menghapus lembur', 'warning');
       }
     } catch (e) {
-      alert('Terjadi kesalahan saat menghubungi server');
+      await showMsgDialog('Peringatan', 'Terjadi kesalahan saat menghubungi server', 'warning');
     }
   }
 
@@ -733,26 +706,26 @@
     const nama = document.getElementById('lembur_nama').value || currentUserData.nama;
     const bagian = document.getElementById('lembur_bagian').value || currentUserData.bagian;
     const tanggal = document.getElementById('lembur_tanggal').value;
-    const ketHari = document.getElementById('lembur_ket_hari').value;
+    const ketHari = selKetHari ? selKetHari.value : (document.getElementById('lembur_ket_hari')?.value || '');
     const durasi = document.getElementById('lembur_durasi').value;
     const jamMulai = document.getElementById('lembur_jam_mulai').value;
     const jamSelesai = document.getElementById('lembur_jam_selesai').value;
     const keterangan = document.getElementById('lembur_keterangan').value;
 
     if (!tanggal) {
-      alert('Silakan pilih Tanggal Lembur');
+      await showMsgDialog('Peringatan', 'Silakan pilih Tanggal Lembur', 'warning');
       return;
     }
     if (!ketHari) {
-      alert('Silakan pilih Ket. Hari (Jenis Hari)');
+      await showMsgDialog('Peringatan', 'Silakan pilih Ket. Hari (Jenis Hari)', 'warning');
       return;
     }
     if (!durasi || parseFloat(durasi) <= 0) {
-      alert('Silakan masukkan Durasi lembur yang valid');
+      await showMsgDialog('Peringatan', 'Silakan masukkan Durasi lembur yang valid', 'warning');
       return;
     }
     if (!keterangan || keterangan.trim() === '') {
-      alert('Silakan masukkan Keterangan lembur');
+      await showMsgDialog('Peringatan', 'Silakan masukkan Keterangan lembur', 'warning');
       return;
     }
 
@@ -776,17 +749,7 @@
     try {
       const res = await httpPost(`${apiUrl}/pegawai/lembur/save`, payload);
       if (res && res.code === 200) {
-        if (typeof Swal !== 'undefined') {
-          Swal.fire({
-            title: 'Berhasil Diajukan!',
-            text: res.message || 'Pengajuan lembur berhasil dikirim ke atasan',
-            icon: 'success',
-            timer: 2000,
-            showConfirmButton: false
-          });
-        } else {
-          alert('Pengajuan lembur berhasil disimpan');
-        }
+        await showMsgDialog('Berhasil Diajukan!', res.message || 'Pengajuan lembur berhasil dikirim ke atasan', 'success');
 
         // Reset form input
         document.getElementById('lembur_id').value = '';
@@ -794,16 +757,16 @@
         document.getElementById('lembur_durasi').value = '2';
         document.getElementById('lembur_jam_mulai').value = '17:00';
         document.getElementById('lembur_jam_selesai').value = '19:00';
-        document.getElementById('lembur_ket_hari').selectedIndex = 0;
+        if (selKetHari) selKetHari.setValue('');
 
         // Reload data tabel
         loadDataLembur(document.getElementById('lembur_cari').value);
       } else {
-        alert(res.message || 'Gagal menyimpan pengajuan lembur');
+        await showMsgDialog('Peringatan', res?.message || 'Gagal menyimpan pengajuan lembur', 'warning');
       }
     } catch (err) {
       console.error(err);
-      alert('Terjadi kesalahan koneksi saat menyimpan pengajuan');
+      await showMsgDialog('Peringatan', 'Terjadi kesalahan koneksi saat menyimpan pengajuan', 'warning');
     } finally {
       btnSubmit.disabled = false;
       btnSubmit.innerHTML = '<i class="fas fa-paper-plane me-1"></i> Kirim Pengajuan';
@@ -829,7 +792,7 @@
         document.getElementById('lembur_durasi').value = '2';
         document.getElementById('lembur_jam_mulai').value = '17:00';
         document.getElementById('lembur_jam_selesai').value = '19:00';
-        document.getElementById('lembur_ket_hari').selectedIndex = 0;
+        if (selKetHari) selKetHari.setValue('');
       });
     }
 
@@ -847,14 +810,6 @@
       searchInput.addEventListener('input', debounce((e) => {
         loadDataLembur(e.target.value);
       }, 350));
-    }
-
-    // Tombol Cetak Dokumen SPL
-    const btnPrint = document.getElementById('btn-print-spl');
-    if (btnPrint) {
-      btnPrint.addEventListener('click', () => {
-        window.print();
-      });
     }
   }
 

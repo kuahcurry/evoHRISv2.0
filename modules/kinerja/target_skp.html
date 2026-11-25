@@ -386,14 +386,21 @@
 
     function fillSelect(el, options, placeholder) {
       if (!el) return;
-      el.innerHTML = '';
+      const sel = evoSelectors[el.id] || el.evoSelector;
+      const opts = [];
       if (placeholder) {
-        const opt = document.createElement('option');
-        opt.value = '';
-        opt.textContent = placeholder;
-        el.appendChild(opt);
+        opts.push({ value: '', text: placeholder });
       }
       options.forEach((opt) => {
+        opts.push({ value: String(opt.value ?? ''), text: String(opt.text ?? '') });
+      });
+      if (sel) {
+        sel.clearOptions();
+        sel.addOptions(opts);
+        return;
+      }
+      el.innerHTML = '';
+      opts.forEach((opt) => {
         const o = document.createElement('option');
         o.value = opt.value;
         o.textContent = opt.text;

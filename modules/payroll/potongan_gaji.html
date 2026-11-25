@@ -677,11 +677,26 @@
       }
 
       const targetPegawai = row.id_pegawai ? String(row.id_pegawai) : '';
+      const selPeg = evoSelectors.pgjPegawai || elPegawai.evoSelector;
       if (targetPegawai && ![...elPegawai.options].some((o) => o.value === targetPegawai)) {
-        const opt = document.createElement('option');
-        opt.value = targetPegawai;
-        opt.textContent = row.nama_pegawai || targetPegawai;
-        elPegawai.appendChild(opt);
+        const extraOpt = { value: targetPegawai, text: row.nama_pegawai || targetPegawai };
+        if (selPeg) {
+          const nextOpts = [
+            { value: '', text: '--Pilih--' },
+            ...state.pegawaiList.map((p) => {
+              const nama = String(p.NAMA ?? p.ID_PEGAWAI ?? '').trim();
+              const nip = String(p.NIP ?? '').trim();
+              return { value: String(p.ID_PEGAWAI), text: nip ? `${nama} (${nip})` : nama };
+            }),
+            extraOpt
+          ];
+          selPeg.addOptions(nextOpts);
+        } else {
+          const opt = document.createElement('option');
+          opt.value = extraOpt.value;
+          opt.textContent = extraOpt.text;
+          elPegawai.appendChild(opt);
+        }
       }
       elPegawai.value = targetPegawai;
 

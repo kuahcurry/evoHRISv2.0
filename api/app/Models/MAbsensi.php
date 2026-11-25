@@ -2584,6 +2584,163 @@ class MAbsensi extends Model
     }
 
     /**
+     * Rekap status absensi harian per jadwal pada rentang tanggal.
+     */
+    public function getJadwalPegawaiRekapStatusAbsensi(?string $kdBagian, $idPegawai, ?string $mulai, ?string $sampai)
+    {
+        if (empty($mulai) || empty($sampai)) {
+            return ['rows' => [], 'total' => 0];
+        }
+
+        $sql = "SELECT t.id_pegawai, t.tanggal_jadwal, t.kd_standarisasi,
+                       t.jam_datang, t.jam_keluar,
+                       p.NIP, p.NAMA, b.BAGIAN,
+                       s.STANDARISASI, s.JAM_MASUK, s.JAM_PULANG,
+                       s.TOLERANSI, s.STATUS_LIBUR
+                FROM t_perencanaan_harikerja t
+                INNER JOIN pegawai p ON p.ID_PEGAWAI = t.id_pegawai
+                LEFT JOIN bagian b ON b.KD_BAGIAN = t.kd_bagian
+                LEFT JOIN standarisasi s ON s.KD_STANDARISASI = t.kd_standarisasi
+                WHERE t.tanggal_jadwal >= ? AND t.tanggal_jadwal <= ?
+                  AND t.keterangan <> ?";
+        $binds = [$mulai, $sampai, self::JADWAL_DELETED];
+
+        if (!empty($kdBagian) && $kdBagian !== 'all' && $kdBagian !== '-') {
+            $sql .= " AND t.kd_bagian = ?";
+            $binds[] = $kdBagian;
+        }
+        if (!empty($idPegawai) && $idPegawai !== 'all' && $idPegawai !== '-') {
+            $sql .= " AND t.id_pegawai = ?";
+            $binds[] = $idPegawai;
+        }
+
+        $sql .= " ORDER BY t.tanggal_jadwal ASC, b.BAGIAN ASC, p.NAMA ASC";
+        $records = $this->db->query($sql, $binds)->getResultArray();
+
+        $rows = [];
+        foreach ($records as $r) {
+            $hasIn = !empty($r['jam_datang']) && $r['jam_datang'] > '2000-01-01';
+            $hasOut = !empty($r['jam_keluar']) && $r['jam_keluar'] > '2000-01-01';
+
+            $detikKerja = $this->hitungMenitShift(
+                (string) ($r['JAM_MASUK'] ?? '00:00:00'),
+                (string) ($r['JAM_PULANG'] ?? '00:00:00')
+            ) * 60;
+
+            $detikAbsen = 0;
+            if ($hasIn && $hasOut) {
+                $inTs = strtotime((string) $r['jam_datang']);
+                $outTs = strtotime((string) $r['jam_keluar']);
+                if ($inTs !== false && $outTs !== false) {
+                    $diff = $outTs - $inTs;
+                    if ($diff < 0) $diff += 86400;
+                    $detikAbsen = $diff;
+                }
+            }
+
+            $keterlambatan = '-';
+            $jamMasukShift = (string) ($r['JAM_MASUK'] ?? '00:00:00');
+            $isLibur = ((int) ($r['STATUS_LIBUR'] ?? 0) === 1) || ((int) ($r['kd_standarisasi'] ?? 0) === 20);
+            if (!$isLibur && $hasIn && $jamMasukShift !== '' && $jamMasukShift !== '00:00:00') {
+                $schedTs = strtotime($r['tanggal_jadwal'] . ' ' . $jamMasukShift);
+                $scanTs = strtotime((string) $r['jam_datang']);
+                $toleransi = $this->jamKeDetik($r['TOLERANSI'] ?? '00:00:00');
+                if ($schedTs !== false && $scanTs !== false && ($scanTs - $schedTs) > $toleransi) {
+                    $keterlambatan = $this->formatDurasi($scanTs - $schedTs);
+                }
+            }
+
+            $rows[] = [
+                'tanggal' => date('d-m-Y', strtotime($r['tanggal_jadwal'])),
+                'nip' => $r['NIP'] ?? '-',
+                'nama' => $r['NAMA'] ?? '-',
+                'bagian' => $r['BAGIAN'] ?? '-',
+                'shift' => trim((string) ($r['STANDARISASI'] ?? '')) ?: '-',
+                'jam_masuk' => $hasIn ? date('H:i:s', strtotime($r['jam_datang'])) : '-',
+                'jam_pulang' => $hasOut ? date('H:i:s', strtotime($r['jam_keluar'])) : '-',
+                'jumlah_jam_absen' => $detikAbsen > 0 ? $this->formatDurasi($detikAbsen) : '00:00',
+                'jumlah_jam_kerja' => $detikKerja > 0 ? $this->formatDurasi($detikKerja) : '00:00',
+                'keterlambatan' => $keterlambatan
+            ];
+        }
+
+        return ['rows' => $rows, 'total' => count($rows)];
+    }
+
+    /**
+     * Rekap absensi khusus pegawai struktural pada rentang tanggal.
+     */
+    public function getJadwalPegawaiRekapAbsensiStruktural(?string $mulai, ?string $sampai)
+    {
+        if (empty($mulai) || empty($sampai)) {
+            return ['rows' => [], 'total' => 0];
+        }
+
+        $sql = "SELECT t.id_pegawai, t.tanggal_jadwal, t.kd_standarisasi,
+                       t.jam_datang, t.jam_keluar,
+                       p.NIP, p.NAMA, b.BAGIAN,
+                       s.STANDARISASI, s.JAM_MASUK, s.JAM_PULANG, s.STATUS_LIBUR
+                FROM t_perencanaan_harikerja t
+                INNER JOIN pegawai p ON p.ID_PEGAWAI = t.id_pegawai
+                LEFT JOIN (
+                    SELECT d1.ID_PEGAWAI, d1.KD_EKSELON, d1.KD_JABATAN
+                    FROM detail_penempatan_pegawai d1
+                    INNER JOIN (
+                        SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) AS max_kp
+                        FROM detail_penempatan_pegawai
+                        GROUP BY ID_PEGAWAI
+                    ) d2 ON d1.ID_PEGAWAI = d2.ID_PEGAWAI AND d1.KD_PENEMPATAN = d2.max_kp
+                ) dpp ON dpp.ID_PEGAWAI = t.id_pegawai
+                LEFT JOIN ekselon ek ON ek.KD_EKSELON = dpp.KD_EKSELON
+                LEFT JOIN bagian b ON b.KD_BAGIAN = t.kd_bagian
+                LEFT JOIN standarisasi s ON s.KD_STANDARISASI = t.kd_standarisasi
+                WHERE t.tanggal_jadwal >= ? AND t.tanggal_jadwal <= ?
+                  AND t.keterangan <> ?
+                  AND dpp.KD_EKSELON IS NOT NULL AND dpp.KD_EKSELON > 0
+                  AND LOWER(TRIM(COALESCE(ek.EKSELON, ''))) NOT IN ('', '-', 'non eselon', 'non ekselon', 'staf', 'staff')
+                ORDER BY t.tanggal_jadwal ASC, b.BAGIAN ASC, p.NAMA ASC";
+
+        $records = $this->db->query($sql, [$mulai, $sampai, self::JADWAL_DELETED])->getResultArray();
+
+        $rows = [];
+        foreach ($records as $r) {
+            $hasIn = !empty($r['jam_datang']) && $r['jam_datang'] > '2000-01-01';
+            $hasOut = !empty($r['jam_keluar']) && $r['jam_keluar'] > '2000-01-01';
+
+            $detikKerja = $this->hitungMenitShift(
+                (string) ($r['JAM_MASUK'] ?? '00:00:00'),
+                (string) ($r['JAM_PULANG'] ?? '00:00:00')
+            ) * 60;
+
+            $detikAbsen = 0;
+            if ($hasIn && $hasOut) {
+                $inTs = strtotime((string) $r['jam_datang']);
+                $outTs = strtotime((string) $r['jam_keluar']);
+                if ($inTs !== false && $outTs !== false) {
+                    $diff = $outTs - $inTs;
+                    if ($diff < 0) $diff += 86400;
+                    $detikAbsen = $diff;
+                }
+            }
+
+            $rows[] = [
+                'tanggal' => date('d-m-Y', strtotime($r['tanggal_jadwal'])),
+                'nip' => $r['NIP'] ?? '-',
+                'nama' => $r['NAMA'] ?? '-',
+                'bagian' => $r['BAGIAN'] ?? '-',
+                'shift' => trim((string) ($r['STANDARISASI'] ?? '')) ?: '-',
+                'jam_masuk' => $hasIn ? date('H:i:s', strtotime($r['jam_datang'])) : '-',
+                'jam_pulang' => $hasOut ? date('H:i:s', strtotime($r['jam_keluar'])) : '-',
+                'jumlah_jam_absen' => $detikAbsen > 0 ? $this->formatDurasi($detikAbsen) : '00:00',
+                'jumlah_jam_kerja' => $detikKerja > 0 ? $this->formatDurasi($detikKerja) : '00:00',
+                'selisih_jam' => $this->formatDurasiSigned($detikAbsen - $detikKerja)
+            ];
+        }
+
+        return ['rows' => $rows, 'total' => count($rows)];
+    }
+
+    /**
      * Format detik menjadi HH:MM
      */
     private function formatDurasi(int $detik): string

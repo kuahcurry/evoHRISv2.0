@@ -233,11 +233,22 @@
 
 <script type="module">
   import { httpGet } from './assets/js/core/http.js';
+  import EvoPopup from './components/EvoPopup.js';
 
   let clockInterval = null;
   const chartInstances = {};
   const chartObservers = {};
   let resizeRafId = null;
+  const dashPopup = new EvoPopup('evoDashDetailPopup');
+
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
   function resizeAllCharts() {
     if (resizeRafId) cancelAnimationFrame(resizeRafId);
@@ -801,13 +812,33 @@
   // --- Modal Handlers ---
 
   async function openModalUltah() {
-    const modalEl = document.getElementById('modal-dash-ultah');
-    if (!modalEl) return;
+    const contentHtml = `
+      <div class="table-responsive">
+        <table class="table table-sm table-striped table-hover mb-0 align-middle">
+          <caption class="visually-hidden">Daftar Pegawai yang Berulang Tahun Bulan Ini</caption>
+          <thead class="table-light">
+            <tr>
+              <th scope="col" class="text-center" style="width: 45px;">No</th>
+              <th scope="col">Nama Pegawai</th>
+              <th scope="col">NIP</th>
+              <th scope="col">Bagian / Unit</th>
+              <th scope="col">Tanggal Lahir</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-dash-ultah">
+            <tr><td colspan="5" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Mengambil daftar ulang tahun...</td></tr>
+          </tbody>
+        </table>
+      </div>`;
+
+    await dashPopup.open({ size: 'large' }, {
+      title: '<i class="fas fa-birthday-cake me-2 text-warning" aria-hidden="true"></i>Daftar Pegawai Ulang Tahun Bulan Ini',
+      content: contentHtml,
+      buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => dashPopup.close() }]
+    });
+
     const tbody = document.getElementById('tbody-dash-ultah');
-    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Mengambil daftar ulang tahun...</td></tr>';
-    
-    const bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    bsModal.show();
+    if (!tbody) return;
 
     try {
       const nowMonth = new Date().getMonth() + 1;
@@ -818,10 +849,10 @@
           html += `
             <tr>
               <td class="text-center text-muted fw-bold">${idx + 1}</td>
-              <td class="fw-bold text-dark">${p.NAMA}</td>
-              <td><code>${p.NIP || '-'}</code></td>
-              <td>${p.BAGIAN || '-'}</td>
-              <td><span class="badge badge-contrast-warning">${p.TGL_LAHIR_FORMAT}</span> <span class="ms-1 text-muted">(${p.UMUR} thn)</span></td>
+              <td class="fw-bold text-dark">${escHtml(p.NAMA)}</td>
+              <td><code>${escHtml(p.NIP || '-')}</code></td>
+              <td>${escHtml(p.BAGIAN || '-')}</td>
+              <td><span class="badge badge-contrast-warning">${escHtml(p.TGL_LAHIR_FORMAT)}</span> <span class="ms-1 text-muted">(${escHtml(p.UMUR)} thn)</span></td>
             </tr>
           `;
         });
@@ -835,20 +866,96 @@
   }
 
   async function openModalStrSip() {
-    const modalEl = document.getElementById('modal-dash-str-sip');
-    if (!modalEl) return;
+    const contentHtml = `
+      <div class="p-2">
+        <ul class="nav nav-tabs nav-fill mb-3" id="tabStrSip" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active fw-bold" id="tab-str-link" type="button" role="tab" aria-controls="tab-str" aria-selected="true">
+              <i class="fas fa-certificate text-danger me-1" aria-hidden="true"></i> Surat Tanda Registrasi (STR)
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link fw-bold" id="tab-sip-link" type="button" role="tab" aria-controls="tab-sip" aria-selected="false">
+              <i class="fas fa-file-medical text-primary me-1" aria-hidden="true"></i> Surat Izin Praktik (SIP)
+            </button>
+          </li>
+        </ul>
+        <div class="tab-content" id="tabStrSipContent">
+          <div class="tab-pane fade show active" id="tab-str" role="tabpanel" aria-labelledby="tab-str-link">
+            <div class="table-responsive">
+              <table class="table table-sm table-hover align-middle mb-0">
+                <caption class="visually-hidden">Daftar STR yang Mendekati Masa Kedaluwarsa</caption>
+                <thead class="table-light">
+                  <tr>
+                    <th scope="col" class="text-center" style="width: 45px;">No</th>
+                    <th scope="col">Nama Tenaga Medis</th>
+                    <th scope="col">Nomor STR</th>
+                    <th scope="col">Masa Berlaku</th>
+                    <th scope="col">Status Sisa Waktu</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-dash-str">
+                  <tr><td colspan="5" class="text-center py-3 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memuat data STR...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="tab-pane fade" id="tab-sip" role="tabpanel" aria-labelledby="tab-sip-link">
+            <div class="table-responsive">
+              <table class="table table-sm table-hover align-middle mb-0">
+                <caption class="visually-hidden">Daftar SIP yang Mendekati Masa Kedaluwarsa</caption>
+                <thead class="table-light">
+                  <tr>
+                    <th scope="col" class="text-center" style="width: 45px;">No</th>
+                    <th scope="col">Nama Tenaga Medis</th>
+                    <th scope="col">Nomor SIP</th>
+                    <th scope="col">Masa Berlaku</th>
+                    <th scope="col">Status Sisa Waktu</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-dash-sip">
+                  <tr><td colspan="5" class="text-center py-3 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memuat data SIP...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    await dashPopup.open({ size: 'xl' }, {
+      title: '<i class="fas fa-id-card-alt me-2 text-danger" aria-hidden="true"></i>Peringatan Masa Berlaku STR &amp; SIP (&le; 6 Bulan)',
+      content: contentHtml,
+      buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => dashPopup.close() }]
+    });
+
+    const btnStr = document.getElementById('tab-str-link');
+    const btnSip = document.getElementById('tab-sip-link');
+    const paneStr = document.getElementById('tab-str');
+    const paneSip = document.getElementById('tab-sip');
+    btnStr?.addEventListener('click', () => {
+      btnStr.classList.add('active');
+      btnStr.setAttribute('aria-selected', 'true');
+      btnSip?.classList.remove('active');
+      btnSip?.setAttribute('aria-selected', 'false');
+      paneStr?.classList.add('show', 'active');
+      paneSip?.classList.remove('show', 'active');
+    });
+    btnSip?.addEventListener('click', () => {
+      btnSip.classList.add('active');
+      btnSip.setAttribute('aria-selected', 'true');
+      btnStr?.classList.remove('active');
+      btnStr?.setAttribute('aria-selected', 'false');
+      paneSip?.classList.add('show', 'active');
+      paneStr?.classList.remove('show', 'active');
+    });
+
     const tbodyStr = document.getElementById('tbody-dash-str');
     const tbodySip = document.getElementById('tbody-dash-sip');
-    tbodyStr.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memuat data STR...</td></tr>';
-    tbodySip.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memuat data SIP...</td></tr>';
-
-    const bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    bsModal.show();
+    if (!tbodyStr || !tbodySip) return;
 
     try {
       const res = await httpGet(`${apiUrl}/dashboard/detail/str_sip`);
       if (res && res.code === 200 && res.data) {
-        // STR
         const strList = res.data.str || [];
         if (strList.length > 0) {
           let html = '';
@@ -859,10 +966,10 @@
             html += `
               <tr>
                 <td class="text-center text-muted fw-bold">${idx + 1}</td>
-                <td class="fw-bold text-dark">${s.NAMA}</td>
-                <td><code>${s.NO_STR || '-'}</code></td>
-                <td>${s.SAMPAI_FORMAT || '-'}</td> 
-                <td><span class="badge ${badgeClass} fw-semibold">${labelSisa}</span></td>
+                <td class="fw-bold text-dark">${escHtml(s.NAMA)}</td>
+                <td><code>${escHtml(s.NO_STR || '-')}</code></td>
+                <td>${escHtml(s.SAMPAI_FORMAT || '-')}</td>
+                <td><span class="badge ${badgeClass} fw-semibold">${escHtml(labelSisa)}</span></td>
               </tr>
             `;
           });
@@ -871,7 +978,6 @@
           tbodyStr.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">Tidak ada STR yang kedaluwarsa dalam 6 bulan.</td></tr>';
         }
 
-        // SIP
         const sipList = res.data.sip || [];
         if (sipList.length > 0) {
           let html = '';
@@ -882,10 +988,10 @@
             html += `
               <tr>
                 <td class="text-center text-muted fw-bold">${idx + 1}</td>
-                <td class="fw-bold text-dark">${s.NAMA}</td>
-                <td><code>${s.NO_SIP || '-'}</code></td>
-                <td>${s.SAMPAI_FORMAT || '-'}</td>  
-                <td><span class="badge ${badgeClass} fw-semibold">${labelSisa}</span></td>
+                <td class="fw-bold text-dark">${escHtml(s.NAMA)}</td>
+                <td><code>${escHtml(s.NO_SIP || '-')}</code></td>
+                <td>${escHtml(s.SAMPAI_FORMAT || '-')}</td>
+                <td><span class="badge ${badgeClass} fw-semibold">${escHtml(labelSisa)}</span></td>
               </tr>
             `;
           });
@@ -901,13 +1007,34 @@
   }
 
   async function openModalPensiun() {
-    const modalEl = document.getElementById('modal-dash-pensiun');
-    if (!modalEl) return;
+    const contentHtml = `
+      <div class="table-responsive">
+        <table class="table table-sm table-striped table-hover mb-0 align-middle">
+          <caption class="visually-hidden">Daftar Pegawai Mendekati Usia Pensiun</caption>
+          <thead class="table-light">
+            <tr>
+              <th scope="col" class="text-center" style="width: 45px;">No</th>
+              <th scope="col">Nama Pegawai</th>
+              <th scope="col">NIP</th>
+              <th scope="col">Bagian / Unit</th>
+              <th scope="col">Status Kepegawaian</th>
+              <th scope="col">Usia Saat Ini</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-dash-pensiun">
+            <tr><td colspan="6" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memuat daftar suksesi pensiun...</td></tr>
+          </tbody>
+        </table>
+      </div>`;
+
+    await dashPopup.open({ size: 'xl' }, {
+      title: '<i class="fas fa-user-clock me-2 text-info" aria-hidden="true"></i>Daftar Pegawai Mendekati Usia Pensiun (&ge;56 Tahun)',
+      content: contentHtml,
+      buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => dashPopup.close() }]
+    });
+
     const tbody = document.getElementById('tbody-dash-pensiun');
-    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memuat daftar suksesi pensiun...</td></tr>';
-    
-    const bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    bsModal.show();
+    if (!tbody) return;
 
     try {
       const res = await httpGet(`${apiUrl}/dashboard/detail/pensiun`);
@@ -917,11 +1044,11 @@
           html += `
             <tr>
               <td class="text-center text-muted fw-bold">${idx + 1}</td>
-              <td class="fw-bold text-dark">${p.NAMA}</td>
-              <td><code>${p.NIP || '-'}</code></td>
-              <td>${p.BAGIAN || '-'}</td>
-              <td>${p.STATUS_PEGAWAI || '-'}</td>
-              <td><span class="badge badge-contrast-info">${p.UMUR} Tahun</span> <small class="text-muted">(${p.TGL_LAHIR_FORMAT})</small></td>
+              <td class="fw-bold text-dark">${escHtml(p.NAMA)}</td>
+              <td><code>${escHtml(p.NIP || '-')}</code></td>
+              <td>${escHtml(p.BAGIAN || '-')}</td>
+              <td>${escHtml(p.STATUS_PEGAWAI || '-')}</td>
+              <td><span class="badge badge-contrast-info">${escHtml(p.UMUR)} Tahun</span> <small class="text-muted">(${escHtml(p.TGL_LAHIR_FORMAT)})</small></td>
             </tr>
           `;
         });
@@ -940,7 +1067,7 @@
       await loadModule(`modules${modulePath}`, '#container-isi');
       const sideLink = document.querySelector(`[data-target="${modulePath}"]`);
       if (sideLink) {
-        document.querySelectorAll('#navbarVerticalNav .nav-link').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('#sidebar-menu .nav-link, #navbarVerticalNav .nav-link').forEach(el => el.classList.remove('active'));
         sideLink.classList.add('active');
       }
     }
@@ -951,7 +1078,7 @@
     const searchInput = document.getElementById('dash-quick-search-input');
     if (!searchInput) return;
     const query = searchInput.value.trim();
-    jumpToModule('/staff_rs/pegawai').then(() => {
+    jumpToModule('/pegawai/pegawai/Vpegawai').then(() => {
       if (query) {
         setTimeout(() => {
           const pegSearch = document.getElementById('search_pegawai');
@@ -1111,7 +1238,7 @@
         <div class="col-xl-8 col-lg-7">
           <div class="row g-2">
             <div class="col-sm-3 col-6">
-              <button class="quick-action-btn" data-jump-module="/staff_rs/pegawai" aria-label="Buka Direktori Pegawai">
+              <button class="quick-action-btn" data-jump-module="/pegawai/pegawai/Vpegawai" aria-label="Buka Direktori Pegawai">
                 <div class="qa-icon bg-primary-subtle text-primary">
                   <i class="fas fa-user-friends" aria-hidden="true"></i>
                 </div>
@@ -1122,7 +1249,7 @@
               </button>
             </div>
             <div class="col-sm-3 col-6">
-              <button class="quick-action-btn" data-jump-module="/absensi/rekap" aria-label="Buka Rekap Kehadiran">
+              <button class="quick-action-btn" data-jump-module="/eabsensi/VrekapLaporan" aria-label="Buka Rekap Kehadiran">
                 <div class="qa-icon bg-primary-subtle text-primary">
                   <i class="fas fa-calendar-check" aria-hidden="true"></i>
                 </div>
@@ -1133,7 +1260,7 @@
               </button>
             </div>
             <div class="col-sm-3 col-6">
-              <button class="quick-action-btn" data-jump-module="/payroll/gaji" aria-label="Buka Penggajian">
+              <button class="quick-action-btn" data-jump-module="/payroll/resume_payroll" aria-label="Buka Penggajian">
                 <div class="qa-icon bg-primary-subtle text-primary">
                   <i class="fas fa-money-check-alt" aria-hidden="true"></i>
                 </div>
@@ -1340,144 +1467,6 @@
             </span>
           </div>
           <div id="chart-kehadiran" class="dash-chart-container" style="height: 230px;" role="img" aria-label="Grafik aktivitas scan presensi harian"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Accessible Modals -->
-
-    <!-- Modal Ulang Tahun -->
-    <div class="modal fade" id="modal-dash-ultah" tabindex="-1" aria-modal="true" role="dialog" aria-labelledby="modal-dash-ultah-title" aria-hidden="true">
-      <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow">
-          <div class="modal-header bg-warning text-dark">
-            <h5 class="modal-title fw-bold" id="modal-dash-ultah-title">
-              <i class="fas fa-birthday-cake me-2" aria-hidden="true"></i>Daftar Pegawai Ulang Tahun Bulan Ini
-            </h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
-          </div>
-          <div class="modal-body p-0">
-            <div class="table-responsive">
-              <table class="table table-sm table-striped table-hover mb-0 align-middle">
-                <caption class="visually-hidden">Daftar Pegawai yang Berulang Tahun Bulan Ini</caption>
-                <thead class="table-light">
-                  <tr>
-                    <th scope="col" class="text-center" style="width: 45px;">No</th>
-                    <th scope="col">Nama Pegawai</th>
-                    <th scope="col">NIP</th>
-                    <th scope="col">Bagian / Unit</th>
-                    <th scope="col">Tanggal Lahir</th>
-                  </tr>
-                </thead>
-                <tbody id="tbody-dash-ultah"></tbody>
-              </table>
-            </div>
-          </div>
-          <div class="modal-footer bg-light py-2">
-            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Modal STR & SIP -->
-    <div class="modal fade" id="modal-dash-str-sip" tabindex="-1" aria-modal="true" role="dialog" aria-labelledby="modal-dash-str-sip-title" aria-hidden="true">
-      <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow">
-          <div class="modal-header bg-danger text-white">
-            <h5 class="modal-title fw-bold" id="modal-dash-str-sip-title">
-              <i class="fas fa-id-card-alt me-2" aria-hidden="true"></i>Peringatan Masa Berlaku STR & SIP (≤ 6 Bulan)
-            </h5>
-            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
-          </div>
-          <div class="modal-body p-3">
-            <ul class="nav nav-tabs nav-fill mb-3" id="tabStrSip" role="tablist">
-              <li class="nav-item" role="presentation">
-                <button class="nav-link active fw-bold" id="tab-str-link" data-bs-toggle="tab" data-bs-target="#tab-str" type="button" role="tab" aria-controls="tab-str" aria-selected="true">
-                  <i class="fas fa-certificate text-danger me-1" aria-hidden="true"></i> Surat Tanda Registrasi (STR)
-                </button>
-              </li>
-              <li class="nav-item" role="presentation">
-                <button class="nav-link fw-bold" id="tab-sip-link" data-bs-toggle="tab" data-bs-target="#tab-sip" type="button" role="tab" aria-controls="tab-sip" aria-selected="false">
-                  <i class="fas fa-file-medical text-primary me-1" aria-hidden="true"></i> Surat Izin Praktik (SIP)
-                </button>
-              </li>
-            </ul>
-            <div class="tab-content" id="tabStrSipContent">
-              <div class="tab-pane fade show active" id="tab-str" role="tabpanel" aria-labelledby="tab-str-link">
-                <div class="table-responsive">
-                  <table class="table table-sm table-hover align-middle mb-0">
-                    <caption class="visually-hidden">Daftar STR yang Mendekati Masa Kedaluwarsa</caption>
-                    <thead class="table-light">
-                      <tr>
-                        <th scope="col" class="text-center" style="width: 45px;">No</th>
-                        <th scope="col">Nama Tenaga Medis</th>
-                        <th scope="col">Nomor STR</th>
-                        <th scope="col">Masa Berlaku</th>
-                        <th scope="col">Status Sisa Waktu</th>
-                      </tr>
-                    </thead>
-                    <tbody id="tbody-dash-str"></tbody>
-                  </table>
-                </div>
-              </div>
-              <div class="tab-pane fade" id="tab-sip" role="tabpanel" aria-labelledby="tab-sip-link">
-                <div class="table-responsive">
-                  <table class="table table-sm table-hover align-middle mb-0">
-                    <caption class="visually-hidden">Daftar SIP yang Mendekati Masa Kedaluwarsa</caption>
-                    <thead class="table-light">
-                      <tr>
-                        <th scope="col" class="text-center" style="width: 45px;">No</th>
-                        <th scope="col">Nama Tenaga Medis</th>
-                        <th scope="col">Nomor SIP</th>
-                        <th scope="col">Masa Berlaku</th>
-                        <th scope="col">Status Sisa Waktu</th>
-                      </tr>
-                    </thead>
-                    <tbody id="tbody-dash-sip"></tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="modal-footer bg-light py-2">
-            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Modal Pensiun -->
-    <div class="modal fade" id="modal-dash-pensiun" tabindex="-1" aria-modal="true" role="dialog" aria-labelledby="modal-dash-pensiun-title" aria-hidden="true">
-      <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow">
-          <div class="modal-header bg-info text-white">
-            <h5 class="modal-title fw-bold" id="modal-dash-pensiun-title">
-              <i class="fas fa-user-clock me-2" aria-hidden="true"></i>Daftar Pegawai Mendekati Usia Pensiun (≥56 Tahun)
-            </h5>
-            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
-          </div>
-          <div class="modal-body p-0">
-            <div class="table-responsive">
-              <table class="table table-sm table-striped table-hover mb-0 align-middle">
-                <caption class="visually-hidden">Daftar Pegawai Mendekati Usia Pensiun</caption>
-                <thead class="table-light">
-                  <tr>
-                    <th scope="col" class="text-center" style="width: 45px;">No</th>
-                    <th scope="col">Nama Pegawai</th>
-                    <th scope="col">NIP</th>
-                    <th scope="col">Bagian / Unit</th>
-                    <th scope="col">Status Kepegawaian</th>
-                    <th scope="col">Usia Saat Ini</th>
-                  </tr>
-                </thead>
-                <tbody id="tbody-dash-pensiun"></tbody>
-              </table>
-            </div>
-          </div>
-          <div class="modal-footer bg-light py-2">
-            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
-          </div>
         </div>
       </div>
     </div>

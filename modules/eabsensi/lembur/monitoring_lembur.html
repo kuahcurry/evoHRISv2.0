@@ -241,55 +241,40 @@
         </div>
       </div>
     </div>
-
-    <!-- DETAIL MODAL FOR UNIT LEMBUR -->
-    <div class="modal fade" id="modal-unit-detail" tabindex="-1" aria-hidden="true">
-      <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content">
-          <div class="modal-header bg-light py-2">
-            <h6 class="modal-title fw-bold text-800" id="modal-unit-title">
-              <i class="fas fa-list-alt text-primary me-2"></i>Rincian Pengajuan Lembur Unit
-            </h6>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body p-3">
-            <div class="table-responsive">
-              <table class="table table-sm table-striped table-bordered fs--1 mb-0">
-                <thead class="bg-200">
-                  <tr>
-                    <th class="text-center" style="width: 40px;">#</th>
-                    <th>NIP</th>
-                    <th>Nama</th>
-                    <th>Tgl Lembur</th>
-                    <th>Jam Mulai Pengajuan</th>
-                    <th>Jam Selesai Pengajuan</th>
-                    <th>Jam Mulai Realisasi</th>
-                    <th>Jam Selesai Realisasi</th>
-                    <th class="text-center">Durasi</th>
-                    <th class="text-center">Status</th>
-                    <th>Keterangan</th>
-                  </tr>
-                </thead>
-                <tbody id="modal-unit-tbody">
-                  <!-- Populated by JS -->
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <div class="modal-footer py-2">
-            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
 <script type="module">
   import { httpGet } from './assets/js/core/http.js';
+  import EvoPopup from './components/EvoPopup.js';
+  import EvoDialog from './components/EvoDialog.js';
+
+  const apiBase = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
 
   let rawMonitoringData = null;
-  let detailModalInstance = null;
+  const monLemburPopup = new EvoPopup('evoMonitoringLemburPopup');
+  const monLemburDialog = new EvoDialog('evoMonitoringLemburDialog');
+
+  function showMsgDialog(title, message, type = 'warning') {
+    return new Promise((resolve) => {
+      let resolved = false;
+      const done = () => {
+        if (resolved) return;
+        resolved = true;
+        resolve();
+      };
+      monLemburDialog.open({ size: 'small', theme: 'onleftborder' }, {
+        type,
+        title,
+        label: `<div class="p-1 text-dark">${escapeXml(message)}</div>`,
+        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { monLemburDialog.close(); done(); } }]
+      });
+    });
+  }
 
   function escapeXml(unsafe) {
     if (unsafe === null || unsafe === undefined) return '';
@@ -301,49 +286,18 @@
       .replace(/'/g, '&apos;');
   }
 
-  function getDetailModal() {
-    const el = document.getElementById('modal-unit-detail');
-    if (!el) return null;
-    if (window.bootstrap && window.bootstrap.Modal) {
-      if (!detailModalInstance) {
-        detailModalInstance = new window.bootstrap.Modal(el);
-      }
-      return detailModalInstance;
-    }
-    return {
-      show: () => { el.classList.add('show'); el.style.display = 'block'; },
-      hide: () => { el.classList.remove('show'); el.style.display = 'none'; }
-    };
-  }
-
   // Validasi Input Filter: "isi terlebih dahulu"
   function validateFilters() {
     const tglAwal = document.getElementById('filter_tgl_awal')?.value.trim();
     const tglAkhir = document.getElementById('filter_tgl_akhir')?.value.trim();
 
     if (!tglAwal || !tglAkhir) {
-      if (typeof Swal !== 'undefined') {
-        Swal.fire({
-          icon: 'warning',
-          title: 'Peringatan',
-          text: 'isi terlebih dahulu'
-        });
-      } else {
-        alert('isi terlebih dahulu');
-      }
+      showMsgDialog('Peringatan', 'isi terlebih dahulu', 'warning');
       return false;
     }
 
     if (tglAwal > tglAkhir) {
-      if (typeof Swal !== 'undefined') {
-        Swal.fire({
-          icon: 'error',
-          title: 'Format Tanggal Salah',
-          text: 'Tgl Awal tidak boleh lebih besar dari Tgl Akhir!'
-        });
-      } else {
-        alert('Tgl Awal tidak boleh lebih besar dari Tgl Akhir!');
-      }
+      showMsgDialog('Format Tanggal Salah', 'Tgl Awal tidak boleh lebih besar dari Tgl Akhir!', 'warning');
       return false;
     }
 
@@ -367,7 +321,7 @@
     const tglAkhir = document.getElementById('filter_tgl_akhir')?.value.trim() || '';
     const searchUnit = document.getElementById('filter_search_unit')?.value.trim() || '';
 
-    let url = '/evoHRIS_v2.1/api/pegawai/lembur/monitoring';
+    let url = `${apiBase}/pegawai/lembur/monitoring`;
     const params = new URLSearchParams();
     if (tglAwal) params.append('tgl_awal', tglAwal);
     if (tglAkhir) params.append('tgl_akhir', tglAkhir);
@@ -491,23 +445,15 @@
 
   // Show Unit Detail Modal
   function showUnitDetailModal(unitObj) {
-    const modalTitle = document.getElementById('modal-unit-title');
-    const modalTbody = document.getElementById('modal-unit-tbody');
-    if (!modalTitle || !modalTbody) return;
-
-    modalTitle.innerHTML = `<i class="fas fa-list-alt text-primary me-2"></i>Rincian Pengajuan Lembur Unit: <span class="text-primary">${escapeXml(unitObj.unit)}</span> (${unitObj.total} Pengajuan)`;
-
+    let rowsHtml = '';
     if (!unitObj.items || unitObj.items.length === 0) {
-      modalTbody.innerHTML = `<tr><td colspan="11" class="text-center py-3 text-muted">Tidak ada rincian data pengajuan lembur</td></tr>`;
+      rowsHtml = `<tr><td colspan="11" class="text-center py-3 text-muted">Tidak ada rincian data pengajuan lembur</td></tr>`;
     } else {
-      let rowsHtml = '';
       unitObj.items.forEach((r, i) => {
         const durasi = r.durasi_jam || r.DURASI_JAM || r.durasi || '-';
         const jamMulai = r.jam_mulai ? r.jam_mulai.substring(0, 5) : '-';
         const jamSelesai = r.jam_selesai ? r.jam_selesai.substring(0, 5) : '-';
-        const tglRealisasiMulai = r.tgl_realisasi_mulai || '-';
         const jamRealisasiMulai = r.jam_realisasi_mulai ? r.jam_realisasi_mulai.substring(0, 5) : '-';
-        const tglRealisasiSelesai = r.tgl_realisasi_selesai || '-';
         const jamRealisasiSelesai = r.jam_realisasi_selesai ? r.jam_realisasi_selesai.substring(0, 5) : '-';
 
         const st = parseInt(r.status || 0, 10);
@@ -547,21 +493,43 @@
           </tr>
         `;
       });
-      modalTbody.innerHTML = rowsHtml;
     }
 
-    const modal = getDetailModal();
-    if (modal) modal.show();
+    const contentHtml = `
+      <div class="p-2">
+        <div class="table-responsive">
+          <table class="table table-sm table-striped table-bordered fs--1 mb-0">
+            <thead class="bg-200">
+              <tr>
+                <th class="text-center" style="width: 40px;">#</th>
+                <th>NIP</th>
+                <th>Nama</th>
+                <th>Tgl Lembur</th>
+                <th>Jam Mulai Pengajuan</th>
+                <th>Jam Selesai Pengajuan</th>
+                <th>Jam Mulai Realisasi</th>
+                <th>Jam Selesai Realisasi</th>
+                <th class="text-center">Durasi</th>
+                <th class="text-center">Status</th>
+                <th>Keterangan</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      </div>`;
+
+    monLemburPopup.open({ size: 'xl' }, {
+      title: `<i class="fas fa-list-alt text-primary me-2"></i>Rincian Pengajuan Lembur Unit: <span class="text-primary">${escapeXml(unitObj.unit)}</span> (${escapeXml(unitObj.total)} Pengajuan)`,
+      content: contentHtml,
+      buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => monLemburPopup.close() }]
+    });
   }
 
   // Export to Excel (CSV/XLS format)
   function exportToExcel() {
     if (!rawMonitoringData || !rawMonitoringData.units || rawMonitoringData.units.length === 0) {
-      if (typeof Swal !== 'undefined') {
-        Swal.fire({ icon: 'warning', title: 'Perhatian', text: 'Tidak ada data untuk diekspor' });
-      } else {
-        alert('Tidak ada data untuk diekspor');
-      }
+      showMsgDialog('Perhatian', 'Tidak ada data untuk diekspor', 'warning');
       return;
     }
 

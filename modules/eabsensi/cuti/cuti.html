@@ -241,15 +241,45 @@
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
   import EvoSelector from './components/EvoSelector.js';
+  import EvoDialog from './components/EvoDialog.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
 
   let selJenisCuti = null;
   let selPegawaiPengganti = null;
   let cachedPegawaiList = [];
   let currentUserData = {};
+  const cutiDialog = new EvoDialog('evoCutiPegawaiDialog');
+
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showMsgDialog(title, message, type = 'info') {
+    return new Promise((resolve) => {
+      let resolved = false;
+      const done = () => {
+        if (resolved) return;
+        resolved = true;
+        resolve();
+      };
+      cutiDialog.open({ size: 'small', theme: 'onleftborder' }, {
+        type,
+        title,
+        label: `<div class="p-1 text-dark">${escHtml(message)}</div>`,
+        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { cutiDialog.close(); done(); } }]
+      });
+    });
+  }
 
   // Utility Debounce
   function debounce(func, delay = 300) {
@@ -492,17 +522,17 @@
     const keperluan = document.getElementById('cuti_keperluan').value.trim();
 
     if (!tglMulai || !tglSampai) {
-      alert('Silakan tentukan Tanggal Cuti (Mulai s/d Sampai).');
+      await showMsgDialog('Peringatan', 'Silakan tentukan Tanggal Cuti (Mulai s/d Sampai).', 'warning');
       return;
     }
 
     if (!kdJenisCuti) {
-      alert('Silakan pilih Jenis Cuti.');
+      await showMsgDialog('Peringatan', 'Silakan pilih Jenis Cuti.', 'warning');
       return;
     }
 
     if (!keperluan) {
-      alert('Silakan tulis keperluan/alasan cuti.');
+      await showMsgDialog('Peringatan', 'Silakan tulis keperluan/alasan cuti.', 'warning');
       return;
     }
 
@@ -525,7 +555,7 @@
     try {
       const res = await httpPost(`${apiUrl}/pegawai/cuti`, payload);
       if (res && (res.code === 200 || res.status === 'ok')) {
-        alert('Pengajuan cuti berhasil dikirim.');
+        await showMsgDialog('Berhasil', 'Pengajuan cuti berhasil dikirim.', 'success');
         // Reset form input
         document.getElementById('cuti_tgl_mulai').value = '';
         document.getElementById('cuti_tgl_sampai').value = '';
@@ -538,11 +568,11 @@
         await loadDataCuti();
         await initUserData();
       } else {
-        alert((res && res.message) ? res.message : 'Gagal mengirim pengajuan cuti.');
+        await showMsgDialog('Peringatan', (res && res.message) ? res.message : 'Gagal mengirim pengajuan cuti.', 'warning');
       }
     } catch (err) {
       console.error('Error saat mengirim pengajuan cuti:', err);
-      alert('Terjadi kesalahan saat menyimpan pengajuan cuti.');
+      await showMsgDialog('Peringatan', 'Terjadi kesalahan saat menyimpan pengajuan cuti.', 'warning');
     } finally {
       submitBtn.disabled = false;
       submitBtn.innerHTML = `<i class="fas fa-paper-plane me-1"></i> Ajukan Cuti`;

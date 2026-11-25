@@ -23,7 +23,7 @@ class Konfigurasi extends BaseController
             $data = $this->mKonfig->getMaster();
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, null, false, $th->getMessage());
+            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
         }
     }
 

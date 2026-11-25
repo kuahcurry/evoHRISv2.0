@@ -128,9 +128,11 @@
     body * {
       visibility: hidden;
     }
+    #evoIjinCetakPopup, #evoIjinCetakPopup *,
     #modal-cetak-printable, #modal-cetak-printable * {
       visibility: visible;
     }
+    #evoIjinCetakPopup,
     #modal-cetak-printable {
       position: absolute;
       left: 0;
@@ -140,6 +142,8 @@
       margin: 0;
       background: #fff;
     }
+    .modal-header,
+    .modal-footer,
     .no-print {
       display: none !important;
     }
@@ -312,124 +316,72 @@
       </div>
     </div>
   </div>
-
-  <!-- MODAL CETAK SURAT IJIN PULANG AWAL -->
-  <div class="modal fade" id="modal-cetak-ijin" tabindex="-1" aria-labelledby="modalCetakIjinLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-      <div class="modal-content shadow border-0">
-        <div class="modal-header bg-light py-2 px-3 border-bottom d-flex align-items-center justify-content-between no-print">
-          <h6 class="modal-title fw-bold text-700" id="modalCetakIjinLabel">
-            <i class="fas fa-print text-primary me-2"></i>Pratinjau Surat Ijin Pulang Awal
-          </h6>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body p-4 bg-white" id="modal-cetak-printable">
-          <!-- KOP SURAT RESMI RSUD BOBONG -->
-          <div class="kop-surat-header">
-            <h5>PEMERINTAH KABUPATEN PULAU TALIABU</h5>
-            <h6>RUMAH SAKIT UMUM DAERAH BOBONG</h6>
-            <p>Jalan Lintas Bobong - Wayo, Desa Bobong, Kec. Taliabu Barat, Kab. Pulau Taliabu, Maluku Utara</p>
-          </div>
-
-          <!-- JUDUL SURAT -->
-          <div class="surat-title">
-            <h5 id="cetak-judul-surat">SURAT IJIN PULANG AWAL</h5>
-          </div>
-
-          <!-- ISI SURAT -->
-          <div class="surat-body">
-            <p class="mb-2">Yang bertanda tangan dibawah ini:</p>
-            <table class="mb-3">
-              <tr>
-                <td style="width: 140px;">Nama</td>
-                <td style="width: 15px;">:</td>
-                <td class="fw-bold" id="cetak-nama">-</td>
-              </tr>
-              <tr>
-                <td>Unit Kerja</td>
-                <td>:</td>
-                <td id="cetak-unit">Bagian Direksi</td>
-              </tr>
-            </table>
-
-            <p class="mb-2">Dengan ini mengajukan permohonan ijin untuk meninggalkan tempat kerja sebelum jam pulang pada:</p>
-            <table class="mb-4">
-              <tr>
-                <td style="width: 140px;">Hari/Tanggal</td>
-                <td style="width: 15px;">:</td>
-                <td id="cetak-hari-tanggal">Jumat / 2026-10-09</td>
-              </tr>
-              <tr>
-                <td>Jam Pulang Awal</td>
-                <td>:</td>
-                <td id="cetak-jam">09:14:00</td>
-              </tr>
-              <tr>
-                <td>Keperluan</td>
-                <td>:</td>
-                <td id="cetak-keperluan">tes</td>
-              </tr>
-            </table>
-
-            <!-- TITIMANGSA & BLOK TANDA TANGAN (BEBAS ERROR PHP) -->
-            <div class="d-flex justify-content-end mb-4">
-              <span id="cetak-titimangsa">Pulau Taliabu , 13 November 2026</span>
-            </div>
-
-            <div class="row text-center surat-ttd-container">
-              <!-- Kolom 1: Yang Mengajukan -->
-              <div class="col-4">
-                <p class="mb-1">Yang mengajukan,</p>
-                <div style="height: 65px;" class="d-flex align-items-center justify-content-center">
-                  <span class="text-muted fs--2">-</span>
-                </div>
-                <p class="fw-bold mb-0 text-decoration-underline" id="cetak-ttd-pemohon">-</p>
-              </div>
-
-              <!-- Kolom 2: Menyetujui (Atasan) - AMAN DARI ERROR PROPERTY OF NON-OBJECT -->
-              <div class="col-4">
-                <p class="mb-1">Menyetujui,</p>
-                <p class="mb-0 fs--2 text-700" id="cetak-ttd-jabatan-atasan">Kepala Bagian / Atasan</p>
-                <div style="height: 48px;"></div>
-                <p class="fw-bold mb-0 text-decoration-underline" id="cetak-ttd-nama-atasan">( __________________ )</p>
-              </div>
-
-              <!-- Kolom 3: Mengetahui (Kasie Personalia) -->
-              <div class="col-4">
-                <p class="mb-1">Mengetahui,</p>
-                <p class="mb-0 fs--2 text-700">Kasie Personalia</p>
-                <div style="height: 48px;"></div>
-                <p class="fw-bold mb-0">( __________________ )</p>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="modal-footer bg-light py-2 px-3 border-top d-flex justify-content-end align-items-center gap-2 no-print">
-          <button type="button" class="btn btn-falcon-default btn-sm" data-bs-dismiss="modal">
-            <i class="fas fa-times me-1"></i> Tutup
-          </button>
-          <button type="button" class="btn btn-primary btn-sm px-3" id="btn-print-surat-modal">
-            <i class="fas fa-print me-1"></i> Cetak Surat
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
 </template>
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
   import EvoSelector from './components/EvoSelector.js';
+  import EvoPopup from './components/EvoPopup.js';
+  import EvoDialog from './components/EvoDialog.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
 
   let selJenisIjin = null;
   let currentUserData = {};
   let cachedIjinData = [];
-  let modalCetakInstance = null;
+  const ijinCetakPopup = new EvoPopup('evoIjinCetakPopup');
+  const ijinDialog = new EvoDialog('evoIjinDialog');
+
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showMsgDialog(title, message, type = 'info') {
+    return new Promise((resolve) => {
+      let resolved = false;
+      const done = () => {
+        if (resolved) return;
+        resolved = true;
+        resolve();
+      };
+      ijinDialog.open({ size: 'small', theme: 'onleftborder' }, {
+        type,
+        title,
+        label: `<div class="p-1 text-dark">${escHtml(message)}</div>`,
+        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { ijinDialog.close(); done(); } }]
+      });
+    });
+  }
+
+  function showConfirmDialog(title, message) {
+    return new Promise((resolve) => {
+      let decided = false;
+      ijinDialog.open({ size: 'small', theme: 'onleftborder' }, {
+        type: 'question',
+        title,
+        label: `<div class="p-1 text-dark">${escHtml(message)}</div>`,
+        buttons: [
+          { label: 'Batal', class: 'btn-secondary', onClick: () => { decided = true; ijinDialog.close(); resolve(false); } },
+          { label: 'Ya, Hapus', class: 'btn-danger', onClick: () => { decided = true; ijinDialog.close(); resolve(true); } }
+        ]
+      });
+      const onClosed = () => {
+        ijinDialog.off('onClosed', onClosed);
+        if (!decided) resolve(false);
+      };
+      ijinDialog.on('onClosed', onClosed);
+    });
+  }
 
   // Nama hari dalam Bahasa Indonesia
   const HARI_INDO = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -626,7 +578,7 @@
           <tr>
             <td colspan="11" class="text-center py-4 text-muted">
               <i class="fas fa-inbox fa-2x mb-2 d-block text-300"></i>
-              Belum ada riwayat permohonan ijin${keyword ? ` untuk pencarian "${keyword}"` : ''}.
+              Belum ada riwayat permohonan ijin${keyword ? ` untuk pencarian "${escHtml(keyword)}"` : ''}.
             </td>
           </tr>
         `;
@@ -647,16 +599,16 @@
         const aksiButtons = renderActionButtons(item);
 
         html += `
-          <tr data-id="${item.KD_CUTI}">
+          <tr data-id="${escHtml(item.KD_CUTI)}">
             <td class="text-center text-muted fw-bold">${index + 1}</td>
-            <td class="fw-semi-bold">${nip}</td>
-            <td class="fw-bold text-dark">${nama}</td>
-            <td><span class="badge bg-soft-primary text-primary fs--2">${jenis}</span></td>
-            <td>${tglMulai}</td>
-            <td>${tglSampai}</td>
-            <td class="text-center"><span class="badge bg-soft-info text-info fs--2">${lama}</span></td>
-            <td>${unit}</td>
-            <td><span class="text-truncate d-inline-block" style="max-width: 180px;" title="${keperluan}">${keperluan}</span></td>
+            <td class="fw-semi-bold">${escHtml(nip)}</td>
+            <td class="fw-bold text-dark">${escHtml(nama)}</td>
+            <td><span class="badge bg-soft-primary text-primary fs--2">${escHtml(jenis)}</span></td>
+            <td>${escHtml(tglMulai)}</td>
+            <td>${escHtml(tglSampai)}</td>
+            <td class="text-center"><span class="badge bg-soft-info text-info fs--2">${escHtml(lama)}</span></td>
+            <td>${escHtml(unit)}</td>
+            <td><span class="text-truncate d-inline-block" style="max-width: 180px;" title="${escHtml(keperluan)}">${escHtml(keperluan)}</span></td>
             <td class="text-center">${statusBadge}</td>
             <td class="text-center">${aksiButtons}</td>
           </tr>
@@ -705,72 +657,89 @@
   }
 
   // Buka Modal Cetak Surat Ijin Pulang Awal
-  function openModalCetak(id) {
+  async function openModalCetak(id) {
     const item = cachedIjinData.find(x => String(x.KD_CUTI) === String(id));
     if (!item) {
-      alert('Data permohonan ijin tidak ditemukan');
+      await showMsgDialog('Peringatan', 'Data permohonan ijin tidak ditemukan', 'warning');
       return;
     }
 
-    // Nama & Unit
-    document.getElementById('cetak-nama').textContent = item.NAMA_PEGAWAI || item.NAMA || currentUserData.nama || '-';
-    document.getElementById('cetak-unit').textContent = item.BAGIAN || currentUserData.bagian || '-';
-
-    // Judul Surat Dinamis berdasarkan Jenis Ijin
-    const judulEl = document.getElementById('cetak-judul-surat');
-    if (judulEl) {
-      if (item.JENIS_CUTI && item.JENIS_CUTI.toUpperCase().includes('PULANG AWAL')) {
-        judulEl.textContent = 'SURAT IJIN PULANG AWAL';
-      } else if (item.JENIS_CUTI) {
-        judulEl.textContent = `SURAT ${item.JENIS_CUTI.toUpperCase()}`;
-      } else {
-        judulEl.textContent = 'SURAT IJIN PULANG AWAL';
-      }
+    const namaVal = item.NAMA_PEGAWAI || item.NAMA || currentUserData.nama || '-';
+    const unitVal = item.BAGIAN || currentUserData.bagian || '-';
+    let judulSurat = 'SURAT IJIN PULANG AWAL';
+    if (item.JENIS_CUTI && item.JENIS_CUTI.toUpperCase().includes('PULANG AWAL')) {
+      judulSurat = 'SURAT IJIN PULANG AWAL';
+    } else if (item.JENIS_CUTI) {
+      judulSurat = `SURAT ${item.JENIS_CUTI.toUpperCase()}`;
     }
 
-    // Hari/Tanggal: Hari / YYYY-MM-DD
-    const tglMulai = item.TANGGAL_MULAI || '';
-    document.getElementById('cetak-hari-tanggal').textContent = formatHariTanggal(tglMulai);
-
-    // Jam Pulang Awal / Jam Ijin
+    const hariTanggal = formatHariTanggal(item.TANGGAL_MULAI || '');
     const jamPulang = item.JAM_PULANG || item.JAM_MULAI || '09:14:00';
-    document.getElementById('cetak-jam').textContent = jamPulang;
-
-    // Keperluan
-    document.getElementById('cetak-keperluan').textContent = item.KEPERLUAN || '-';
-
-    // Titimangsa: Pulau Taliabu , 13 November 2026
-    const today = new Date();
-    document.getElementById('cetak-titimangsa').textContent = `Pulau Taliabu , ${formatTanggalIndo(today)}`;
-
-    // Tanda Tangan Pemohon
-    document.getElementById('cetak-ttd-pemohon').textContent = item.NAMA_PEGAWAI || item.NAMA || currentUserData.nama || '( __________________ )';
-
-    // Tanda Tangan Atasan (Aman dari PHP Notice property of non-object)
-    const elJabatanAtasan = document.getElementById('cetak-ttd-jabatan-atasan');
-    const elNamaAtasan = document.getElementById('cetak-ttd-nama-atasan');
-
+    const keperluanVal = item.KEPERLUAN || '-';
+    const titimangsa = `Pulau Taliabu , ${formatTanggalIndo(new Date())}`;
     const jabatanAtasan = item.JABATAN_ATASAN || 'Kepala Bagian / Atasan';
-    const namaAtasan = (item.NAMA_ATASAN_PEGAWAI && item.NAMA_ATASAN_PEGAWAI !== '-')
+    const rawAtasan = (item.NAMA_ATASAN_PEGAWAI && item.NAMA_ATASAN_PEGAWAI !== '-')
       ? item.NAMA_ATASAN_PEGAWAI
       : (item.NAMA_ATASAN && item.NAMA_ATASAN !== '-')
         ? item.NAMA_ATASAN
         : '( __________________ )';
+    const namaAtasan = rawAtasan.startsWith('(') ? rawAtasan : `( ${rawAtasan} )`;
 
-    if (elJabatanAtasan) elJabatanAtasan.textContent = jabatanAtasan;
-    if (elNamaAtasan) elNamaAtasan.textContent = namaAtasan.startsWith('(') ? namaAtasan : `( ${namaAtasan} )`;
+    const contentHtml = `
+      <div class="p-3 bg-white" id="modal-cetak-printable">
+        <div class="kop-surat-header">
+          <h5>PEMERINTAH KABUPATEN PULAU TALIABU</h5>
+          <h6>RUMAH SAKIT UMUM DAERAH BOBONG</h6>
+          <p>Jalan Lintas Bobong - Wayo, Desa Bobong, Kec. Taliabu Barat, Kab. Pulau Taliabu, Maluku Utara</p>
+        </div>
+        <div class="surat-title">
+          <h5>${escHtml(judulSurat)}</h5>
+        </div>
+        <div class="surat-body">
+          <p class="mb-2">Yang bertanda tangan dibawah ini:</p>
+          <table class="mb-3">
+            <tr><td style="width: 140px;">Nama</td><td style="width: 15px;">:</td><td class="fw-bold">${escHtml(namaVal)}</td></tr>
+            <tr><td>Unit Kerja</td><td>:</td><td>${escHtml(unitVal)}</td></tr>
+          </table>
+          <p class="mb-2">Dengan ini mengajukan permohonan ijin untuk meninggalkan tempat kerja sebelum jam pulang pada:</p>
+          <table class="mb-4">
+            <tr><td style="width: 140px;">Hari/Tanggal</td><td style="width: 15px;">:</td><td>${escHtml(hariTanggal)}</td></tr>
+            <tr><td>Jam Pulang Awal</td><td>:</td><td>${escHtml(jamPulang)}</td></tr>
+            <tr><td>Keperluan</td><td>:</td><td>${escHtml(keperluanVal)}</td></tr>
+          </table>
+          <div class="d-flex justify-content-end mb-4">
+            <span>${escHtml(titimangsa)}</span>
+          </div>
+          <div class="row text-center surat-ttd-container">
+            <div class="col-4">
+              <p class="mb-1">Yang mengajukan,</p>
+              <div style="height: 65px;" class="d-flex align-items-center justify-content-center"><span class="text-muted fs--2">-</span></div>
+              <p class="fw-bold mb-0 text-decoration-underline">${escHtml(namaVal || '( __________________ )')}</p>
+            </div>
+            <div class="col-4">
+              <p class="mb-1">Menyetujui,</p>
+              <p class="mb-0 fs--2 text-700">${escHtml(jabatanAtasan)}</p>
+              <div style="height: 48px;"></div>
+              <p class="fw-bold mb-0 text-decoration-underline">${escHtml(namaAtasan)}</p>
+            </div>
+            <div class="col-4">
+              <p class="mb-1">Mengetahui,</p>
+              <p class="mb-0 fs--2 text-700">Kasie Personalia</p>
+              <div style="height: 48px;"></div>
+              <p class="fw-bold mb-0">( __________________ )</p>
+            </div>
+          </div>
+        </div>
+      </div>`;
 
-    // Tampilkan Modal Bootstrap
-    const modalEl = document.getElementById('modal-cetak-ijin');
-    if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
-      if (!modalCetakInstance) {
-        modalCetakInstance = new bootstrap.Modal(modalEl);
-      }
-      modalCetakInstance.show();
-    } else {
-      modalEl.classList.add('show');
-      modalEl.style.display = 'block';
-    }
+    ijinCetakPopup.open({ size: 'large' }, {
+      title: '<i class="fas fa-print text-primary me-2"></i>Pratinjau Surat Ijin Pulang Awal',
+      content: contentHtml,
+      buttons: [
+        { label: 'Tutup', class: 'btn-falcon-default', onClick: () => ijinCetakPopup.close() },
+        { label: 'Cetak Surat', class: 'btn-primary px-3', onClick: () => window.print() }
+      ]
+    });
   }
 
   // Populate Form untuk Edit Mode
@@ -849,9 +818,11 @@
 
   // Soft Delete Permohonan Ijin
   async function deletePermohonanIjin(id) {
-    if (!confirm(`Apakah Anda yakin ingin menghapus permohonan ijin #${id}? (Data akan dinonaktifkan / soft delete)`)) {
-      return;
-    }
+    const confirmed = await showConfirmDialog(
+      'Konfirmasi Hapus Ijin',
+      `Apakah Anda yakin ingin menghapus permohonan ijin #${id}? (Data akan dinonaktifkan / soft delete)`
+    );
+    if (!confirmed) return;
 
     try {
       const res = await httpPost(`${apiUrl}/pegawai/ijin/delete`, {
@@ -860,14 +831,14 @@
       });
 
       if (res && (res.code === 200 || res.status === 200 || res.status === true)) {
-        alert(res.message || 'Permohonan ijin berhasil dihapus (soft delete).');
+        await showMsgDialog('Berhasil', res.message || 'Permohonan ijin berhasil dihapus (soft delete).', 'success');
         loadDataIjin(document.getElementById('input_search_ijin').value);
       } else {
-        alert(res.message || 'Gagal menghapus permohonan ijin.');
+        await showMsgDialog('Peringatan', res?.message || 'Gagal menghapus permohonan ijin.', 'warning');
       }
     } catch (err) {
       console.error('Error saat soft delete ijin:', err);
-      alert('Terjadi kesalahan saat menghapus data.');
+      await showMsgDialog('Peringatan', 'Terjadi kesalahan saat menghapus data.', 'warning');
     }
   }
 
@@ -883,12 +854,12 @@
 
     const jenisVal = selJenisIjin ? selJenisIjin.getValue() : '-';
     if (!jenisVal || jenisVal === '-') {
-      alert('Silakan pilih Jenis Ijin terlebih dahulu!');
+      await showMsgDialog('Peringatan', 'Silakan pilih Jenis Ijin terlebih dahulu!', 'warning');
       return;
     }
 
     if (!tanggal) {
-      alert('Tanggal Ijin wajib diisi!');
+      await showMsgDialog('Peringatan', 'Tanggal Ijin wajib diisi!', 'warning');
       return;
     }
 
@@ -896,7 +867,7 @@
     const namaVal = document.getElementById('ijin_nama').value || currentUserData.nama;
 
     if (!nipVal) {
-      alert('NIP pemohon tidak terdeteksi dari sesi aktif. Silakan pastikan Anda sudah login.');
+      await showMsgDialog('Peringatan', 'NIP pemohon tidak terdeteksi dari sesi aktif. Silakan pastikan Anda sudah login.', 'warning');
       return;
     }
 
@@ -921,15 +892,15 @@
     try {
       const res = await httpPost(`${apiUrl}/pegawai/ijin/save`, payload);
       if (res && (res.code === 200 || res.status === 200 || res.status === true)) {
-        alert(res.message || 'Permohonan ijin berhasil disimpan!');
+        await showMsgDialog('Berhasil', res.message || 'Permohonan ijin berhasil disimpan!', 'success');
         resetFormIjin();
         loadDataIjin();
       } else {
-        alert(res.message || 'Gagal menyimpan permohonan ijin.');
+        await showMsgDialog('Peringatan', res?.message || 'Gagal menyimpan permohonan ijin.', 'warning');
       }
     } catch (err) {
       console.error('Error saat menyimpan ijin:', err);
-      alert('Terjadi kesalahan koneksi server saat menyimpan data.');
+      await showMsgDialog('Peringatan', 'Terjadi kesalahan koneksi server saat menyimpan data.', 'warning');
     } finally {
       btnSimpan.disabled = false;
       btnSimpan.innerHTML = originalText;
@@ -990,14 +961,6 @@
       btnSearch.addEventListener('click', () => {
         const val = document.getElementById('input_search_ijin').value;
         loadDataIjin(val);
-      });
-    }
-
-    // Tombol Print di Modal
-    const btnPrint = document.getElementById('btn-print-surat-modal');
-    if (btnPrint) {
-      btnPrint.addEventListener('click', () => {
-        window.print();
       });
     }
   }

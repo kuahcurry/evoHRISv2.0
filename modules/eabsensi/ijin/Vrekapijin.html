@@ -39,10 +39,13 @@
     body * {
       visibility: hidden !important;
     }
+    #evoRekapIjinDokumenPopup,
+    #evoRekapIjinDokumenPopup *,
     #modal-preview-dokumen-ijin,
     #modal-preview-dokumen-ijin * {
       visibility: visible !important;
     }
+    #evoRekapIjinDokumenPopup,
     #modal-preview-dokumen-ijin {
       position: absolute !important;
       left: 0 !important;
@@ -177,128 +180,49 @@
         <span class="fs--2 text-muted">RSUD Bobong Kab. Pulau Taliabu</span>
       </div>
     </div>
-
-    <!-- MODAL PRATINJAU DOKUMEN SURAT IJIN -->
-    <div class="modal fade" id="modal-preview-dokumen-ijin" tabindex="-1" aria-labelledby="modalDokumenLabel" aria-hidden="true">
-      <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content">
-          <div class="modal-header py-2 px-3 bg-light border-bottom no-print">
-            <h6 class="modal-title fw-bold text-dark" id="modalDokumenLabel">
-              <i class="fas fa-file-alt text-primary me-2"></i>Dokumen Surat Ijin Pegawai
-            </h6>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body p-4 print-area surat-body bg-white" id="print-area-surat">
-            <!-- KOP SURAT RESMI -->
-            <div class="surat-header-kop text-center">
-              <h6 class="fw-bold mb-1" style="font-size: 11pt; letter-spacing: 0.5px;">PEMERINTAH KABUPATEN PULAU TALIABU</h6>
-              <h5 class="fw-bold mb-1" style="font-size: 13pt; letter-spacing: 0.5px;">RUMAH SAKIT UMUM DAERAH BOBONG</h5>
-              <p class="mb-0 fs--2" style="font-size: 8.5pt;">Alamat : Jalan Lintas Bobong - Wayo, Desa Bobong, Kec. Taliabu Barat, Kab. Pulau Taliabu, Maluku Utara</p>
-            </div>
-
-            <!-- JUDUL SURAT -->
-            <div class="surat-title" id="dokumen-judul-surat">SURAT IJIN PULANG AWAL</div>
-
-            <!-- ISI PERMOHONAN -->
-            <p class="mb-2">Yang bertanda tangan dibawah ini:</p>
-            <table class="table table-borderless table-sm mb-3" style="max-width: 600px; font-size: 10.5pt;">
-              <tbody>
-                <tr>
-                  <td style="width: 140px; padding: 2px 0;">Nama</td>
-                  <td style="width: 15px; padding: 2px 0;">:</td>
-                  <td class="fw-bold" style="padding: 2px 0;" id="dokumen-nama">-</td>
-                </tr>
-                <tr>
-                  <td style="padding: 2px 0;">NIP</td>
-                  <td style="padding: 2px 0;">:</td>
-                  <td style="padding: 2px 0;" id="dokumen-nip">-</td>
-                </tr>
-                <tr>
-                  <td style="padding: 2px 0;">Unit Kerja</td>
-                  <td style="padding: 2px 0;">:</td>
-                  <td style="padding: 2px 0;" id="dokumen-unit">-</td>
-                </tr>
-              </tbody>
-            </table>
-
-            <p class="mb-2">Dengan ini mengajukan permohonan ijin untuk meninggalkan tempat kerja sebelum jam pulang pada:</p>
-            <table class="table table-borderless table-sm mb-3" style="max-width: 600px; font-size: 10.5pt;">
-              <tbody>
-                <tr>
-                  <td style="width: 140px; padding: 2px 0;">Hari/Tanggal</td>
-                  <td style="width: 15px; padding: 2px 0;">:</td>
-                  <td class="fw-bold" style="padding: 2px 0;" id="dokumen-hari-tanggal">-</td>
-                </tr>
-                <tr>
-                  <td style="padding: 2px 0;">Jam Ijin</td>
-                  <td style="padding: 2px 0;">:</td>
-                  <td class="fw-bold" style="padding: 2px 0;" id="dokumen-jam">-</td>
-                </tr>
-                <tr>
-                  <td style="padding: 2px 0;">Keperluan</td>
-                  <td style="padding: 2px 0;">:</td>
-                  <td style="padding: 2px 0;" id="dokumen-keperluan">-</td>
-                </tr>
-              </tbody>
-            </table>
-
-            <!-- TITIMANGSA -->
-            <div class="text-end mb-4 me-4" style="font-size: 10.5pt;">
-              <span id="dokumen-titimangsa">Pulau Taliabu , -</span>
-            </div>
-
-            <!-- TANDA TANGAN 3 KOLOM -->
-            <div class="row text-center mt-3" style="font-size: 10pt;">
-              <div class="col-4">
-                <p class="mb-1">Yang mengajukan,</p>
-                <div style="height: 65px;" class="d-flex align-items-center justify-content-center">
-                  <span class="text-muted fs--2">-</span>
-                </div>
-                <p class="fw-bold mb-0 text-decoration-underline" id="dokumen-ttd-pemohon">-</p>
-              </div>
-
-              <div class="col-4">
-                <p class="mb-1">Menyetujui,</p>
-                <p class="mb-0 fs--2 text-muted" id="dokumen-ttd-jabatan-atasan">Kepala Bagian / Atasan</p>
-                <div style="height: 48px;" class="d-flex align-items-center justify-content-center">
-                  <span class="text-muted fs--2">-</span>
-                </div>
-                <p class="fw-bold mb-0 text-decoration-underline" id="dokumen-ttd-nama-atasan">( __________________ )</p>
-              </div>
-
-              <div class="col-4">
-                <p class="mb-1">Mengetahui,</p>
-                <p class="mb-0 fs--2 text-muted">Kasie Personalia</p>
-                <div style="height: 48px;" class="d-flex align-items-center justify-content-center">
-                  <span class="text-muted fs--2">-</span>
-                </div>
-                <p class="fw-bold mb-0">( __________________ )</p>
-              </div>
-            </div>
-          </div>
-          <div class="modal-footer py-2 px-3 bg-light border-top no-print d-flex justify-content-between">
-            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">
-              <i class="fas fa-times me-1"></i> Tutup
-            </button>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-print-dokumen">
-              <i class="fas fa-print me-1"></i> Cetak Dokumen
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
+  import EvoPopup from './components/EvoPopup.js';
+  import EvoDialog from './components/EvoDialog.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
 
   let fullIjinList = [];
-  let modalDokumen = null;
+  const dokumenPopup = new EvoPopup('evoRekapIjinDokumenPopup');
+  const rekapIjinDialog = new EvoDialog('evoRekapIjinDialog');
+
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showMsgDialog(title, message, type = 'warning') {
+    return new Promise((resolve) => {
+      let resolved = false;
+      const done = () => {
+        if (resolved) return;
+        resolved = true;
+        resolve();
+      };
+      rekapIjinDialog.open({ size: 'small', theme: 'onleftborder' }, {
+        type,
+        title,
+        label: `<div class="p-1 text-dark">${escHtml(message)}</div>`,
+        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { rekapIjinDialog.close(); done(); } }]
+      });
+    });
+  }
 
   const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const HARI_INDO = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -443,19 +367,19 @@
       const keperluan = item.KEPERLUAN || '-';
 
       html += `
-        <tr data-id="${item.KD_CUTI}">
+        <tr data-id="${escHtml(item.KD_CUTI)}">
           <td class="text-center text-muted fw-bold">${index + 1}.</td>
-          <td class="fw-semi-bold">${nip}</td>
-          <td class="fw-bold text-dark">${nama}</td>
-          <td><span class="badge badge-jenis-ijin">${jenis}</span></td>
-          <td class="text-nowrap">${tglMulaiFormatted}</td>
-          <td class="text-nowrap">${tglSampaiFormatted}</td>
-          <td class="text-nowrap">${jamMulai}</td>
-          <td class="text-nowrap">${jamSampai}</td>
-          <td>${bagian}</td>
-          <td><span title="${keperluan}">${keperluan}</span></td>
+          <td class="fw-semi-bold">${escHtml(nip)}</td>
+          <td class="fw-bold text-dark">${escHtml(nama)}</td>
+          <td><span class="badge badge-jenis-ijin">${escHtml(jenis)}</span></td>
+          <td class="text-nowrap">${escHtml(tglMulaiFormatted)}</td>
+          <td class="text-nowrap">${escHtml(tglSampaiFormatted)}</td>
+          <td class="text-nowrap">${escHtml(jamMulai)}</td>
+          <td class="text-nowrap">${escHtml(jamSampai)}</td>
+          <td>${escHtml(bagian)}</td>
+          <td><span title="${escHtml(keperluan)}">${escHtml(keperluan)}</span></td>
           <td class="text-center">
-            <button type="button" class="btn btn-falcon-info btn-xs btn-lihat-dokumen" data-id="${item.KD_CUTI}">
+            <button type="button" class="btn btn-falcon-info btn-xs btn-lihat-dokumen" data-id="${escHtml(item.KD_CUTI)}">
               <i class="fas fa-file-alt me-1"></i>Lihat
             </button>
           </td>
@@ -476,57 +400,33 @@
     });
   }
 
-  function bukaDokumenIjin(id) {
+  async function bukaDokumenIjin(id) {
     const item = fullIjinList.find(x => String(x.KD_CUTI) === String(id));
     if (!item) {
-      alert('Data permohonan ijin tidak ditemukan');
+      await showMsgDialog('Peringatan', 'Data permohonan ijin tidak ditemukan', 'warning');
       return;
     }
 
-    // Nama, NIP, & Unit
-    document.getElementById('dokumen-nama').textContent = item.NAMA_PEGAWAI || item.NAMA || '-';
-    document.getElementById('dokumen-nip').textContent = item.NIP || '-';
-    document.getElementById('dokumen-unit').textContent = item.BAGIAN || '-';
+    const namaVal = item.NAMA_PEGAWAI || item.NAMA || '-';
+    const nipVal = item.NIP || '-';
+    const unitVal = item.BAGIAN || '-';
 
-    // Judul Surat Dinamis
-    const judulEl = document.getElementById('dokumen-judul-surat');
-    if (judulEl) {
-      if (item.JENIS_CUTI && item.JENIS_CUTI.toUpperCase().includes('PULANG AWAL')) {
-        judulEl.textContent = 'SURAT IJIN PULANG AWAL';
-      } else if (item.JENIS_CUTI) {
-        judulEl.textContent = `SURAT ${item.JENIS_CUTI.toUpperCase()}`;
-      } else {
-        judulEl.textContent = 'SURAT IJIN PULANG AWAL';
-      }
+    let judulSurat = 'SURAT IJIN PULANG AWAL';
+    if (item.JENIS_CUTI && item.JENIS_CUTI.toUpperCase().includes('PULANG AWAL')) {
+      judulSurat = 'SURAT IJIN PULANG AWAL';
+    } else if (item.JENIS_CUTI) {
+      judulSurat = `SURAT ${item.JENIS_CUTI.toUpperCase()}`;
     }
 
-    // Hari / Tanggal
-    const tglMulai = item.TANGGAL_MULAI || '';
-    document.getElementById('dokumen-hari-tanggal').textContent = formatHariTanggal(tglMulai);
-
-    // Jam
+    const hariTanggal = formatHariTanggal(item.TANGGAL_MULAI || '');
     const jamMulai = formatJam(item.JAM_MULAI);
     const jamSampai = formatJam(item.JAM_PULANG || item.JAM_SELESAI);
     let jamText = jamSampai || jamMulai || '-';
     if (jamMulai && jamSampai && jamMulai !== jamSampai) {
       jamText = `${jamMulai} s/d ${jamSampai}`;
     }
-    document.getElementById('dokumen-jam').textContent = jamText;
-
-    // Keperluan
-    document.getElementById('dokumen-keperluan').textContent = item.KEPERLUAN || '-';
-
-    // Titimangsa
-    const today = new Date();
-    document.getElementById('dokumen-titimangsa').textContent = `Pulau Taliabu , ${formatTanggalIndo(today)}`;
-
-    // TTD Pemohon
-    document.getElementById('dokumen-ttd-pemohon').textContent = item.NAMA_PEGAWAI || item.NAMA || '( __________________ )';
-
-    // TTD Atasan
-    const elJabatanAtasan = document.getElementById('dokumen-ttd-jabatan-atasan');
-    const elNamaAtasan = document.getElementById('dokumen-ttd-nama-atasan');
-
+    const keperluanVal = item.KEPERLUAN || '-';
+    const titimangsa = `Pulau Taliabu , ${formatTanggalIndo(new Date())}`;
     const jabatanAtasan = item.JABATAN_ATASAN || 'Kepala Bagian / Atasan';
     const namaAtasan = (item.NAMA_ATASAN_PEGAWAI && item.NAMA_ATASAN_PEGAWAI !== '-')
       ? item.NAMA_ATASAN_PEGAWAI
@@ -534,24 +434,68 @@
         ? item.NAMA_ATASAN
         : '( __________________ )';
 
-    if (elJabatanAtasan) elJabatanAtasan.textContent = jabatanAtasan;
-    if (elNamaAtasan) elNamaAtasan.textContent = namaAtasan;
+    const contentHtml = `
+      <div class="p-3 print-area surat-body bg-white">
+        <div class="surat-header-kop text-center">
+          <h6 class="fw-bold mb-1" style="font-size: 11pt; letter-spacing: 0.5px;">PEMERINTAH KABUPATEN PULAU TALIABU</h6>
+          <h5 class="fw-bold mb-1" style="font-size: 13pt; letter-spacing: 0.5px;">RUMAH SAKIT UMUM DAERAH BOBONG</h5>
+          <p class="mb-0 fs--2" style="font-size: 8.5pt;">Alamat : Jalan Lintas Bobong - Wayo, Desa Bobong, Kec. Taliabu Barat, Kab. Pulau Taliabu, Maluku Utara</p>
+        </div>
+        <div class="surat-title">${escHtml(judulSurat)}</div>
+        <p class="mb-2">Yang bertanda tangan dibawah ini:</p>
+        <table class="table table-borderless table-sm mb-3" style="max-width: 600px; font-size: 10.5pt;">
+          <tbody>
+            <tr><td style="width: 140px; padding: 2px 0;">Nama</td><td style="width: 15px; padding: 2px 0;">:</td><td class="fw-bold" style="padding: 2px 0;">${escHtml(namaVal)}</td></tr>
+            <tr><td style="padding: 2px 0;">NIP</td><td style="padding: 2px 0;">:</td><td style="padding: 2px 0;">${escHtml(nipVal)}</td></tr>
+            <tr><td style="padding: 2px 0;">Unit Kerja</td><td style="padding: 2px 0;">:</td><td style="padding: 2px 0;">${escHtml(unitVal)}</td></tr>
+          </tbody>
+        </table>
+        <p class="mb-2">Dengan ini mengajukan permohonan ijin untuk meninggalkan tempat kerja sebelum jam pulang pada:</p>
+        <table class="table table-borderless table-sm mb-3" style="max-width: 600px; font-size: 10.5pt;">
+          <tbody>
+            <tr><td style="width: 140px; padding: 2px 0;">Hari/Tanggal</td><td style="width: 15px; padding: 2px 0;">:</td><td class="fw-bold" style="padding: 2px 0;">${escHtml(hariTanggal)}</td></tr>
+            <tr><td style="padding: 2px 0;">Jam Ijin</td><td style="padding: 2px 0;">:</td><td class="fw-bold" style="padding: 2px 0;">${escHtml(jamText)}</td></tr>
+            <tr><td style="padding: 2px 0;">Keperluan</td><td style="padding: 2px 0;">:</td><td style="padding: 2px 0;">${escHtml(keperluanVal)}</td></tr>
+          </tbody>
+        </table>
+        <div class="text-end mb-4 me-4" style="font-size: 10.5pt;">
+          <span>${escHtml(titimangsa)}</span>
+        </div>
+        <div class="row text-center mt-3" style="font-size: 10pt;">
+          <div class="col-4">
+            <p class="mb-1">Yang mengajukan,</p>
+            <div style="height: 65px;" class="d-flex align-items-center justify-content-center"><span class="text-muted fs--2">-</span></div>
+            <p class="fw-bold mb-0 text-decoration-underline">${escHtml(namaVal || '( __________________ )')}</p>
+          </div>
+          <div class="col-4">
+            <p class="mb-1">Menyetujui,</p>
+            <p class="mb-0 fs--2 text-muted">${escHtml(jabatanAtasan)}</p>
+            <div style="height: 48px;" class="d-flex align-items-center justify-content-center"><span class="text-muted fs--2">-</span></div>
+            <p class="fw-bold mb-0 text-decoration-underline">${escHtml(namaAtasan)}</p>
+          </div>
+          <div class="col-4">
+            <p class="mb-1">Mengetahui,</p>
+            <p class="mb-0 fs--2 text-muted">Kasie Personalia</p>
+            <div style="height: 48px;" class="d-flex align-items-center justify-content-center"><span class="text-muted fs--2">-</span></div>
+            <p class="fw-bold mb-0">( __________________ )</p>
+          </div>
+        </div>
+      </div>`;
 
-    // Tampilkan Modal
-    const modalEl = document.getElementById('modal-preview-dokumen-ijin');
-    if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
-      modalDokumen = new bootstrap.Modal(modalEl);
-      modalDokumen.show();
-    } else {
-      modalEl.classList.add('show');
-      modalEl.style.display = 'block';
-    }
+    dokumenPopup.open({ size: 'large' }, {
+      title: '<i class="fas fa-file-alt text-primary me-2"></i>Dokumen Surat Ijin Pegawai',
+      content: contentHtml,
+      buttons: [
+        { label: 'Tutup', class: 'btn-secondary', onClick: () => dokumenPopup.close() },
+        { label: 'Cetak Dokumen', class: 'btn-primary', onClick: () => window.print() }
+      ]
+    });
   }
 
   // Export Excel CSV UTF-8
-  function exportToExcel() {
+  async function exportToExcel() {
     if (fullIjinList.length === 0) {
-      alert('Tidak ada data ijin yang dapat diekspor.');
+      await showMsgDialog('Peringatan', 'Tidak ada data ijin yang dapat diekspor.', 'warning');
       return;
     }
 
@@ -628,14 +572,6 @@
     const btnExport = document.getElementById('btn-export-excel-ijin');
     if (btnExport) {
       btnExport.addEventListener('click', exportToExcel);
-    }
-
-    // Tombol Cetak Dokumen di Modal
-    const btnPrint = document.getElementById('btn-print-dokumen');
-    if (btnPrint) {
-      btnPrint.addEventListener('click', () => {
-        window.print();
-      });
     }
   }
 

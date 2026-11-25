@@ -164,13 +164,63 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoDialog from './components/EvoDialog.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
 
   let currentTabStatus = 'all';
   let rawIjinList = [];
+  const appIjinDialog = new EvoDialog('evoApprovalIjinDialog');
+
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showMsgDialog(title, message, type = 'info') {
+    return new Promise((resolve) => {
+      let resolved = false;
+      const done = () => {
+        if (resolved) return;
+        resolved = true;
+        resolve();
+      };
+      appIjinDialog.open({ size: 'small', theme: 'onleftborder' }, {
+        type,
+        title,
+        label: `<div class="p-1 text-dark">${escHtml(message)}</div>`,
+        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { appIjinDialog.close(); done(); } }]
+      });
+    });
+  }
+
+  function showConfirmDialog(title, message, confirmClass = 'btn-primary', confirmLabel = 'Ya, Lanjutkan') {
+    return new Promise((resolve) => {
+      let decided = false;
+      appIjinDialog.open({ size: 'small', theme: 'onleftborder' }, {
+        type: 'question',
+        title,
+        label: `<div class="p-1 text-dark">${escHtml(message)}</div>`,
+        buttons: [
+          { label: 'Batal', class: 'btn-secondary', onClick: () => { decided = true; appIjinDialog.close(); resolve(false); } },
+          { label: confirmLabel, class: confirmClass, onClick: () => { decided = true; appIjinDialog.close(); resolve(true); } }
+        ]
+      });
+      const onClosed = () => {
+        appIjinDialog.off('onClosed', onClosed);
+        if (!decided) resolve(false);
+      };
+      appIjinDialog.on('onClosed', onClosed);
+    });
+  }
 
   function debounce(func, delay = 350) {
     let timer;
@@ -304,16 +354,16 @@
         }
 
         html += `
-          <tr data-id="${item.KD_CUTI}">
+          <tr data-id="${escHtml(item.KD_CUTI)}">
             <td class="text-center text-muted fw-bold">${index + 1}</td>
-            <td class="fw-semi-bold">${nip}</td>
-            <td class="fw-bold text-dark">${nama}</td>
-            <td><span class="badge bg-soft-primary text-primary fs--2">${jenis}</span></td>
-            <td>${tglMulai}</td>
-            <td>${tglSampai}</td>
-            <td class="text-center"><span class="badge bg-soft-info text-info fs--2">${lama}</span></td>
-            <td>${unit}</td>
-            <td><span class="text-truncate d-inline-block" style="max-width: 180px;" title="${keperluan}">${keperluan}</span></td>
+            <td class="fw-semi-bold">${escHtml(nip)}</td>
+            <td class="fw-bold text-dark">${escHtml(nama)}</td>
+            <td><span class="badge bg-soft-primary text-primary fs--2">${escHtml(jenis)}</span></td>
+            <td>${escHtml(tglMulai)}</td>
+            <td>${escHtml(tglSampai)}</td>
+            <td class="text-center"><span class="badge bg-soft-info text-info fs--2">${escHtml(lama)}</span></td>
+            <td>${escHtml(unit)}</td>
+            <td><span class="text-truncate d-inline-block" style="max-width: 180px;" title="${escHtml(keperluan)}">${escHtml(keperluan)}</span></td>
             <td class="text-center">${statusBadge}</td>
             <td class="text-center">${aksiBtn}</td>
           </tr>
@@ -336,26 +386,29 @@
 
   async function updateApprovalStatus(kdCuti, newStatus) {
     let actionLabel = newStatus === 1 ? 'menyetujui' : (newStatus === 2 ? 'menolak' : 'mereset');
-    if (!confirm(`Apakah Anda yakin ingin ${actionLabel} permohonan ijin #${kdCuti}?`)) {
-      return;
-    }
+    const confirmed = await showConfirmDialog(
+      'Konfirmasi Approval Ijin',
+      `Apakah Anda yakin ingin ${actionLabel} permohonan ijin #${kdCuti}?`,
+      newStatus === 2 ? 'btn-danger' : 'btn-primary'
+    );
+    if (!confirmed) return;
 
     try {
-      const res = await httpPost(`${apiUrl}/pegawai/cuti/action_hrd`, {
+      const res = await httpPost(`${apiUrl}/pegawai/cuti/action-hrd`, {
         kd_cuti: kdCuti,
         status: newStatus,
         catatan_hrd: `Diproses melalui modul Approval Ijin pada ${new Date().toLocaleString()}`
       });
 
       if (res && (res.code === 200 || res.status === 200 || res.status === true)) {
-        alert(res.message || 'Status permohonan ijin berhasil diperbarui.');
+        await showMsgDialog('Berhasil', res.message || 'Status permohonan ijin berhasil diperbarui.', 'success');
         loadApprovalIjinData(document.getElementById('input_search_approval_ijin').value);
       } else {
-        alert(res.message || 'Gagal memperbarui status permohonan ijin.');
+        await showMsgDialog('Peringatan', res?.message || 'Gagal memperbarui status permohonan ijin.', 'warning');
       }
     } catch (err) {
       console.error('Error saat update approval ijin:', err);
-      alert('Terjadi kesalahan saat memproses status approval.');
+      await showMsgDialog('Peringatan', 'Terjadi kesalahan saat memproses status approval.', 'warning');
     }
   }
 

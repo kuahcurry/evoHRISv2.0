@@ -125,12 +125,7 @@
       <div class="card-header bg-light py-2 px-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
         <div class="d-flex align-items-center gap-2">
           <label class="form-label fs--1 mb-0 fw-bold text-muted">Status:</label>
-          <select id="filter-status-select" class="form-select form-select-sm" style="width: 190px;">
-            <option value="0" selected>Menunggu Approval</option>
-            <option value="1">Disetujui</option>
-            <option value="3">Ditolak</option>
-            <option value="all">Semua Status</option>
-          </select>
+          <div id="filter-status-select" style="width: 190px;" placeholder="Menunggu Approval"></div>
         </div>
         <div class="d-flex align-items-center" style="max-width: 280px; width: 100%;">
           <div class="input-group input-group-sm">
@@ -176,91 +171,52 @@
       </div>
     </div>
   </div>
-
-  <!-- MODAL REVIEW & APPROVAL -->
-  <div class="modal fade" id="modal-review-lembur" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-md modal-dialog-centered">
-      <div class="modal-content shadow border-0">
-        <div class="modal-header bg-light py-2 px-3 border-bottom d-flex justify-content-between align-items-center">
-          <h6 class="modal-title fw-bold text-700">
-            <i class="fas fa-tasks text-primary me-2"></i>Verifikasi Lembur Pegawai
-          </h6>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body p-3">
-          <input type="hidden" id="modal-lembur-id">
-          <table class="table table-sm table-borderless fs--1 mb-3">
-            <tbody>
-              <tr>
-                <td class="text-muted" style="width: 130px;">NIP / Nama</td>
-                <td style="width: 10px;">:</td>
-                <td class="fw-bold" id="modal-lembur-nama">-</td>
-              </tr>
-              <tr>
-                <td class="text-muted">Bagian / Unit</td>
-                <td>:</td>
-                <td id="modal-lembur-bagian">-</td>
-              </tr>
-              <tr>
-                <td class="text-muted">Tanggal Lembur</td>
-                <td>:</td>
-                <td class="fw-bold text-primary" id="modal-lembur-tanggal">-</td>
-              </tr>
-              <tr>
-                <td class="text-muted">Jenis Hari</td>
-                <td>:</td>
-                <td id="modal-lembur-kethari">-</td>
-              </tr>
-              <tr>
-                <td class="text-muted">Jam & Durasi</td>
-                <td>:</td>
-                <td id="modal-lembur-durasi">-</td>
-              </tr>
-              <tr>
-                <td class="text-muted">Uraian / Ket</td>
-                <td>:</td>
-                <td class="fst-italic" id="modal-lembur-keterangan">-</td>
-              </tr>
-              <tr>
-                <td class="text-muted">Status Saat Ini</td>
-                <td>:</td>
-                <td id="modal-lembur-status">-</td>
-              </tr>
-            </tbody>
-          </table>
-
-          <div class="mb-2">
-            <label class="form-label fs--1 fw-bold text-700" for="modal-lembur-catatan">Catatan (Opsional)</label>
-            <textarea id="modal-lembur-catatan" class="form-control form-control-sm" rows="2" placeholder="Tuliskan catatan atau alasan verifikasi..."></textarea>
-          </div>
-        </div>
-        <div class="modal-footer bg-light py-2 px-3 border-top d-flex justify-content-between">
-          <button type="button" class="btn btn-sm btn-outline-danger" id="btn-modal-tolak">
-            <i class="fas fa-times me-1"></i> Tolak Lembur
-          </button>
-          <div class="d-flex gap-2">
-            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Batal</button>
-            <button type="button" class="btn btn-sm btn-success fw-bold" id="btn-modal-setujui">
-              <i class="fas fa-check me-1"></i> Setujui Lembur
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
 </template>
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
+  import EvoSelector from './components/EvoSelector.js';
+  import EvoPopup from './components/EvoPopup.js';
+  import EvoDialog from './components/EvoDialog.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
 
   let currentAtasan = {};
   let rawLemburList = [];
-  let modalReviewInstance = null;
+  let selFilterStatus = null;
+  const reviewPopup = new EvoPopup('evoReviewLemburPopup');
+  const appLemburDialog = new EvoDialog('evoAppLemburDialog');
+
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showMsgDialog(title, message, type = 'info') {
+    return new Promise((resolve) => {
+      let resolved = false;
+      const done = () => {
+        if (resolved) return;
+        resolved = true;
+        resolve();
+      };
+      appLemburDialog.open({ size: 'small', theme: 'onleftborder' }, {
+        type,
+        title,
+        label: `<div class="p-1 text-dark">${escHtml(message)}</div>`,
+        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { appLemburDialog.close(); done(); } }]
+      });
+    });
+  }
 
   function debounce(func, delay = 300) {
     let timer;
@@ -363,21 +319,21 @@
       html += `
         <tr>
           <td class="text-center fw-semi-bold">${idx + 1}</td>
-          <td class="fw-bold text-primary">${nip}</td>
-          <td>${nama}</td>
-          <td>${bagian}</td>
-          <td class="text-nowrap">${tgl}</td>
-          <td><span class="badge bg-soft-secondary text-secondary">${ketHari}</span></td>
-          <td class="fw-bold">${durasi}</td>
-          <td>${ket}</td>
+          <td class="fw-bold text-primary">${escHtml(nip)}</td>
+          <td>${escHtml(nama)}</td>
+          <td>${escHtml(bagian)}</td>
+          <td class="text-nowrap">${escHtml(tgl)}</td>
+          <td><span class="badge bg-soft-secondary text-secondary">${escHtml(ketHari)}</span></td>
+          <td class="fw-bold">${escHtml(durasi)}</td>
+          <td>${escHtml(ket)}</td>
           <td class="text-center">${badge}</td>
           <td class="text-center">
             ${isPending ? `
-              <button type="button" class="btn btn-primary btn-xs btn-proses-approval" data-id="${row.id_lembur}">
+              <button type="button" class="btn btn-primary btn-xs btn-proses-approval" data-id="${escHtml(row.id_lembur)}">
                 <i class="fas fa-edit me-1"></i> Proses
               </button>
             ` : `
-              <button type="button" class="btn btn-falcon-default btn-xs btn-detail-approval" data-id="${row.id_lembur}">
+              <button type="button" class="btn btn-falcon-default btn-xs btn-detail-approval" data-id="${escHtml(row.id_lembur)}">
                 <i class="fas fa-eye me-1"></i> Detail
               </button>
             `}
@@ -400,7 +356,7 @@
   }
 
   function applyFilter() {
-    const filterStatus = document.getElementById('filter-status-select').value;
+    const filterStatus = (selFilterStatus ? selFilterStatus.value : document.getElementById('filter-status-select')?.value) || '0';
     const searchVal = (document.getElementById('approval-lembur-cari').value || '').toLowerCase().trim();
 
     let filtered = rawLemburList.filter(row => {
@@ -463,41 +419,48 @@
   }
 
   function openReviewModal(item) {
-    document.getElementById('modal-lembur-id').value = item.id_lembur;
-    document.getElementById('modal-lembur-nama').textContent = `${item.NIP_PEGAWAI || item.id_pegawai || '-'} - ${item.NAMA_PEGAWAI || item.nama || '-'}`;
-    document.getElementById('modal-lembur-bagian').textContent = item.BAGIAN_PEGAWAI || '-';
-    document.getElementById('modal-lembur-tanggal').textContent = item.tanggal_lembur || '-';
-    document.getElementById('modal-lembur-kethari').textContent = item.KET_HARI || '-';
-    document.getElementById('modal-lembur-durasi').textContent = `${item.jam_mulai || '-'} s/d ${item.jam_selesai || '-'} (${item.DURASI || item.durasi + ' Jam'})`;
-    document.getElementById('modal-lembur-keterangan').textContent = item.keterangan || '-';
-    document.getElementById('modal-lembur-status').innerHTML = getBadgeApproval(item);
-    document.getElementById('modal-lembur-catatan').value = '';
-
     const pr = parseInt(item.progress_approval ?? 0, 10);
     const st = parseInt(item.status ?? 0, 10);
     const isPending = pr === 0 && st === 0;
 
-    const btnSetujui = document.getElementById('btn-modal-setujui');
-    const btnTolak = document.getElementById('btn-modal-tolak');
-    if (btnSetujui && btnTolak) {
-      btnSetujui.style.display = isPending ? 'inline-block' : 'none';
-      btnTolak.style.display = isPending ? 'inline-block' : 'none';
-    }
+    const contentHtml = `
+      <div class="p-2">
+        <table class="table table-sm table-borderless fs--1 mb-3">
+          <tbody>
+            <tr><td class="text-muted" style="width: 130px;">NIP / Nama</td><td style="width: 10px;">:</td><td class="fw-bold">${escHtml(item.NIP_PEGAWAI || item.id_pegawai || '-')} - ${escHtml(item.NAMA_PEGAWAI || item.nama || '-')}</td></tr>
+            <tr><td class="text-muted">Bagian / Unit</td><td>:</td><td>${escHtml(item.BAGIAN_PEGAWAI || '-')}</td></tr>
+            <tr><td class="text-muted">Tanggal Lembur</td><td>:</td><td class="fw-bold text-primary">${escHtml(item.tanggal_lembur || '-')}</td></tr>
+            <tr><td class="text-muted">Jenis Hari</td><td>:</td><td>${escHtml(item.KET_HARI || '-')}</td></tr>
+            <tr><td class="text-muted">Jam &amp; Durasi</td><td>:</td><td>${escHtml(item.jam_mulai || '-')} s/d ${escHtml(item.jam_selesai || '-')} (${escHtml(item.DURASI || `${item.durasi || 0} Jam`)})</td></tr>
+            <tr><td class="text-muted">Uraian / Ket</td><td>:</td><td class="fst-italic">${escHtml(item.keterangan || '-')}</td></tr>
+            <tr><td class="text-muted">Status Saat Ini</td><td>:</td><td>${getBadgeApproval(item)}</td></tr>
+          </tbody>
+        </table>
+        ${isPending ? `
+          <div class="mb-2">
+            <label class="form-label fs--1 fw-bold text-700" for="modal-lembur-catatan">Catatan (Opsional)</label>
+            <textarea id="modal-lembur-catatan" class="form-control form-control-sm" rows="2" placeholder="Tuliskan catatan atau alasan verifikasi..."></textarea>
+          </div>
+        ` : ''}
+      </div>`;
 
-    const modalEl = document.getElementById('modal-review-lembur');
-    if (!modalReviewInstance) {
-      modalReviewInstance = new bootstrap.Modal(modalEl);
-    }
-    modalReviewInstance.show();
+    const buttons = isPending
+      ? [
+          { label: 'Tolak Lembur', class: 'btn-outline-danger', onClick: () => handleRejectAtasan(item.id_lembur) },
+          { label: 'Batal', class: 'btn-secondary', onClick: () => reviewPopup.close() },
+          { label: 'Setujui Lembur', class: 'btn-success fw-bold', onClick: () => handleApproveAtasan(item.id_lembur) }
+        ]
+      : [{ label: 'Tutup', class: 'btn-secondary', onClick: () => reviewPopup.close() }];
+
+    reviewPopup.open({ size: 'medium' }, {
+      title: '<i class="fas fa-tasks text-primary me-2"></i>Verifikasi Lembur Pegawai',
+      content: contentHtml,
+      buttons
+    });
   }
 
-  async function handleApproveAtasan() {
-    const idLembur = document.getElementById('modal-lembur-id').value;
-    const catatan = document.getElementById('modal-lembur-catatan').value;
-
-    const btn = document.getElementById('btn-modal-setujui');
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Memproses...';
+  async function handleApproveAtasan(idLembur) {
+    const catatan = document.getElementById('modal-lembur-catatan')?.value || '';
 
     try {
       const res = await httpPost(`${apiUrl}/pegawai/lembur/approve-atasan`, {
@@ -507,40 +470,24 @@
       });
 
       if (res && res.code === 200) {
-        if (typeof Swal !== 'undefined') {
-          Swal.fire({
-            title: 'Disetujui!',
-            text: 'Pengajuan lembur telah disetujui dan diteruskan ke HRD.',
-            icon: 'success',
-            timer: 1500,
-            showConfirmButton: false
-          });
-        }
-        if (modalReviewInstance) modalReviewInstance.hide();
+        reviewPopup.close();
+        await showMsgDialog('Disetujui!', 'Pengajuan lembur telah disetujui dan diteruskan ke HRD.', 'success');
         loadData();
       } else {
-        alert(res.message || 'Gagal menyetujui pengajuan');
+        await showMsgDialog('Peringatan', res?.message || 'Gagal menyetujui pengajuan', 'warning');
       }
     } catch (e) {
-      alert('Terjadi kesalahan jaringan');
-    } finally {
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fas fa-check me-1"></i> Setujui Lembur';
+      await showMsgDialog('Peringatan', 'Terjadi kesalahan jaringan', 'warning');
     }
   }
 
-  async function handleRejectAtasan() {
-    const idLembur = document.getElementById('modal-lembur-id').value;
-    const catatan = document.getElementById('modal-lembur-catatan').value;
+  async function handleRejectAtasan(idLembur) {
+    const catatan = document.getElementById('modal-lembur-catatan')?.value || '';
 
     if (!catatan || catatan.trim() === '') {
-      alert('Silakan tuliskan alasan penolakan pada kolom catatan!');
+      await showMsgDialog('Peringatan', 'Silakan tuliskan alasan penolakan pada kolom catatan!', 'warning');
       return;
     }
-
-    const btn = document.getElementById('btn-modal-tolak');
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Memproses...';
 
     try {
       const res = await httpPost(`${apiUrl}/pegawai/lembur/reject-atasan`, {
@@ -550,52 +497,42 @@
       });
 
       if (res && res.code === 200) {
-        if (typeof Swal !== 'undefined') {
-          Swal.fire({
-            title: 'Ditolak',
-            text: 'Pengajuan lembur telah ditolak.',
-            icon: 'warning',
-            timer: 1500,
-            showConfirmButton: false
-          });
-        }
-        if (modalReviewInstance) modalReviewInstance.hide();
+        reviewPopup.close();
+        await showMsgDialog('Ditolak', 'Pengajuan lembur telah ditolak.', 'warning');
         loadData();
       } else {
-        alert(res.message || 'Gagal menolak pengajuan');
+        await showMsgDialog('Peringatan', res?.message || 'Gagal menolak pengajuan', 'warning');
       }
     } catch (e) {
-      alert('Terjadi kesalahan jaringan');
-    } finally {
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fas fa-times me-1"></i> Tolak Lembur';
+      await showMsgDialog('Peringatan', 'Terjadi kesalahan jaringan', 'warning');
     }
   }
 
   async function initApprovalLemburModule() {
     initAtasanSession();
-    await loadData();
 
-    const statusSel = document.getElementById('filter-status-select');
-    if (statusSel) {
-      statusSel.addEventListener('change', (e) => {
-        // Sync status active card
-        document.querySelectorAll('.stat-card-lembur').forEach(card => {
-          if (card.getAttribute('data-filter-status') === e.target.value) {
-            card.classList.add('active');
-          } else {
-            card.classList.remove('active');
-          }
-        });
-        applyFilter();
+    selFilterStatus = new EvoSelector('filter-status-select', [
+      { value: '0', text: 'Menunggu Approval' },
+      { value: '1', text: 'Disetujui' },
+      { value: '3', text: 'Ditolak' },
+      { value: 'all', text: 'Semua Status' }
+    ]);
+    selFilterStatus.setValue('0');
+
+    selFilterStatus.on('selected', () => {
+      const val = selFilterStatus.value || '0';
+      document.querySelectorAll('.stat-card-lembur').forEach(card => {
+        card.classList.toggle('active', card.getAttribute('data-filter-status') === val);
       });
-    }
+      applyFilter();
+    });
+
+    await loadData();
 
     document.querySelectorAll('.stat-card-lembur').forEach(card => {
       card.addEventListener('click', () => {
-        const val = card.getAttribute('data-filter-status');
-        const s = document.getElementById('filter-status-select');
-        if (s) s.value = val;
+        const val = card.getAttribute('data-filter-status') || 'all';
+        if (selFilterStatus) selFilterStatus.setValue(val);
         document.querySelectorAll('.stat-card-lembur').forEach(c => c.classList.remove('active'));
         card.classList.add('active');
         applyFilter();
@@ -611,12 +548,6 @@
 
     const btnRefresh = document.getElementById('btn-refresh-approval');
     if (btnRefresh) btnRefresh.addEventListener('click', loadData);
-
-    const btnSetujui = document.getElementById('btn-modal-setujui');
-    if (btnSetujui) btnSetujui.addEventListener('click', handleApproveAtasan);
-
-    const btnTolak = document.getElementById('btn-modal-tolak');
-    if (btnTolak) btnTolak.addEventListener('click', handleRejectAtasan);
   }
 
   initApprovalLemburModule();

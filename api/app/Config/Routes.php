@@ -167,6 +167,7 @@ $routes->post('/pegawai/cuti/save', 'Pegawai::save_cuti');
 $routes->post('/pegawai/cuti/approve-hrd', 'Pegawai::approve_cuti_hrd');
 $routes->post('/pegawai/cuti/reject-hrd', 'Pegawai::reject_cuti_hrd');
 $routes->post('/pegawai/cuti/action-hrd', 'Pegawai::action_cuti_hrd');
+$routes->post('/pegawai/cuti/action_hrd', 'Pegawai::action_cuti_hrd');
 $routes->match(['post', 'delete'], '/pegawai/cuti/delete', 'Pegawai::delete_cuti');
 $routes->match(['post', 'delete'], '/pegawai/cuti/delete/(:segment)', 'Pegawai::delete_cuti/$1');
 
@@ -386,6 +387,10 @@ $routes->match(['get', 'post'], '/absensi/jadwal-pegawai/rekap-kehadiran/cetak',
 $routes->get('/absensi/jadwal-pegawai/rekap-best-performance', 'Absensi::getJadwalPegawaiRekapBestPerformance');
 $routes->match(['get', 'post'], '/absensi/jadwal-pegawai/rekap-best-performance/cetak', 'Absensi::cetakRekapBestPerformance');
 $routes->get('/absensi/jadwal-pegawai/rekap-absensi-apel-grafik', 'Absensi::getJadwalPegawaiRekapAbsensiApelGrafik');
+$routes->get('/absensi/jadwal-pegawai/rekap-status-absensi', 'Absensi::getJadwalPegawaiRekapStatusAbsensi');
+$routes->match(['get', 'post'], '/absensi/jadwal-pegawai/rekap-status-absensi/cetak', 'Absensi::cetakRekapStatusAbsensi');
+$routes->get('/absensi/jadwal-pegawai/rekap-absensi-struktural', 'Absensi::getJadwalPegawaiRekapAbsensiStruktural');
+$routes->match(['get', 'post'], '/absensi/jadwal-pegawai/rekap-absensi-struktural/cetak', 'Absensi::cetakRekapAbsensiStruktural');
 
 // eKinerja Modernized Endpoints
 $routes->get('/kinerja/master', 'Kinerja::getMaster');

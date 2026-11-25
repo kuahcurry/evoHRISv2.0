@@ -299,12 +299,7 @@
       <small class="text-muted" id="info-records-hrd">Menampilkan 0 data</small>
       <div class="d-flex align-items-center gap-2">
         <label for="select-limit-hrd" class="fs--2 text-muted mb-0">Baris:</label>
-        <select class="form-select form-select-sm" id="select-limit-hrd" style="width: auto;">
-          <option value="25">25</option>
-          <option value="50" selected>50</option>
-          <option value="100">100</option>
-          <option value="all">Semua</option>
-        </select>
+        <div id="select-limit-hrd" style="min-width: 110px;"></div>
       </div>
     </div>
   </div>
@@ -312,14 +307,74 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoSelector from './components/EvoSelector.js';
+  import EvoPopup from './components/EvoPopup.js';
+  import EvoDialog from './components/EvoDialog.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
 
   let rawHrdList = [];
   let currentFilterStatus = '0'; // default: Menunggu HRD
   let selectedItem = null;
+  const dlHrdRejectPopup = new EvoPopup('evoDlHrdRejectPopup');
+  const dlHrdDialog = new EvoDialog('evoDlHrdDialog');
+  const selLimitHrd = new EvoSelector('select-limit-hrd', [
+    { value: '25', text: '25' },
+    { value: '50', text: '50' },
+    { value: '100', text: '100' },
+    { value: 'all', text: 'Semua' }
+  ]);
+  selLimitHrd.setValue('50');
+
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showMsgDialog(title, message, type = 'info') {
+    return new Promise((resolve) => {
+      let resolved = false;
+      const done = () => {
+        if (resolved) return;
+        resolved = true;
+        resolve();
+      };
+      dlHrdDialog.open({ size: 'small', theme: 'onleftborder' }, {
+        type,
+        title,
+        label: `<div class="p-1 text-dark">${escHtml(message)}</div>`,
+        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { dlHrdDialog.close(); done(); } }]
+      });
+    });
+  }
+
+  function showConfirmDialog(title, message) {
+    return new Promise((resolve) => {
+      let decided = false;
+      dlHrdDialog.open({ size: 'small', theme: 'onleftborder' }, {
+        type: 'question',
+        title,
+        label: `<div class="p-1 text-dark">${escHtml(message).replace(/\n/g, '<br>')}</div>`,
+        buttons: [
+          { label: 'Batal', class: 'btn-secondary', onClick: () => { decided = true; dlHrdDialog.close(); resolve(false); } },
+          { label: 'Ya, Setujui', class: 'btn-success', onClick: () => { decided = true; dlHrdDialog.close(); resolve(true); } }
+        ]
+      });
+      const onClosed = () => {
+        dlHrdDialog.off('onClosed', onClosed);
+        if (!decided) resolve(false);
+      };
+      dlHrdDialog.on('onClosed', onClosed);
+    });
+  }
 
   function formatTanggalIndo(dateStr) {
     if (!dateStr || dateStr === '0000-00-00') return '-';
@@ -406,7 +461,7 @@
     const hint = document.getElementById('hrd-status-hint');
     if (hint) {
       hint.className = 'badge bg-soft-success text-success fs--2';
-      hint.innerHTML = `<i class="fas fa-check me-1"></i>Memverifikasi: ${row.nama || '-'}`;
+      hint.innerHTML = `<i class="fas fa-check me-1"></i>Memverifikasi: ${escHtml(row.nama || '-')}`;
     }
 
     // Scroll smoothly to form
@@ -450,7 +505,7 @@
       return;
     }
 
-    const limitVal = document.getElementById('select-limit-hrd')?.value || '50';
+    const limitVal = selLimitHrd.value || '50';
     const limit = limitVal === 'all' ? data.length : parseInt(limitVal, 10);
     const displayedData = data.slice(0, limit);
 
@@ -469,21 +524,21 @@
       const badge = getBadgeStatus(row);
 
       html += `
-        <tr data-id="${row.id_dinasluar}">
+        <tr data-id="${escHtml(row.id_dinasluar)}">
           <td class="text-center text-muted fw-semibold">${idx + 1}</td>
-          <td><span class="badge bg-light text-dark font-monospace">${nip}</span></td>
-          <td class="fw-bold text-dark">${nama}</td>
-          <td><span class="badge bg-soft-primary text-primary">${bagian}</span></td>
-          <td>${tglMulai}</td>
-          <td>${tglSelesai}</td>
-          <td>${tglRealisasi}</td>
-          <td class="text-center font-monospace">${jamMulaiReal}</td>
-          <td class="text-center font-monospace">${jamSelesaiReal}</td>
-          <td class="fw-semibold text-primary">${waktu}</td>
-          <td class="text-truncate" style="max-width: 180px;" title="${keterangan.replace(/"/g, '&quot;')}">${keterangan}</td>
+          <td><span class="badge bg-light text-dark font-monospace">${escHtml(nip)}</span></td>
+          <td class="fw-bold text-dark">${escHtml(nama)}</td>
+          <td><span class="badge bg-soft-primary text-primary">${escHtml(bagian)}</span></td>
+          <td>${escHtml(tglMulai)}</td>
+          <td>${escHtml(tglSelesai)}</td>
+          <td>${escHtml(tglRealisasi)}</td>
+          <td class="text-center font-monospace">${escHtml(jamMulaiReal)}</td>
+          <td class="text-center font-monospace">${escHtml(jamSelesaiReal)}</td>
+          <td class="fw-semibold text-primary">${escHtml(waktu)}</td>
+          <td class="text-truncate" style="max-width: 180px;" title="${escHtml(keterangan)}">${escHtml(keterangan)}</td>
           <td class="text-center">${badge}</td>
           <td class="text-center">
-            <button type="button" class="btn btn-sm btn-outline-primary btn-pilih-row px-2 py-1" data-id="${row.id_dinasluar}" title="Pilih & Verifikasi">
+            <button type="button" class="btn btn-sm btn-outline-primary btn-pilih-row px-2 py-1" data-id="${escHtml(row.id_dinasluar)}" title="Pilih & Verifikasi">
               <i class="fas fa-edit me-1"></i>Pilih
             </button>
           </td>
@@ -573,13 +628,13 @@
 
   async function handleApproveHrd() {
     if (!selectedItem) {
-      alert('Pilih data pengajuan dinas luar pada tabel terlebih dahulu.');
+      await showMsgDialog('Peringatan', 'Pilih data pengajuan dinas luar pada tabel terlebih dahulu.', 'warning');
       return;
     }
 
     const tglReal = document.getElementById('hrd_tgl_realisasi')?.value;
     if (!tglReal) {
-      alert('isi terlebih dahulu tanggal realisasi dinas luar.');
+      await showMsgDialog('Peringatan', 'isi terlebih dahulu tanggal realisasi dinas luar.', 'warning');
       document.getElementById('hrd_tgl_realisasi')?.focus();
       return;
     }
@@ -593,7 +648,8 @@
       `Tanggal Realisasi: ${tglReal}\n` +
       `Jam: ${jamMulaiReal} s/d ${jamSelesaiReal}`;
 
-    if (!confirm(confirmMsg)) return;
+    const confirmed = await showConfirmDialog('Konfirmasi Approval HRD', confirmMsg);
+    if (!confirmed) return;
 
     const btnApprove = document.getElementById('btn-hrd-approve');
     if (btnApprove) {
@@ -613,15 +669,15 @@
 
       const res = await httpPost(`${apiUrl}/pegawai/dinas-luar/approve-hrd`, payload);
       if (res && res.code === 200) {
-        alert(res.message || 'Dinas luar berhasil disetujui HRD!');
+        await showMsgDialog('Berhasil', res.message || 'Dinas luar berhasil disetujui HRD!', 'success');
         resetForm();
         await loadApprovalDinasLuarHrd();
       } else {
-        alert(res.message || 'Gagal menyetujui dinas luar.');
+        await showMsgDialog('Peringatan', res?.message || 'Gagal menyetujui dinas luar.', 'warning');
       }
     } catch (err) {
       console.error('Error approve dinas luar:', err);
-      alert('Terjadi kesalahan saat memproses approval HRD: ' + (err.message || 'Error'));
+      await showMsgDialog('Peringatan', 'Terjadi kesalahan saat memproses approval HRD: ' + (err.message || 'Error'), 'warning');
     } finally {
       if (btnApprove) {
         btnApprove.disabled = false;
@@ -630,15 +686,7 @@
     }
   }
 
-  async function handleRejectHrd() {
-    if (!selectedItem) {
-      alert('Pilih data pengajuan dinas luar pada tabel terlebih dahulu.');
-      return;
-    }
-
-    const catatanReject = prompt(`Alasan penolakan pengajuan dinas luar untuk ${selectedItem.nama || '-'}:`, document.getElementById('hrd_catatan')?.value || '');
-    if (catatanReject === null) return; // User cancelled
-
+  async function submitRejectDlHrd(catatanReject) {
     const btnReject = document.getElementById('btn-hrd-reject');
     if (btnReject) {
       btnReject.disabled = true;
@@ -653,21 +701,50 @@
 
       const res = await httpPost(`${apiUrl}/pegawai/dinas-luar/reject-hrd`, payload);
       if (res && res.code === 200) {
-        alert(res.message || 'Pengajuan dinas luar berhasil ditolak HRD.');
+        await showMsgDialog('Berhasil', res.message || 'Pengajuan dinas luar berhasil ditolak HRD.', 'success');
         resetForm();
         await loadApprovalDinasLuarHrd();
       } else {
-        alert(res.message || 'Gagal menolak dinas luar.');
+        await showMsgDialog('Peringatan', res?.message || 'Gagal menolak dinas luar.', 'warning');
       }
     } catch (err) {
       console.error('Error reject dinas luar:', err);
-      alert('Terjadi kesalahan saat menolak dinas luar: ' + (err.message || 'Error'));
+      await showMsgDialog('Peringatan', 'Terjadi kesalahan saat menolak dinas luar: ' + (err.message || 'Error'), 'warning');
     } finally {
       if (btnReject) {
         btnReject.disabled = false;
         btnReject.innerHTML = '<i class="fas fa-times me-1"></i>Tolak HRD';
       }
     }
+  }
+
+  async function handleRejectHrd() {
+    if (!selectedItem) {
+      await showMsgDialog('Peringatan', 'Pilih data pengajuan dinas luar pada tabel terlebih dahulu.', 'warning');
+      return;
+    }
+
+    const defaultCatatan = document.getElementById('hrd_catatan')?.value || '';
+    dlHrdRejectPopup.open({ size: 'small' }, {
+      title: '<i class="fas fa-times-circle text-danger me-2"></i>Tolak Dinas Luar',
+      content: `
+        <div class="p-2">
+          <div class="mb-2 fs--1 text-dark">Alasan penolakan pengajuan dinas luar untuk <strong>${escHtml(selectedItem.nama || '-')}</strong>:</div>
+          <textarea id="hrd-dl-reject-reason" class="form-control form-control-sm" rows="3" placeholder="Tuliskan alasan penolakan...">${escHtml(defaultCatatan)}</textarea>
+        </div>`,
+      buttons: [
+        { label: 'Batal', class: 'btn-secondary', onClick: () => dlHrdRejectPopup.close() },
+        {
+          label: 'Tolak HRD',
+          class: 'btn-danger',
+          onClick: async () => {
+            const catatanReject = document.getElementById('hrd-dl-reject-reason')?.value || '';
+            dlHrdRejectPopup.close();
+            await submitRejectDlHrd(catatanReject);
+          }
+        }
+      ]
+    });
   }
 
   // Event Listeners
@@ -726,7 +803,7 @@
     });
   });
 
-  document.getElementById('select-limit-hrd')?.addEventListener('change', () => {
+  selLimitHrd.on('selected', () => {
     applyFiltersHrd();
   });
 

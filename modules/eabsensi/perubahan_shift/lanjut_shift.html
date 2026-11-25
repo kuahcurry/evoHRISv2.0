@@ -253,6 +253,13 @@
     const localDialog = new EvoDialog('lsLocalDialog');
     const localPopup = new EvoPopup('lsLocalPopup');
 
+    const escHtml = (str) => String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
     const startLoader = (label = 'Memproses data...') => {
       if (typeof window.showLoader === 'function') window.showLoader();
       else localLoader.show({ label });
@@ -506,18 +513,18 @@
       elTableBody.innerHTML = rows.map((r, idx) => `
         <tr>
           <td class="text-center fw-semibold text-muted">${idx + 1}</td>
-          <td class="fw-bold text-dark">${r.NIP || '-'}</td>
-          <td class="fw-semibold">${r.NAMA || '-'}</td>
-          <td>${r.BAGIAN || r.nama_bagian || '-'}</td>
-          <td class="text-center"><span class="badge bg-soft-primary text-primary">${r.TGL || r.TANGGAL || '-'}</span></td>
-          <td class="text-center"><span class="badge bg-soft-info text-info">${r.STANDARISASI || r.SHIFT || '-'}</span></td>
-          <td class="text-center">${r.NAMA_TIM || r.TIM || '-'}</td>
+          <td class="fw-bold text-dark">${escHtml(r.NIP || '-')}</td>
+          <td class="fw-semibold">${escHtml(r.NAMA || '-')}</td>
+          <td>${escHtml(r.BAGIAN || r.nama_bagian || '-')}</td>
+          <td class="text-center"><span class="badge bg-soft-primary text-primary">${escHtml(r.TGL || r.TANGGAL || '-')}</span></td>
+          <td class="text-center"><span class="badge bg-soft-info text-info">${escHtml(r.STANDARISASI || r.SHIFT || '-')}</span></td>
+          <td class="text-center">${escHtml(r.NAMA_TIM || r.TIM || '-')}</td>
           <td class="text-center">
             <div class="btn-group btn-group-sm">
-              <button type="button" class="btn btn-falcon-default text-warning btn-ls-edit" data-id="${r.ID_PERENCANAAN}" title="Ubah Jadwal">
+              <button type="button" class="btn btn-falcon-default text-warning btn-ls-edit" data-id="${escHtml(r.ID_PERENCANAAN)}" title="Ubah Jadwal">
                 <i class="fas fa-edit"></i>
               </button>
-              <button type="button" class="btn btn-falcon-default text-danger btn-ls-del" data-id="${r.ID_PERENCANAAN}" title="Hapus Jadwal">
+              <button type="button" class="btn btn-falcon-default text-danger btn-ls-del" data-id="${escHtml(r.ID_PERENCANAAN)}" title="Hapus Jadwal">
                 <i class="fas fa-trash-alt"></i>
               </button>
             </div>
@@ -565,11 +572,11 @@
               await showMsg(res.data?.message || 'Data lanjut shift berhasil dihapus.', 'info');
               await loadTable();
             } else {
-              await showMsg(res?.data?.message || res?.message || 'Gagal menghapus jadwal lanjut shift.', 'error');
+              await showMsg(res?.data?.message || res?.message || 'Gagal menghapus jadwal lanjut shift.', 'warning');
             }
           } catch (e) {
             stopLoader();
-            await showMsg('Terjadi kesalahan saat menghapus jadwal lanjut shift.', 'error');
+            await showMsg('Terjadi kesalahan saat menghapus jadwal lanjut shift.', 'warning');
           }
         });
       });
@@ -620,11 +627,11 @@
           resetForm();
           await loadTable();
         } else {
-          await showMsg(res?.data?.message || res?.message || 'Gagal menyimpan data lanjut shift.', 'error');
+          await showMsg(res?.data?.message || res?.message || 'Gagal menyimpan data lanjut shift.', 'warning');
         }
       } catch (err) {
         stopLoader();
-        await showMsg('Terjadi kesalahan saat menyimpan data lanjut shift.', 'error');
+        await showMsg('Terjadi kesalahan saat menyimpan data lanjut shift.', 'warning');
       }
     });
 

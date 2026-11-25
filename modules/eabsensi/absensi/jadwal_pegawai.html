@@ -730,7 +730,7 @@
             <div>Berhasil diproses: <strong class="text-success">${d.imported ?? 0}</strong></div>
             <div>Gagal: <strong class="text-danger">${d.failed ?? 0}</strong></div>`;
           if (Array.isArray(d.errors) && d.errors.length > 0) {
-            msg += `<div class="mt-2 fs--2 text-danger" style="max-height:120px;overflow:auto;">${d.errors.map(x => `â€¢ ${x}`).join('<br>')}</div>`;
+            msg += `<div class="mt-2 fs--2 text-danger" style="max-height:120px;overflow:auto;">${d.errors.map(x => `&bull; ${x}`).join('<br>')}</div>`;
           }
           msg += '</div>';
           await showMsg(msg, 'info');

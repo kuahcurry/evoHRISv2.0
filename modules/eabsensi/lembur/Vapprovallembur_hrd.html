@@ -223,12 +223,7 @@
       <div class="card-header bg-light py-2 px-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
         <div class="d-flex align-items-center gap-2">
           <label class="form-label fs--1 mb-0 fw-bold text-muted">Status:</label>
-          <select id="hrd-filter-status" class="form-select form-select-sm" style="width: 170px;">
-            <option value="all">Semua Status</option>
-            <option value="pending-hrd" selected>Menunggu HRD</option>
-            <option value="approved">Disetujui HRD</option>
-            <option value="rejected">Ditolak HRD</option>
-          </select>
+          <div id="hrd-filter-status" style="width: 185px;" placeholder="Menunggu HRD"></div>
         </div>
         <!-- Input Search Cari -->
         <div class="d-flex align-items-center" style="max-width: 280px; width: 100%;">
@@ -282,13 +277,67 @@
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
+  import EvoSelector from './components/EvoSelector.js';
+  import EvoPopup from './components/EvoPopup.js';
+  import EvoDialog from './components/EvoDialog.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
 
   let rawHrdList = [];
   let selectedLemburItem = null;
+  let selHrdStatus = null;
+  const hrdRejectPopup = new EvoPopup('evoLemburHrdRejectPopup');
+  const hrdDialog = new EvoDialog('evoLemburHrdDialog');
+
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showMsgDialog(title, message, type = 'info') {
+    return new Promise((resolve) => {
+      let resolved = false;
+      const done = () => {
+        if (resolved) return;
+        resolved = true;
+        resolve();
+      };
+      hrdDialog.open({ size: 'small', theme: 'onleftborder' }, {
+        type,
+        title,
+        label: `<div class="p-1 text-dark">${escHtml(message)}</div>`,
+        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { hrdDialog.close(); done(); } }]
+      });
+    });
+  }
+
+  function showConfirmDialog(title, message) {
+    return new Promise((resolve) => {
+      let decided = false;
+      hrdDialog.open({ size: 'small', theme: 'onleftborder' }, {
+        type: 'question',
+        title,
+        label: `<div class="p-1 text-dark">${escHtml(message).replace(/\n/g, '<br>')}</div>`,
+        buttons: [
+          { label: 'Batal', class: 'btn-secondary', onClick: () => { decided = true; hrdDialog.close(); resolve(false); } },
+          { label: 'Ya, Setujui', class: 'btn-success', onClick: () => { decided = true; hrdDialog.close(); resolve(true); } }
+        ]
+      });
+      const onClosed = () => {
+        hrdDialog.off('onClosed', onClosed);
+        if (!decided) resolve(false);
+      };
+      hrdDialog.on('onClosed', onClosed);
+    });
+  }
 
   function debounce(func, delay = 300) {
     let timer;
@@ -386,7 +435,7 @@
     if (btnReject) btnReject.disabled = false;
     if (statusHint) {
       statusHint.className = 'badge bg-soft-success text-success fs--2';
-      statusHint.innerHTML = `<i class="fas fa-check-circle me-1"></i>Data ${item.NAMA_PEGAWAI || item.nama} siap diverifikasi`;
+      statusHint.innerHTML = `<i class="fas fa-check-circle me-1"></i>Data ${escHtml(item.NAMA_PEGAWAI || item.nama)} siap diverifikasi`;
     }
 
     // Scroll smoothly to form if needed
@@ -453,18 +502,18 @@
       const isSelected = selectedLemburItem && String(selectedLemburItem.id_lembur) === String(row.id_lembur);
 
       html += `
-        <tr data-id="${row.id_lembur}" class="${isSelected ? 'table-selected' : ''}">
+        <tr data-id="${escHtml(row.id_lembur)}" class="${isSelected ? 'table-selected' : ''}">
           <td class="text-center fw-semi-bold text-muted">${idx + 1}</td>
-          <td class="fw-bold text-primary">${nip}</td>
-          <td class="fw-bold text-dark">${nama}</td>
-          <td>${bagian}</td>
-          <td class="text-nowrap">${tgl}</td>
-          <td class="text-center text-nowrap">${jamMulai}</td>
-          <td class="text-center text-nowrap">${jamSelesai}</td>
-          <td class="text-break">${ket}</td>
-          <td class="text-center text-nowrap">${jamMulaiRealisasi}</td>
-          <td class="text-center text-nowrap">${jamSelesaiRealisasi}</td>
-          <td class="text-center text-nowrap fw-bold">${durasi}</td>
+          <td class="fw-bold text-primary">${escHtml(nip)}</td>
+          <td class="fw-bold text-dark">${escHtml(nama)}</td>
+          <td>${escHtml(bagian)}</td>
+          <td class="text-nowrap">${escHtml(tgl)}</td>
+          <td class="text-center text-nowrap">${escHtml(jamMulai)}</td>
+          <td class="text-center text-nowrap">${escHtml(jamSelesai)}</td>
+          <td class="text-break">${escHtml(ket)}</td>
+          <td class="text-center text-nowrap">${escHtml(jamMulaiRealisasi)}</td>
+          <td class="text-center text-nowrap">${escHtml(jamSelesaiRealisasi)}</td>
+          <td class="text-center text-nowrap fw-bold">${escHtml(durasi)}</td>
           <td class="text-center">${badge}</td>
         </tr>
       `;
@@ -486,7 +535,7 @@
   }
 
   function applyFilterHrd() {
-    const filterStatus = document.getElementById('hrd-filter-status')?.value || 'all';
+    const filterStatus = (selHrdStatus ? selHrdStatus.value : document.getElementById('hrd-filter-status')?.value) || 'all';
     const cariVal = (document.getElementById('hrd-lembur-cari')?.value || '').toLowerCase().trim();
 
     let filtered = rawHrdList.filter(item => {
@@ -551,7 +600,7 @@
 
   async function handleApproveHrd() {
     if (!selectedLemburItem) {
-      alert('Pilih data pengajuan lembur pada tabel terlebih dahulu.');
+      await showMsgDialog('Peringatan', 'Pilih data pengajuan lembur pada tabel terlebih dahulu.', 'warning');
       return;
     }
 
@@ -560,10 +609,9 @@
     const tglSelesaiReal = document.getElementById('hrd_tgl_selesai_realisasi')?.value;
     const jamSelesaiReal = document.getElementById('hrd_jam_selesai_realisasi')?.value;
 
-    const confirmMsg = `Setujui pengajuan lembur untuk ${selectedLemburItem.NAMA_PEGAWAI || selectedLemburItem.nama}?\n` +
-      `Realisasi: ${jamMulaiReal || '-'} s/d ${jamSelesaiReal || '-'}`;
-
-    if (!confirm(confirmMsg)) return;
+    const confirmMsg = `Setujui pengajuan lembur untuk ${selectedLemburItem.NAMA_PEGAWAI || selectedLemburItem.nama}?\nRealisasi: ${jamMulaiReal || '-'} s/d ${jamSelesaiReal || '-'}`;
+    const confirmed = await showConfirmDialog('Konfirmasi Approval HRD', confirmMsg);
+    if (!confirmed) return;
 
     const btnApprove = document.getElementById('btn-hrd-approve');
     if (btnApprove) {
@@ -583,19 +631,15 @@
 
       const res = await httpPost(`${apiUrl}/pegawai/lembur/approve-hrd`, payload);
       if (res && (res.code === 200 || res.status === 200 || res.status === true)) {
-        if (typeof Swal !== 'undefined') {
-          Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Pengajuan lembur berhasil disetujui HRD.', timer: 1500, showConfirmButton: false });
-        } else {
-          alert('Pengajuan lembur berhasil disetujui HRD.');
-        }
+        await showMsgDialog('Berhasil', 'Pengajuan lembur berhasil disetujui HRD.', 'success');
         resetHrdForm();
         await loadApprovalLemburHrd();
       } else {
-        alert(res?.message || 'Gagal menyetujui pengajuan lembur.');
+        await showMsgDialog('Peringatan', res?.message || 'Gagal menyetujui pengajuan lembur.', 'warning');
       }
     } catch (err) {
       console.error('Error approve HRD:', err);
-      alert('Terjadi kesalahan jaringan atau server saat menyetujui lembur.');
+      await showMsgDialog('Peringatan', 'Terjadi kesalahan jaringan atau server saat menyetujui lembur.', 'warning');
     } finally {
       if (btnApprove) {
         btnApprove.disabled = false;
@@ -604,15 +648,7 @@
     }
   }
 
-  async function handleRejectHrd() {
-    if (!selectedLemburItem) {
-      alert('Pilih data pengajuan lembur pada tabel terlebih dahulu.');
-      return;
-    }
-
-    const alasan = prompt(`Masukkan alasan penolakan lembur untuk ${selectedLemburItem.NAMA_PEGAWAI || selectedLemburItem.nama}:`, 'Tidak memenuhi kualifikasi lembur');
-    if (alasan === null) return; // user cancelled
-
+  async function submitRejectHrd(alasan) {
     const btnReject = document.getElementById('btn-hrd-reject');
     if (btnReject) {
       btnReject.disabled = true;
@@ -622,24 +658,20 @@
     try {
       const payload = {
         id_lembur: selectedLemburItem.id_lembur,
-        catatan: alasan.trim() || 'Ditolak oleh HRD'
+        catatan: (alasan || '').trim() || 'Ditolak oleh HRD'
       };
 
       const res = await httpPost(`${apiUrl}/pegawai/lembur/reject-hrd`, payload);
       if (res && (res.code === 200 || res.status === 200 || res.status === true)) {
-        if (typeof Swal !== 'undefined') {
-          Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Pengajuan lembur berhasil ditolak.', timer: 1500, showConfirmButton: false });
-        } else {
-          alert('Pengajuan lembur telah ditolak.');
-        }
+        await showMsgDialog('Berhasil', 'Pengajuan lembur berhasil ditolak.', 'success');
         resetHrdForm();
         await loadApprovalLemburHrd();
       } else {
-        alert(res?.message || 'Gagal menolak pengajuan lembur.');
+        await showMsgDialog('Peringatan', res?.message || 'Gagal menolak pengajuan lembur.', 'warning');
       }
     } catch (err) {
       console.error('Error reject HRD:', err);
-      alert('Terjadi kesalahan jaringan atau server saat menolak lembur.');
+      await showMsgDialog('Peringatan', 'Terjadi kesalahan jaringan atau server saat menolak lembur.', 'warning');
     } finally {
       if (btnReject) {
         btnReject.disabled = false;
@@ -648,29 +680,66 @@
     }
   }
 
+  async function handleRejectHrd() {
+    if (!selectedLemburItem) {
+      await showMsgDialog('Peringatan', 'Pilih data pengajuan lembur pada tabel terlebih dahulu.', 'warning');
+      return;
+    }
+
+    const namaPeg = escHtml(selectedLemburItem.NAMA_PEGAWAI || selectedLemburItem.nama || '-');
+    hrdRejectPopup.open({ size: 'small' }, {
+      title: '<i class="fas fa-times-circle text-danger me-2"></i>Tolak Pengajuan Lembur',
+      content: `
+        <div class="p-2">
+          <div class="mb-2 fs--1 text-dark">Alasan penolakan untuk <strong>${namaPeg}</strong>:</div>
+          <textarea id="hrd-reject-reason" class="form-control form-control-sm" rows="3" placeholder="Tuliskan alasan penolakan...">Tidak memenuhi kualifikasi lembur</textarea>
+        </div>`,
+      buttons: [
+        { label: 'Batal', class: 'btn-secondary', onClick: () => hrdRejectPopup.close() },
+        {
+          label: 'Tolak Lembur',
+          class: 'btn-danger',
+          onClick: async () => {
+            const alasan = document.getElementById('hrd-reject-reason')?.value || '';
+            hrdRejectPopup.close();
+            await submitRejectHrd(alasan);
+          }
+        }
+      ]
+    });
+  }
+
   function initApprovalLemburHrdModule() {
+    const container = document.getElementById('page-approval-lembur-hrd-container') || document.getElementById('table-lembur-hrd');
+    if (!container || container.dataset.initialized === 'true') return;
+    container.dataset.initialized = 'true';
+
+    selHrdStatus = new EvoSelector('hrd-filter-status', [
+      { value: 'all', text: 'Semua Status' },
+      { value: 'pending-hrd', text: 'Menunggu HRD' },
+      { value: 'approved', text: 'Disetujui HRD' },
+      { value: 'rejected', text: 'Ditolak HRD' }
+    ]);
+    selHrdStatus.setValue('pending-hrd');
+
+    selHrdStatus.on('selected', () => {
+      const val = selHrdStatus.value || 'all';
+      document.querySelectorAll('.stat-card-hrd').forEach(c => c.classList.remove('active'));
+      const matchedCard = document.querySelector(`.stat-card-hrd[data-filter-status="${val}"]`);
+      if (matchedCard) matchedCard.classList.add('active');
+      applyFilterHrd();
+    });
+
     // Stat cards click filter
     document.querySelectorAll('.stat-card-hrd').forEach(card => {
       card.addEventListener('click', () => {
         document.querySelectorAll('.stat-card-hrd').forEach(c => c.classList.remove('active'));
         card.classList.add('active');
-        const filterStatus = card.getAttribute('data-filter-status');
-        const select = document.getElementById('hrd-filter-status');
-        if (select) select.value = filterStatus;
+        const filterStatus = card.getAttribute('data-filter-status') || 'all';
+        if (selHrdStatus) selHrdStatus.setValue(filterStatus);
         applyFilterHrd();
       });
     });
-
-    // Select filter change
-    const selectFilter = document.getElementById('hrd-filter-status');
-    if (selectFilter) {
-      selectFilter.addEventListener('change', () => {
-        document.querySelectorAll('.stat-card-hrd').forEach(c => c.classList.remove('active'));
-        const matchedCard = document.querySelector(`.stat-card-hrd[data-filter-status="${selectFilter.value}"]`);
-        if (matchedCard) matchedCard.classList.add('active');
-        applyFilterHrd();
-      });
-    }
 
     // Debounced search Cari
     const searchInput = document.getElementById('hrd-lembur-cari');
@@ -698,5 +767,4 @@
   } else {
     initApprovalLemburHrdModule();
   }
-  setTimeout(initApprovalLemburHrdModule, 50);
 </script>

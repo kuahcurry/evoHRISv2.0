@@ -172,79 +172,40 @@
       </div>
     </div>
 
-    <!-- Modal Konfirmasi Approval / Reject HRD -->
-    <div class="modal fade" id="modal-hrd-action" tabindex="-1" aria-labelledby="modalHrdActionLabel" aria-hidden="true">
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-          <div class="modal-header" id="modal-hrd-header">
-            <h5 class="modal-title fw-bold" id="modalHrdActionLabel">
-              <i class="fas fa-check-circle me-2"></i>Konfirmasi Approval HRD
-            </h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body">
-            <input type="hidden" id="action-kd-cuti">
-            <input type="hidden" id="action-type"> <!-- 'approve' | 'reject' | 'reset' -->
-
-            <div class="p-2 mb-3 rounded bg-light border">
-              <div class="d-flex justify-content-between mb-1">
-                <span class="text-muted fs--2">Pegawai:</span>
-                <span class="fw-bold fs--1" id="action-pegawai-nama">-</span>
-              </div>
-              <div class="d-flex justify-content-between mb-1">
-                <span class="text-muted fs--2">NIP / Bagian:</span>
-                <span class="fs--2 text-dark" id="action-pegawai-nip-bagian">-</span>
-              </div>
-              <div class="d-flex justify-content-between mb-1">
-                <span class="text-muted fs--2">Jenis Cuti:</span>
-                <span class="badge bg-soft-info text-info fs--2" id="action-cuti-jenis">-</span>
-              </div>
-              <div class="d-flex justify-content-between">
-                <span class="text-muted fs--2">Periode & Durasi:</span>
-                <span class="fs--2 text-dark fw-semi-bold" id="action-cuti-periode">-</span>
-              </div>
-            </div>
-
-            <div class="mb-3">
-              <label for="input-catatan-hrd" class="form-label fs--1 fw-semi-bold" id="label-catatan-hrd">
-                Catatan HRD (Opsional)
-              </label>
-              <textarea class="form-control form-control-sm" id="input-catatan-hrd" rows="3" placeholder="Masukkan catatan atau alasan persetujuan/penolakan..."></textarea>
-            </div>
-          </div>
-          <div class="modal-footer bg-light py-2">
-            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Batal</button>
-            <button type="button" class="btn btn-sm btn-primary" id="btn-submit-action-hrd">
-              <span class="spinner-border spinner-border-sm d-none me-1" id="btn-spinner-action"></span>
-              <span id="btn-action-label"><i class="fas fa-check me-1"></i>Konfirmasi</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
   </div>
 </template>
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoPopup from './components/EvoPopup.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : (window.location.pathname.includes('/evoHRIS_v2.1')
+        ? `${window.location.origin}/evoHRIS_v2.1/api`
+        : `${window.location.origin}/api`);
 
   let cachedCutiData = [];
   let currentFilter = 'all'; // 'all', '0', '1', '2'
   let currentSearch = '';
-  let bsModalInstance = null;
+  const hrdActionPopup = new EvoPopup('evoCutiHrdActionPopup');
+
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
   function showAlert(message, type = 'success') {
     const alertBox = document.getElementById('hrd-alert-container');
     if (!alertBox) return;
     alertBox.innerHTML = `
-      <div class="alert alert-${type} alert-dismissible fade show shadow-sm" role="alert">
+      <div class="alert alert-${escHtml(type)} alert-dismissible fade show shadow-sm" role="alert">
         <i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'} me-2"></i>
-        ${message}
+        ${escHtml(message)}
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
       </div>
     `;
@@ -253,21 +214,6 @@
         alertBox.innerHTML = '';
       }
     }, 4500);
-  }
-
-  function getModal() {
-    const modalEl = document.getElementById('modal-hrd-action');
-    if (!modalEl) return null;
-    if (window.bootstrap && window.bootstrap.Modal) {
-      if (!bsModalInstance) {
-        bsModalInstance = new window.bootstrap.Modal(modalEl);
-      }
-      return bsModalInstance;
-    }
-    return {
-      show: () => { modalEl.classList.add('show'); modalEl.style.display = 'block'; },
-      hide: () => { modalEl.classList.remove('show'); modalEl.style.display = 'none'; }
-    };
   }
 
   function renderTable() {
@@ -334,30 +280,30 @@
       }
 
       rowsHtml += `
-        <tr data-kd="${kdCuti}">
+        <tr data-kd="${escHtml(kdCuti)}">
           <td class="text-center text-muted fw-bold">${idx + 1}</td>
-          <td><span class="badge bg-light text-dark font-monospace">${nip}</span></td>
-          <td class="fw-semi-bold text-900">${nama}</td>
-          <td><span class="text-primary fw-semi-bold">${jenis}</span></td>
-          <td>${tglMulai}</td>
-          <td>${tglSampai}</td>
-          <td class="text-center fw-bold">${lama} Hari</td>
-          <td>${bagian}</td>
-          <td class="text-truncate" style="max-width: 140px;" title="${keperluan}">${keperluan}</td>
+          <td><span class="badge bg-light text-dark font-monospace">${escHtml(nip)}</span></td>
+          <td class="fw-semi-bold text-900">${escHtml(nama)}</td>
+          <td><span class="text-primary fw-semi-bold">${escHtml(jenis)}</span></td>
+          <td>${escHtml(tglMulai)}</td>
+          <td>${escHtml(tglSampai)}</td>
+          <td class="text-center fw-bold">${escHtml(lama)} Hari</td>
+          <td>${escHtml(bagian)}</td>
+          <td class="text-truncate" style="max-width: 140px;" title="${escHtml(keperluan)}">${escHtml(keperluan)}</td>
           <td class="text-center">${statusBadge}</td>
           <td class="small text-muted" style="max-width: 150px;">
-            ${catatanHrd !== '-' ? `<span title="${catatanHrd}"><i class="fas fa-comment-alt text-info me-1"></i>${catatanHrd}</span>` : '<span class="text-400">-</span>'}
+            ${catatanHrd !== '-' ? `<span title="${escHtml(catatanHrd)}"><i class="fas fa-comment-alt text-info me-1"></i>${escHtml(catatanHrd)}</span>` : '<span class="text-400">-</span>'}
           </td>
           <td class="text-center">
             <div class="btn-group btn-group-sm">
-              <button class="btn btn-sm ${apprHrd === 1 ? 'btn-success' : 'btn-outline-success'} btn-act-approve" data-kd="${kdCuti}" title="Approve (Setujui)">
+              <button class="btn btn-sm ${apprHrd === 1 ? 'btn-success' : 'btn-outline-success'} btn-act-approve" data-kd="${escHtml(kdCuti)}" title="Approve (Setujui)">
                 <i class="fas fa-check"></i>
               </button>
-              <button class="btn btn-sm ${apprHrd === 2 ? 'btn-danger' : 'btn-outline-danger'} btn-act-reject" data-kd="${kdCuti}" title="Reject (Tolak)">
+              <button class="btn btn-sm ${apprHrd === 2 ? 'btn-danger' : 'btn-outline-danger'} btn-act-reject" data-kd="${escHtml(kdCuti)}" title="Reject (Tolak)">
                 <i class="fas fa-times"></i>
               </button>
               ${apprHrd !== 0 ? `
-              <button class="btn btn-sm btn-outline-secondary btn-act-reset" data-kd="${kdCuti}" title="Reset Status">
+              <button class="btn btn-sm btn-outline-secondary btn-act-reset" data-kd="${escHtml(kdCuti)}" title="Reset Status">
                 <i class="fas fa-undo"></i>
               </button>` : ''}
             </div>
@@ -400,66 +346,78 @@
     const item = cachedCutiData.find(c => String(c.KD_CUTI) === String(kdCuti));
     if (!item) return;
 
-    document.getElementById('action-kd-cuti').value = kdCuti;
-    document.getElementById('action-type').value = actionType;
-
     const nama = item.NAMA || item.NAMA_PEGAWAI || '-';
     const nip = item.NIP || '-';
     const bagian = item.BAGIAN || '-';
     const jenis = item.JENIS_CUTI || '-';
     const periode = `${item.TANGGAL_MULAI || '-'} s/d ${item.TANGGAL_SAMPAI || '-'} (${item.LAMA || 1} Hari)`;
 
-    document.getElementById('action-pegawai-nama').textContent = nama;
-    document.getElementById('action-pegawai-nip-bagian').textContent = `${nip} / ${bagian}`;
-    document.getElementById('action-cuti-jenis').textContent = jenis;
-    document.getElementById('action-cuti-periode').textContent = periode;
-
-    const modalTitle = document.getElementById('modalHrdActionLabel');
-    const headerEl = document.getElementById('modal-hrd-header');
-    const labelCatatan = document.getElementById('label-catatan-hrd');
-    const inputCatatan = document.getElementById('input-catatan-hrd');
-    const submitBtn = document.getElementById('btn-submit-action-hrd');
-    const submitLabel = document.getElementById('btn-action-label');
-
-    inputCatatan.value = item.CATATAN_HRD || '';
+    let titleHtml = '<i class="fas fa-check-circle me-2"></i>Konfirmasi Approval HRD';
+    let labelCatatan = 'Catatan HRD (Opsional)';
+    let submitBtnClass = 'btn-primary';
+    let submitBtnLabel = 'Konfirmasi';
+    let defaultCatatan = item.CATATAN_HRD || '';
+    let placeholderCatatan = 'Masukkan catatan atau alasan persetujuan/penolakan...';
 
     if (actionType === 'approve') {
-      modalTitle.innerHTML = '<i class="fas fa-check-circle text-success me-2"></i>Setujui Pengajuan Cuti (HRD)';
-      headerEl.className = 'modal-header bg-soft-success';
-      labelCatatan.textContent = 'Catatan Persetujuan HRD (Opsional)';
-      submitBtn.className = 'btn btn-sm btn-success';
-      submitLabel.innerHTML = '<i class="fas fa-check me-1"></i>Approve Sekarang';
-      if (!inputCatatan.value) inputCatatan.value = 'Disetujui oleh HRD';
+      titleHtml = '<i class="fas fa-check-circle text-success me-2"></i>Setujui Pengajuan Cuti (HRD)';
+      labelCatatan = 'Catatan Persetujuan HRD (Opsional)';
+      submitBtnClass = 'btn-success';
+      submitBtnLabel = 'Approve Sekarang';
+      if (!defaultCatatan) defaultCatatan = 'Disetujui oleh HRD';
     } else if (actionType === 'reject') {
-      modalTitle.innerHTML = '<i class="fas fa-times-circle text-danger me-2"></i>Tolak Pengajuan Cuti (HRD)';
-      headerEl.className = 'modal-header bg-soft-danger';
-      labelCatatan.textContent = 'Alasan Penolakan HRD (Wajib / Dianjurkan)';
-      submitBtn.className = 'btn btn-sm btn-danger';
-      submitLabel.innerHTML = '<i class="fas fa-ban me-1"></i>Tolak Pengajuan';
-      if (!inputCatatan.value) inputCatatan.placeholder = 'Tuliskan alasan penolakan...';
+      titleHtml = '<i class="fas fa-times-circle text-danger me-2"></i>Tolak Pengajuan Cuti (HRD)';
+      labelCatatan = 'Alasan Penolakan HRD (Wajib / Dianjurkan)';
+      submitBtnClass = 'btn-danger';
+      submitBtnLabel = 'Tolak Pengajuan';
+      if (!defaultCatatan) placeholderCatatan = 'Tuliskan alasan penolakan...';
     } else if (actionType === 'reset') {
-      modalTitle.innerHTML = '<i class="fas fa-undo text-secondary me-2"></i>Reset Status Approval';
-      headerEl.className = 'modal-header bg-light';
-      labelCatatan.textContent = 'Keterangan Reset';
-      submitBtn.className = 'btn btn-sm btn-secondary';
-      submitLabel.innerHTML = '<i class="fas fa-undo me-1"></i>Reset ke Menunggu';
+      titleHtml = '<i class="fas fa-undo text-secondary me-2"></i>Reset Status Approval';
+      labelCatatan = 'Keterangan Reset';
+      submitBtnClass = 'btn-secondary';
+      submitBtnLabel = 'Reset ke Menunggu';
     }
 
-    const modal = getModal();
-    if (modal) modal.show();
+    const contentHtml = `
+      <div class="p-2">
+        <div class="p-2 mb-3 rounded bg-light border">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted fs--2">Pegawai:</span>
+            <span class="fw-bold fs--1">${escHtml(nama)}</span>
+          </div>
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted fs--2">NIP / Bagian:</span>
+            <span class="fs--2 text-dark">${escHtml(nip)} / ${escHtml(bagian)}</span>
+          </div>
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted fs--2">Jenis Cuti:</span>
+            <span class="badge bg-soft-info text-info fs--2">${escHtml(jenis)}</span>
+          </div>
+          <div class="d-flex justify-content-between">
+            <span class="text-muted fs--2">Periode &amp; Durasi:</span>
+            <span class="fs--2 text-dark fw-semi-bold">${escHtml(periode)}</span>
+          </div>
+        </div>
+
+        <div class="mb-2">
+          <label for="input-catatan-hrd" class="form-label fs--1 fw-semi-bold">${escHtml(labelCatatan)}</label>
+          <textarea class="form-control form-control-sm" id="input-catatan-hrd" rows="3" placeholder="${escHtml(placeholderCatatan)}">${escHtml(defaultCatatan)}</textarea>
+        </div>
+      </div>`;
+
+    hrdActionPopup.open({ size: 'medium' }, {
+      title: titleHtml,
+      content: contentHtml,
+      buttons: [
+        { label: 'Batal', class: 'btn-secondary', onClick: () => hrdActionPopup.close() },
+        { label: submitBtnLabel, class: submitBtnClass, onClick: () => submitActionHRD(kdCuti, actionType) }
+      ]
+    });
   }
 
-  async function submitActionHRD() {
-    const kdCuti = document.getElementById('action-kd-cuti').value;
-    const actionType = document.getElementById('action-type').value;
-    const catatan = document.getElementById('input-catatan-hrd').value.trim();
-
+  async function submitActionHRD(kdCuti, actionType) {
+    const catatan = (document.getElementById('input-catatan-hrd')?.value || '').trim();
     if (!kdCuti) return;
-
-    const spinner = document.getElementById('btn-spinner-action');
-    const submitBtn = document.getElementById('btn-submit-action-hrd');
-    spinner.classList.remove('d-none');
-    submitBtn.disabled = true;
 
     try {
       let endpoint = `${apiUrl}/pegawai/cuti/action-hrd`;
@@ -474,24 +432,19 @@
       }
 
       const res = await httpPost(endpoint, payload);
-      
-      const modal = getModal();
-      if (modal) modal.hide();
+      hrdActionPopup.close();
 
       if (res && (res.code === 200 || res.status === 'ok' || res.status?.startsWith('ok'))) {
         showAlert(res.message || 'Status approval HRD berhasil diperbarui!', 'success');
       } else {
-        showAlert(res.message || 'Berhasil memperbarui status approval', 'info');
+        showAlert(res?.message || 'Berhasil memperbarui status approval', 'info');
       }
 
-      // Refresh data
       await loadHrdData();
     } catch (err) {
       console.error(err);
+      hrdActionPopup.close();
       showAlert('Gagal memperbarui status cuti. Silakan coba lagi.', 'danger');
-    } finally {
-      spinner.classList.add('d-none');
-      submitBtn.disabled = false;
     }
   }
 
@@ -552,11 +505,6 @@
   // Refresh button
   document.getElementById('btn-refresh-hrd')?.addEventListener('click', () => {
     loadHrdData();
-  });
-
-  // Modal Submit Button
-  document.getElementById('btn-submit-action-hrd')?.addEventListener('click', () => {
-    submitActionHRD();
   });
 
   // Initial load

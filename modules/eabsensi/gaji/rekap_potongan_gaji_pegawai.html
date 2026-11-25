@@ -71,12 +71,12 @@
         <div class="row g-3 align-items-end">
           <div class="col-md-3">
             <label class="form-label filter-label" for="sel_bagian_potongan">BAGIAN :</label>
-            <select id="sel_bagian_potongan" data-field="kd_bagian" placeholder="-- Pilih --"></select>
+            <div id="sel_bagian_potongan" data-field="kd_bagian" placeholder="-- Pilih --"></div>
           </div>
 
           <div class="col-md-3">
             <label class="form-label filter-label" for="sel_pegawai_potongan">PEGAWAI :</label>
-            <select id="sel_pegawai_potongan" data-field="id_pegawai" placeholder="-- Pilih --"></select>
+            <div id="sel_pegawai_potongan" data-field="id_pegawai" placeholder="-- Pilih --"></div>
           </div>
 
           <div class="col-md-2">
@@ -156,7 +156,9 @@
 
     const apiBase = (typeof config !== 'undefined' && config.api_url)
       ? config.api_url
-      : `${window.location.origin}/api`;
+      : (window.location.pathname.includes('/evoHRIS_v2.1')
+          ? `${window.location.origin}/evoHRIS_v2.1/api`
+          : `${window.location.origin}/api`);
 
     const localLoader = new EvoLoader('rekapPotonganLoader');
     const localPopup = new EvoPopup('rekapPotonganPopup');

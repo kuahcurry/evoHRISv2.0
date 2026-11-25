@@ -305,6 +305,10 @@ export default class EvoSelector extends BaseComponent {
       get: () => nativeInnerHTML ? nativeInnerHTML.get.call(this.#element) : '',
       set: (htmlStr) => {
         const str = String(htmlStr ?? '');
+        if (str.trim() === '') {
+          this.clearOptions();
+          return;
+        }
         if (str.includes('<option')) {
           const temp = document.createElement('select');
           temp.innerHTML = str;
@@ -320,6 +324,24 @@ export default class EvoSelector extends BaseComponent {
       },
       configurable: true
     });
+    const nativeAppendChild = Element.prototype.appendChild;
+    this.#element.appendChild = (node) => {
+      if (node && node.tagName === 'OPTION') {
+        const rawVal = node.getAttribute ? node.getAttribute('value') : null;
+        const val = rawVal === null ? String(node.value ?? '') : rawVal;
+        const txt = (node.textContent || node.innerText || '').trim();
+        const prevVal = this.value;
+        const nextOpts = [...(this.#options || []), { text: txt, value: val }];
+        this.addOptions(nextOpts);
+        if (node.selected) {
+          this.value = val;
+        } else if (prevVal) {
+          this.value = prevVal;
+        }
+        return node;
+      }
+      return nativeAppendChild.call(this.#element, node);
+    };
   } catch (err) {}
  }
  #_reset(inputText = null) {
@@ -396,5 +418,12 @@ export default class EvoSelector extends BaseComponent {
   const input = this.#element.querySelector('input.dropdown-toggle') || this.#element.querySelector('input[class$="dropdown-toggle"]');
   const raw = input?.dataset?.value;
   return (raw === '-' || raw == null) ? '' : raw;
+ }
+ getValue() {
+  return this.value;
+ }
+ setValue(val) {
+  this.value = val;
+  return this;
  }
 }
