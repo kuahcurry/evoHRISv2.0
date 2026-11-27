@@ -279,6 +279,7 @@ class LaporanPegawai extends BaseController
                          GROUP BY ID_PEGAWAI
                      ) km ON k.ID_PEGAWAI = km.ID_PEGAWAI AND k.KD_KONTRAK = km.max_kd
                      INNER JOIN pegawai p ON p.ID_PEGAWAI = k.ID_PEGAWAI AND p.status_aktif = 1
+                     LEFT JOIN jenis_kontrak jk ON jk.KD_JENIS_KONTRAK = k.KD_JENIS_KONTRAK
                      WHERE k.TGL_KONTRAK_SAMPAI IS NOT NULL"
                 )->getResultArray();
                 foreach ($kRows as $k) {

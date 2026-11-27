@@ -1,5 +1,5 @@
-import EvoDialog from '../../components/EvoDialog.js';
-import EvoLoader from '../../components/EvoLoader.js';
+import EvoDialog from '../../../components/EvoDialog.js';
+import EvoLoader from '../../../components/EvoLoader.js';
 
 let sharedLoader = null;
 let dialogCounter = 0;
@@ -36,7 +36,6 @@ export const evoShowLoader = (label = 'Memuat data...') => {
 export const evoHideLoader = () => {
   if (typeof window.hideLoader === 'function') {
     window.hideLoader();
-    return;
   }
   if (sharedLoader) {
     sharedLoader.hide();
