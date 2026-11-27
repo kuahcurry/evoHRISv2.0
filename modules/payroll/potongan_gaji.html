@@ -1,15 +1,14 @@
-<template>
-  <style>
+<style>
     :root {
       --pgj-bg: #f8fafc;
       --pgj-surface: #ffffff;
       --pgj-text: #0f172a;
       --pgj-muted: #64748b;
-      --pgj-primary: #0891b2;
-      --pgj-border: #cbd5e1;
+      --pgj-primary: #2c7be5;
+      --pgj-border: #e2e8f0;
       --pgj-line: #e2e8f0;
-      --pgj-header: #5c5c5c;
-      --pgj-radius: 0.5rem;
+      --pgj-header: #f8fafc;
+      --pgj-radius: 0.75rem;
     }
 
     .pgj-wrapper {
@@ -34,27 +33,30 @@
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      padding: 0.75rem 1.25rem;
+      padding: 0.9rem 1.25rem;
       background: var(--pgj-header);
-      color: #ffffff;
+      color: #1e293b;
+      border-bottom: 1px solid var(--pgj-line);
     }
 
     .pgj-card-title {
       font-size: 0.98rem;
-      font-weight: 600;
+      font-weight: 700;
       display: flex;
       align-items: center;
       gap: 0.55rem;
       margin: 0;
     }
 
+    .pgj-card-title i { color: var(--pgj-primary); }
+
     .pgj-collapse-btn {
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      background: rgba(255, 255, 255, 0.12);
-      color: #ffffff;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
       width: 28px;
       height: 28px;
-      border-radius: 0.3rem;
+      border-radius: 0.35rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -62,7 +64,7 @@
       transition: background 0.15s ease;
     }
 
-    .pgj-collapse-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .pgj-collapse-btn:hover { background: #f1f5f9; }
     .pgj-collapse-btn[aria-expanded="true"] .pgj-icon-plus { display: none; }
     .pgj-collapse-btn[aria-expanded="false"] .pgj-icon-minus { display: none; }
 
@@ -99,7 +101,7 @@
     .pgj-select:focus {
       outline: none;
       border-color: var(--pgj-primary);
-      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+      box-shadow: 0 0 0 3px rgba(44, 123, 229, 0.2);
     }
 
     .pgj-form-actions {
@@ -130,11 +132,11 @@
     }
 
     .pgj-btn-submit {
-      background: #5c5c5c;
+      background: #2c7be5;
       color: #ffffff;
     }
 
-    .pgj-btn-submit:hover { filter: brightness(0.9); }
+    .pgj-btn-submit:hover { background: #1a68d1; }
 
     .pgj-btn-cancel {
       background: #ffffff;
@@ -153,7 +155,6 @@
     .pgj-table-card {
       background: var(--pgj-surface);
       border: 1px solid var(--pgj-line);
-      border-top: 3px solid #d0a711;
       border-radius: var(--pgj-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
       overflow: visible;
@@ -172,18 +173,19 @@
 
     .pgj-table th,
     .pgj-table td {
-      border: 1px solid #eef2f6;
+      border: 1px solid #e2e8f0;
       padding: 0.58rem 0.65rem;
       vertical-align: middle;
     }
 
     .pgj-table thead th {
-      background: #ffffff;
-      color: #1e293b;
+      background: #f8fafc;
+      color: #475569;
       font-weight: 700;
       font-size: 0.8rem;
       text-align: left;
       white-space: nowrap;
+      border-bottom: 2px solid #cbd5e1;
     }
 
     .pgj-table tbody tr:hover td {
@@ -298,7 +300,9 @@
         padding: 1rem;
       }
     }
-  </style>
+</style>
+
+<template>
 
   <div class="pgj-wrapper">
     <div class="pgj-form-card" id="pgjFormCard">

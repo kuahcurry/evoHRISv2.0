@@ -909,3 +909,30 @@ html.navbar-vertical-collapsed .navbar-vertical.navbar-expand-xl + .content .nav
   margin-right: 0.4rem;
   opacity: 0.85;
 }
+
+/* ==========================================================================
+   Unified Evo / Falcon Component Helpers & Print Support
+   ========================================================================== */
+[data-role="selector"] .dropdown-menu {
+  z-index: 1055 !important;
+}
+.evo-selector-card,
+.evo-filter-bar {
+  overflow: visible !important;
+}
+.evo-page-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
+}
+@media print {
+  .no-print,
+  .navbar-vertical,
+  .navbar-top {
+    display: none !important;
+  }
+  .content {
+    margin-left: 0 !important;
+  }
+}

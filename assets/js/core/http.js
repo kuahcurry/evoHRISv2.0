@@ -87,6 +87,10 @@ const del = async(url) => {
         return {code: 421, status: err};
     }
 }
+const getAuthKeyHeader = () => {
+    const key = config.auth_key;
+    return environment == 'production' && (config.debug == undefined || config.debug == false) ? btoa(key) : key;
+}
 export const httpGet = async(url, params = {}) => {
  if (Object.keys(params).length > 0) {
   let query = queryString(params);
@@ -96,6 +100,60 @@ export const httpGet = async(url, params = {}) => {
 }
 export const httpPost = async(url, params = {}) => {
  return await post(url, params);
+}
+export const httpPostJson = async(url, params = {}) => {
+ if (!url || url.includes('undefined')) return false;
+ try {
+  const response = await fetch(url, {
+   method: 'POST',
+   headers: {
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+    'Authorization-Key': getAuthKeyHeader()
+   },
+   body: JSON.stringify(params)
+  });
+  const results = await response.text();
+  return environment == 'production' && (config.debug == undefined || config.debug == false) ? JSON.parse(atob(results)) : JSON.parse(results);
+ } catch (err) {
+  return {code: 421, status: err};
+ }
+}
+export const httpPostFormData = async(url, formData) => {
+ if (!url || url.includes('undefined')) return false;
+ try {
+  const response = await fetch(url, {
+   method: 'POST',
+   headers: {
+    'Accept': 'application/json',
+    'Authorization-Key': getAuthKeyHeader()
+   },
+   body: formData
+  });
+  const results = await response.text();
+  return environment == 'production' && (config.debug == undefined || config.debug == false) ? JSON.parse(atob(results)) : JSON.parse(results);
+ } catch (err) {
+  return {code: 421, status: err};
+ }
+}
+export const httpGetBlob = async(url, params = {}) => {
+ if (Object.keys(params).length > 0) {
+  const query = queryString(params);
+  url = `${url}?${query}`;
+ }
+ const response = await fetch(url, {
+  method: 'GET',
+  headers: {
+   'Authorization-Key': getAuthKeyHeader()
+  }
+ });
+ const blob = await response.blob();
+ return {
+  ok: response.ok,
+  status: response.status,
+  blob,
+  headers: response.headers
+ };
 }
 export const httpDel = async(url, params = {}) => {
  return await del(url, params);

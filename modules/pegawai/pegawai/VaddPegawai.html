@@ -3,6 +3,7 @@
     border-radius: 0.5rem;
     box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
     border: 1px solid rgba(0, 0, 0, 0.08);
+    overflow: visible !important;
   }
   .form-section-title {
     font-size: 0.92rem;
@@ -41,16 +42,541 @@
   }
 </style>
 
-<script type="module">
-  import { httpGet, httpPost } from './assets/js/core/http.js';
+<template>
+  <div class="container-fluid px-3 py-3">
+    <!-- Header Page -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div>
+        <h4 class="mb-1 text-primary fw-bold">
+          <i class="fas fa-user-plus me-2"></i>Tambah Pegawai Baru
+        </h4>
+        <p class="text-muted mb-0 small">
+          Pendaftaran identitas, data kepegawaian, kontak domisili, dan pembuatan akun pegawai RS.
+        </p>
+      </div>
+      <div>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-kembali-direktori">
+          <i class="fas fa-arrow-left me-1"></i> Kembali ke Direktori
+        </button>
+      </div>
+    </div>
 
-  const apiUrl = (typeof config !== 'undefined' && config.api_url) 
-    ? config.api_url 
+    <!-- Form Container -->
+    <form id="form-tambah-pegawai">
+      <div class="d-flex flex-column gap-3 w-100">
+        <!-- Card Identitas & Biodata -->
+        <div class="card card-form-pegawai mb-3">
+          <div class="card-header bg-light py-2">
+            <div class="form-section-title mb-0">
+              <i class="fas fa-id-card text-primary"></i> Informasi Identitas & Biodata
+            </div>
+          </div>
+          <div class="card-body text-center">
+            <label class="form-label small fw-bold text-muted d-block mb-2">Foto Profil Pegawai</label>
+            <div class="d-flex justify-content-center mb-2">
+              <div class="avatar-upload-box" id="box-foto-profil" title="Klik untuk mengunggah foto profil">
+                <div id="placeholder-icon-foto" class="text-muted text-center p-2">
+                  <i class="fas fa-camera fa-2x mb-1 text-secondary opacity-75"></i>
+                  <div class="small fw-semibold">Pilih Foto</div>
+                  <div class="fs--2 text-muted">Maks. 2MB</div>
+                </div>
+                <img id="img-preview-foto" src="" class="d-none" alt="Preview Foto">
+              </div>
+            </div>
+            <input type="file" id="input-file-foto" class="d-none" accept="image/jpeg,image/png,image/jpg">
+            <small class="text-muted d-block">Format didukung: JPG, PNG, JPEG</small>
+          </div>
+          <div class="card-body">
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">NIP Pegawai</label>
+                <input type="text" class="form-control form-control-sm" id="add-nip" placeholder="Nomor Induk Pegawai">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Agama</label>
+                <select class="form-select form-select-sm" id="add-agama">
+                  <option value="">Pilih Agama</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Nama Lengkap <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm" id="add-nama" required placeholder="Nama lengkap tanpa gelar">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Gol. Darah</label>
+                <select class="form-select form-select-sm" id="add-goldar">
+                  <option value="">Pilih Golongan Darah</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Tempat Lahir</label>
+                <input type="text" class="form-control form-control-sm" id="add-tempat-lahir" placeholder="Kota / Kabupaten Lahir">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">No. Handphone / WhatsApp</label>
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text"><i class="fas fa-phone text-muted"></i></span>
+                  <input type="text" class="form-control" id="add-hp" placeholder="Contoh: 081234567890">
+                </div>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Tanggal Lahir</label>
+                <input type="date" class="form-control form-control-sm" id="add-tgl-lahir">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Status Nikah</label>
+                <select class="form-select form-select-sm" id="add-status-nikah">
+                  <option value="">Pilih Status Pernikahan</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-3 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Jenis Kelamin</label>
+                <select class="form-select form-select-sm" id="add-jk">
+                  <option value="1">Laki-laki</option>
+                  <option value="2">Perempuan</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Email Aktif</label>
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text"><i class="fas fa-envelope text-muted"></i></span>
+                  <input type="email" class="form-control" id="add-email" placeholder="nama@email.com">
+                </div>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Provinsi</label>
+                <select class="form-select form-select-sm" id="add-provinsi" readonly="false">
+                  <option value="">Pilih Provinsi</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Kabupaten / Kota</label>
+                <select class="form-select form-select-sm" id="add-kabupaten" readonly="false">
+                  <option value="">Pilih Provinsi Dahulu</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Kecamatan</label>
+                <select class="form-select form-select-sm" id="add-kecamatan" readonly="false">
+                  <option value="">Pilih Kabupaten Dahulu</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Kelurahan / Desa</label>
+                <select class="form-select form-select-sm" id="add-kelurahan" readonly="false">
+                  <option value="">Pilih Kecamatan Dahulu</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6 mb-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Alamat Domisili Lengkap (Jalan, RT/RW)</label>
+                <textarea class="form-control form-control-sm" id="add-alamat" rows="2" placeholder="Nama Jalan, No. Rumah, RT/RW"></textarea>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Kode Pos</label>
+                <input type="text" class="form-control form-control-sm" id="add-kodepos" placeholder="Kode Pos">
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Jenis Identitas</label>
+                <select class="form-select form-select-sm" id="add-identitas">
+                  <option value="">Pilih Jenis Identitas</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">NPWP</label>
+                <input type="text" class="form-control form-control-sm" id="add-npwp" placeholder="Nomor Pokok Wajib Pajak">
+              </div>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Nomor Identitas</label>
+                <input type="text" class="form-control form-control-sm" id="add-nik" placeholder="Masukkan digit Nomor Identitas...">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Tanggal Masuk</label>
+                <input type="date" class="form-control form-control-sm" id="add-tgl-masuk">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card Penempatan & Status Kerja -->
+        <div class="card card-form-pegawai mb-3">
+          <div class="card-header bg-light py-2">
+            <div class="form-section-title mb-0">
+              <i class="fas fa-briefcase text-primary"></i> Penempatan & Status Kerja
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Bagian / Unit Kerja</label>
+                <select class="form-select form-select-sm" id="add-bagian" readonly="false">
+                  <option value="">Pilih Bagian</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Status Kepegawaian</label>
+                <select class="form-select form-select-sm" id="add-status-pegawai" readonly="false">
+                  <option value="">Pilih Status</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Sub-Bagian</label>
+                <select class="form-select form-select-sm" id="add-sub-bagian" readonly="false">
+                  <option value="">Pilih Sub-Bagian</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Golongan</label>
+                <select class="form-select form-select-sm" id="add-golongan" readonly="false">
+                  <option value="">Pilih Golongan</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Jabatan Pegawai</label>
+                <select class="form-select form-select-sm" id="add-jabatan" readonly="false">
+                  <option value="">Pilih Jabatan</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Pangkat / Golongan</label>
+                <select class="form-select form-select-sm" id="add-pangkat" readonly="false">
+                  <option value="">Pilih Pangkat</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Ekselon</label>
+                <select class="form-select form-select-sm" id="add-eselon" readonly="false">
+                  <option value="">Pilih Eselon</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Jenis Pegawai</label>
+                <select class="form-select form-select-sm" id="add-jenis-pegawai" readonly="false">
+                  <option value="">Pilih Jenis</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Jenis Penempatan</label>
+                <select class="form-select form-select-sm" id="add-jenis-penempatan">
+                  <option value="Tetap">Tetap</option>
+                  <option value="Kontrak">Kontrak</option>
+                  <option value="Mutasi">Mutasi</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Lokasi</label>
+                <select class="form-select form-select-sm" id="add-lokasi" readonly="false">
+                  <option value="">Pilih Lokasi</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-12">
+                <label class="form-label small fw-semibold text-muted mb-1">Upload Dokumen</label>
+                <input type="file" class="form-control form-control-sm" id="add-upload-dokumen">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card Informasi Pendidikan -->
+        <div class="card card-form-pegawai mb-3">
+          <div class="card-header bg-light py-2">
+            <div class="form-section-title mb-0">
+              <i class="fas fa-graduation-cap text-primary"></i> Informasi Pendidikan
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Nama Lembaga</label>
+                <input type="text" class="form-control form-control-sm" id="add-pendidikan" placeholder="Nama Lembaga / Universitas / Sekolah">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Jenis Pendidikan</label>
+                <select class="form-select form-select-sm" id="add-jenis-pendidikan" readonly="false">
+                  <option value="">Pilih Jenis Pendidikan</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Alamat Lembaga</label>
+                <input type="text" class="form-control form-control-sm" id="add-alamat-lembaga" placeholder="Alamat Lembaga">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Status Lulus</label>
+                <select class="form-select form-select-sm" id="add-status-lulus">
+                  <option value="">Pilih Status Lulus</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Tanggal Periode</label>
+                <input type="date" class="form-control form-control-sm" id="add-tgl-periode">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">IPK</label>
+                <input type="text" class="form-control form-control-sm" id="add-ipk" placeholder="Contoh: 3.50">
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Sampai Dengan</label>
+                <input type="date" class="form-control form-control-sm" id="add-sampai-dengan">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Nomor Ijazah dan Sertifikat</label>
+                <input type="text" class="form-control form-control-sm" id="add-no-ijazah" placeholder="Contoh: 123456789">
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Jenjang Pendidikan</label>
+                <select class="form-select form-select-sm" id="add-jenjang-pendidikan" readonly="false">
+                  <option value="">Pilih Jenjang Pendidikan</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Nama Pejabat</label>
+                <input type="text" class="form-control form-control-sm" id="add-nama-pejabat" placeholder="Nama Pejabat">
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Jurusan</label>
+                <select class="form-select form-select-sm" id="add-jurusan" readonly="false">
+                  <option value="">Pilih Jurusan</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Upload Ijazah</label>
+                <input type="file" class="form-control form-control-sm" id="add-upload-ijazah">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card Pengalaman Pekerjaan -->
+        <div class="card card-form-pegawai mb-3">
+          <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
+            <div class="form-section-title mb-0">
+              <i class="fas fa-history text-primary"></i> Pengalaman Pekerjaan
+            </div>
+            <button type="button" class="btn btn-outline-primary btn-sm px-2 py-1" id="btn-tambah-pengalaman">
+              <i class="fas fa-plus me-1"></i> Tambah Pengalaman
+            </button>
+          </div>
+          <div class="card-body p-3">
+            <div id="container-pengalaman-list" class="d-flex flex-column gap-3">
+              <!-- Baris dinamis pengalaman akan digenerate via script -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Card Informasi Keahlian -->
+        <div class="card card-form-pegawai mb-3">
+          <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
+            <div class="form-section-title mb-0">
+              <i class="fas fa-certificate text-primary"></i> Status Keahlian
+            </div>
+            <button type="button" class="btn btn-outline-primary btn-sm px-2 py-1" id="btn-tambah-keahlian">
+              <i class="fas fa-plus me-1"></i> Tambah Keahlian
+            </button>
+          </div>
+          <div class="card-body p-3">
+            <div id="container-keahlian-list" class="d-flex flex-column gap-3">
+              <!-- Baris dinamis keahlian akan digenerate via script -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Card Informasi Keluarga -->
+        <div class="card card-form-pegawai mb-3">
+          <div class="card-header bg-light py-2">
+            <div class="form-section-title mb-0">
+              <i class="fas fa-users text-primary"></i> Informasi Keluarga
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Nama</label>
+                <input type="text" class="form-control form-control-sm" id="add-keluarga-nama" placeholder="Nama Anggota Keluarga">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Hubungan</label>
+                <select class="form-select form-select-sm" id="add-keluarga-hubungan">
+                  <option value="">Pilih Hubungan</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Tempat Lahir</label>
+                <input type="text" class="form-control form-control-sm" id="add-keluarga-tempat-lahir" placeholder="Kota / Kabupaten Lahir">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Tanggal Lahir</label>
+                <input type="date" class="form-control form-control-sm" id="add-keluarga-tgl-lahir">
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Jenis Kelamin</label>
+                <select class="form-select form-select-sm" id="add-keluarga-jk">
+                  <option value="">Pilih Jenis Kelamin</option>
+                  <option value="1">Laki-laki</option>
+                  <option value="2">Perempuan</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Pekerjaan</label>
+                <select class="form-select form-select-sm" id="add-keluarga-pekerjaan" readonly="false">
+                  <option value="">Pilih Pekerjaan</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Jenjang Pendidikan</label>
+                <select class="form-select form-select-sm" id="add-keluarga-pendidikan" readonly="false">
+                  <option value="">Pilih Pendidikan</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Gol. Darah</label>
+                <select class="form-select form-select-sm" id="add-keluarga-goldar">
+                  <option value="">Pilih Gol. Darah</option>
+                  <option value="A">A</option>
+                  <option value="B">B</option>
+                  <option value="AB">AB</option>
+                  <option value="O">O</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Status Asuransi</label>
+                <select class="form-select form-select-sm" id="add-keluarga-status-asuransi">
+                  <option value="">Pilih Status Asuransi</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Nama Asuransi</label>
+                <select class="form-select form-select-sm" id="add-keluarga-nama-asuransi" readonly="false">
+                  <option value="">Pilih Nama Asuransi</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-md-12">
+                <label class="form-label small fw-semibold text-muted mb-1">Upload Akte/KTP</label>
+                <input type="file" class="form-control form-control-sm" id="add-keluarga-upload">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="d-flex justify-content-end gap-2 pb-4">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-batal-add">
+            <i class="fas fa-times me-1"></i> Batal
+          </button>
+          <button type="button" class="btn btn-warning btn-sm" id="btn-reset-add">
+            <i class="fas fa-undo me-1"></i> Reset
+          </button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btn-simpan-add-pegawai">
+            <i class="fas fa-save me-1"></i> Simpan Pegawai Baru
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</template>
+
+<script type="module">
+  import { httpGet, httpPostFormData } from './assets/js/core/http.js';
+  import { evoAlert, evoToast, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import EvoSelector from './components/EvoSelector.js';
+
+  const apiUrl = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
     : `${window.location.origin}/evoHRIS_v2.1/api`;
 
   let master = {};
   let masterDataCache = null;
   let selectedFotoFile = null;
+  let rowSeq = 0;
+
+  const STATIC_SELECT_IDS = [
+    'add-agama', 'add-identitas', 'add-goldar', 'add-status-nikah', 'add-jk',
+    'add-provinsi', 'add-kabupaten', 'add-kecamatan', 'add-kelurahan',
+    'add-bagian', 'add-sub-bagian', 'add-jabatan', 'add-pangkat', 'add-golongan',
+    'add-eselon', 'add-status-pegawai', 'add-jenis-pegawai', 'add-jenis-penempatan', 'add-lokasi',
+    'add-jenjang-pendidikan', 'add-jenis-pendidikan', 'add-status-lulus', 'add-jurusan',
+    'add-keluarga-hubungan', 'add-keluarga-jk', 'add-keluarga-pekerjaan', 'add-keluarga-pendidikan',
+    'add-keluarga-goldar', 'add-keluarga-status-asuransi', 'add-keluarga-nama-asuransi'
+  ];
+
+  function initStaticSelectors() {
+    STATIC_SELECT_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el && !el.evoSelector) {
+        new EvoSelector(id);
+      }
+    });
+  }
 
   async function initMasterData() {
     try {
@@ -59,16 +585,11 @@
         master = res.data;
         masterDataCache = res.data;
 
-        // Data Pribadi & Identitas
         fillDropdown('add-agama', master.agama, 'KD_AGAMA', 'AGAMA', 'Pilih Agama');
         fillDropdown('add-identitas', master.identitas, 'KD_IDENTITAS', 'IDENTITAS', 'Pilih Jenis Identitas');
         fillDropdown('add-goldar', master.golda, 'KD_GOLDA', 'GOLONGAN_DARAH', 'Pilih Golongan Darah');
         fillDropdown('add-status-nikah', master.status_perkawinan, 'KD_STATUS_PERKAWINAN', 'STATUS_PERKAWINAN', 'Pilih Status Pernikahan');
-
-        // Domisili
         fillDropdown('add-provinsi', master.provinsi, 'KD_PROVINSI', 'PROVINSI', 'Pilih Provinsi');
-
-        // Penempatan
         fillDropdown('add-bagian', master.bagian, 'KD_BAGIAN', 'BAGIAN', 'Pilih Bagian / Unit Kerja');
         fillDropdown('add-jabatan', master.jabatan, 'KD_JABATAN', 'JABATAN', 'Pilih Jabatan');
         fillDropdown('add-pangkat', master.pangkat, 'KD_PANGKAT', 'PANGKAT', 'Pilih Pangkat');
@@ -77,16 +598,12 @@
         fillDropdown('add-status-pegawai', master.status_pegawai, 'KD_STATUS_PEGAWAI', 'STATUS_PEGAWAI', 'Pilih Status Pegawai');
         fillDropdown('add-jenis-pegawai', master.jenis_pegawai, 'KD_JENIS_PEGAWAI', 'JENIS_PEGAWAI', 'Pilih Jenis Pegawai');
         fillDropdown('add-lokasi', master.lokasi, 'KD_LOKASI', 'LOKASI', 'Pilih Lokasi Kerja');
-
-        // Pendidikan
         fillDropdown('add-jenjang-pendidikan', master.jenjang_pendidikan, 'KD_JENJANG', 'JENJANG_PENDIDIKAN', 'Pilih Jenjang');
         fillDropdown('add-jenis-pendidikan', master.jenis_pendidikan, 'KD_JENIS_PENDIDIKAN', 'JENIS_PENDIDIKAN', 'Pilih Jenis Pendidikan');
         fillDropdown('add-status-lulus', master.status_lulus, 'KD_STATUS_LULUS', 'STATUS_LULUS', 'Pilih Status Lulus');
 
-        // Keahlian & Pengalaman (Dynamic rows)
         populateDynamicRowsDropdowns();
 
-        // Keluarga
         fillDropdown('add-keluarga-hubungan', master.hubungan, 'KD_HUBUNGAN', 'HUBUNGAN', 'Pilih Hubungan');
         fillDropdown('add-keluarga-pekerjaan', master.pekerjaan, 'KD_PEKERJAAN', 'PEKERJAAN', 'Pilih Pekerjaan');
         fillDropdown('add-keluarga-pendidikan', master.jenjang_pendidikan, 'KD_JENJANG', 'JENJANG_PENDIDIKAN', 'Pilih Pendidikan');
@@ -95,7 +612,6 @@
         fillDropdown('add-keluarga-nama-asuransi', master.nama_asuransi, 'KD_ASURANSI', 'NAMA_ASURANSI', 'Pilih Asuransi');
       }
 
-      // Load Jurusan
       const resJurusan = await httpGet(`${apiUrl}/cPegawai/get_jurusan`);
       if (resJurusan && (resJurusan.code === 200 || Array.isArray(resJurusan.data))) {
         const jurusanList = Array.isArray(resJurusan.data) ? resJurusan.data : (resJurusan.data?.data || []);
@@ -110,17 +626,41 @@
     const el = (typeof elementOrId === 'string') ? document.getElementById(elementOrId) : elementOrId;
     if (!el || !items || !Array.isArray(items)) return;
 
-    el.innerHTML = `<option value="">${defaultText}</option>`;
+    const opts = [{ text: defaultText, value: '' }];
     items.forEach(item => {
-      const opt = document.createElement('option');
-      opt.value = item[valKey] || '';
-      opt.textContent = item[textKey] || item['NAMA_' + valKey] || item[valKey];
-      el.appendChild(opt);
+      const v = item[valKey] ?? '';
+      const t = item[textKey] || item['NAMA_' + valKey] || v;
+      opts.push({ text: String(t), value: String(v) });
     });
+
+    if (el.evoSelector) {
+      el.evoSelector.addOptions(opts);
+    } else {
+      el.innerHTML = opts.map(o => `<option value="${o.value}">${o.text}</option>`).join('');
+    }
+  }
+
+  function clearDropdown(elementOrId, defaultText) {
+    const el = (typeof elementOrId === 'string') ? document.getElementById(elementOrId) : elementOrId;
+    if (!el) return;
+    if (el.evoSelector) {
+      el.evoSelector.addOptions([{ text: defaultText, value: '' }]);
+    } else {
+      el.innerHTML = `<option value="">${defaultText}</option>`;
+    }
+  }
+
+  function upgradeSelectToEvo(selectEl, preserveClass) {
+    if (!selectEl) return null;
+    if (!selectEl.id) selectEl.id = `evo-dyn-${++rowSeq}`;
+    const id = selectEl.id;
+    new EvoSelector(id);
+    const wrapped = document.getElementById(id);
+    if (wrapped && preserveClass) wrapped.classList.add(preserveClass);
+    return wrapped;
   }
 
   function bindWilayahEvents() {
-    // Domisili Wilayah
     const provEl = document.getElementById('add-provinsi');
     const kabEl = document.getElementById('add-kabupaten');
     const kecEl = document.getElementById('add-kecamatan');
@@ -129,9 +669,9 @@
     provEl?.addEventListener('change', async (e) => {
       const kd = e.target.value;
       if (!kd) {
-        if (kabEl) kabEl.innerHTML = '<option value="">Pilih Kabupaten</option>';
-        if (kecEl) kecEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
-        if (kelEl) kelEl.innerHTML = '<option value="">Pilih Kelurahan</option>';
+        clearDropdown(kabEl, 'Pilih Kabupaten');
+        clearDropdown(kecEl, 'Pilih Kecamatan');
+        clearDropdown(kelEl, 'Pilih Kelurahan');
         return;
       }
       try {
@@ -146,8 +686,8 @@
     kabEl?.addEventListener('change', async (e) => {
       const kd = e.target.value;
       if (!kd) {
-        if (kecEl) kecEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
-        if (kelEl) kelEl.innerHTML = '<option value="">Pilih Kelurahan</option>';
+        clearDropdown(kecEl, 'Pilih Kecamatan');
+        clearDropdown(kelEl, 'Pilih Kelurahan');
         return;
       }
       try {
@@ -162,7 +702,7 @@
     kecEl?.addEventListener('change', async (e) => {
       const kd = e.target.value;
       if (!kd) {
-        if (kelEl) kelEl.innerHTML = '<option value="">Pilih Kelurahan</option>';
+        clearDropdown(kelEl, 'Pilih Kelurahan');
         return;
       }
       try {
@@ -174,13 +714,12 @@
       }
     });
 
-    // Bagian & Sub Bagian
     const bagianEl = document.getElementById('add-bagian');
     const subBagianEl = document.getElementById('add-sub-bagian');
     bagianEl?.addEventListener('change', async (e) => {
       const kd = e.target.value;
       if (!kd) {
-        if (subBagianEl) subBagianEl.innerHTML = '<option value="">Pilih Sub Bagian</option>';
+        clearDropdown(subBagianEl, 'Pilih Sub Bagian');
         return;
       }
       try {
@@ -193,9 +732,6 @@
     });
   }
 
-  // ==========================================
-  // PENGALAMAN PEKERJAAN DINAMIS (MULTI-ROW)
-  // ==========================================
   function tambahBarisPengalaman(initialData = {}) {
     const container = document.getElementById('container-pengalaman-list');
     if (!container) return;
@@ -205,6 +741,7 @@
 
     const currentCount = container.querySelectorAll('.item-pengalaman').length;
     const itemIndex = currentCount + 1;
+    const uid = ++rowSeq;
 
     const itemEl = document.createElement('div');
     itemEl.className = 'item-pengalaman border rounded p-3 bg-light-subtle shadow-sm mb-2';
@@ -233,13 +770,13 @@
       <div class="row g-2 mb-2">
         <div class="col-md-6">
           <label class="form-label small fw-semibold text-muted mb-1">Provinsi</label>
-          <select class="form-select form-select-sm field-pengalaman-provinsi">
+          <select id="peng-prov-${uid}" class="form-select form-select-sm field-pengalaman-provinsi" readonly="false">
             <option value="">Pilih Provinsi Perusahaan</option>
           </select>
         </div>
         <div class="col-md-6">
           <label class="form-label small fw-semibold text-muted mb-1">Kabupaten / Kota</label>
-          <select class="form-select form-select-sm field-pengalaman-kabupaten">
+          <select id="peng-kab-${uid}" class="form-select form-select-sm field-pengalaman-kabupaten" readonly="false">
             <option value="">Pilih Kabupaten</option>
           </select>
         </div>
@@ -248,13 +785,13 @@
       <div class="row g-2 mb-2">
         <div class="col-md-6">
           <label class="form-label small fw-semibold text-muted mb-1">Kecamatan</label>
-          <select class="form-select form-select-sm field-pengalaman-kecamatan">
+          <select id="peng-kec-${uid}" class="form-select form-select-sm field-pengalaman-kecamatan" readonly="false">
             <option value="">Pilih Kecamatan</option>
           </select>
         </div>
         <div class="col-md-6">
           <label class="form-label small fw-semibold text-muted mb-1">Kelurahan / Desa</label>
-          <select class="form-select form-select-sm field-pengalaman-kelurahan">
+          <select id="peng-kel-${uid}" class="form-select form-select-sm field-pengalaman-kelurahan" readonly="false">
             <option value="">Pilih Kelurahan</option>
           </select>
         </div>
@@ -274,13 +811,13 @@
       <div class="row g-2 mb-2">
         <div class="col-md-6">
           <label class="form-label small fw-semibold text-muted mb-1">Jabatan Terakhir</label>
-          <select class="form-select form-select-sm field-pengalaman-jabatan">
+          <select id="peng-jab-${uid}" class="form-select form-select-sm field-pengalaman-jabatan" readonly="false">
             <option value="">Pilih Jabatan</option>
           </select>
         </div>
         <div class="col-md-6">
           <label class="form-label small fw-semibold text-muted mb-1">Jenis Pengalaman</label>
-          <select class="form-select form-select-sm field-pengalaman-jenis">
+          <select id="peng-jenis-${uid}" class="form-select form-select-sm field-pengalaman-jenis">
             <option value="">Pilih Jenis Pengalaman</option>
           </select>
         </div>
@@ -296,29 +833,31 @@
 
     container.appendChild(itemEl);
 
-    // Isi dropdown jika master cache sudah ada
+    const provWrap = upgradeSelectToEvo(itemEl.querySelector('.field-pengalaman-provinsi'), 'field-pengalaman-provinsi');
+    upgradeSelectToEvo(itemEl.querySelector('.field-pengalaman-kabupaten'), 'field-pengalaman-kabupaten');
+    upgradeSelectToEvo(itemEl.querySelector('.field-pengalaman-kecamatan'), 'field-pengalaman-kecamatan');
+    upgradeSelectToEvo(itemEl.querySelector('.field-pengalaman-kelurahan'), 'field-pengalaman-kelurahan');
+    const jabWrap = upgradeSelectToEvo(itemEl.querySelector('.field-pengalaman-jabatan'), 'field-pengalaman-jabatan');
+    const jenisWrap = upgradeSelectToEvo(itemEl.querySelector('.field-pengalaman-jenis'), 'field-pengalaman-jenis');
+
     if (masterDataCache) {
-      fillDropdown(itemEl.querySelector('.field-pengalaman-provinsi'), masterDataCache.provinsi, 'KD_PROVINSI', 'PROVINSI', 'Pilih Provinsi Perusahaan');
-      fillDropdown(itemEl.querySelector('.field-pengalaman-jabatan'), masterDataCache.jabatan, 'KD_JABATAN', 'JABATAN', 'Pilih Jabatan');
-      fillDropdown(itemEl.querySelector('.field-pengalaman-jenis'), masterDataCache.jenis_pengalaman, 'KD_JENIS_PENGALAMAN', 'JENIS_PENGALAMAN', 'Pilih Jenis Pengalaman');
+      fillDropdown(provWrap, masterDataCache.provinsi, 'KD_PROVINSI', 'PROVINSI', 'Pilih Provinsi Perusahaan');
+      fillDropdown(jabWrap, masterDataCache.jabatan, 'KD_JABATAN', 'JABATAN', 'Pilih Jabatan');
+      fillDropdown(jenisWrap, masterDataCache.jenis_pengalaman, 'KD_JENIS_PENGALAMAN', 'JENIS_PENGALAMAN', 'Pilih Jenis Pengalaman');
     }
 
-    // Cascade wilayah khusus item ini
     setupWilayahCascadePengalaman(itemEl);
 
-    // Live preview judul nama perusahaan
     const namaInput = itemEl.querySelector('.field-pengalaman-perusahaan');
     const previewSpan = itemEl.querySelector('.item-pengalaman-preview-title');
     namaInput?.addEventListener('input', () => {
       previewSpan.textContent = namaInput.value.trim() ? `- ${namaInput.value.trim()}` : '';
     });
 
-    // Event tombol hapus baris
     itemEl.querySelector('.btn-hapus-pengalaman')?.addEventListener('click', () => {
       hapusBarisPengalaman(itemEl);
     });
 
-    // Populate initial data jika ada
     if (initialData.nama_perusahaan) itemEl.querySelector('.field-pengalaman-perusahaan').value = initialData.nama_perusahaan;
     if (initialData.alamat) itemEl.querySelector('.field-pengalaman-alamat').value = initialData.alamat;
 
@@ -336,19 +875,19 @@
       container.innerHTML = `
         <div class="text-center py-3 text-muted empty-pengalaman-notice border border-dashed rounded">
           <p class="mb-2 small">Belum ada riwayat pengalaman pekerjaan.</p>
-          <button type="button" class="btn btn-sm btn-outline-primary" onclick="window.vaddpegawai && window.vaddpegawai.tambahPengalaman ? window.vaddpegawai.tambahPengalaman() : null">
+          <button type="button" class="btn btn-sm btn-outline-primary btn-empty-add-pengalaman">
             <i class="fas fa-plus me-1"></i> Tambah Pengalaman
           </button>
         </div>
       `;
+      container.querySelector('.btn-empty-add-pengalaman')?.addEventListener('click', () => tambahBarisPengalaman());
     }
   }
 
   function updatePengalamanNumbers() {
     const container = document.getElementById('container-pengalaman-list');
     if (!container) return;
-    const items = container.querySelectorAll('.item-pengalaman');
-    items.forEach((item, index) => {
+    container.querySelectorAll('.item-pengalaman').forEach((item, index) => {
       const badge = item.querySelector('.item-pengalaman-number');
       if (badge) badge.textContent = `Pengalaman #${index + 1}`;
     });
@@ -363,9 +902,9 @@
     provEl?.addEventListener('change', async (e) => {
       const kd = e.target.value;
       if (!kd) {
-        if (kabEl) kabEl.innerHTML = '<option value="">Pilih Kabupaten</option>';
-        if (kecEl) kecEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
-        if (kelEl) kelEl.innerHTML = '<option value="">Pilih Kelurahan</option>';
+        clearDropdown(kabEl, 'Pilih Kabupaten');
+        clearDropdown(kecEl, 'Pilih Kecamatan');
+        clearDropdown(kelEl, 'Pilih Kelurahan');
         return;
       }
       try {
@@ -380,8 +919,8 @@
     kabEl?.addEventListener('change', async (e) => {
       const kd = e.target.value;
       if (!kd) {
-        if (kecEl) kecEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
-        if (kelEl) kelEl.innerHTML = '<option value="">Pilih Kelurahan</option>';
+        clearDropdown(kecEl, 'Pilih Kecamatan');
+        clearDropdown(kelEl, 'Pilih Kelurahan');
         return;
       }
       try {
@@ -396,7 +935,7 @@
     kecEl?.addEventListener('change', async (e) => {
       const kd = e.target.value;
       if (!kd) {
-        if (kelEl) kelEl.innerHTML = '<option value="">Pilih Kelurahan</option>';
+        clearDropdown(kelEl, 'Pilih Kelurahan');
         return;
       }
       try {
@@ -409,9 +948,6 @@
     });
   }
 
-  // ==========================================
-  // STATUS KEAHLIAN DINAMIS (MULTI-ROW)
-  // ==========================================
   function tambahBarisKeahlian(initialData = {}) {
     const container = document.getElementById('container-keahlian-list');
     if (!container) return;
@@ -421,6 +957,7 @@
 
     const currentCount = container.querySelectorAll('.item-keahlian').length;
     const itemIndex = currentCount + 1;
+    const uid = ++rowSeq;
 
     const itemEl = document.createElement('div');
     itemEl.className = 'item-keahlian border rounded p-3 bg-light-subtle shadow-sm mb-2';
@@ -442,7 +979,7 @@
         </div>
         <div class="col-md-6">
           <label class="form-label small fw-semibold text-muted mb-1">Status Keahlian</label>
-          <select class="form-select form-select-sm field-keahlian-status">
+          <select id="khl-status-${uid}" class="form-select form-select-sm field-keahlian-status">
             <option value="">Pilih Status Keahlian</option>
           </select>
         </div>
@@ -462,24 +999,21 @@
 
     container.appendChild(itemEl);
 
-    // Isi dropdown status jika master cache sudah ada
+    const statusWrap = upgradeSelectToEvo(itemEl.querySelector('.field-keahlian-status'), 'field-keahlian-status');
     if (masterDataCache) {
-      fillDropdown(itemEl.querySelector('.field-keahlian-status'), masterDataCache.status_keahlian, 'KD_STATUS_KEAHLIAN', 'STATUS_KEAHLIAN', 'Pilih Status Keahlian');
+      fillDropdown(statusWrap, masterDataCache.status_keahlian, 'KD_STATUS_KEAHLIAN', 'STATUS_KEAHLIAN', 'Pilih Status Keahlian');
     }
 
-    // Live preview judul nama keahlian
     const namaInput = itemEl.querySelector('.field-keahlian-nama');
     const previewSpan = itemEl.querySelector('.item-keahlian-preview-title');
     namaInput?.addEventListener('input', () => {
       previewSpan.textContent = namaInput.value.trim() ? `- ${namaInput.value.trim()}` : '';
     });
 
-    // Event tombol hapus baris
     itemEl.querySelector('.btn-hapus-keahlian')?.addEventListener('click', () => {
       hapusBarisKeahlian(itemEl);
     });
 
-    // Populate initial data jika ada
     if (initialData.nama_keahlian) itemEl.querySelector('.field-keahlian-nama').value = initialData.nama_keahlian;
     if (initialData.keterangan) itemEl.querySelector('.field-keahlian-keterangan').value = initialData.keterangan;
 
@@ -497,19 +1031,19 @@
       container.innerHTML = `
         <div class="text-center py-3 text-muted empty-keahlian-notice border border-dashed rounded">
           <p class="mb-2 small">Belum ada data status keahlian.</p>
-          <button type="button" class="btn btn-sm btn-outline-primary" onclick="window.vaddpegawai && window.vaddpegawai.tambahKeahlian ? window.vaddpegawai.tambahKeahlian() : null">
+          <button type="button" class="btn btn-sm btn-outline-primary btn-empty-add-keahlian">
             <i class="fas fa-plus me-1"></i> Tambah Keahlian
           </button>
         </div>
       `;
+      container.querySelector('.btn-empty-add-keahlian')?.addEventListener('click', () => tambahBarisKeahlian());
     }
   }
 
   function updateKeahlianNumbers() {
     const container = document.getElementById('container-keahlian-list');
     if (!container) return;
-    const items = container.querySelectorAll('.item-keahlian');
-    items.forEach((item, index) => {
+    container.querySelectorAll('.item-keahlian').forEach((item, index) => {
       const badge = item.querySelector('.item-keahlian-number');
       if (badge) badge.textContent = `Keahlian #${index + 1}`;
     });
@@ -582,11 +1116,7 @@
     const nama = document.getElementById('add-nama')?.value.trim();
 
     if (!nip || !nama) {
-      if (typeof Swal !== 'undefined') {
-        Swal.fire('Validasi Gagal', 'NIP dan Nama Lengkap Pegawai wajib diisi!', 'warning');
-      } else {
-        alert('NIP dan Nama Lengkap Pegawai wajib diisi!');
-      }
+      evoAlert('NIP dan Nama Lengkap Pegawai wajib diisi!', 'warning');
       return;
     }
 
@@ -599,7 +1129,6 @@
 
     const formData = new FormData();
 
-    // 1. Foto Profil
     if (selectedFotoFile) {
       formData.append('foto', selectedFotoFile);
     } else {
@@ -609,7 +1138,6 @@
       }
     }
 
-    // 2. Data Pribadi
     formData.append('nip', nip);
     formData.append('nama', nama);
     formData.append('gelar_depan', document.getElementById('add-gelar-depan')?.value.trim() || '');
@@ -625,7 +1153,6 @@
     formData.append('rhesus', document.getElementById('add-rhesus')?.value || '+');
     formData.append('kd_status_perkawinan', document.getElementById('add-status-nikah')?.value || '1');
 
-    // 3. Kontak & Domisili
     formData.append('handphone', document.getElementById('add-hp')?.value.trim() || '');
     formData.append('email', document.getElementById('add-email')?.value.trim() || '');
     formData.append('alamat', document.getElementById('add-alamat')?.value.trim() || '');
@@ -638,7 +1165,6 @@
     formData.append('bpjs_kes', document.getElementById('add-bpjs-kes')?.value.trim() || '');
     formData.append('bpjs_tk', document.getElementById('add-bpjs-tk')?.value.trim() || '');
 
-    // 4. Penempatan
     formData.append('kd_bagian', document.getElementById('add-bagian')?.value || '');
     formData.append('kd_subbagian', document.getElementById('add-sub-bagian')?.value || '');
     formData.append('kd_jabatan', document.getElementById('add-jabatan')?.value || '');
@@ -650,28 +1176,26 @@
     formData.append('kd_lokasi', document.getElementById('add-lokasi')?.value || '');
     formData.append('jenis_penempatan', document.getElementById('add-jenis-penempatan')?.value || 'Tetap');
     formData.append('tgl_masuk', document.getElementById('add-tgl-masuk')?.value || '');
-    const fileSk = document.getElementById('add-file-sk')?.files?.[0];
+    const fileSk = (document.getElementById('add-file-sk') || document.getElementById('add-upload-dokumen'))?.files?.[0];
     if (fileSk) formData.append('file_penempatan', fileSk);
 
-    // 5. Pendidikan
     formData.append('nama_lembaga', document.getElementById('add-pendidikan')?.value.trim() || '');
     formData.append('kd_jenjang', document.getElementById('add-jenjang-pendidikan')?.value || '');
     formData.append('kd_jenis_pendidikan', document.getElementById('add-jenis-pendidikan')?.value || '');
     formData.append('kd_status_lulus', document.getElementById('add-status-lulus')?.value || '');
     formData.append('kd_jurusan', document.getElementById('add-jurusan')?.value || '');
     formData.append('ipk', document.getElementById('add-ipk')?.value.trim() || '');
-    formData.append('periode_mulai', document.getElementById('add-pendidikan-mulai')?.value || '');
-    formData.append('periode_sampai', document.getElementById('add-pendidikan-sampai')?.value || '');
+    formData.append('periode_mulai', (document.getElementById('add-pendidikan-mulai') || document.getElementById('add-tgl-periode'))?.value || '');
+    formData.append('periode_sampai', (document.getElementById('add-pendidikan-sampai') || document.getElementById('add-sampai-dengan'))?.value || '');
     formData.append('alamat_lembaga', document.getElementById('add-alamat-lembaga')?.value.trim() || '');
     formData.append('nama_pejabat', document.getElementById('add-nama-pejabat')?.value.trim() || '');
     formData.append('no_ijazah', document.getElementById('add-no-ijazah')?.value.trim() || '');
-    const filePdk = document.getElementById('add-pendidikan-upload')?.files?.[0];
+    const filePdk = (document.getElementById('add-pendidikan-upload') || document.getElementById('add-upload-ijazah'))?.files?.[0];
     if (filePdk) formData.append('file_pendidikan', filePdk);
 
-    // 6. Pengalaman Kerja (Multi-Entry / Repeater)
     const listPengalaman = [];
     const itemPengEls = document.querySelectorAll('#container-pengalaman-list .item-pengalaman');
-    itemPengEls.forEach((el, idx) => {
+    itemPengEls.forEach((el) => {
       const perusahaan = el.querySelector('.field-pengalaman-perusahaan')?.value.trim() || '';
       const alamat = el.querySelector('.field-pengalaman-alamat')?.value.trim() || '';
       const kdProv = el.querySelector('.field-pengalaman-provinsi')?.value || '';
@@ -685,9 +1209,9 @@
       const namaJab = (jabSelect && jabSelect.selectedIndex > 0) ? jabSelect.options[jabSelect.selectedIndex].text : '';
       const kdJenis = el.querySelector('.field-pengalaman-jenis')?.value || '';
       const fileInput = el.querySelector('.field-pengalaman-sk');
-      const fileSk = fileInput?.files?.[0];
+      const fileSkPeng = fileInput?.files?.[0];
 
-      if (perusahaan || fileSk || kdJab) {
+      if (perusahaan || fileSkPeng || kdJab) {
         listPengalaman.push({
           nama_perusahaan: perusahaan,
           alamat: alamat,
@@ -702,8 +1226,8 @@
           kd_jenis_pengalaman: kdJenis
         });
 
-        if (fileSk) {
-          formData.append(`file_pengalaman_${listPengalaman.length - 1}`, fileSk);
+        if (fileSkPeng) {
+          formData.append(`file_pengalaman_${listPengalaman.length - 1}`, fileSkPeng);
         }
       }
     });
@@ -725,10 +1249,9 @@
       if (firstFile) formData.append('file_pengalaman', firstFile);
     }
 
-    // 7. Keahlian (Multi-Entry / Repeater)
     const listKeahlian = [];
     const itemKhlEls = document.querySelectorAll('#container-keahlian-list .item-keahlian');
-    itemKhlEls.forEach((el, idx) => {
+    itemKhlEls.forEach((el) => {
       const namaKhl = el.querySelector('.field-keahlian-nama')?.value.trim() || '';
       const kdStatus = el.querySelector('.field-keahlian-status')?.value || '1';
       const ket = el.querySelector('.field-keahlian-keterangan')?.value.trim() || '';
@@ -757,7 +1280,6 @@
       if (firstFile) formData.append('file_keahlian', firstFile);
     }
 
-    // 8. Keluarga
     formData.append('nama_keluarga', document.getElementById('add-keluarga-nama')?.value.trim() || '');
     formData.append('keluarga_hubungan', document.getElementById('add-keluarga-hubungan')?.value || '1');
     formData.append('keluarga_tempat_lahir', document.getElementById('add-keluarga-tempat-lahir')?.value.trim() || '');
@@ -772,12 +1294,9 @@
     if (fileKel) formData.append('file_keluarga', fileKel);
 
     try {
-      const response = await fetch(`${apiUrl}/cPegawai/save_data`, {
-        method: 'POST',
-        headers: (typeof config !== 'undefined' && config.auth_key) ? { 'Authorization-Key': config.auth_key } : {},
-        body: formData
-      });
-      const res = await response.json();
+      evoShowLoader();
+      const res = await httpPostFormData(`${apiUrl}/cPegawai/save_data`, formData);
+      evoHideLoader();
 
       if (btnSimpan) {
         btnSimpan.disabled = false;
@@ -785,46 +1304,24 @@
       }
 
       if (res && (res.code === 200 || res.status === 200 || res.status === 'OK' || res.status === 'ok')) {
-        if (typeof Swal !== 'undefined') {
-          await Swal.fire({
-            icon: 'success',
-            title: 'Berhasil Terdaftar',
-            text: res.message || 'Data pegawai baru berhasil disimpan ke sistem.',
-            timer: 1600,
-            showConfirmButton: false
-          });
-        } else {
-          alert(res.message || 'Data pegawai baru berhasil disimpan ke sistem.');
-        }
-
-        // Tutup form / popup
+        evoToast(res.message || 'Data pegawai baru berhasil disimpan ke sistem.', 'success');
         handleTutupForm();
 
-        // Refresh tabel pegawai
         if (window.vpegawai && typeof window.vpegawai.loadData === 'function') {
           window.vpegawai.loadData();
-        } else if (typeof memuatUlangDataPegawai === 'function') {
-          memuatUlangDataPegawai();
         }
       } else {
         const errMsg = res?.data?.message || res?.message || res?.status || 'Gagal menyimpan data pegawai.';
-        if (typeof Swal !== 'undefined') {
-          Swal.fire('Gagal Simpan', String(errMsg), 'error');
-        } else {
-          alert('Gagal Simpan: ' + String(errMsg));
-        }
+        evoAlert(String(errMsg), 'danger');
       }
     } catch (err) {
+      evoHideLoader();
       console.error('Error saat simpan pegawai:', err);
       if (btnSimpan) {
         btnSimpan.disabled = false;
         btnSimpan.innerHTML = oldBtnText;
       }
-      if (typeof Swal !== 'undefined') {
-        Swal.fire('Error', 'Terjadi kendala jaringan saat menghubungi server.', 'error');
-      } else {
-        alert('Terjadi kendala jaringan saat menghubungi server.');
-      }
+      evoAlert('Terjadi kendala jaringan saat menghubungi server.', 'danger');
     }
   }
 
@@ -837,14 +1334,6 @@
       window.popupTambah.close();
       return;
     }
-    const activeModal = document.querySelector('#modalTambahPegawai, .modal.show');
-    if (activeModal && typeof bootstrap !== 'undefined') {
-      const bsModal = bootstrap.Modal.getInstance(activeModal);
-      if (bsModal) {
-        bsModal.hide();
-        return;
-      }
-    }
     if (typeof loadModule === 'function') {
       loadModule('modules/pegawai/pegawai/Vpegawai', '#container-isi');
     }
@@ -852,11 +1341,8 @@
 
   function resetFormPegawai() {
     const form = document.getElementById('form-tambah-pegawai');
-    if (form) {
-      form.reset();
-    }
+    if (form) form.reset();
 
-    // 1. Reset Foto Profil & Preview
     selectedFotoFile = null;
     const fileFotoInput = document.getElementById('input-file-foto');
     if (fileFotoInput) fileFotoInput.value = '';
@@ -870,70 +1356,39 @@
       placeholderFoto.classList.remove('d-none');
     }
 
-    // 2. Reset Dependent Dropdowns Domisili
-    const kabEl = document.getElementById('add-kabupaten');
-    if (kabEl) kabEl.innerHTML = '<option value="">Pilih Kabupaten</option>';
-    const kecEl = document.getElementById('add-kecamatan');
-    if (kecEl) kecEl.innerHTML = '<option value="">Pilih Kecamatan</option>';
-    const kelEl = document.getElementById('add-kelurahan');
-    if (kelEl) kelEl.innerHTML = '<option value="">Pilih Kelurahan</option>';
+    STATIC_SELECT_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = (id === 'add-jk' ? '1' : (id === 'add-jenis-penempatan' ? 'Tetap' : ''));
+    });
 
-    // 3. Reset Dependent Dropdown Organisasi
-    const subBagianEl = document.getElementById('add-sub-bagian');
-    if (subBagianEl) subBagianEl.innerHTML = '<option value="">Pilih Sub Bagian</option>';
+    clearDropdown('add-kabupaten', 'Pilih Kabupaten');
+    clearDropdown('add-kecamatan', 'Pilih Kecamatan');
+    clearDropdown('add-kelurahan', 'Pilih Kelurahan');
+    clearDropdown('add-sub-bagian', 'Pilih Sub Bagian');
 
-    // 4. Reset User Kredensial
-    const buatUserCb = document.getElementById('add-buat-user');
-    const secKredensial = document.getElementById('section-kredensial-user');
-    if (buatUserCb) buatUserCb.checked = true;
-    if (secKredensial) secKredensial.classList.remove('d-none');
-    const unameInput = document.getElementById('add-username');
-    if (unameInput) {
-      unameInput.value = '';
-      delete unameInput.dataset.manualEdited;
-    }
-
-    // 5. Reset Repeater Pengalaman: bersihkan dan render ulang tepat 1 baris awal
     const contPeng = document.getElementById('container-pengalaman-list');
     if (contPeng) {
       contPeng.innerHTML = '';
       tambahBarisPengalaman();
     }
 
-    // 6. Reset Repeater Keahlian: bersihkan dan render ulang tepat 1 baris awal
     const contKhl = document.getElementById('container-keahlian-list');
     if (contKhl) {
       contKhl.innerHTML = '';
       tambahBarisKeahlian();
     }
 
-    // 7. Bersihkan status validasi
     form?.querySelectorAll('.is-invalid, .is-valid').forEach(el => {
       el.classList.remove('is-invalid', 'is-valid');
     });
 
-    // 8. Feedback toast
-    if (typeof Swal !== 'undefined') {
-      const Toast = Swal.mixin({
-        toast: true,
-        position: 'top-end',
-        showConfirmButton: false,
-        timer: 1500,
-        timerProgressBar: true
-      });
-      Toast.fire({
-        icon: 'info',
-        title: 'Formulir telah di-reset'
-      });
-    }
+    evoToast('Formulir telah di-reset', 'info');
   }
 
   function bindEvents() {
     document.getElementById('btn-kembali-direktori')?.addEventListener('click', handleTutupForm);
-    document.getElementById('btn-batal-tambah')?.addEventListener('click', handleTutupForm);
     document.getElementById('btn-batal-add')?.addEventListener('click', handleTutupForm);
 
-    // Tombol reset formulir
     const btnReset = document.getElementById('btn-reset-add');
     if (btnReset && !btnReset._hasResetListener) {
       btnReset._hasResetListener = true;
@@ -943,7 +1398,6 @@
       });
     }
 
-    // Tombol tambah baris dinamis Pengalaman & Keahlian (menggunakan guard idempoten)
     const btnAddPengalaman = document.getElementById('btn-tambah-pengalaman');
     if (btnAddPengalaman && !btnAddPengalaman._hasAddListener) {
       btnAddPengalaman._hasAddListener = true;
@@ -972,39 +1426,16 @@
       e.preventDefault();
       submitFormPegawai(e);
     });
-
-    document.getElementById('add-nip')?.addEventListener('input', (e) => {
-      const unameInput = document.getElementById('add-username');
-      if (unameInput && !unameInput.dataset.manualEdited) {
-        unameInput.value = e.target.value.trim();
-      }
-    });
-
-    document.getElementById('add-username')?.addEventListener('input', (e) => {
-      e.target.dataset.manualEdited = 'true';
-    });
-
-    document.getElementById('add-buat-user')?.addEventListener('change', (e) => {
-      const sec = document.getElementById('section-kredensial-user');
-      if (sec) {
-        if (e.target.checked) {
-          sec.classList.remove('d-none');
-        } else {
-          sec.classList.add('d-none');
-        }
-      }
-    });
   }
 
-  // Global namespace hooks
   window.vaddpegawai = {
     init: async () => {
+      initStaticSelectors();
       await initMasterData();
       bindWilayahEvents();
       bindFotoPreview();
       bindEvents();
 
-      // Render 1 baris default awal jika container masih kosong
       const contPeng = document.getElementById('container-pengalaman-list');
       if (contPeng && contPeng.querySelectorAll('.item-pengalaman').length === 0) {
         tambahBarisPengalaman();
@@ -1026,506 +1457,5 @@
   document.vaddpegawai = window.vaddpegawai;
   document['VaddPegawai'] = window.vaddpegawai;
 
-  // Initialize
   window.vaddpegawai.init();
 </script>
-
-<template>
-  <div class="container-fluid px-3 py-3">
-    <!-- Header Page -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-      <div>
-        <h4 class="mb-1 text-primary fw-bold">
-          <i class="fas fa-user-plus me-2"></i>Tambah Pegawai Baru
-        </h4>
-        <p class="text-muted mb-0 small">
-          Pendaftaran identitas, data kepegawaian, kontak domisili, dan pembuatan akun pegawai RS.
-        </p>
-      </div>
-      <div>
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-kembali-direktori">
-          <i class="fas fa-arrow-left me-1"></i> Kembali ke Direktori
-        </button>
-      </div>
-    </div>
-
-    <!-- Form Container -->
-    <form id="form-tambah-pegawai">
-      <div class="d-flex flex-column gap-3 w-100">
-          <!-- Card Identitas & Biodata -->
-          <div class="card card-form-pegawai mb-3">
-            <div class="card-header bg-light py-2">
-              <div class="form-section-title mb-0">
-                <i class="fas fa-id-card text-primary"></i> Informasi Identitas & Biodata
-              </div>
-            </div>
-            <div class="card-body text-center">
-              <label class="form-label small fw-bold text-muted d-block mb-2">Foto Profil Pegawai</label>
-              <div class="d-flex justify-content-center mb-2">
-                <div class="avatar-upload-box" id="box-foto-profil" title="Klik untuk mengunggah foto profil">
-                  <div id="placeholder-icon-foto" class="text-muted text-center p-2">
-                    <i class="fas fa-camera fa-2x mb-1 text-secondary opacity-75"></i>
-                    <div class="small fw-semibold">Pilih Foto</div>
-                    <div class="fs--2 text-muted">Maks. 2MB</div>
-                  </div>
-                  <img id="img-preview-foto" src="" class="d-none" alt="Preview Foto">
-                </div>
-              </div>
-              <input type="file" id="input-file-foto" class="d-none" accept="image/jpeg,image/png,image/jpg">
-              <small class="text-muted d-block">Format didukung: JPG, PNG, JPEG</small>
-            </div>
-            <div class="card-body">
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">NIP Pegawai</label>
-                  <input type="text" class="form-control form-control-sm" id="add-nip" placeholder="Nomor Induk Pegawai">
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Agama</label>
-                  <select class="form-select form-select-sm" id="add-agama">
-                    <option value="">Pilih Agama</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Nama Lengkap <span class="text-danger">*</span></label>
-                  <input type="text" class="form-control form-control-sm" id="add-nama" required placeholder="Nama lengkap tanpa gelar">
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Gol. Darah</label>
-                  <select class="form-select form-select-sm" id="add-goldar">
-                    <option value="">-</option>
-                  </select>
-                </div>
-              </div>
-              
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Tempat Lahir</label>
-                  <input type="text" class="form-control form-control-sm" id="add-tempat-lahir" placeholder="Kota / Kabupaten Lahir">
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">No. Handphone / WhatsApp</label>
-                  <div class="input-group input-group-sm">
-                    <span class="input-group-text"><i class="fas fa-phone text-muted"></i></span>
-                    <input type="text" class="form-control" id="add-hp" placeholder="Contoh: 081234567890">
-                  </div>
-                </div>
-              </div>
-
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Tanggal Lahir</label>
-                  <input type="date" class="form-control form-control-sm" id="add-tgl-lahir">
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Status Nikah</label>
-                  <select class="form-select form-select-sm" id="add-status-nikah">
-                    <option value="">-</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="row g-3 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Jenis Kelamin</label>
-                  <select class="form-select form-select-sm" id="add-jk">
-                    <option value="1">Laki-laki</option>
-                    <option value="2">Perempuan</option>
-                  </select>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Email Aktif</label>
-                  <div class="input-group input-group-sm">
-                    <span class="input-group-text"><i class="fas fa-envelope text-muted"></i></span>
-                    <input type="email" class="form-control" id="add-email" placeholder="nama@email.com">
-                  </div>
-                </div>
-              </div>
-
-              <div class="row g-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Provinsi</label>
-                  <select class="form-select form-select-sm" id="add-provinsi">
-                    <option value="">Pilih Provinsi</option>
-                  </select>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Kabupaten / Kota</label>
-                  <select class="form-select form-select-sm" id="add-kabupaten">
-                    <option value="">Pilih Provinsi Dahulu</option>
-                  </select>
-                </div>
-              </div>
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Kecamatan</label>
-                  <select class="form-select form-select-sm" id="add-kecamatan">
-                    <option value="">Pilih Kabupaten Dahulu</option>
-                  </select>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Kelurahan / Desa</label>
-                  <select class="form-select form-select-sm" id="add-kelurahan">
-                    <option value="">Pilih Kecamatan Dahulu</option>
-                  </select>
-                </div>
-              </div>
-              
-              <div class="row g-2 mb-2">
-                <div class="col-md-6 mb-2">
-                  <label class="form-label small fw-semibold text-muted mb-1">Alamat Domisili Lengkap (Jalan, RT/RW)</label>
-                  <textarea class="form-control form-control-sm" id="add-alamat" rows="2" placeholder="Nama Jalan, No. Rumah, RT/RW"></textarea>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Kode Pos</label>
-                  <input type="text" class="form-control form-control-sm" id="add-kodepos" placeholder="Kode Pos">
-                </div>
-              </div>
-
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Jenis Identitas</label>
-                  <select class="form-select form-select-sm" id="add-identitas">
-                    <option value="">Pilih Jenis Identitas</option>
-                  </select>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">NPWP</label>
-                  <input type="text" class="form-control form-control-sm" id="add-npwp" placeholder="16 digit No KK">
-                </div>
-              </div>
-
-              <div class="row g-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Nomor Identitas</label>
-                  <input type="text" class="form-control form-control-sm" id="add-nik" placeholder="Masukkan digit Nomer Identitas...git ad">
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Tanggal Masuk</label>
-                  <input type="date" class="form-control form-control-sm" id="add-tgl-masuk">
-                </div>
-            </div>
-          </div>
-        </div>
-
-          <!-- Card Penempatan & Status Kerja -->
-          <div class="card card-form-pegawai mb-3">
-            <div class="card-header bg-light py-2">
-              <div class="form-section-title mb-0">
-                <i class="fas fa-briefcase text-primary"></i> Penempatan & Status Kerja
-              </div>
-            </div>
-            <div class="card-body">
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Bagian / Unit Kerja</label>
-                  <select class="form-select form-select-sm" id="add-bagian">
-                    <option value="">Pilih Bagian</option>
-                  </select>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Status Kepegawaian</label>
-                  <select class="form-select form-select-sm" id="add-status-pegawai">
-                    <option value="">Pilih Status</option>
-                  </select>
-              </div>
-            </div>
-
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Sub-Bagian</label>
-                  <select class="form-select form-select-sm" id="add-sub-bagian">
-                    <option value="">Pilih Sub-Bagian</option>
-                  </select>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Golongan</label>
-                  <select class="form-select form-select-sm" id="add-golongan">
-                    <option value="">Pilih Golongan</option>
-                  </select>
-                </div>
-              </div>
-
-            <div class="row g-2 mb-2">
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Jabatan Pegawai</label>
-                <select class="form-select form-select-sm" id="add-jabatan">
-                  <option value="">Pilih Jabatan</option>
-                </select>
-              </div>
-            <div class="col-md-6">
-              <label class="form-label small fw-semibold text-muted mb-1">Pangkat / Golongan</label>
-              <select class="form-select form-select-sm" id="add-pangkat">
-                <option value="">Pilih Pangkat</option>
-              </select>
-              </div>
-            </div>
-
-            <div class="row g-2 mb-2">
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Ekselon</label>
-                <select class="form-select form-select-sm" id="add-eselon">
-                  <option value="">Pilih Eselon</option>
-                </select>
-              </div>
-              <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Jenis Pegawai</label>
-                  <select class="form-select form-select-sm" id="add-jenis-pegawai">
-                    <option value="">Pilih Jenis</option>
-                  </select>
-                </div>
-            </div>
-
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Jenis Penempatan</label>
-                  <select class="form-select form-select-sm" id="add-jenis-penempatan">
-                    <option value="">Pilih Jenis Penempatan</option>
-                  </select>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Lokasi</label>
-                  <select class="form-select form-select-sm" id="add-lokasi">
-                    <option value="">Pilih Lokasi</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="row g-2 mb-2">
-                <div class="col-md-12">
-                  <label class="form-label small fw-semibold text-muted mb-1">Upload Dokumen</label>
-                  <input type="file" class="form-control form-control-sm" id="add-upload-dokumen">
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Card Penempatan & Status Kerja -->
-          <div class="card card-form-pegawai mb-3">
-            <div class="card-header bg-light py-2">
-              <div class="form-section-title mb-0">
-                <i class="fas fa-briefcase text-primary"></i> Informasi Pendidikan
-              </div>
-            </div>
-            <div class="card-body">
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Nama Lembaga</label>
-                  <input type="text" class="form-control form-control-sm" id="add-pendidikan" placeholder="Nama Lembaga / Universitas / Sekolah">
-                </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Jenis Pendidikan</label>
-                <select class="form-select form-select-sm" id="add-jenis-pendidikan">
-                  <option value="">Pilih Jenis Pendidikan</option>
-                </select>
-              </div>
-            </div>
-
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Alamat Lembaga</label>
-                  <input type="text" class="form-control form-control-sm" id="add-alamat-lembaga" placeholder="Alamat Lembaga">
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Status Lulus</label>
-                  <select class="form-select form-select-sm" id="add-status-lulus">
-                    <option value="">Pilih Status Lulus</option>
-                  </select>
-                </div>
-              </div>
-
-            <div class="row g-2 mb-2">
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Tanggal Periode</label>
-                <input type="date" class="form-control form-control-sm" id="add-tgl-periode" placeholder="Contoh: 2020-2024">
-              </div>
-            <div class="col-md-6">
-              <label class="form-label small fw-semibold text-muted mb-1">IPK</label>
-              <input type="text" class="form-control form-control-sm" id="add-ipk" placeholder="Contoh: 3.50">
-              </div>
-            </div>
-
-            <div class="row g-2 mb-2">
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Sampai Dengan</label>
-                <input type="date" class="form-control form-control-sm" id="add-sampai-dengan" placeholder="Contoh: 2024">
-              </div>
-              <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Nomer Ijazah dan Sertifikat</label>
-                  <input type="text" class="form-control form-control-sm" id="add-no-ijazah" placeholder="Contoh: 123456789">
-                </div>
-            </div>
-
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Jenjang Pendidikan</label>
-                  <select class="form-select form-select-sm" id="add-jenjang-pendidikan">
-                    <option value="">Pilih Jenjang Pendidikan</option>
-                  </select>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Nama Pejabat</label>
-                  <input type="text" class="form-control form-control-sm" id="add-nama-pejabat" placeholder="Nama Pejabat">
-                </div>
-              </div>
-
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Jurusan</label>
-                  <select class="form-select form-select-sm" id="add-jurusan">
-                    <option value="">Pilih Jurusan</option>
-                  </select>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Upload Ijazah</label>
-                  <input type="file" class="form-control form-control-sm" id="add-upload-ijazah">
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Card Pengalaman Pekerjaan -->
-          <div class="card card-form-pegawai mb-3">
-            <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
-              <div class="form-section-title mb-0">
-                <i class="fas fa-history text-primary"></i> Pengalaman Pekerjaan
-              </div>
-              <button type="button" class="btn btn-outline-primary btn-sm px-2 py-1" id="btn-tambah-pengalaman">
-                <i class="fas fa-plus me-1"></i> Tambah Pengalaman
-              </button>
-            </div>
-            <div class="card-body p-3">
-              <div id="container-pengalaman-list" class="d-flex flex-column gap-3">
-                <!-- Baris dinamis pengalaman akan digenerate via script -->
-              </div>
-            </div>
-          </div>
-
-          <!-- Card Informasi Keahlian -->
-          <div class="card card-form-pegawai mb-3">
-            <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
-              <div class="form-section-title mb-0">
-                <i class="fas fa-certificate text-primary"></i> Status Keahlian
-              </div>
-              <button type="button" class="btn btn-outline-primary btn-sm px-2 py-1" id="btn-tambah-keahlian">
-                <i class="fas fa-plus me-1"></i> Tambah Keahlian
-              </button>
-            </div>
-            <div class="card-body p-3">
-              <div id="container-keahlian-list" class="d-flex flex-column gap-3">
-                <!-- Baris dinamis keahlian akan digenerate via script -->
-              </div>
-            </div>
-          </div>
-
-          <!-- Card Informasi Keluarga -->
-          <div class="card card-form-pegawai mb-3">
-            <div class="card-header bg-light py-2">
-              <div class="form-section-title mb-0">
-                <i class="fas fa-users text-primary"></i> Informasi Keluarga
-              </div>
-            </div>
-            <div class="card-body">
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Nama</label>
-                  <input type="text" class="form-control form-control-sm" id="add-keluarga-nama" placeholder="Nama Anggota Keluarga">
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Hubungan</label>
-                  <select class="form-select form-select-sm" id="add-keluarga-hubungan">
-                    <option value="">Pilih Hubungan</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Tempat Lahir</label>
-                  <input type="text" class="form-control form-control-sm" id="add-keluarga-tempat-lahir" placeholder="Kota / Kabupaten Lahir">
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Tanggal Lahir</label>
-                  <input type="date" class="form-control form-control-sm" id="add-keluarga-tgl-lahir" placeholder="YYYY-MM-DD">
-                </div>
-              </div>
-
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Jenis Kelamin</label>
-                  <select class="form-select form-select-sm" id="add-keluarga-jk">
-                    <option value="">Pilih Jenis Kelamin</option>
-                    <option value="1">Laki-laki</option>
-                    <option value="2">Perempuan</option>
-                  </select>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Pekerjaan</label>
-                  <select class="form-select form-select-sm" id="add-keluarga-pekerjaan">
-                    <option value="">Pilih Pekerjaan</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Jenjang Pendidikan</label>
-                  <select class="form-select form-select-sm" id="add-keluarga-pendidikan">
-                    <option value="">Pilih Pendidikan</option>
-                  </select>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Gol. Darah</label>
-                  <select class="form-select form-select-sm" id="add-keluarga-goldar">
-                    <option value="">Pilih Gol. Darah</option>
-                    <option value="A">A</option>
-                    <option value="B">B</option>
-                    <option value="AB">AB</option>
-                    <option value="O">O</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="row g-2 mb-2">
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Status Asuransi</label>
-                  <select class="form-select form-select-sm" id="add-keluarga-status-asuransi">
-                    <option value="">Pilih Status Asuransi</option>
-                  </select>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-muted mb-1">Nama Asuransi</label>
-                  <select class="form-select form-select-sm" id="add-keluarga-nama-asuransi">
-                    <option value="">Pilih Nama Asuransi</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="row g-2">
-                <div class="col-md-12">
-                  <label class="form-label small fw-semibold text-muted mb-1">Upload Akte/KTP</label>
-                  <input type="file" class="form-control form-control-sm" id="add-keluarga-upload">
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Action Buttons -->
-          <div class="d-flex justify-content-end gap-2 pb-4">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-batal-add">
-              <i class="fas fa-times me-1"></i> Batal
-            </button>
-            <button type="button" class="btn btn-warning btn-sm" id="btn-reset-add">
-              <i class="fas fa-undo me-1"></i> Reset
-            </button>
-            <button type="submit" class="btn btn-primary btn-sm" id="btn-simpan-add-pegawai">
-              <i class="fas fa-save me-1"></i> Simpan Pegawai Baru
-            </button>
-          </div>
-      </div>
-    </form>
-  </div>
-</template>

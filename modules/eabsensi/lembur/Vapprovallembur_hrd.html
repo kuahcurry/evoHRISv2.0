@@ -276,6 +276,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
@@ -573,6 +574,7 @@
       `;
     }
 
+    evoShowLoader();
     try {
       const res = await httpGet(`${apiUrl}/pegawai/lembur`);
       if (res && res.code === 200 && Array.isArray(res.data)) {
@@ -595,6 +597,8 @@
           </tr>
         `;
       }
+    } finally {
+      evoHideLoader();
     }
   }
 
@@ -619,6 +623,7 @@
       btnApprove.innerHTML = '<div class="spinner-border spinner-border-sm me-1"></div> Menyimpan...';
     }
 
+    evoShowLoader();
     try {
       const payload = {
         id_lembur: selectedLemburItem.id_lembur,
@@ -641,6 +646,7 @@
       console.error('Error approve HRD:', err);
       await showMsgDialog('Peringatan', 'Terjadi kesalahan jaringan atau server saat menyetujui lembur.', 'warning');
     } finally {
+      evoHideLoader();
       if (btnApprove) {
         btnApprove.disabled = false;
         btnApprove.innerHTML = '<i class="fas fa-check-double me-1"></i>Setujui HRD';
@@ -655,6 +661,7 @@
       btnReject.innerHTML = '<div class="spinner-border spinner-border-sm me-1"></div> Menolak...';
     }
 
+    evoShowLoader();
     try {
       const payload = {
         id_lembur: selectedLemburItem.id_lembur,
@@ -673,6 +680,7 @@
       console.error('Error reject HRD:', err);
       await showMsgDialog('Peringatan', 'Terjadi kesalahan jaringan atau server saat menolak lembur.', 'warning');
     } finally {
+      evoHideLoader();
       if (btnReject) {
         btnReject.disabled = false;
         btnReject.innerHTML = '<i class="fas fa-times me-1"></i>Tolak HRD';

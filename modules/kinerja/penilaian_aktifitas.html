@@ -1,15 +1,14 @@
-<template>
-  <style>
+<style>
     :root {
       --pa-bg: #f8fafc;
       --pa-surface: #ffffff;
       --pa-text: #0f172a;
       --pa-muted: #64748b;
-      --pa-primary: #0891b2;
-      --pa-border: #cbd5e1;
+      --pa-primary: #2c7be5;
+      --pa-border: #e2e8f0;
       --pa-line: #e2e8f0;
-      --pa-header: #5c5c5c;
-      --pa-radius: 0.5rem;
+      --pa-header: #f8fafc;
+      --pa-radius: 0.75rem;
     }
 
     .pa-wrapper {
@@ -33,27 +32,30 @@
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      padding: 0.75rem 1.25rem;
+      padding: 0.9rem 1.25rem;
       background: var(--pa-header);
-      color: #ffffff;
+      color: #1e293b;
+      border-bottom: 1px solid var(--pa-line);
     }
 
     .pa-card-title {
       font-size: 0.98rem;
-      font-weight: 600;
+      font-weight: 700;
       display: flex;
       align-items: center;
       gap: 0.55rem;
       margin: 0;
     }
 
+    .pa-card-title i { color: var(--pa-primary); }
+
     .pa-collapse-btn {
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      background: rgba(255, 255, 255, 0.12);
-      color: #ffffff;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
       width: 28px;
       height: 28px;
-      border-radius: 0.3rem;
+      border-radius: 0.35rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -61,7 +63,7 @@
       transition: background 0.15s ease;
     }
 
-    .pa-collapse-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .pa-collapse-btn:hover { background: #f1f5f9; }
     .pa-collapse-btn[aria-expanded="true"] .pa-icon-plus { display: none; }
     .pa-collapse-btn[aria-expanded="false"] .pa-icon-minus { display: none; }
 
@@ -255,8 +257,9 @@
       color: #94a3b8;
       user-select: none;
     }
-  </style>
+</style>
 
+<template>
   <div class="pa-wrapper">
     <div class="pa-card">
       <div class="pa-card-header">

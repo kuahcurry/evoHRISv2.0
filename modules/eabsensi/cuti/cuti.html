@@ -239,6 +239,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoEscHtml, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoDialog from './components/EvoDialog.js';
@@ -421,6 +422,7 @@
     const tbody = document.getElementById('tbody-cuti');
     tbody.innerHTML = `<tr><td colspan="12" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat riwayat pengajuan cuti...</td></tr>`;
 
+    evoShowLoader();
     try {
       let queryParam = keyword ? `?keyword=${encodeURIComponent(keyword)}` : '';
       const res = await httpGet(`${apiUrl}/pegawai/cuti${queryParam}`);
@@ -457,17 +459,17 @@
         rowsHtml += `
           <tr>
             <td class="text-center text-muted fw-bold">${idx + 1}</td>
-            <td><span class="badge bg-light text-dark font-monospace">${item.NIP || '-'}</span></td>
-            <td class="fw-semi-bold text-900">${namaPegawai}</td>
-            <td><span class="badge bg-soft-secondary text-secondary">${jenisCuti}</span></td>
-            <td>${tglMulai}</td>
-            <td>${tglSampai}</td>
-            <td class="text-center fw-bold">${lamaHari} Hari</td>
-            <td>${bagianUnit}</td>
-            <td class="text-truncate" style="max-width: 180px;" title="${keperluan}">${keperluan}</td>
+            <td><span class="badge bg-light text-dark font-monospace">${evoEscHtml(item.NIP || '-')}</span></td>
+            <td class="fw-semi-bold text-900">${evoEscHtml(namaPegawai)}</td>
+            <td><span class="badge bg-soft-secondary text-secondary">${evoEscHtml(jenisCuti)}</span></td>
+            <td>${evoEscHtml(tglMulai)}</td>
+            <td>${evoEscHtml(tglSampai)}</td>
+            <td class="text-center fw-bold">${evoEscHtml(lamaHari)} Hari</td>
+            <td>${evoEscHtml(bagianUnit)}</td>
+            <td class="text-truncate" style="max-width: 180px;" title="${evoEscHtml(keperluan)}">${evoEscHtml(keperluan)}</td>
             <td class="text-center">${statusBadge}</td>
-            <td class="small text-muted">${catatanAtasan}</td>
-            <td class="small text-muted">${catatanHrd}</td>
+            <td class="small text-muted">${evoEscHtml(catatanAtasan)}</td>
+            <td class="small text-muted">${evoEscHtml(catatanHrd)}</td>
           </tr>
         `;
       });
@@ -482,6 +484,8 @@
           </td>
         </tr>
       `;
+    } finally {
+      evoHideLoader();
     }
   }
 
@@ -552,6 +556,7 @@
     submitBtn.disabled = true;
     submitBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Mengirim...`;
 
+    evoShowLoader();
     try {
       const res = await httpPost(`${apiUrl}/pegawai/cuti`, payload);
       if (res && (res.code === 200 || res.status === 'ok')) {
@@ -574,6 +579,7 @@
       console.error('Error saat mengirim pengajuan cuti:', err);
       await showMsgDialog('Peringatan', 'Terjadi kesalahan saat menyimpan pengajuan cuti.', 'warning');
     } finally {
+      evoHideLoader();
       submitBtn.disabled = false;
       submitBtn.innerHTML = `<i class="fas fa-paper-plane me-1"></i> Ajukan Cuti`;
     }

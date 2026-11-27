@@ -139,6 +139,7 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
+  import { evoEscHtml, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -152,6 +153,7 @@
     if (!tbody) return;
     tbody.innerHTML = `<tr><td colspan="11" class="text-center py-5 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data cuti dari sistem...</td></tr>`;
 
+    evoShowLoader();
     try {
       let queryParam = keyword ? `?keyword=${encodeURIComponent(keyword)}` : '';
       const res = await httpGet(`${apiUrl}/pegawai/cuti${queryParam}`);
@@ -162,6 +164,8 @@
     } catch (err) {
       console.error(err);
       tbody.innerHTML = `<tr><td colspan="11" class="text-center py-4 text-danger">Gagal memuat data cuti dari server.</td></tr>`;
+    } finally {
+      evoHideLoader();
     }
   }
 
@@ -246,16 +250,16 @@
       rowsHtml += `
         <tr>
           <td class="text-center text-muted fw-bold">${idx + 1}</td>
-          <td><span class="badge bg-light text-dark font-monospace">${nip}</span></td>
-          <td class="fw-semi-bold text-dark">${nama}</td>
-          <td><span class="badge bg-soft-primary text-primary">${jenis}</span></td>
-          <td>${tglMulai}</td>
-          <td>${tglSampai}</td>
-          <td class="text-center fw-bold">${lama} Hari</td>
-          <td>${bagian}</td>
-          <td class="text-truncate" style="max-width: 180px;" title="${keperluan}">${keperluan}</td>
+          <td><span class="badge bg-light text-dark font-monospace">${evoEscHtml(nip)}</span></td>
+          <td class="fw-semi-bold text-dark">${evoEscHtml(nama)}</td>
+          <td><span class="badge bg-soft-primary text-primary">${evoEscHtml(jenis)}</span></td>
+          <td>${evoEscHtml(tglMulai)}</td>
+          <td>${evoEscHtml(tglSampai)}</td>
+          <td class="text-center fw-bold">${evoEscHtml(lama)} Hari</td>
+          <td>${evoEscHtml(bagian)}</td>
+          <td class="text-truncate" style="max-width: 180px;" title="${evoEscHtml(keperluan)}">${evoEscHtml(keperluan)}</td>
           <td class="text-center">${statusBadge}</td>
-          <td class="text-muted fs--2" style="max-width: 180px;">${catatanHrd}</td>
+          <td class="text-muted fs--2" style="max-width: 180px;">${evoEscHtml(catatanHrd)}</td>
         </tr>
       `;
     });

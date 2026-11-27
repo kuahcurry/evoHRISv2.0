@@ -361,13 +361,12 @@
         <ul class="pagination pagination-sm mb-0" id="kontrak-pagination"></ul>
       </div>
     </div>
-
-    </div>
   </div>
 </template>
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url) 
@@ -380,7 +379,6 @@
   let filteredKontrak = [];
   let currentPage = 1;
   const pageSize = 10;
-  let lookupModalInstance = null;
   let isEditMode = false;
 
   // EvoSelector instances
@@ -850,7 +848,7 @@
   function editKontrak(kdKontrak) {
     const row = allKontrak.find(r => String(r.KD_KONTRAK) === String(kdKontrak) || String(r.id_detail_kontrak) === String(kdKontrak));
     if (!row) {
-      alert('Data kontrak tidak ditemukan');
+      evoAlert('Data kontrak tidak ditemukan', 'warning');
       return;
     }
 
@@ -910,18 +908,22 @@
   // Hapus Kontrak
   async function deleteKontrak(kdKontrak, noSurat) {
     const msg = `Apakah Anda yakin ingin menghapus data kontrak No. Surat "${noSurat}"?`;
-    if (!confirm(msg)) return;
+    const ok = await evoConfirm(msg, { title: 'Konfirmasi Hapus', confirmText: 'Ya, Hapus', type: 'warning' });
+    if (!ok) return;
 
     try {
+      evoShowLoader();
       const res = await httpPost(`${apiUrl}/pegawai/kontrak/delete/${kdKontrak}`, {});
+      evoHideLoader();
       if (res && (res.code === 200 || res.status === true || res.status === 'ok')) {
-        alert(res.message || 'Kontrak kerja berhasil dihapus');
+        evoToast(res.message || 'Kontrak kerja berhasil dihapus', 'success');
         loadKontrakTable();
       } else {
-        alert(res?.message || 'Gagal menghapus data kontrak');
+        evoAlert(res?.message || 'Gagal menghapus data kontrak', 'danger');
       }
     } catch (err) {
-      alert(`Terjadi kesalahan saat menghapus data: ${err.message}`);
+      evoHideLoader();
+      evoAlert(`Terjadi kesalahan saat menghapus data: ${err.message}`, 'danger');
     }
   }
 
@@ -950,17 +952,16 @@
     const kdLokasi = selLokasi?.value !== '-' ? selLokasi?.value : '';
 
     if (!nip) {
-      alert('NIP wajib diisi');
-      /* selNip focus */
+      evoAlert('NIP wajib diisi', 'warning');
       return;
     }
     if (!noSurat) {
-      alert('Nomor Surat wajib diisi');
+      evoAlert('Nomor Surat wajib diisi', 'warning');
       document.querySelector('#replacement_no_surat')?.focus();
       return;
     }
     if (!kdJenisKontrak) {
-      alert('Jenis Kontrak wajib dipilih');
+      evoAlert('Jenis Kontrak wajib dipilih', 'warning');
       return;
     }
 
@@ -994,20 +995,23 @@
     }
 
     try {
+      evoShowLoader();
       const res = await httpPost(`${apiUrl}/pegawai/kontrak/save`, payload);
+      evoHideLoader();
       if (res && (res.code === 200 || res.status === true || res.status === 'ok')) {
-        alert(res.message || 'Kontrak kerja berhasil disimpan');
+        evoToast(res.message || 'Kontrak kerja berhasil disimpan', 'success');
         resetForm();
         loadKontrakTable();
       } else {
-        alert(res?.message || 'Gagal menyimpan kontrak kerja');
+        evoAlert(res?.message || 'Gagal menyimpan kontrak kerja', 'danger');
         if (statusEl) {
           statusEl.textContent = res?.message || 'Gagal menyimpan';
           statusEl.className = 'fs--1 text-danger ms-2';
         }
       }
     } catch (err) {
-      alert(`Terjadi kesalahan: ${err.message}`);
+      evoHideLoader();
+      evoAlert(`Terjadi kesalahan: ${err.message}`, 'danger');
       if (statusEl) {
         statusEl.textContent = err.message;
         statusEl.className = 'fs--1 text-danger ms-2';

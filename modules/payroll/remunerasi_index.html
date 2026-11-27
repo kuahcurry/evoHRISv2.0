@@ -1,15 +1,14 @@
-<template>
-  <style>
+<style>
     :root {
       --ri-bg: #f8fafc;
       --ri-surface: #ffffff;
       --ri-text: #0f172a;
       --ri-muted: #64748b;
-      --ri-primary: #0891b2;
-      --ri-border: #cbd5e1;
+      --ri-primary: #2c7be5;
+      --ri-border: #e2e8f0;
       --ri-line: #e2e8f0;
-      --ri-header: #5c5c5c;
-      --ri-radius: 0.5rem;
+      --ri-header: #f8fafc;
+      --ri-radius: 0.75rem;
     }
 
     .ri-wrapper {
@@ -34,27 +33,30 @@
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      padding: 0.75rem 1.25rem;
+      padding: 0.9rem 1.25rem;
       background: var(--ri-header);
-      color: #ffffff;
+      color: #1e293b;
+      border-bottom: 1px solid var(--ri-line);
     }
 
     .ri-card-title {
       font-size: 0.98rem;
-      font-weight: 600;
+      font-weight: 700;
       display: flex;
       align-items: center;
       gap: 0.55rem;
       margin: 0;
     }
 
+    .ri-card-title i { color: var(--ri-primary); }
+
     .ri-collapse-btn {
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      background: rgba(255, 255, 255, 0.12);
-      color: #ffffff;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
       width: 28px;
       height: 28px;
-      border-radius: 0.3rem;
+      border-radius: 0.35rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -62,7 +64,7 @@
       transition: background 0.15s ease;
     }
 
-    .ri-collapse-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .ri-collapse-btn:hover { background: #f1f5f9; }
     .ri-collapse-btn[aria-expanded="true"] .ri-icon-plus { display: none; }
     .ri-collapse-btn[aria-expanded="false"] .ri-icon-minus { display: none; }
 
@@ -99,7 +101,7 @@
     .ri-select:focus {
       outline: none;
       border-color: var(--ri-primary);
-      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+      box-shadow: 0 0 0 3px rgba(44, 123, 229, 0.2);
     }
 
     .ri-form-actions {
@@ -130,11 +132,11 @@
     }
 
     .ri-btn-submit {
-      background: #5c5c5c;
+      background: #2c7be5;
       color: #ffffff;
     }
 
-    .ri-btn-submit:hover { filter: brightness(0.9); }
+    .ri-btn-submit:hover { background: #1a68d1; }
 
     .ri-btn-cancel {
       background: #ffffff;
@@ -153,7 +155,6 @@
     .ri-table-card {
       background: var(--ri-surface);
       border: 1px solid var(--ri-line);
-      border-top: 3px solid #d0a711;
       border-radius: var(--ri-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
       overflow: visible;
@@ -172,18 +173,19 @@
 
     .ri-table th,
     .ri-table td {
-      border: 1px solid #eef2f6;
+      border: 1px solid #e2e8f0;
       padding: 0.62rem 0.75rem;
       vertical-align: middle;
     }
 
     .ri-table thead th {
-      background: #ffffff;
-      color: #1e293b;
+      background: #f8fafc;
+      color: #475569;
       font-weight: 700;
       font-size: 0.82rem;
       text-align: left;
       white-space: nowrap;
+      border-bottom: 2px solid #cbd5e1;
     }
 
     .ri-table tbody tr:hover td {
@@ -292,8 +294,9 @@
         padding: 1rem;
       }
     }
-  </style>
+</style>
 
+<template>
   <div class="ri-wrapper">
     <div class="ri-form-card" id="riFormCard">
       <div class="ri-card-header">
@@ -396,7 +399,7 @@
 </template>
 
 <script type="module" defer>
-  import { httpGet } from './assets/js/core/http.js';
+  import { httpGet, httpPostJson } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
   import EvoSelector from './components/EvoSelector.js';
@@ -484,26 +487,7 @@
     }[c]));
 
     async function postJson(url, payload) {
-      const isProd = typeof config !== 'undefined' && config.environment === 'production' && (config.debug === undefined || config.debug === false);
-      const rawKey = (typeof config !== 'undefined' && config.auth_key) ? String(config.auth_key) : '';
-      const authKey = isProd && rawKey ? btoa(rawKey) : rawKey;
-
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-          ...(authKey ? { 'Authorization-Key': authKey } : {})
-        },
-        body: JSON.stringify(payload)
-      });
-
-      const text = await resp.text();
-      try {
-        return JSON.parse(isProd ? atob(text) : text);
-      } catch (_) {
-        return { code: resp.status || 500, message: text || `HTTP ${resp.status}` };
-      }
+      return await httpPostJson(url, payload);
     }
 
     function getPageItems(current, total) {

@@ -1,15 +1,14 @@
-<template>
-  <style>
+<style>
     :root {
       --pp-bg: #f8fafc;
       --pp-surface: #ffffff;
       --pp-text: #0f172a;
       --pp-muted: #64748b;
-      --pp-primary: #0891b2;
-      --pp-border: #cbd5e1;
+      --pp-primary: #2c7be5;
+      --pp-border: #e2e8f0;
       --pp-line: #e2e8f0;
-      --pp-header: #5c5c5c;
-      --pp-radius: 0.5rem;
+      --pp-header: #f8fafc;
+      --pp-radius: 0.75rem;
     }
 
     .pp-wrapper {
@@ -33,27 +32,30 @@
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      padding: 0.75rem 1.25rem;
+      padding: 0.9rem 1.25rem;
       background: var(--pp-header);
-      color: #ffffff;
+      color: #1e293b;
+      border-bottom: 1px solid var(--pp-line);
     }
 
     .pp-card-title {
       font-size: 0.98rem;
-      font-weight: 600;
+      font-weight: 700;
       display: flex;
       align-items: center;
       gap: 0.55rem;
       margin: 0;
     }
 
+    .pp-card-title i { color: var(--pp-primary); }
+
     .pp-collapse-btn {
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      background: rgba(255, 255, 255, 0.12);
-      color: #ffffff;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
       width: 28px;
       height: 28px;
-      border-radius: 0.3rem;
+      border-radius: 0.35rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -61,7 +63,7 @@
       transition: background 0.15s ease;
     }
 
-    .pp-collapse-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .pp-collapse-btn:hover { background: #f1f5f9; }
     .pp-collapse-btn[aria-expanded="true"] .pp-icon-plus { display: none; }
     .pp-collapse-btn[aria-expanded="false"] .pp-icon-minus { display: none; }
 
@@ -205,9 +207,10 @@
 
     .pp-btn:hover { filter: brightness(0.92); }
     .pp-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .pp-btn-dark { background: #5c5c5c; }
-  </style>
+    .pp-btn-dark { background: #2c7be5; }
+</style>
 
+<template>
   <div class="pp-wrapper">
     <div class="pp-card">
       <div class="pp-card-header">

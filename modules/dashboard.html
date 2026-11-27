@@ -231,934 +231,6 @@
   }
 </style>
 
-<script type="module">
-  import { httpGet } from './assets/js/core/http.js';
-  import EvoPopup from './components/EvoPopup.js';
-
-  let clockInterval = null;
-  const chartInstances = {};
-  const chartObservers = {};
-  let resizeRafId = null;
-  const dashPopup = new EvoPopup('evoDashDetailPopup');
-
-  function escHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
-  function resizeAllCharts() {
-    if (resizeRafId) cancelAnimationFrame(resizeRafId);
-    resizeRafId = requestAnimationFrame(() => {
-      Object.values(chartInstances).forEach(c => {
-        try { c && c.resize && c.resize(); } catch (e) {}
-      });
-    });
-  }
-
-  if (window.__dashResizeHandler) {
-    window.removeEventListener('resize', window.__dashResizeHandler);
-  }
-  if (window.__dashSidebarHandler) {
-    window.removeEventListener('navbar.vertical.toggle', window.__dashSidebarHandler);
-  }
-  window.__dashResizeHandler = resizeAllCharts;
-  window.__dashSidebarHandler = () => {
-    resizeAllCharts();
-    setTimeout(resizeAllCharts, 230);
-  };
-  window.addEventListener('resize', window.__dashResizeHandler);
-  window.addEventListener('navbar.vertical.toggle', window.__dashSidebarHandler);
-  const apiUrl = (typeof config !== 'undefined' && config.api_url) 
-    ? config.api_url 
-    : ((typeof window !== 'undefined' && window.location.pathname.startsWith('/evoHRIS_v2.1')) ? `${window.location.origin}/evoHRIS_v2.1/api` : `${window.location.origin}/api`);
-
-  // --- Real-time Indonesian Clock & Shift Logic ---
-  function updateLiveClockAndShift() {
-    const now = new Date();
-    
-    // Live Clock Text (WIB: UTC+7)
-    const hours = String(now.getHours()).padStart(2, '0');
-    const minutes = String(now.getMinutes()).padStart(2, '0');
-    const seconds = String(now.getSeconds()).padStart(2, '0');
-    const timeStr = `${hours}.${minutes}.${seconds} WIB`;
-    const elClock = document.getElementById('dash-live-clock');
-    if (elClock) elClock.innerText = timeStr;
-
-    // Date Text in Indonesian
-    const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-    const dateStr = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
-    const elDate = document.getElementById('dash-live-date');
-    if (elDate) elDate.innerText = dateStr;
-
-    // Hospital Shift Logic:
-    // Shift Pagi: 07:00 - 14:00
-    // Shift Siang: 14:00 - 21:00
-    // Shift Malam: 21:00 - 07:00
-    const h = now.getHours();
-    let shiftName = '';
-    let shiftHours = '';
-    let shiftBadgeClass = 'bg-primary';
-
-    if (h >= 7 && h < 14) {
-      shiftName = 'Shift Pagi';
-      shiftHours = '07:00 - 14:00';
-      shiftBadgeClass = 'bg-primary';
-    } else if (h >= 14 && h < 21) {
-      shiftName = 'Shift Siang';
-      shiftHours = '14:00 - 21:00';
-      shiftBadgeClass = 'bg-warning text-dark';
-    } else {
-      shiftName = 'Shift Malam';
-      shiftHours = '21:00 - 07:00';
-      shiftBadgeClass = 'bg-info text-white';
-    }
-
-    const elShiftName = document.getElementById('dash-shift-name');
-    const elShiftHours = document.getElementById('dash-shift-hours');
-    const elShiftBadge = document.getElementById('dash-shift-badge');
-    if (elShiftName) elShiftName.innerText = shiftName;
-    if (elShiftHours) elShiftHours.innerText = shiftHours;
-    if (elShiftBadge) {
-      elShiftBadge.className = `badge ${shiftBadgeClass} rounded-pill px-3 py-1 fw-bold me-2`;
-    }
-  }
-
-  // Helper for Title Case with medical acronyms preserved
-  function formatUnitName(str) {
-    if (!str) return '';
-    const acronyms = {
-      'igd': 'IGD',
-      'icu': 'ICU',
-      'picu': 'PICU',
-      'nicu': 'NICU',
-      'hcu': 'HCU',
-      'sdm': 'SDM',
-      'ok': 'Kamar Operasi (OK)',
-      'vk': 'VK (Kamar Bersalin)',
-      'ponek': 'PONEK',
-      'rs': 'RS',
-      'cs': 'CS',
-      'iprs': 'IPRS'
-    };
-    return str.split(/[\s_]+/).map(word => {
-      const lower = word.toLowerCase();
-      if (acronyms[lower]) return acronyms[lower];
-      return lower.charAt(0).toUpperCase() + lower.slice(1);
-    }).join(' ');
-  }
-
-  // --- Chart Lifecycle Helper ---
-  function initChart(domId) {
-    const el = document.getElementById(domId);
-    if (!el || typeof echarts === 'undefined') return null;
-    if (chartObservers[domId]) {
-      try { chartObservers[domId].disconnect(); } catch (e) {}
-      delete chartObservers[domId];
-    }
-    if (chartInstances[domId]) {
-      try { chartInstances[domId].dispose(); } catch (e) {}
-    }
-    const chart = echarts.init(el);
-    chartInstances[domId] = chart;
-    if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(() => {
-        try { chart.resize(); } catch (e) {}
-      });
-      ro.observe(el);
-      chartObservers[domId] = ro;
-    }
-    return chart;
-  }
-
-  // --- Fetch & Render Main Dashboard Data ---
-  async function loadDashboard() {
-    try {
-      const res = await httpGet(`${apiUrl}/dashboard/all`);
-      if (res && res.code === 200 && res.data) {
-        const d = res.data;
-        if (d.summary) renderStatistik(d.summary);
-        if (d.bagian) renderChartBagian(d.bagian);
-        if (d.status_pegawai) renderChartStatus(d.status_pegawai);
-        if (d.pertumbuhan) renderChartPertumbuhan(d.pertumbuhan);
-        if (d.pendidikan) renderChartPendidikan(d.pendidikan);
-        if (d.kehadiran) renderKehadiran(d.kehadiran);
-
-        setTimeout(() => {
-          Object.values(chartInstances).forEach(c => {
-            try { c && c.resize && c.resize(); } catch (e) {}
-          });
-        }, 150);
-      }
-    } catch (err) {
-      console.error('Error loading dashboard data:', err);
-    }
-  }
-
-  function renderStatistik(data) {
-    const total = parseInt(data.total_pegawai || 0, 10);
-    const pria = parseInt(data.pria || 0, 10);
-    const wanita = parseInt(data.wanita || 0, 10);
-    const ultahHari = parseInt(data.ultah_hari_ini || 0, 10);
-    const ultahBulan = parseInt(data.ultah_bulan_ini || 0, 10);
-    const strExp = parseInt(data.str_expiring || 0, 10);
-    const sipExp = parseInt(data.sip_expiring || 0, 10);
-    const pensiun = parseInt(data.akan_pensiun || 0, 10);
-
-    // Update numbers
-    const elTotal = document.getElementById('dash-total-pegawai');
-    if (elTotal) elTotal.innerText = total.toLocaleString();
-
-    const elPria = document.getElementById('dash-badge-pria');
-    if (elPria) elPria.innerText = `${pria.toLocaleString()} (${total ? Math.round((pria/total)*100) : 0}%)`;
-
-    const elWanita = document.getElementById('dash-badge-wanita');
-    if (elWanita) elWanita.innerText = `${wanita.toLocaleString()} (${total ? Math.round((wanita/total)*100) : 0}%)`;
-    
-    // Gender bar ratio
-    const priaPct = total > 0 ? (pria / total) * 100 : 50;
-    const wanitaPct = total > 0 ? (wanita / total) * 100 : 50;
-    const elBarPria = document.getElementById('dash-bar-pria');
-    const elBarWanita = document.getElementById('dash-bar-wanita');
-    if (elBarPria) elBarPria.style.width = `${priaPct}%`;
-    if (elBarWanita) elBarWanita.style.width = `${wanitaPct}%`;
-
-    // Birthdays
-    const elUltahHari = document.getElementById('dash-ultah-hari');
-    if (elUltahHari) elUltahHari.innerText = ultahHari.toLocaleString();
-    const elUltahBulan = document.getElementById('dash-ultah-bulan');
-    if (elUltahBulan) elUltahBulan.innerText = ultahBulan.toLocaleString();
-
-    // Expiring Docs
-    const totalExpiring = strExp + sipExp;
-    const elAlertExp = document.getElementById('dash-alert-expiring');
-    if (elAlertExp) elAlertExp.innerText = totalExpiring.toLocaleString();
-    const elSubExp = document.getElementById('dash-sub-expiring');
-    if (elSubExp) elSubExp.innerText = `STR: ${strExp} | SIP: ${sipExp}`;
-
-    // Critical Banner trigger
-    const banner = document.getElementById('dash-alert-banner');
-    const bannerMsg = document.getElementById('dash-alert-banner-msg');
-    if (totalExpiring > 0 && banner) {
-      banner.classList.remove('d-none');
-      if (bannerMsg) {
-        bannerMsg.innerText = `Perhatian: Terdapat ${strExp} STR dan ${sipExp} SIP tenaga medis yang akan berakhir masa berlakunya dalam ≤ 180 hari.`;
-      }
-    } else if (banner) {
-      banner.classList.add('d-none');
-    }
-
-    // Retirement
-    const elPensiun = document.getElementById('dash-pensiun');
-    if (elPensiun) elPensiun.innerText = pensiun.toLocaleString();
-  }
-
-  function renderChartBagian(dataUnit) {
-    const chart = initChart('chart-bagian');
-    if (!chart || !Array.isArray(dataUnit)) return;
-
-    // Sort descending and take top 10
-    const topData = dataUnit.slice(0, 10).reverse();
-    const names = topData.map(d => formatUnitName(d.unit_nama));
-    const values = topData.map(d => parseInt(d.total, 10));
-
-    const option = {
-      tooltip: {
-        trigger: 'axis',
-        axisPointer: { type: 'shadow' },
-        formatter: '<div class="p-1"><strong>{b}</strong><br/>Jumlah: <strong>{c}</strong> Pegawai</div>'
-      },
-      grid: {
-        left: '2%',
-        right: '12%',
-        bottom: '3%',
-        top: '3%',
-        containLabel: true
-      },
-      xAxis: {
-        type: 'value',
-        minInterval: 1,
-        splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
-        axisLabel: { color: '#64748b', formatter: (val) => Math.floor(val) }
-      },
-      yAxis: {
-        type: 'category',
-        data: names,
-        axisLine: { lineStyle: { color: '#cbd5e1' } },
-        axisLabel: {
-          color: '#334155',
-          fontSize: 11,
-          fontWeight: 500,
-          formatter: (value) => value.length > 22 ? value.substring(0, 22) + '...' : value
-        }
-      },
-      series: [
-        {
-          name: 'Jumlah Pegawai',
-          type: 'bar',
-          data: values,
-          itemStyle: {
-            color: new echarts.graphic.LinearGradient(1, 0, 0, 0, [
-              { offset: 0, color: '#2c7be5' },
-              { offset: 1, color: '#6fa5f0' }
-            ]),
-            borderRadius: [0, 5, 5, 0]
-          },
-          label: {
-            show: true,
-            position: 'right',
-            color: '#1e293b',
-            fontSize: 11,
-            fontWeight: 'bold'
-          }
-        }
-      ]
-    };
-    chart.setOption(option);
-  }
-
-  function renderChartStatus(dataStatus) {
-    const chart = initChart('chart-status-pegawai');
-    if (!chart || !Array.isArray(dataStatus)) return;
-
-    let totalStaff = 0;
-    const valueMap = {};
-    const pieData = dataStatus.map(d => {
-      const val = parseInt(d.total, 10) || 0;
-      totalStaff += val;
-      let label = d.status_nama;
-      if (!label || label.trim() === '' || label.trim() === '-') {
-        label = 'Umum / Lainnya';
-      }
-      valueMap[label] = val;
-      return {
-        name: label,
-        value: val
-      };
-    });
-
-    const colors = ['#2c7be5', '#00d27a', '#f58029', '#e63757', '#27bcfd', '#64748b'];
-
-    const option = {
-      tooltip: {
-        trigger: 'item',
-        formatter: '<div class="p-1"><strong>{b}</strong><br/>Jumlah: <b>{c}</b> ({d}%)</div>'
-      },
-      legend: {
-        bottom: '5px',
-        left: 'center',
-        orient: 'vertical',
-        itemWidth: 10,
-        itemHeight: 10,
-        itemGap: 6,
-        textStyle: { fontSize: 11, color: '#475569' },
-        formatter: (name) => {
-          const val = valueMap[name] || 0;
-          const pct = totalStaff > 0 ? Math.round((val / totalStaff) * 100) : 0;
-          return `${name}: ${val} (${pct}%)`;
-        }
-      },
-      title: {
-        text: totalStaff.toString(),
-        subtext: 'Pegawai',
-        left: 'center',
-        top: '29%',
-        textStyle: {
-          fontSize: 22,
-          fontWeight: 'bold',
-          color: '#1e293b'
-        },
-        subtextStyle: {
-          fontSize: 11,
-          color: '#64748b',
-          fontWeight: 600
-        }
-      },
-      series: [
-        {
-          name: 'Status Pegawai',
-          type: 'pie',
-          radius: ['44%', '64%'],
-          center: ['50%', '36%'],
-          avoidLabelOverlap: false,
-          itemStyle: {
-            borderRadius: 6,
-            borderColor: '#ffffff',
-            borderWidth: 2
-          },
-          label: { show: false },
-          emphasis: {
-            itemStyle: {
-              shadowBlur: 10,
-              shadowOffsetX: 0,
-              shadowColor: 'rgba(0, 0, 0, 0.2)'
-            }
-          },
-          labelLine: { show: false },
-          data: pieData,
-          color: colors
-        }
-      ]
-    };
-    chart.setOption(option);
-  }
-
-  function renderChartPertumbuhan(dataPertumbuhan) {
-    const chart = initChart('chart-pertumbuhan');
-    if (!chart || !dataPertumbuhan) return;
-
-    const tahunan = dataPertumbuhan.tahunan || [];
-    
-    // Sort chronologically and build continuous years if range is small
-    const rawMap = {};
-    let minYear = 9999;
-    let maxYear = 0;
-    tahunan.forEach(t => {
-      const yr = parseInt(t.thn, 10);
-      if (yr > 1990 && yr < 2100) {
-        rawMap[yr] = parseInt(t.total, 10);
-        if (yr < minYear) minYear = yr;
-        if (yr > maxYear) maxYear = yr;
-      }
-    });
-
-    const years = [];
-    const counts = [];
-    if (minYear <= maxYear && maxYear - minYear <= 10) {
-      for (let y = minYear; y <= maxYear; y++) {
-        years.push(String(y));
-        counts.push(rawMap[y] || 0);
-      }
-    } else {
-      tahunan.forEach(t => {
-        years.push(String(t.thn));
-        counts.push(parseInt(t.total, 10));
-      });
-    }
-
-    const option = {
-      tooltip: {
-        trigger: 'axis',
-        formatter: '<div class="p-1">Tahun <strong>{b}</strong><br/><span style="color:#00d27a">●</span> Pegawai Masuk: <strong>{c}</strong> Orang</div>'
-      },
-      grid: {
-        left: '2%',
-        right: '4%',
-        bottom: '3%',
-        top: '12%',
-        containLabel: true
-      },
-      xAxis: {
-        type: 'category',
-        data: years,
-        axisLine: { lineStyle: { color: '#cbd5e1' } },
-        axisLabel: { color: '#475569', fontWeight: 600 }
-      },
-      yAxis: {
-        type: 'value',
-        minInterval: 1,
-        splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
-        axisLabel: { color: '#64748b', formatter: (val) => Math.floor(val) }
-      },
-      series: [
-        {
-          name: 'Penerimaan Pegawai',
-          type: 'line',
-          smooth: true,
-          data: counts,
-          symbolSize: 8,
-          itemStyle: { color: '#00d27a' },
-          areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(0, 210, 122, 0.4)' },
-              { offset: 1, color: 'rgba(0, 210, 122, 0.02)' }
-            ])
-          },
-          lineStyle: { width: 3 },
-          label: {
-            show: true,
-            position: 'top',
-            color: '#166534',
-            fontWeight: 'bold',
-            fontSize: 11
-          }
-        }
-      ]
-    };
-    chart.setOption(option);
-  }
-
-  function renderChartPendidikan(dataPendidikan) {
-    const chart = initChart('chart-pendidikan');
-    if (!chart || !Array.isArray(dataPendidikan)) return;
-
-    // Horizontal bar chart for clean, uncluttered educational levels
-    const sorted = [...dataPendidikan].sort((a, b) => parseInt(a.total, 10) - parseInt(b.total, 10));
-    const names = sorted.map(d => d.jenjang || 'Lainnya');
-    const values = sorted.map(d => parseInt(d.total, 10));
-
-    const option = {
-      tooltip: {
-        trigger: 'axis',
-        axisPointer: { type: 'shadow' },
-        formatter: '<div class="p-1">Jenjang: <strong>{b}</strong><br/>Jumlah: <strong>{c}</strong> Pegawai</div>'
-      },
-      grid: {
-        left: '2%',
-        right: '12%',
-        bottom: '3%',
-        top: '4%',
-        containLabel: true
-      },
-      xAxis: {
-        type: 'value',
-        minInterval: 1,
-        splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
-        axisLabel: { color: '#64748b', formatter: (val) => Math.floor(val) }
-      },
-      yAxis: {
-        type: 'category',
-        data: names,
-        axisLine: { lineStyle: { color: '#cbd5e1' } },
-        axisLabel: {
-          color: '#334155',
-          fontSize: 11,
-          fontWeight: 600
-        }
-      },
-      series: [
-        {
-          name: 'Jumlah Pegawai',
-          type: 'bar',
-          data: values,
-          itemStyle: {
-            color: new echarts.graphic.LinearGradient(1, 0, 0, 0, [
-              { offset: 0, color: '#2c7be5' },
-              { offset: 1, color: '#6fa5f0' }
-            ]),
-            borderRadius: [0, 4, 4, 0]
-          },
-          label: {
-            show: true,
-            position: 'right',
-            fontSize: 11,
-            fontWeight: 'bold',
-            color: '#1e293b'
-          }
-        }
-      ]
-    };
-    chart.setOption(option);
-  }
-
-  function renderKehadiran(kehadiran) {
-    const elPeriode = document.getElementById('dash-kehadiran-periode');
-    const elScan = document.getElementById('dash-kehadiran-scan');
-    if (!kehadiran || !kehadiran.tersedia) {
-      if (elPeriode) elPeriode.innerText = 'Log Belum Tersedia';
-      if (elScan) elScan.innerText = '-';
-      return;
-    }
-
-    if (elPeriode) elPeriode.innerText = `Periode: ${kehadiran.periode}`;
-    if (elScan) elScan.innerText = `${kehadiran.total_scan.toLocaleString()} Scan Presensi`;
-
-    const chart = initChart('chart-kehadiran');
-    if (!chart || !kehadiran.harian) return;
-
-    const days = kehadiran.harian.map(d => `Tgl ${d.hari}`);
-    const scans = kehadiran.harian.map(d => parseInt(d.total, 10));
-
-    const option = {
-      tooltip: {
-        trigger: 'axis',
-        formatter: '<div class="p-1"><strong>{b}</strong><br/>Total Scan: <strong>{c}</strong> Presensi</div>'
-      },
-      grid: { left: '2%', right: '3%', bottom: '5%', top: '10%', containLabel: true },
-      xAxis: {
-        type: 'category',
-        data: days,
-        axisLine: { lineStyle: { color: '#cbd5e1' } },
-        axisLabel: { fontSize: 10, rotate: 30, color: '#475569' }
-      },
-      yAxis: {
-        type: 'value',
-        minInterval: 1,
-        splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
-        axisLabel: { color: '#64748b', formatter: (val) => Math.floor(val) }
-      },
-      series: [
-        {
-          name: 'Scan Fingerprint / Presensi',
-          type: 'bar',
-          data: scans,
-          itemStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: '#2c7be5' },
-              { offset: 1, color: '#6fa5f0' }
-            ]),
-            borderRadius: [4, 4, 0, 0]
-          }
-        }
-      ]
-    };
-    chart.setOption(option);
-  }
-
-  // --- Modal Handlers ---
-
-  async function openModalUltah() {
-    const contentHtml = `
-      <div class="table-responsive">
-        <table class="table table-sm table-striped table-hover mb-0 align-middle">
-          <caption class="visually-hidden">Daftar Pegawai yang Berulang Tahun Bulan Ini</caption>
-          <thead class="table-light">
-            <tr>
-              <th scope="col" class="text-center" style="width: 45px;">No</th>
-              <th scope="col">Nama Pegawai</th>
-              <th scope="col">NIP</th>
-              <th scope="col">Bagian / Unit</th>
-              <th scope="col">Tanggal Lahir</th>
-            </tr>
-          </thead>
-          <tbody id="tbody-dash-ultah">
-            <tr><td colspan="5" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Mengambil daftar ulang tahun...</td></tr>
-          </tbody>
-        </table>
-      </div>`;
-
-    await dashPopup.open({ size: 'large' }, {
-      title: '<i class="fas fa-birthday-cake me-2 text-warning" aria-hidden="true"></i>Daftar Pegawai Ulang Tahun Bulan Ini',
-      content: contentHtml,
-      buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => dashPopup.close() }]
-    });
-
-    const tbody = document.getElementById('tbody-dash-ultah');
-    if (!tbody) return;
-
-    try {
-      const nowMonth = new Date().getMonth() + 1;
-      const res = await httpGet(`${apiUrl}/dashboard/detail/ultah?bulan=${nowMonth}`);
-      if (res && res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
-        let html = '';
-        res.data.forEach((p, idx) => {
-          html += `
-            <tr>
-              <td class="text-center text-muted fw-bold">${idx + 1}</td>
-              <td class="fw-bold text-dark">${escHtml(p.NAMA)}</td>
-              <td><code>${escHtml(p.NIP || '-')}</code></td>
-              <td>${escHtml(p.BAGIAN || '-')}</td>
-              <td><span class="badge badge-contrast-warning">${escHtml(p.TGL_LAHIR_FORMAT)}</span> <span class="ms-1 text-muted">(${escHtml(p.UMUR)} thn)</span></td>
-            </tr>
-          `;
-        });
-        tbody.innerHTML = html;
-      } else {
-        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">Tidak ada pegawai yang berulang tahun bulan ini.</td></tr>';
-      }
-    } catch (err) {
-      tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-danger">Gagal memuat data ulang tahun.</td></tr>';
-    }
-  }
-
-  async function openModalStrSip() {
-    const contentHtml = `
-      <div class="p-2">
-        <ul class="nav nav-tabs nav-fill mb-3" id="tabStrSip" role="tablist">
-          <li class="nav-item" role="presentation">
-            <button class="nav-link active fw-bold" id="tab-str-link" type="button" role="tab" aria-controls="tab-str" aria-selected="true">
-              <i class="fas fa-certificate text-danger me-1" aria-hidden="true"></i> Surat Tanda Registrasi (STR)
-            </button>
-          </li>
-          <li class="nav-item" role="presentation">
-            <button class="nav-link fw-bold" id="tab-sip-link" type="button" role="tab" aria-controls="tab-sip" aria-selected="false">
-              <i class="fas fa-file-medical text-primary me-1" aria-hidden="true"></i> Surat Izin Praktik (SIP)
-            </button>
-          </li>
-        </ul>
-        <div class="tab-content" id="tabStrSipContent">
-          <div class="tab-pane fade show active" id="tab-str" role="tabpanel" aria-labelledby="tab-str-link">
-            <div class="table-responsive">
-              <table class="table table-sm table-hover align-middle mb-0">
-                <caption class="visually-hidden">Daftar STR yang Mendekati Masa Kedaluwarsa</caption>
-                <thead class="table-light">
-                  <tr>
-                    <th scope="col" class="text-center" style="width: 45px;">No</th>
-                    <th scope="col">Nama Tenaga Medis</th>
-                    <th scope="col">Nomor STR</th>
-                    <th scope="col">Masa Berlaku</th>
-                    <th scope="col">Status Sisa Waktu</th>
-                  </tr>
-                </thead>
-                <tbody id="tbody-dash-str">
-                  <tr><td colspan="5" class="text-center py-3 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memuat data STR...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <div class="tab-pane fade" id="tab-sip" role="tabpanel" aria-labelledby="tab-sip-link">
-            <div class="table-responsive">
-              <table class="table table-sm table-hover align-middle mb-0">
-                <caption class="visually-hidden">Daftar SIP yang Mendekati Masa Kedaluwarsa</caption>
-                <thead class="table-light">
-                  <tr>
-                    <th scope="col" class="text-center" style="width: 45px;">No</th>
-                    <th scope="col">Nama Tenaga Medis</th>
-                    <th scope="col">Nomor SIP</th>
-                    <th scope="col">Masa Berlaku</th>
-                    <th scope="col">Status Sisa Waktu</th>
-                  </tr>
-                </thead>
-                <tbody id="tbody-dash-sip">
-                  <tr><td colspan="5" class="text-center py-3 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memuat data SIP...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>`;
-
-    await dashPopup.open({ size: 'xl' }, {
-      title: '<i class="fas fa-id-card-alt me-2 text-danger" aria-hidden="true"></i>Peringatan Masa Berlaku STR &amp; SIP (&le; 6 Bulan)',
-      content: contentHtml,
-      buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => dashPopup.close() }]
-    });
-
-    const btnStr = document.getElementById('tab-str-link');
-    const btnSip = document.getElementById('tab-sip-link');
-    const paneStr = document.getElementById('tab-str');
-    const paneSip = document.getElementById('tab-sip');
-    btnStr?.addEventListener('click', () => {
-      btnStr.classList.add('active');
-      btnStr.setAttribute('aria-selected', 'true');
-      btnSip?.classList.remove('active');
-      btnSip?.setAttribute('aria-selected', 'false');
-      paneStr?.classList.add('show', 'active');
-      paneSip?.classList.remove('show', 'active');
-    });
-    btnSip?.addEventListener('click', () => {
-      btnSip.classList.add('active');
-      btnSip.setAttribute('aria-selected', 'true');
-      btnStr?.classList.remove('active');
-      btnStr?.setAttribute('aria-selected', 'false');
-      paneSip?.classList.add('show', 'active');
-      paneStr?.classList.remove('show', 'active');
-    });
-
-    const tbodyStr = document.getElementById('tbody-dash-str');
-    const tbodySip = document.getElementById('tbody-dash-sip');
-    if (!tbodyStr || !tbodySip) return;
-
-    try {
-      const res = await httpGet(`${apiUrl}/dashboard/detail/str_sip`);
-      if (res && res.code === 200 && res.data) {
-        const strList = res.data.str || [];
-        if (strList.length > 0) {
-          let html = '';
-          strList.forEach((s, idx) => {
-            const sisa = parseInt(s.SISA_HARI, 10);
-            let badgeClass = sisa < 0 ? 'bg-danger text-white' : (sisa <= 60 ? 'bg-warning text-dark' : 'bg-info text-white');
-            let labelSisa = sisa < 0 ? `Lewat ${Math.abs(sisa)} hari` : `${sisa} hari lagi`;
-            html += `
-              <tr>
-                <td class="text-center text-muted fw-bold">${idx + 1}</td>
-                <td class="fw-bold text-dark">${escHtml(s.NAMA)}</td>
-                <td><code>${escHtml(s.NO_STR || '-')}</code></td>
-                <td>${escHtml(s.SAMPAI_FORMAT || '-')}</td>
-                <td><span class="badge ${badgeClass} fw-semibold">${escHtml(labelSisa)}</span></td>
-              </tr>
-            `;
-          });
-          tbodyStr.innerHTML = html;
-        } else {
-          tbodyStr.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">Tidak ada STR yang kedaluwarsa dalam 6 bulan.</td></tr>';
-        }
-
-        const sipList = res.data.sip || [];
-        if (sipList.length > 0) {
-          let html = '';
-          sipList.forEach((s, idx) => {
-            const sisa = parseInt(s.SISA_HARI, 10);
-            let badgeClass = sisa < 0 ? 'bg-danger text-white' : (sisa <= 60 ? 'bg-warning text-dark' : 'bg-info text-white');
-            let labelSisa = sisa < 0 ? `Lewat ${Math.abs(sisa)} hari` : `${sisa} hari lagi`;
-            html += `
-              <tr>
-                <td class="text-center text-muted fw-bold">${idx + 1}</td>
-                <td class="fw-bold text-dark">${escHtml(s.NAMA)}</td>
-                <td><code>${escHtml(s.NO_SIP || '-')}</code></td>
-                <td>${escHtml(s.SAMPAI_FORMAT || '-')}</td>
-                <td><span class="badge ${badgeClass} fw-semibold">${escHtml(labelSisa)}</span></td>
-              </tr>
-            `;
-          });
-          tbodySip.innerHTML = html;
-        } else {
-          tbodySip.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">Tidak ada SIP yang kedaluwarsa dalam 6 bulan.</td></tr>';
-        }
-      }
-    } catch (err) {
-      tbodyStr.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-danger">Gagal memuat STR.</td></tr>';
-      tbodySip.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-danger">Gagal memuat SIP.</td></tr>';
-    }
-  }
-
-  async function openModalPensiun() {
-    const contentHtml = `
-      <div class="table-responsive">
-        <table class="table table-sm table-striped table-hover mb-0 align-middle">
-          <caption class="visually-hidden">Daftar Pegawai Mendekati Usia Pensiun</caption>
-          <thead class="table-light">
-            <tr>
-              <th scope="col" class="text-center" style="width: 45px;">No</th>
-              <th scope="col">Nama Pegawai</th>
-              <th scope="col">NIP</th>
-              <th scope="col">Bagian / Unit</th>
-              <th scope="col">Status Kepegawaian</th>
-              <th scope="col">Usia Saat Ini</th>
-            </tr>
-          </thead>
-          <tbody id="tbody-dash-pensiun">
-            <tr><td colspan="6" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memuat daftar suksesi pensiun...</td></tr>
-          </tbody>
-        </table>
-      </div>`;
-
-    await dashPopup.open({ size: 'xl' }, {
-      title: '<i class="fas fa-user-clock me-2 text-info" aria-hidden="true"></i>Daftar Pegawai Mendekati Usia Pensiun (&ge;56 Tahun)',
-      content: contentHtml,
-      buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => dashPopup.close() }]
-    });
-
-    const tbody = document.getElementById('tbody-dash-pensiun');
-    if (!tbody) return;
-
-    try {
-      const res = await httpGet(`${apiUrl}/dashboard/detail/pensiun`);
-      if (res && res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
-        let html = '';
-        res.data.forEach((p, idx) => {
-          html += `
-            <tr>
-              <td class="text-center text-muted fw-bold">${idx + 1}</td>
-              <td class="fw-bold text-dark">${escHtml(p.NAMA)}</td>
-              <td><code>${escHtml(p.NIP || '-')}</code></td>
-              <td>${escHtml(p.BAGIAN || '-')}</td>
-              <td>${escHtml(p.STATUS_PEGAWAI || '-')}</td>
-              <td><span class="badge badge-contrast-info">${escHtml(p.UMUR)} Tahun</span> <small class="text-muted">(${escHtml(p.TGL_LAHIR_FORMAT)})</small></td>
-            </tr>
-          `;
-        });
-        tbody.innerHTML = html;
-      } else {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Tidak ada pegawai yang mendekati batas usia pensiun.</td></tr>';
-      }
-    } catch (err) {
-      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-danger">Gagal memuat data pensiun.</td></tr>';
-    }
-  }
-
-  // Quick Navigation Helper
-  async function jumpToModule(modulePath) {
-    if (typeof loadModule === 'function') {
-      await loadModule(`modules${modulePath}`, '#container-isi');
-      const sideLink = document.querySelector(`[data-target="${modulePath}"]`);
-      if (sideLink) {
-        document.querySelectorAll('#sidebar-menu .nav-link, #navbarVerticalNav .nav-link').forEach(el => el.classList.remove('active'));
-        sideLink.classList.add('active');
-      }
-    }
-  }
-
-  // Search Jump to Pegawai
-  function handleQuickSearch() {
-    const searchInput = document.getElementById('dash-quick-search-input');
-    if (!searchInput) return;
-    const query = searchInput.value.trim();
-    jumpToModule('/pegawai/pegawai/Vpegawai').then(() => {
-      if (query) {
-        setTimeout(() => {
-          const pegSearch = document.getElementById('search_pegawai');
-          if (pegSearch) {
-            pegSearch.value = query;
-            pegSearch.dispatchEvent(new Event('input', { bubbles: true }));
-          }
-        }, 400);
-      }
-    });
-  }
-
-  // Bind Buttons & Events
-  function bindEvents() {
-    const btnRefresh = document.getElementById('btn-refresh-dash');
-    if (btnRefresh) btnRefresh.onclick = () => loadDashboard();
-
-    const btnUltah = document.getElementById('btn-view-ultah');
-    if (btnUltah) btnUltah.onclick = () => openModalUltah();
-
-    const btnStrSip = document.getElementById('btn-view-str-sip');
-    if (btnStrSip) btnStrSip.onclick = () => openModalStrSip();
-
-    const btnStrSipBanner = document.getElementById('btn-banner-str-sip');
-    if (btnStrSipBanner) btnStrSipBanner.onclick = () => openModalStrSip();
-
-    const btnPensiun = document.getElementById('btn-view-pensiun');
-    if (btnPensiun) btnPensiun.onclick = () => openModalPensiun();
-
-    // Quick action buttons
-    document.querySelectorAll('[data-jump-module]').forEach(btn => {
-      btn.onclick = (e) => {
-        e.preventDefault();
-        const target = btn.getAttribute('data-jump-module');
-        if (target) jumpToModule(target);
-      };
-    });
-
-    // Quick search enter key
-    const searchInput = document.getElementById('dash-quick-search-input');
-    if (searchInput) {
-      searchInput.onkeydown = (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          handleQuickSearch();
-        }
-      };
-    }
-    const btnQuickSearch = document.getElementById('dash-quick-search-btn');
-    if (btnQuickSearch) {
-      btnQuickSearch.onclick = () => handleQuickSearch();
-    }
-  }
-
-  // Clean and prepare container
-  const infopx = document.getElementById('infopx');
-  if (infopx) infopx.classList.add('d-none');
-  const contentCol = document.getElementById('content');
-  if (contentCol) {
-    contentCol.classList.remove('col-lg-8', 'col-xl-10');
-    contentCol.classList.add('col-12');
-  }
-
-  // Start Live Clock
-  updateLiveClockAndShift();
-  if (clockInterval) clearInterval(clockInterval);
-  clockInterval = setInterval(updateLiveClockAndShift, 1000);
-
-  bindEvents();
-  await loadDashboard();
-
-  document.dashboard = {
-    loadDashboard,
-    openModalUltah,
-    openModalStrSip,
-    openModalPensiun,
-    jumpToModule
-  };
-</script>
-
 <template>
   <div class="dash-container pb-4" role="main" aria-label="Dashboard Eksekutif SDM Rumah Sakit">
     
@@ -1473,3 +545,915 @@
 
   </div>
 </template>
+
+<script type="module">
+  import { httpGet } from './assets/js/core/http.js';
+  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import EvoPopup from './components/EvoPopup.js';
+  import EvoTabs from './components/EvoTabs.js';
+
+  let clockInterval = null;
+  const chartInstances = {};
+  const chartObservers = {};
+  let resizeRafId = null;
+  const dashPopup = new EvoPopup('evoDashDetailPopup');
+
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function resizeAllCharts() {
+    if (resizeRafId) cancelAnimationFrame(resizeRafId);
+    resizeRafId = requestAnimationFrame(() => {
+      Object.values(chartInstances).forEach(c => {
+        try { c && c.resize && c.resize(); } catch (e) {}
+      });
+    });
+  }
+
+  if (window.__dashResizeHandler) {
+    window.removeEventListener('resize', window.__dashResizeHandler);
+  }
+  if (window.__dashSidebarHandler) {
+    window.removeEventListener('navbar.vertical.toggle', window.__dashSidebarHandler);
+  }
+  window.__dashResizeHandler = resizeAllCharts;
+  window.__dashSidebarHandler = () => {
+    resizeAllCharts();
+    setTimeout(resizeAllCharts, 230);
+  };
+  window.addEventListener('resize', window.__dashResizeHandler);
+  window.addEventListener('navbar.vertical.toggle', window.__dashSidebarHandler);
+  const apiUrl = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : ((typeof window !== 'undefined' && window.location.pathname.startsWith('/evoHRIS_v2.1')) ? `${window.location.origin}/evoHRIS_v2.1/api` : `${window.location.origin}/api`);
+
+  // --- Real-time Indonesian Clock & Shift Logic ---
+  function updateLiveClockAndShift() {
+    const now = new Date();
+
+    // Live Clock Text (WIB: UTC+7)
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const seconds = String(now.getSeconds()).padStart(2, '0');
+    const timeStr = `${hours}.${minutes}.${seconds} WIB`;
+    const elClock = document.getElementById('dash-live-clock');
+    if (elClock) elClock.innerText = timeStr;
+
+    // Date Text in Indonesian
+    const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const dateStr = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+    const elDate = document.getElementById('dash-live-date');
+    if (elDate) elDate.innerText = dateStr;
+
+    // Hospital Shift Logic:
+    // Shift Pagi: 07:00 - 14:00
+    // Shift Siang: 14:00 - 21:00
+    // Shift Malam: 21:00 - 07:00
+    const h = now.getHours();
+    let shiftName = '';
+    let shiftHours = '';
+    let shiftBadgeClass = 'bg-primary';
+
+    if (h >= 7 && h < 14) {
+      shiftName = 'Shift Pagi';
+      shiftHours = '07:00 - 14:00';
+      shiftBadgeClass = 'bg-primary';
+    } else if (h >= 14 && h < 21) {
+      shiftName = 'Shift Siang';
+      shiftHours = '14:00 - 21:00';
+      shiftBadgeClass = 'bg-warning text-dark';
+    } else {
+      shiftName = 'Shift Malam';
+      shiftHours = '21:00 - 07:00';
+      shiftBadgeClass = 'bg-info text-white';
+    }
+
+    const elShiftName = document.getElementById('dash-shift-name');
+    const elShiftHours = document.getElementById('dash-shift-hours');
+    const elShiftBadge = document.getElementById('dash-shift-badge');
+    if (elShiftName) elShiftName.innerText = shiftName;
+    if (elShiftHours) elShiftHours.innerText = shiftHours;
+    if (elShiftBadge) {
+      elShiftBadge.className = `badge ${shiftBadgeClass} rounded-pill px-3 py-1 fw-bold me-2`;
+    }
+  }
+
+  // Helper for Title Case with medical acronyms preserved
+  function formatUnitName(str) {
+    if (!str) return '';
+    const acronyms = {
+      'igd': 'IGD',
+      'icu': 'ICU',
+      'picu': 'PICU',
+      'nicu': 'NICU',
+      'hcu': 'HCU',
+      'sdm': 'SDM',
+      'ok': 'Kamar Operasi (OK)',
+      'vk': 'VK (Kamar Bersalin)',
+      'ponek': 'PONEK',
+      'rs': 'RS',
+      'cs': 'CS',
+      'iprs': 'IPRS'
+    };
+    return str.split(/[\s_]+/).map(word => {
+      const lower = word.toLowerCase();
+      if (acronyms[lower]) return acronyms[lower];
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    }).join(' ');
+  }
+
+  // --- Chart Lifecycle Helper ---
+  function initChart(domId) {
+    const el = document.getElementById(domId);
+    if (!el || typeof echarts === 'undefined') return null;
+    if (chartObservers[domId]) {
+      try { chartObservers[domId].disconnect(); } catch (e) {}
+      delete chartObservers[domId];
+    }
+    if (chartInstances[domId]) {
+      try { chartInstances[domId].dispose(); } catch (e) {}
+    }
+    const chart = echarts.init(el);
+    chartInstances[domId] = chart;
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => {
+        try { chart.resize(); } catch (e) {}
+      });
+      ro.observe(el);
+      chartObservers[domId] = ro;
+    }
+    return chart;
+  }
+
+  // --- Fetch & Render Main Dashboard Data ---
+  async function loadDashboard() {
+    evoShowLoader();
+    try {
+      const res = await httpGet(`${apiUrl}/dashboard/all`);
+      if (res && res.code === 200 && res.data) {
+        const d = res.data;
+        if (d.summary) renderStatistik(d.summary);
+        if (d.bagian) renderChartBagian(d.bagian);
+        if (d.status_pegawai) renderChartStatus(d.status_pegawai);
+        if (d.pertumbuhan) renderChartPertumbuhan(d.pertumbuhan);
+        if (d.pendidikan) renderChartPendidikan(d.pendidikan);
+        if (d.kehadiran) renderKehadiran(d.kehadiran);
+
+        setTimeout(() => {
+          Object.values(chartInstances).forEach(c => {
+            try { c && c.resize && c.resize(); } catch (e) {}
+          });
+        }, 150);
+      }
+    } catch (err) {
+      console.error('Error loading dashboard data:', err);
+    } finally {
+      evoHideLoader();
+    }
+  }
+
+  function renderStatistik(data) {
+    const total = parseInt(data.total_pegawai || 0, 10);
+    const pria = parseInt(data.pria || 0, 10);
+    const wanita = parseInt(data.wanita || 0, 10);
+    const ultahHari = parseInt(data.ultah_hari_ini || 0, 10);
+    const ultahBulan = parseInt(data.ultah_bulan_ini || 0, 10);
+    const strExp = parseInt(data.str_expiring || 0, 10);
+    const sipExp = parseInt(data.sip_expiring || 0, 10);
+    const pensiun = parseInt(data.akan_pensiun || 0, 10);
+
+    // Update numbers
+    const elTotal = document.getElementById('dash-total-pegawai');
+    if (elTotal) elTotal.innerText = total.toLocaleString();
+
+    const elPria = document.getElementById('dash-badge-pria');
+    if (elPria) elPria.innerText = `${pria.toLocaleString()} (${total ? Math.round((pria/total)*100) : 0}%)`;
+
+    const elWanita = document.getElementById('dash-badge-wanita');
+    if (elWanita) elWanita.innerText = `${wanita.toLocaleString()} (${total ? Math.round((wanita/total)*100) : 0}%)`;
+
+    // Gender bar ratio
+    const priaPct = total > 0 ? (pria / total) * 100 : 50;
+    const wanitaPct = total > 0 ? (wanita / total) * 100 : 50;
+    const elBarPria = document.getElementById('dash-bar-pria');
+    const elBarWanita = document.getElementById('dash-bar-wanita');
+    if (elBarPria) elBarPria.style.width = `${priaPct}%`;
+    if (elBarWanita) elBarWanita.style.width = `${wanitaPct}%`;
+
+    // Birthdays
+    const elUltahHari = document.getElementById('dash-ultah-hari');
+    if (elUltahHari) elUltahHari.innerText = ultahHari.toLocaleString();
+    const elUltahBulan = document.getElementById('dash-ultah-bulan');
+    if (elUltahBulan) elUltahBulan.innerText = ultahBulan.toLocaleString();
+
+    // Expiring Docs
+    const totalExpiring = strExp + sipExp;
+    const elAlertExp = document.getElementById('dash-alert-expiring');
+    if (elAlertExp) elAlertExp.innerText = totalExpiring.toLocaleString();
+    const elSubExp = document.getElementById('dash-sub-expiring');
+    if (elSubExp) elSubExp.innerText = `STR: ${strExp} | SIP: ${sipExp}`;
+
+    // Critical Banner trigger
+    const banner = document.getElementById('dash-alert-banner');
+    const bannerMsg = document.getElementById('dash-alert-banner-msg');
+    if (totalExpiring > 0 && banner) {
+      banner.classList.remove('d-none');
+      if (bannerMsg) {
+        bannerMsg.innerText = `Perhatian: Terdapat ${strExp} STR dan ${sipExp} SIP tenaga medis yang akan berakhir masa berlakunya dalam ≤ 180 hari.`;
+      }
+    } else if (banner) {
+      banner.classList.add('d-none');
+    }
+
+    // Retirement
+    const elPensiun = document.getElementById('dash-pensiun');
+    if (elPensiun) elPensiun.innerText = pensiun.toLocaleString();
+  }
+
+  function renderChartBagian(dataUnit) {
+    const chart = initChart('chart-bagian');
+    if (!chart || !Array.isArray(dataUnit)) return;
+
+    // Sort descending and take top 10
+    const topData = dataUnit.slice(0, 10).reverse();
+    const names = topData.map(d => formatUnitName(d.unit_nama));
+    const values = topData.map(d => parseInt(d.total, 10));
+
+    const option = {
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        formatter: '<div class="p-1"><strong>{b}</strong><br/>Jumlah: <strong>{c}</strong> Pegawai</div>'
+      },
+      grid: {
+        left: '2%',
+        right: '12%',
+        bottom: '3%',
+        top: '3%',
+        containLabel: true
+      },
+      xAxis: {
+        type: 'value',
+        minInterval: 1,
+        splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
+        axisLabel: { color: '#64748b', formatter: (val) => Math.floor(val) }
+      },
+      yAxis: {
+        type: 'category',
+        data: names,
+        axisLine: { lineStyle: { color: '#cbd5e1' } },
+        axisLabel: {
+          color: '#334155',
+          fontSize: 11,
+          fontWeight: 500,
+          formatter: (value) => value.length > 22 ? value.substring(0, 22) + '...' : value
+        }
+      },
+      series: [
+        {
+          name: 'Jumlah Pegawai',
+          type: 'bar',
+          data: values,
+          itemStyle: {
+            color: new echarts.graphic.LinearGradient(1, 0, 0, 0, [
+              { offset: 0, color: '#2c7be5' },
+              { offset: 1, color: '#6fa5f0' }
+            ]),
+            borderRadius: [0, 5, 5, 0]
+          },
+          label: {
+            show: true,
+            position: 'right',
+            color: '#1e293b',
+            fontSize: 11,
+            fontWeight: 'bold'
+          }
+        }
+      ]
+    };
+    chart.setOption(option);
+  }
+
+  function renderChartStatus(dataStatus) {
+    const chart = initChart('chart-status-pegawai');
+    if (!chart || !Array.isArray(dataStatus)) return;
+
+    let totalStaff = 0;
+    const valueMap = {};
+    const pieData = dataStatus.map(d => {
+      const val = parseInt(d.total, 10) || 0;
+      totalStaff += val;
+      let label = d.status_nama;
+      if (!label || label.trim() === '' || label.trim() === '-') {
+        label = 'Umum / Lainnya';
+      }
+      valueMap[label] = val;
+      return {
+        name: label,
+        value: val
+      };
+    });
+
+    const colors = ['#2c7be5', '#00d27a', '#f58029', '#e63757', '#27bcfd', '#64748b'];
+
+    const option = {
+      tooltip: {
+        trigger: 'item',
+        formatter: '<div class="p-1"><strong>{b}</strong><br/>Jumlah: <b>{c}</b> ({d}%)</div>'
+      },
+      legend: {
+        bottom: '5px',
+        left: 'center',
+        orient: 'vertical',
+        itemWidth: 10,
+        itemHeight: 10,
+        itemGap: 6,
+        textStyle: { fontSize: 11, color: '#475569' },
+        formatter: (name) => {
+          const val = valueMap[name] || 0;
+          const pct = totalStaff > 0 ? Math.round((val / totalStaff) * 100) : 0;
+          return `${name}: ${val} (${pct}%)`;
+        }
+      },
+      title: {
+        text: totalStaff.toString(),
+        subtext: 'Pegawai',
+        left: 'center',
+        top: '29%',
+        textStyle: {
+          fontSize: 22,
+          fontWeight: 'bold',
+          color: '#1e293b'
+        },
+        subtextStyle: {
+          fontSize: 11,
+          color: '#64748b',
+          fontWeight: 600
+        }
+      },
+      series: [
+        {
+          name: 'Status Pegawai',
+          type: 'pie',
+          radius: ['44%', '64%'],
+          center: ['50%', '36%'],
+          avoidLabelOverlap: false,
+          itemStyle: {
+            borderRadius: 6,
+            borderColor: '#ffffff',
+            borderWidth: 2
+          },
+          label: { show: false },
+          emphasis: {
+            itemStyle: {
+              shadowBlur: 10,
+              shadowOffsetX: 0,
+              shadowColor: 'rgba(0, 0, 0, 0.2)'
+            }
+          },
+          labelLine: { show: false },
+          data: pieData,
+          color: colors
+        }
+      ]
+    };
+    chart.setOption(option);
+  }
+
+  function renderChartPertumbuhan(dataPertumbuhan) {
+    const chart = initChart('chart-pertumbuhan');
+    if (!chart || !dataPertumbuhan) return;
+
+    const tahunan = dataPertumbuhan.tahunan || [];
+
+    // Sort chronologically and build continuous years if range is small
+    const rawMap = {};
+    let minYear = 9999;
+    let maxYear = 0;
+    tahunan.forEach(t => {
+      const yr = parseInt(t.thn, 10);
+      if (yr > 1990 && yr < 2100) {
+        rawMap[yr] = parseInt(t.total, 10);
+        if (yr < minYear) minYear = yr;
+        if (yr > maxYear) maxYear = yr;
+      }
+    });
+
+    const years = [];
+    const counts = [];
+    if (minYear <= maxYear && maxYear - minYear <= 10) {
+      for (let y = minYear; y <= maxYear; y++) {
+        years.push(String(y));
+        counts.push(rawMap[y] || 0);
+      }
+    } else {
+      tahunan.forEach(t => {
+        years.push(String(t.thn));
+        counts.push(parseInt(t.total, 10));
+      });
+    }
+
+    const option = {
+      tooltip: {
+        trigger: 'axis',
+        formatter: '<div class="p-1">Tahun <strong>{b}</strong><br/><span style="color:#00d27a">●</span> Pegawai Masuk: <strong>{c}</strong> Orang</div>'
+      },
+      grid: {
+        left: '2%',
+        right: '4%',
+        bottom: '3%',
+        top: '12%',
+        containLabel: true
+      },
+      xAxis: {
+        type: 'category',
+        data: years,
+        axisLine: { lineStyle: { color: '#cbd5e1' } },
+        axisLabel: { color: '#475569', fontWeight: 600 }
+      },
+      yAxis: {
+        type: 'value',
+        minInterval: 1,
+        splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
+        axisLabel: { color: '#64748b', formatter: (val) => Math.floor(val) }
+      },
+      series: [
+        {
+          name: 'Penerimaan Pegawai',
+          type: 'line',
+          smooth: true,
+          data: counts,
+          symbolSize: 8,
+          itemStyle: { color: '#00d27a' },
+          areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: 'rgba(0, 210, 122, 0.4)' },
+              { offset: 1, color: 'rgba(0, 210, 122, 0.02)' }
+            ])
+          },
+          lineStyle: { width: 3 },
+          label: {
+            show: true,
+            position: 'top',
+            color: '#166534',
+            fontWeight: 'bold',
+            fontSize: 11
+          }
+        }
+      ]
+    };
+    chart.setOption(option);
+  }
+
+  function renderChartPendidikan(dataPendidikan) {
+    const chart = initChart('chart-pendidikan');
+    if (!chart || !Array.isArray(dataPendidikan)) return;
+
+    // Horizontal bar chart for clean, uncluttered educational levels
+    const sorted = [...dataPendidikan].sort((a, b) => parseInt(a.total, 10) - parseInt(b.total, 10));
+    const names = sorted.map(d => d.jenjang || 'Lainnya');
+    const values = sorted.map(d => parseInt(d.total, 10));
+
+    const option = {
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        formatter: '<div class="p-1">Jenjang: <strong>{b}</strong><br/>Jumlah: <strong>{c}</strong> Pegawai</div>'
+      },
+      grid: {
+        left: '2%',
+        right: '12%',
+        bottom: '3%',
+        top: '4%',
+        containLabel: true
+      },
+      xAxis: {
+        type: 'value',
+        minInterval: 1,
+        splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
+        axisLabel: { color: '#64748b', formatter: (val) => Math.floor(val) }
+      },
+      yAxis: {
+        type: 'category',
+        data: names,
+        axisLine: { lineStyle: { color: '#cbd5e1' } },
+        axisLabel: {
+          color: '#334155',
+          fontSize: 11,
+          fontWeight: 600
+        }
+      },
+      series: [
+        {
+          name: 'Jumlah Pegawai',
+          type: 'bar',
+          data: values,
+          itemStyle: {
+            color: new echarts.graphic.LinearGradient(1, 0, 0, 0, [
+              { offset: 0, color: '#2c7be5' },
+              { offset: 1, color: '#6fa5f0' }
+            ]),
+            borderRadius: [0, 4, 4, 0]
+          },
+          label: {
+            show: true,
+            position: 'right',
+            fontSize: 11,
+            fontWeight: 'bold',
+            color: '#1e293b'
+          }
+        }
+      ]
+    };
+    chart.setOption(option);
+  }
+
+  function renderKehadiran(kehadiran) {
+    const elPeriode = document.getElementById('dash-kehadiran-periode');
+    const elScan = document.getElementById('dash-kehadiran-scan');
+    if (!kehadiran || !kehadiran.tersedia) {
+      if (elPeriode) elPeriode.innerText = 'Log Belum Tersedia';
+      if (elScan) elScan.innerText = '-';
+      return;
+    }
+
+    if (elPeriode) elPeriode.innerText = `Periode: ${kehadiran.periode}`;
+    if (elScan) elScan.innerText = `${kehadiran.total_scan.toLocaleString()} Scan Presensi`;
+
+    const chart = initChart('chart-kehadiran');
+    if (!chart || !kehadiran.harian) return;
+
+    const days = kehadiran.harian.map(d => `Tgl ${d.hari}`);
+    const scans = kehadiran.harian.map(d => parseInt(d.total, 10));
+
+    const option = {
+      tooltip: {
+        trigger: 'axis',
+        formatter: '<div class="p-1"><strong>{b}</strong><br/>Total Scan: <strong>{c}</strong> Presensi</div>'
+      },
+      grid: { left: '2%', right: '3%', bottom: '5%', top: '10%', containLabel: true },
+      xAxis: {
+        type: 'category',
+        data: days,
+        axisLine: { lineStyle: { color: '#cbd5e1' } },
+        axisLabel: { fontSize: 10, rotate: 30, color: '#475569' }
+      },
+      yAxis: {
+        type: 'value',
+        minInterval: 1,
+        splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
+        axisLabel: { color: '#64748b', formatter: (val) => Math.floor(val) }
+      },
+      series: [
+        {
+          name: 'Scan Fingerprint / Presensi',
+          type: 'bar',
+          data: scans,
+          itemStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: '#2c7be5' },
+              { offset: 1, color: '#6fa5f0' }
+            ]),
+            borderRadius: [4, 4, 0, 0]
+          }
+        }
+      ]
+    };
+    chart.setOption(option);
+  }
+
+  // --- Modal Handlers ---
+
+  async function openModalUltah() {
+    const contentHtml = `
+      <div class="table-responsive">
+        <table class="table table-sm table-striped table-hover mb-0 align-middle">
+          <caption class="visually-hidden">Daftar Pegawai yang Berulang Tahun Bulan Ini</caption>
+          <thead class="table-light">
+            <tr>
+              <th scope="col" class="text-center" style="width: 45px;">No</th>
+              <th scope="col">Nama Pegawai</th>
+              <th scope="col">NIP</th>
+              <th scope="col">Bagian / Unit</th>
+              <th scope="col">Tanggal Lahir</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-dash-ultah">
+            <tr><td colspan="5" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Mengambil daftar ulang tahun...</td></tr>
+          </tbody>
+        </table>
+      </div>`;
+
+    await dashPopup.open({ size: 'large' }, {
+      title: '<i class="fas fa-birthday-cake me-2 text-warning" aria-hidden="true"></i>Daftar Pegawai Ulang Tahun Bulan Ini',
+      content: contentHtml,
+      buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => dashPopup.close() }]
+    });
+
+    const tbody = document.getElementById('tbody-dash-ultah');
+    if (!tbody) return;
+
+    try {
+      const nowMonth = new Date().getMonth() + 1;
+      const res = await httpGet(`${apiUrl}/dashboard/detail/ultah?bulan=${nowMonth}`);
+      if (res && res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
+        let html = '';
+        res.data.forEach((p, idx) => {
+          html += `
+            <tr>
+              <td class="text-center text-muted fw-bold">${idx + 1}</td>
+              <td class="fw-bold text-dark">${escHtml(p.NAMA)}</td>
+              <td><code>${escHtml(p.NIP || '-')}</code></td>
+              <td>${escHtml(p.BAGIAN || '-')}</td>
+              <td><span class="badge badge-contrast-warning">${escHtml(p.TGL_LAHIR_FORMAT)}</span> <span class="ms-1 text-muted">(${escHtml(p.UMUR)} thn)</span></td>
+            </tr>
+          `;
+        });
+        tbody.innerHTML = html;
+      } else {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">Tidak ada pegawai yang berulang tahun bulan ini.</td></tr>';
+      }
+    } catch (err) {
+      tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-danger">Gagal memuat data ulang tahun.</td></tr>';
+    }
+  }
+
+  async function openModalStrSip() {
+    const strPaneHtml = `
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <caption class="visually-hidden">Daftar STR yang Mendekati Masa Kedaluwarsa</caption>
+          <thead class="table-light">
+            <tr>
+              <th scope="col" class="text-center" style="width: 45px;">No</th>
+              <th scope="col">Nama Tenaga Medis</th>
+              <th scope="col">Nomor STR</th>
+              <th scope="col">Masa Berlaku</th>
+              <th scope="col">Status Sisa Waktu</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-dash-str">
+            <tr><td colspan="5" class="text-center py-3 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memuat data STR...</td></tr>
+          </tbody>
+        </table>
+      </div>`;
+
+    const sipPaneHtml = `
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <caption class="visually-hidden">Daftar SIP yang Mendekati Masa Kedaluwarsa</caption>
+          <thead class="table-light">
+            <tr>
+              <th scope="col" class="text-center" style="width: 45px;">No</th>
+              <th scope="col">Nama Tenaga Medis</th>
+              <th scope="col">Nomor SIP</th>
+              <th scope="col">Masa Berlaku</th>
+              <th scope="col">Status Sisa Waktu</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-dash-sip">
+            <tr><td colspan="5" class="text-center py-3 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memuat data SIP...</td></tr>
+          </tbody>
+        </table>
+      </div>`;
+
+    await dashPopup.open({ size: 'xl' }, {
+      title: '<i class="fas fa-id-card-alt me-2 text-danger" aria-hidden="true"></i>Peringatan Masa Berlaku STR &amp; SIP (&le; 6 Bulan)',
+      content: '<div class="p-2"><div id="tabStrSip"></div></div>',
+      buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => dashPopup.close() }]
+    });
+
+    new EvoTabs('tabStrSip', [
+      {
+        id: 'tab-str',
+        tag: 'str',
+        label: '<i class="fas fa-certificate text-danger me-1" aria-hidden="true"></i> Surat Tanda Registrasi (STR)',
+        content: strPaneHtml,
+        closeable: false,
+        active: true
+      },
+      {
+        id: 'tab-sip',
+        tag: 'sip',
+        label: '<i class="fas fa-file-medical text-primary me-1" aria-hidden="true"></i> Surat Izin Praktik (SIP)',
+        content: sipPaneHtml,
+        closeable: false
+      }
+    ]);
+
+    const tbodyStr = document.getElementById('tbody-dash-str');
+    const tbodySip = document.getElementById('tbody-dash-sip');
+    if (!tbodyStr || !tbodySip) return;
+
+    try {
+      const res = await httpGet(`${apiUrl}/dashboard/detail/str_sip`);
+      if (res && res.code === 200 && res.data) {
+        const strList = res.data.str || [];
+        if (strList.length > 0) {
+          let html = '';
+          strList.forEach((s, idx) => {
+            const sisa = parseInt(s.SISA_HARI, 10);
+            let badgeClass = sisa < 0 ? 'bg-danger text-white' : (sisa <= 60 ? 'bg-warning text-dark' : 'bg-info text-white');
+            let labelSisa = sisa < 0 ? `Lewat ${Math.abs(sisa)} hari` : `${sisa} hari lagi`;
+            html += `
+              <tr>
+                <td class="text-center text-muted fw-bold">${idx + 1}</td>
+                <td class="fw-bold text-dark">${escHtml(s.NAMA)}</td>
+                <td><code>${escHtml(s.NO_STR || '-')}</code></td>
+                <td>${escHtml(s.SAMPAI_FORMAT || '-')}</td>
+                <td><span class="badge ${badgeClass} fw-semibold">${escHtml(labelSisa)}</span></td>
+              </tr>
+            `;
+          });
+          tbodyStr.innerHTML = html;
+        } else {
+          tbodyStr.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">Tidak ada STR yang kedaluwarsa dalam 6 bulan.</td></tr>';
+        }
+
+        const sipList = res.data.sip || [];
+        if (sipList.length > 0) {
+          let html = '';
+          sipList.forEach((s, idx) => {
+            const sisa = parseInt(s.SISA_HARI, 10);
+            let badgeClass = sisa < 0 ? 'bg-danger text-white' : (sisa <= 60 ? 'bg-warning text-dark' : 'bg-info text-white');
+            let labelSisa = sisa < 0 ? `Lewat ${Math.abs(sisa)} hari` : `${sisa} hari lagi`;
+            html += `
+              <tr>
+                <td class="text-center text-muted fw-bold">${idx + 1}</td>
+                <td class="fw-bold text-dark">${escHtml(s.NAMA)}</td>
+                <td><code>${escHtml(s.NO_SIP || '-')}</code></td>
+                <td>${escHtml(s.SAMPAI_FORMAT || '-')}</td>
+                <td><span class="badge ${badgeClass} fw-semibold">${escHtml(labelSisa)}</span></td>
+              </tr>
+            `;
+          });
+          tbodySip.innerHTML = html;
+        } else {
+          tbodySip.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">Tidak ada SIP yang kedaluwarsa dalam 6 bulan.</td></tr>';
+        }
+      }
+    } catch (err) {
+      tbodyStr.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-danger">Gagal memuat STR.</td></tr>';
+      tbodySip.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-danger">Gagal memuat SIP.</td></tr>';
+    }
+  }
+
+  async function openModalPensiun() {
+    const contentHtml = `
+      <div class="table-responsive">
+        <table class="table table-sm table-striped table-hover mb-0 align-middle">
+          <caption class="visually-hidden">Daftar Pegawai Mendekati Usia Pensiun</caption>
+          <thead class="table-light">
+            <tr>
+              <th scope="col" class="text-center" style="width: 45px;">No</th>
+              <th scope="col">Nama Pegawai</th>
+              <th scope="col">NIP</th>
+              <th scope="col">Bagian / Unit</th>
+              <th scope="col">Status Kepegawaian</th>
+              <th scope="col">Usia Saat Ini</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-dash-pensiun">
+            <tr><td colspan="6" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memuat daftar suksesi pensiun...</td></tr>
+          </tbody>
+        </table>
+      </div>`;
+
+    await dashPopup.open({ size: 'xl' }, {
+      title: '<i class="fas fa-user-clock me-2 text-info" aria-hidden="true"></i>Daftar Pegawai Mendekati Usia Pensiun (&ge;56 Tahun)',
+      content: contentHtml,
+      buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => dashPopup.close() }]
+    });
+
+    const tbody = document.getElementById('tbody-dash-pensiun');
+    if (!tbody) return;
+
+    try {
+      const res = await httpGet(`${apiUrl}/dashboard/detail/pensiun`);
+      if (res && res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
+        let html = '';
+        res.data.forEach((p, idx) => {
+          html += `
+            <tr>
+              <td class="text-center text-muted fw-bold">${idx + 1}</td>
+              <td class="fw-bold text-dark">${escHtml(p.NAMA)}</td>
+              <td><code>${escHtml(p.NIP || '-')}</code></td>
+              <td>${escHtml(p.BAGIAN || '-')}</td>
+              <td>${escHtml(p.STATUS_PEGAWAI || '-')}</td>
+              <td><span class="badge badge-contrast-info">${escHtml(p.UMUR)} Tahun</span> <small class="text-muted">(${escHtml(p.TGL_LAHIR_FORMAT)})</small></td>
+            </tr>
+          `;
+        });
+        tbody.innerHTML = html;
+      } else {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Tidak ada pegawai yang mendekati batas usia pensiun.</td></tr>';
+      }
+    } catch (err) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-danger">Gagal memuat data pensiun.</td></tr>';
+    }
+  }
+
+  // Quick Navigation Helper
+  async function jumpToModule(modulePath) {
+    if (typeof loadModule === 'function') {
+      await loadModule(`modules${modulePath}`, '#container-isi');
+      const sideLink = document.querySelector(`[data-target="${modulePath}"]`);
+      if (sideLink) {
+        document.querySelectorAll('#sidebar-menu .nav-link, #navbarVerticalNav .nav-link').forEach(el => el.classList.remove('active'));
+        sideLink.classList.add('active');
+      }
+    }
+  }
+
+  // Search Jump to Pegawai
+  function handleQuickSearch() {
+    const searchInput = document.getElementById('dash-quick-search-input');
+    if (!searchInput) return;
+    const query = searchInput.value.trim();
+    jumpToModule('/pegawai/pegawai/Vpegawai').then(() => {
+      if (query) {
+        setTimeout(() => {
+          const pegSearch = document.getElementById('search_pegawai');
+          if (pegSearch) {
+            pegSearch.value = query;
+            pegSearch.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        }, 400);
+      }
+    });
+  }
+
+  // Bind Buttons & Events
+  function bindEvents() {
+    const btnRefresh = document.getElementById('btn-refresh-dash');
+    if (btnRefresh) btnRefresh.onclick = () => loadDashboard();
+
+    const btnUltah = document.getElementById('btn-view-ultah');
+    if (btnUltah) btnUltah.onclick = () => openModalUltah();
+
+    const btnStrSip = document.getElementById('btn-view-str-sip');
+    if (btnStrSip) btnStrSip.onclick = () => openModalStrSip();
+
+    const btnStrSipBanner = document.getElementById('btn-banner-str-sip');
+    if (btnStrSipBanner) btnStrSipBanner.onclick = () => openModalStrSip();
+
+    const btnPensiun = document.getElementById('btn-view-pensiun');
+    if (btnPensiun) btnPensiun.onclick = () => openModalPensiun();
+
+    // Quick action buttons
+    document.querySelectorAll('[data-jump-module]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.preventDefault();
+        const target = btn.getAttribute('data-jump-module');
+        if (target) jumpToModule(target);
+      };
+    });
+
+    // Quick search enter key
+    const searchInput = document.getElementById('dash-quick-search-input');
+    if (searchInput) {
+      searchInput.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleQuickSearch();
+        }
+      };
+    }
+    const btnQuickSearch = document.getElementById('dash-quick-search-btn');
+    if (btnQuickSearch) {
+      btnQuickSearch.onclick = () => handleQuickSearch();
+    }
+  }
+
+  // Clean and prepare container
+  const infopx = document.getElementById('infopx');
+  if (infopx) infopx.classList.add('d-none');
+  const contentCol = document.getElementById('content');
+  if (contentCol) {
+    contentCol.classList.remove('col-lg-8', 'col-xl-10');
+    contentCol.classList.add('col-12');
+  }
+
+  // Start Live Clock
+  updateLiveClockAndShift();
+  if (clockInterval) clearInterval(clockInterval);
+  clockInterval = setInterval(updateLiveClockAndShift, 1000);
+
+  bindEvents();
+  await loadDashboard();
+
+  document.dashboard = {
+    loadDashboard,
+    openModalUltah,
+    openModalStrSip,
+    openModalPensiun,
+    jumpToModule
+  };
+</script>

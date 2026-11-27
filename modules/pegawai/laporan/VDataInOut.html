@@ -7,13 +7,6 @@
     margin-bottom: 1.25rem;
     border: 1px solid rgba(0, 0, 0, 0.08);
   }
-  .report-filter-card {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 0.5rem;
-    padding: 1rem 1.25rem;
-    margin-bottom: 1.25rem;
-  }
   .metric-card {
     background: #fff;
     border-radius: 0.5rem;
@@ -42,12 +35,12 @@
         <h4 class="mb-1 text-dark fw-bold"><i class="fas fa-exchange-alt text-primary me-2"></i>Laporan Data In and Out SDM</h4>
         <p class="text-muted small mb-0">Rekapitulasi keluar masuk tenaga kerja, mutasi, dan pertumbuhan SDM Rumah Sakit</p>
       </div>
-      <div class="d-flex gap-2">
+      <div class="d-flex gap-2 no-print">
         <button class="btn btn-outline-secondary btn-sm" id="btn-print-inout">
           <i class="fas fa-print me-1"></i> Cetak
         </button>
         <button class="btn btn-success btn-sm" id="btn-excel-inout">
-          <i class="fas fa-file-excel me-1"></i> Export Excel (CSV)
+          <i class="fas fa-file-excel me-1"></i> Export Excel
         </button>
       </div>
     </div>
@@ -79,21 +72,15 @@
 
     <!-- Filter & Table Card -->
     <div class="card shadow-sm border-0 mb-4">
-      <div class="card-header bg-white py-3 border-bottom">
+      <div class="card-header bg-white py-3 border-bottom no-print" style="overflow: visible;">
         <div class="row g-2 align-items-end">
-          
-          <!-- 1. Periode Tahun -->
           <div class="col-lg-2 col-md-3 col-sm-6">
             <label class="form-label small fw-bold mb-1">Periode Tahun</label>
             <select class="form-select form-select-sm" id="filter-tahun">
               <option value="all">Semua Periode</option>
-              <option value="2026" selected>2026</option>
-              <option value="2025">2025</option>
-              <option value="2024">2024</option>
             </select>
           </div>
 
-          <!-- 2. Status Perpindahan -->
           <div class="col-lg-3 col-md-4 col-sm-6">
             <label class="form-label small fw-bold mb-1">Status Perpindahan</label>
             <select class="form-select form-select-sm" id="filter-status">
@@ -104,19 +91,16 @@
             </select>
           </div>
 
-          <!-- 3. Pencarian Unit / Pegawai (Mengisi sisa ruang secara proporsional) -->
           <div class="col-lg col-md col-sm-8">
             <label class="form-label small fw-bold mb-1">Pencarian Unit / Pegawai</label>
             <input type="text" class="form-control form-control-sm" id="filter-search" placeholder="Cari NIP, nama, atau unit/bagian...">
           </div>
 
-          <!-- 4. Tombol Terapkan (Ukuran pas & sejajar rata bawah dengan input) -->
           <div class="col-lg-auto col-md-auto col-sm-4">
             <button type="button" class="btn btn-primary btn-sm px-3 text-nowrap" id="btn-filter-inout">
               <i class="fas fa-filter me-1"></i> Terapkan
             </button>
           </div>
-
         </div>
       </div>
 
@@ -152,165 +136,61 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml, evoExportExcel } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
-  const apiUrl = (typeof config !== 'undefined' && config.api_url) 
-    ? config.api_url 
+  const apiUrl = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
     : `${window.location.origin}/evoHRIS_v2.1/api`;
 
-  // Sample seed fallback merged with real API if available
-  const initialData = [
-    {
-      NIP: '198801152015031002',
-      NAMA: 'dr. Rian Pratama, Sp.PD',
-      TGL_EFEKTIF: '2026-02-01',
-      STATUS: 'IN',
-      UNIT_ASAL: '-',
-      UNIT_TUJUAN: 'Pelayanan Medis Spesialis',
-      KETERANGAN: 'Rekrutmen Dokter Spesialis Penyakit Dalam'
-    },
-    {
-      NIP: '199204122019022004',
-      NAMA: 'Siti Aminah, S.Kep., Ns.',
-      TGL_EFEKTIF: '2026-02-15',
-      STATUS: 'OUT',
-      UNIT_ASAL: 'Instalasi Rawat Inap',
-      UNIT_TUJUAN: '-',
-      KETERANGAN: 'Resign mandiri (Mengikuti keluarga)'
-    },
-    {
-      NIP: '199508212021011003',
-      NAMA: 'Budi Santoso, A.Md.Farm',
-      TGL_EFEKTIF: '2026-03-01',
-      STATUS: 'MUTASI',
-      UNIT_ASAL: 'Gudang Farmasi',
-      UNIT_TUJUAN: 'Depo Rawat Jalan',
-      KETERANGAN: 'Rotasi Penyegaran Unit Farmasi'
-    },
-    {
-      NIP: '199811052024012001',
-      NAMA: 'Dewi Anggraini, S.Kom',
-      TGL_EFEKTIF: '2026-03-10',
-      STATUS: 'IN',
-      UNIT_ASAL: '-',
-      UNIT_TUJUAN: 'Instalasi SIM-RS / IT',
-      KETERANGAN: 'Pengembangan Programmer Backend HRIS'
-    },
-    {
-      NIP: '198506142010011002',
-      NAMA: 'Ahmad Fauzi, S.Kep',
-      TGL_EFEKTIF: '2025-11-20',
-      STATUS: 'OUT',
-      UNIT_ASAL: 'Unit Gawat Darurat',
-      UNIT_TUJUAN: '-',
-      KETERANGAN: 'Pindah tugas ke instansi daerah'
-    },
-    {
-      NIP: '199402182020122001',
-      NAMA: 'Ratna Sari, A.Md.Keb',
-      TGL_EFEKTIF: '2025-08-15',
-      STATUS: 'IN',
-      UNIT_ASAL: '-',
-      UNIT_TUJUAN: 'Kamar Bersalin (VK)',
-      KETERANGAN: 'Rekrutmen Tenaga Bidan Terampil'
-    }
-  ];
+  let currentRows = [];
+  let selTahun = null;
+  let selStatus = null;
+  let yearsLoaded = false;
 
-  let rawData = [...initialData];
-  let filteredData = [];
-
-  async function init() {
-    // Optionally fetch dynamic records from phk and mutasi endpoints
-    try {
-      const [phkRes, mutasiRes] = await Promise.all([
-        httpGet(`${apiUrl}/pegawai/phk`),
-        httpGet(`${apiUrl}/pegawai/mutasi`)
-      ]);
-
-      const dynamicRecords = [];
-      if (phkRes && phkRes.code === 200 && Array.isArray(phkRes.data)) {
-        phkRes.data.forEach(p => {
-          dynamicRecords.push({
-            NIP: p.NIP || '-',
-            NAMA: p.NAMA || '-',
-            TGL_EFEKTIF: p.TGL_PHK ? p.TGL_PHK.substring(0, 10) : '2026-01-01',
-            STATUS: 'OUT',
-            UNIT_ASAL: 'Instalasi Terkait',
-            UNIT_TUJUAN: '-',
-            KETERANGAN: `${p.JENIS_PHK || 'PHK'}: ${p.ALASAN || '-'}`
-          });
-        });
-      }
-
-      if (mutasiRes && mutasiRes.code === 200 && Array.isArray(mutasiRes.data)) {
-        mutasiRes.data.forEach(m => {
-          dynamicRecords.push({
-            NIP: m.NIP || '-',
-            NAMA: m.NAMA || '-',
-            TGL_EFEKTIF: m.TGL_MUTASI ? m.TGL_MUTASI.substring(0, 10) : '2026-01-01',
-            STATUS: 'MUTASI',
-            UNIT_ASAL: m.BAGIAN_ASAL || 'Asal',
-            UNIT_TUJUAN: m.BAGIAN_BARU || 'Tujuan',
-            KETERANGAN: `Mutasi Jabatan: ${m.JABATAN_BARU || '-'}`
-          });
-        });
-      }
-
-      if (dynamicRecords.length > 0) {
-        rawData = [...initialData, ...dynamicRecords];
-      }
-    } catch (err) {
-      console.warn('Gagal memuat dynamic records In/Out:', err);
-    }
-
-    applyFilter();
+  function initSelectors() {
+    if (document.getElementById('filter-tahun')) selTahun = new EvoSelector('filter-tahun');
+    if (document.getElementById('filter-status')) selStatus = new EvoSelector('filter-status');
   }
 
-  function applyFilter() {
+  async function loadReport() {
     const tahun = document.getElementById('filter-tahun')?.value || 'all';
     const status = document.getElementById('filter-status')?.value || '';
-    const q = (document.getElementById('filter-search')?.value || '').toLowerCase().trim();
+    const search = (document.getElementById('filter-search')?.value || '').trim();
 
-    filteredData = rawData.filter(item => {
-      // Filter tahun
-      if (tahun !== 'all') {
-        const itemYear = item.TGL_EFEKTIF ? item.TGL_EFEKTIF.substring(0, 4) : '';
-        if (itemYear !== tahun) return false;
+    try {
+      evoShowLoader();
+      const res = await httpGet(`${apiUrl}/pegawai/laporan/in-out`, { tahun, status, search });
+      evoHideLoader();
+
+      if (res && res.code === 200 && res.data) {
+        const d = res.data;
+        if (!yearsLoaded && Array.isArray(d.years) && selTahun) {
+          yearsLoaded = true;
+          const opts = [{ text: 'Semua Periode', value: 'all' }];
+          d.years.forEach(y => opts.push({ text: String(y), value: String(y) }));
+          selTahun.addOptions(opts);
+        }
+        renderMetrics(d.summary || {});
+        currentRows = Array.isArray(d.rows) ? d.rows : [];
+        renderTable();
+      } else {
+        currentRows = [];
+        renderMetrics({});
+        renderTable();
+        evoAlert(res?.message || 'Gagal memuat laporan Data In/Out.', 'warning');
       }
-
-      // Filter status
-      if (status && item.STATUS !== status) {
-        return false;
-      }
-
-      // Search query
-      if (q) {
-        const match = 
-          (item.NIP && item.NIP.toLowerCase().includes(q)) ||
-          (item.NAMA && item.NAMA.toLowerCase().includes(q)) ||
-          (item.UNIT_ASAL && item.UNIT_ASAL.toLowerCase().includes(q)) ||
-          (item.UNIT_TUJUAN && item.UNIT_TUJUAN.toLowerCase().includes(q)) ||
-          (item.KETERANGAN && item.KETERANGAN.toLowerCase().includes(q));
-        if (!match) return false;
-      }
-
-      return true;
-    });
-
-    renderMetrics();
-    renderTable();
+    } catch (err) {
+      evoHideLoader();
+      console.error('Error load laporan in-out:', err);
+      evoAlert('Terjadi kesalahan saat menghubungi server.', 'danger');
+    }
   }
 
-  function renderMetrics() {
-    let countIn = 0;
-    let countOut = 0;
-
-    filteredData.forEach(item => {
-      if (item.STATUS === 'IN') countIn++;
-      if (item.STATUS === 'OUT') countOut++;
-    });
-
-    const net = countIn - countOut;
+  function renderMetrics(summary) {
+    const countIn = Number(summary.in || 0);
+    const countOut = Number(summary.out || 0);
+    const net = Number(summary.net !== undefined ? summary.net : (countIn - countOut));
     const netStr = net > 0 ? `+${net}` : `${net}`;
 
     const elIn = document.getElementById('val-in');
@@ -328,17 +208,15 @@
   function renderTable() {
     const tbody = document.getElementById('tbody-inout');
     const pagInfo = document.getElementById('inout-pagination-info');
-
     if (!tbody) return;
 
-    if (filteredData.length === 0) {
+    if (currentRows.length === 0) {
       tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">Tidak ada data untuk periode/filter ini</td></tr>';
       if (pagInfo) pagInfo.textContent = 'Menampilkan 0 data';
       return;
     }
 
-    let html = '';
-    filteredData.forEach((row, i) => {
+    tbody.innerHTML = currentRows.map((row, i) => {
       let badge = '';
       if (row.STATUS === 'IN') {
         badge = '<span class="badge bg-success"><i class="fas fa-arrow-down me-1"></i>IN (Masuk)</span>';
@@ -348,52 +226,55 @@
         badge = '<span class="badge bg-info text-dark"><i class="fas fa-exchange-alt me-1"></i>MUTASI</span>';
       }
 
-      html += `
+      return `
         <tr>
           <td class="text-center fw-semi-bold">${i + 1}</td>
-          <td>${row.NIP || '-'}</td>
-          <td><strong class="text-dark">${row.NAMA || '-'}</strong></td>
-          <td class="text-center">${row.TGL_EFEKTIF || '-'}</td>
+          <td>${evoEscHtml(row.NIP || '-')}</td>
+          <td><strong class="text-dark">${evoEscHtml(row.NAMA || '-')}</strong></td>
+          <td class="text-center">${evoEscHtml(row.TGL_EFEKTIF || '-')}</td>
           <td class="text-center">${badge}</td>
-          <td>${row.UNIT_ASAL || '-'}</td>
-          <td>${row.UNIT_TUJUAN || '-'}</td>
-          <td class="text-muted small">${row.KETERANGAN || '-'}</td>
+          <td>${evoEscHtml(row.UNIT_ASAL || '-')}</td>
+          <td>${evoEscHtml(row.UNIT_TUJUAN || '-')}</td>
+          <td class="text-muted small">${evoEscHtml(row.KETERANGAN || '-')}</td>
         </tr>
       `;
-    });
+    }).join('');
 
-    tbody.innerHTML = html;
     if (pagInfo) {
-      pagInfo.textContent = `Menampilkan total ${filteredData.length} catatan pergerakan pegawai`;
+      pagInfo.textContent = `Menampilkan total ${currentRows.length} catatan pergerakan pegawai`;
     }
   }
 
-  function exportCSV() {
-    if (filteredData.length === 0) {
-      alert('Tidak ada data untuk diekspor!');
+  function handleExportExcel() {
+    if (!currentRows.length) {
+      evoAlert('Tidak ada data untuk diekspor.', 'info');
       return;
     }
-
-    let csv = 'No,NIP,Nama,Tgl Efektif,Status,Unit Asal,Unit Tujuan,Keterangan\n';
-    filteredData.forEach((r, i) => {
-      csv += `"${i+1}","${r.NIP||''}","${r.NAMA||''}","${r.TGL_EFEKTIF||''}","${r.STATUS||''}","${r.UNIT_ASAL||''}","${r.UNIT_TUJUAN||''}","${(r.KETERANGAN||'').replace(/"/g, '""')}"\n`;
-    });
-
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.setAttribute('download', `Laporan_Data_In_Out_${new Date().toISOString().substring(0,10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    evoExportExcel(
+      `Laporan_In_Out_SDM_${new Date().toISOString().slice(0, 10)}.xls`,
+      ['No', 'NIP', 'Nama Pegawai', 'Tanggal Efektif', 'Status', 'Unit Asal', 'Unit Tujuan', 'Keterangan'],
+      currentRows.map((r, i) => [i + 1, r.NIP || '-', r.NAMA || '-', r.TGL_EFEKTIF || '-', r.STATUS || '-', r.UNIT_ASAL || '-', r.UNIT_TUJUAN || '-', r.KETERANGAN || '-']),
+      { title: 'Laporan Data In and Out SDM', sheetName: 'In Out SDM' }
+    );
   }
 
-  document.getElementById('btn-filter-inout')?.addEventListener('click', applyFilter);
-  document.getElementById('filter-tahun')?.addEventListener('change', applyFilter);
-  document.getElementById('filter-status')?.addEventListener('change', applyFilter);
-  document.getElementById('filter-search')?.addEventListener('input', applyFilter);
-  document.getElementById('btn-print-inout')?.addEventListener('click', () => window.print());
-  document.getElementById('btn-excel-inout')?.addEventListener('click', exportCSV);
+  function bindEvents() {
+    document.getElementById('btn-filter-inout')?.addEventListener('click', loadReport);
+    document.getElementById('filter-tahun')?.addEventListener('change', loadReport);
+    document.getElementById('filter-status')?.addEventListener('change', loadReport);
+    let t = null;
+    document.getElementById('filter-search')?.addEventListener('input', () => {
+      clearTimeout(t);
+      t = setTimeout(loadReport, 350);
+    });
+    document.getElementById('btn-print-inout')?.addEventListener('click', () => window.print());
+    document.getElementById('btn-excel-inout')?.addEventListener('click', handleExportExcel);
+  }
 
-  init();
+  window.vdatainout = { loadData: loadReport };
+  document.vdatainout = window.vdatainout;
+
+  initSelectors();
+  bindEvents();
+  loadReport();
 </script>

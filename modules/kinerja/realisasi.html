@@ -1,13 +1,12 @@
-<template>
-  <style>
+<style>
     :root {
       --real-bg: #f8fafc;
       --real-surface: #ffffff;
       --real-text: #0f172a;
       --real-muted: #64748b;
-      --real-primary: #0891b2;
+      --real-primary: #2c7be5;
       --real-border: #e2e8f0;
-      --real-head: #d7f4ab;
+      --real-head: #f8fafc;
       --real-radius: 0.75rem;
     }
 
@@ -22,7 +21,6 @@
     .real-card {
       background: var(--real-surface);
       border: 1px solid var(--real-border);
-      border-top: 3px solid #d0a711;
       border-radius: var(--real-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
       overflow: visible;
@@ -35,7 +33,7 @@
       gap: 1rem;
       padding: 0.95rem 1.25rem;
       border-bottom: 1px solid var(--real-border);
-      background: #fff;
+      background: #f8fafc;
       flex-wrap: wrap;
     }
 
@@ -48,7 +46,7 @@
       gap: 0.55rem;
     }
 
-    .real-card-title i { color: #d0a711; }
+    .real-card-title i { color: var(--real-primary); }
 
     .real-header-actions {
       display: flex;
@@ -77,7 +75,7 @@
     .real-select:focus {
       outline: none;
       border-color: var(--real-primary);
-      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+      box-shadow: 0 0 0 3px rgba(44, 123, 229, 0.2);
     }
 
     .real-table {
@@ -96,8 +94,9 @@
 
     .real-table thead th {
       background: var(--real-head);
-      color: #1e293b;
+      color: #475569;
       font-size: 0.8rem;
+      border-bottom: 2px solid #cbd5e1;
       font-weight: 700;
       text-align: center;
       line-height: 1.25;
@@ -240,13 +239,13 @@
       white-space: nowrap;
     }
 
-    .real-btn-primary { background: #64748b; color: #fff; }
-    .real-btn-primary:hover { background: #475569; }
+    .real-btn-primary { background: #2c7be5; color: #fff; }
+    .real-btn-primary:hover { background: #1a68d1; }
     .real-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
     .real-collapse-btn {
-      border: 1px solid transparent;
-      background: transparent;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
       color: var(--real-muted);
       width: 28px;
       height: 28px;
@@ -265,8 +264,9 @@
 
     .real-collapse-btn[aria-expanded="true"] .real-icon-plus { display: none; }
     .real-collapse-btn[aria-expanded="false"] .real-icon-minus { display: none; }
-  </style>
+</style>
 
+<template>
   <div class="real-wrapper">
     <div class="real-card">
       <div class="real-card-header">

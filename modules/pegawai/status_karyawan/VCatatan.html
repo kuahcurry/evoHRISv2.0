@@ -419,7 +419,8 @@
 </template>
 
 <script type="module" defer>
-  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { httpGet, httpPost, httpPostFormData } from './assets/js/core/http.js';
+  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url) 
@@ -698,19 +699,19 @@
       nipVal = document.querySelector('#catatan_nip').value;
     }
     if (!nipVal || nipVal === '-') {
-      alert('Silakan pilih NIK / NIP Pegawai terlebih dahulu!');
+      evoAlert('Silakan pilih NIK / NIP Pegawai terlebih dahulu!', 'warning');
       return;
     }
 
     const noSurat = document.querySelector('#catatan_no_surat').value.trim();
     if (!noSurat) {
-      alert('Nomor Surat wajib diisi!');
+      evoAlert('Nomor Surat wajib diisi!', 'warning');
       return;
     }
 
     const jenisCatatanVal = selJenisCatatan ? selJenisCatatan.value : '';
     if (!jenisCatatanVal || jenisCatatanVal === '-') {
-      alert('Jenis Catatan wajib dipilih!');
+      evoAlert('Jenis Catatan wajib dipilih!', 'warning');
       return;
     }
 
@@ -751,6 +752,7 @@
     if (btnSave) btnSave.disabled = true;
 
     try {
+      evoShowLoader();
       const fileInput = document.querySelector('#catatan_file');
       let res;
       if (fileInput && fileInput.files && fileInput.files[0]) {
@@ -758,26 +760,22 @@
         Object.keys(payload).forEach(k => formData.append(k, payload[k]));
         formData.append('file', fileInput.files[0]);
 
-        const token = localStorage.getItem('token') || '';
-        const response = await fetch(`${apiUrl}/pegawai/catatan/save`, {
-          method: 'POST',
-          headers: token ? { 'Authorization': `Bearer ${token}` } : {},
-          body: formData
-        });
-        res = await response.json();
+        res = await httpPostFormData(`${apiUrl}/pegawai/catatan/save`, formData);
       } else {
         res = await httpPost(`${apiUrl}/pegawai/catatan/save`, payload);
       }
+      evoHideLoader();
 
       if (res && (res.code === 200 || res.status === true || res.status === 'ok')) {
-        alert(res.message || 'Data catatan berhasil disimpan');
+        evoToast(res.message || 'Data catatan berhasil disimpan', 'success');
         resetForm();
         loadCatatanTable();
       } else {
-        alert(res?.message || 'Gagal menyimpan data catatan');
+        evoAlert(res?.message || 'Gagal menyimpan data catatan', 'danger');
       }
     } catch (err) {
-      alert(`Terjadi kesalahan: ${err.message}`);
+      evoHideLoader();
+      evoAlert(`Terjadi kesalahan: ${err.message}`, 'danger');
     } finally {
       if (btnSave) btnSave.disabled = false;
     }
@@ -785,18 +783,26 @@
 
   async function deleteCatatan(id, surat) {
     if (!id) return;
-    if (!confirm(`Yakin ingin menghapus catatan No. Surat "${surat || id}"?`)) return;
+    const ok = await evoConfirm(`Yakin ingin menghapus catatan No. Surat "${surat || id}"?`, {
+      title: 'Konfirmasi Hapus',
+      confirmText: 'Ya, Hapus',
+      type: 'warning'
+    });
+    if (!ok) return;
 
     try {
+      evoShowLoader();
       const res = await httpPost(`${apiUrl}/pegawai/catatan/delete`, { id: id, KD_CATATAN: id });
+      evoHideLoader();
       if (res && (res.code === 200 || res.status === true || res.status === 'ok')) {
-        alert(res.message || 'Data catatan berhasil dihapus');
+        evoToast(res.message || 'Data catatan berhasil dihapus', 'success');
         loadCatatanTable();
       } else {
-        alert(res?.message || 'Gagal menghapus data catatan');
+        evoAlert(res?.message || 'Gagal menghapus data catatan', 'danger');
       }
     } catch (err) {
-      alert(`Terjadi kesalahan: ${err.message}`);
+      evoHideLoader();
+      evoAlert(`Terjadi kesalahan: ${err.message}`, 'danger');
     }
   }
 
@@ -1049,7 +1055,7 @@
 
   function exportCSV() {
     if (!filteredCatatan || filteredCatatan.length === 0) {
-      alert('Tidak ada data untuk diekspor!');
+      evoAlert('Tidak ada data untuk diekspor!', 'info');
       return;
     }
 

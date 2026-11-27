@@ -207,6 +207,14 @@ $routes->post('/pegawai/dinas-luar/action', 'Pegawai::action_dinas_luar');
 $routes->match(['post', 'delete', 'get'], '/pegawai/dinas-luar/delete', 'Pegawai::delete_dinas_luar');
 $routes->match(['post', 'delete', 'get'], '/pegawai/dinas-luar/delete/(:segment)', 'Pegawai::delete_dinas_luar/$1');
 
+// Laporan Kepegawaian Modern
+$routes->get('/pegawai/laporan/in-out', 'LaporanPegawai::inOut');
+$routes->get('/pegawai/laporan/distribusi', 'LaporanPegawai::distribusi');
+$routes->get('/pegawai/laporan/pengelolaan', 'LaporanPegawai::pengelolaan');
+$routes->get('/pegawai/laporan/pola-ketenagaan', 'LaporanPegawai::polaKetenagaan');
+$routes->get('/pegawai/laporan/turnover', 'LaporanPegawai::turnover');
+$routes->get('/pegawai/laporan/jumlah-sdm', 'LaporanPegawai::jumlahSdm');
+
 // Modul Kepegawaian Modern (cTambahPegawai & cPegawai)
 $routes->get('/cTambahPegawai', 'cTambahPegawai::index');
 $routes->get('/cTambahPegawai/index', 'cTambahPegawai::index');

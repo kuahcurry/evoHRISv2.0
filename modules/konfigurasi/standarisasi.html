@@ -1,14 +1,14 @@
-<template>
-  <style>
+<style>
     :root {
       --st-bg: #f8fafc;
       --st-surface: #ffffff;
       --st-text: #0f172a;
       --st-muted: #64748b;
-      --st-border: #cbd5e1;
+      --st-primary: #2c7be5;
+      --st-border: #e2e8f0;
       --st-line: #e2e8f0;
-      --st-header: #5c5c5c;
-      --st-radius: 0.4rem;
+      --st-header: #f8fafc;
+      --st-radius: 0.75rem;
     }
 
     .st-wrapper {
@@ -33,27 +33,30 @@
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      padding: 0.7rem 1.15rem;
+      padding: 0.9rem 1.25rem;
       background: var(--st-header);
-      color: #ffffff;
+      color: #1e293b;
+      border-bottom: 1px solid var(--st-line);
     }
 
     .st-card-title {
-      font-size: 0.95rem;
-      font-weight: 600;
+      font-size: 0.98rem;
+      font-weight: 700;
       display: flex;
       align-items: center;
       gap: 0.55rem;
       margin: 0;
     }
 
+    .st-card-title i { color: var(--st-primary); }
+
     .st-collapse-btn {
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      background: rgba(255, 255, 255, 0.14);
-      color: #ffffff;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
       width: 26px;
       height: 26px;
-      border-radius: 0.25rem;
+      border-radius: 0.35rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -63,7 +66,7 @@
     }
 
     .st-collapse-btn:hover {
-      background: rgba(255, 255, 255, 0.24);
+      background: #f1f5f9;
     }
 
     .st-collapse-btn[aria-expanded="true"] .st-icon-plus {
@@ -113,7 +116,7 @@
     .st-input,
     .st-select {
       width: 100%;
-      border-radius: 0.3rem;
+      border-radius: 0.375rem;
       border: 1px solid #cbd5e1;
       padding: 0.46rem 0.75rem;
       font-size: 0.84rem;
@@ -129,8 +132,8 @@
     .st-input:focus,
     .st-select:focus {
       outline: none;
-      border-color: #5c5c5c;
-      box-shadow: 0 0 0 2px rgba(92, 92, 92, 0.18);
+      border-color: var(--st-primary);
+      box-shadow: 0 0 0 3px rgba(44, 123, 229, 0.2);
     }
 
     .st-toleransi-row {
@@ -158,10 +161,10 @@
     }
 
     .st-btn {
-      border-radius: 0.3rem;
+      border-radius: 0.375rem;
       padding: 0.48rem 1rem;
       font-size: 0.83rem;
-      font-weight: 500;
+      font-weight: 600;
       display: inline-flex;
       align-items: center;
       gap: 0.45rem;
@@ -171,13 +174,13 @@
     }
 
     .st-btn-submit {
-      background: #555555;
-      border-color: #444444;
+      background: #2c7be5;
+      border-color: #2c7be5;
       color: #ffffff;
     }
 
     .st-btn-submit:hover {
-      background: #404040;
+      background: #1a68d1;
     }
 
     .st-btn-cancel {
@@ -200,7 +203,6 @@
     .st-table-card {
       background: var(--st-surface);
       border: 1px solid var(--st-border);
-      border-top: 2px solid #eab308;
       border-radius: var(--st-radius);
       box-shadow: 0 3px 6px -1px rgba(0, 0, 0, 0.05);
       overflow: visible;
@@ -219,11 +221,12 @@
     }
 
     .st-table thead th {
-      background: #ffffff;
-      color: #1e293b;
+      background: #f8fafc;
+      color: #475569;
       font-weight: 700;
       padding: 0.65rem 0.85rem;
       border: 1px solid var(--st-line);
+      border-bottom: 2px solid #cbd5e1;
       text-align: left;
       white-space: nowrap;
     }
@@ -253,7 +256,7 @@
     .st-act-btn {
       width: 26px;
       height: 24px;
-      border-radius: 0.22rem;
+      border-radius: 0.25rem;
       border: none;
       display: inline-flex;
       align-items: center;
@@ -269,7 +272,7 @@
     }
 
     .st-act-edit {
-      background: #4b5563;
+      background: #64748b;
     }
 
     .st-act-del {
@@ -297,7 +300,7 @@
       display: inline-flex;
       align-items: center;
       border: 1px solid #cbd5e1;
-      border-radius: 0.25rem;
+      border-radius: 0.35rem;
       overflow: hidden;
       background: #ffffff;
     }
@@ -306,7 +309,7 @@
       border: none;
       border-right: 1px solid #cbd5e1;
       background: #ffffff;
-      color: #2563eb;
+      color: #2c7be5;
       padding: 0.35rem 0.7rem;
       font-size: 0.8rem;
       cursor: pointer;
@@ -322,7 +325,7 @@
     }
 
     .st-page-btn.active {
-      background: #2563eb;
+      background: #2c7be5;
       color: #ffffff;
       font-weight: 600;
       cursor: default;
@@ -344,7 +347,9 @@
         padding: 0.75rem;
       }
     }
-  </style>
+</style>
+
+<template>
 
   <div class="st-wrapper">
     <!-- FORM CARD -->
@@ -446,7 +451,7 @@
 </template>
 
 <script type="module" defer>
-  import { httpGet } from './assets/js/core/http.js';
+  import { httpGet, httpPostJson } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
   import EvoSelector from './components/EvoSelector.js';
@@ -534,21 +539,7 @@
     }[c]));
 
     async function postJson(url, payload) {
-      const key = window.config?.auth_key || '';
-      const env = window.config?.environment;
-      const isProdEncoded = env === 'production' && !window.config?.debug;
-      const authHeader = isProdEncoded ? btoa(key) : key;
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-          'Authorization-Key': authHeader
-        },
-        body: JSON.stringify(payload)
-      });
-      const text = await response.text();
-      return isProdEncoded ? JSON.parse(atob(text)) : JSON.parse(text);
+      return await httpPostJson(url, payload);
     }
 
     function timeToInputVal(rawTime) {

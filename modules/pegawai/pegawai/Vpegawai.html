@@ -7,11 +7,21 @@
     border-radius: 0.5rem;
     box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
     border: 1px solid rgba(0, 0, 0, 0.08);
+    overflow: visible !important;
   }
   .filter-panel {
     background-color: #f8fafc;
     border-bottom: 1px solid #e2e8f0;
     padding: 1rem 1.25rem;
+    overflow: visible !important;
+    position: relative;
+    z-index: 30;
+  }
+  #filter-limit[data-role="selector"] .dropdown-menu {
+    top: auto !important;
+    bottom: 100% !important;
+    margin-bottom: 4px !important;
+    transform: none !important;
   }
   .pegawai-avatar-thumb {
     width: 44px;
@@ -69,13 +79,189 @@
   }
 </style>
 
+<template>
+  <!-- 1. Jarak aman diubah ke 115px untuk menyerap bug pembulatan pixel di Chrome saat zoom 67% -->
+  <div class="container-fluid px-3 py-3 d-flex flex-column" style="height: calc(100vh - 115px) !important; max-height: calc(100vh - 115px) !important; overflow: visible !important;">
+
+    <!-- SECTION 1: DIREKTORI LIST PEGAWAI -->
+    <div id="section-list-pegawai" class="d-flex flex-column flex-grow-1" style="min-height: 0 !important; max-height: 100% !important; overflow: visible !important;">
+
+      <!-- Header Page Utama -->
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2 flex-shrink-0">
+        <div>
+          <h4 class="mb-0 text-primary fw-bold">
+            <i class="fas fa-users me-2"></i>Data Pegawai
+          </h4>
+          <p class="text-muted mb-0 small" style="font-size: 13px;">
+            Direktori profil kepegawaian terintegrasi, unit penempatan, dan manajemen rekam jejak karyawan.
+          </p>
+        </div>
+      </div>
+
+      <!-- Main Card -->
+      <div class="card card-pegawai d-flex flex-column flex-grow-1 shadow-sm mb-0 border-0" style="min-height: 0 !important; max-height: 100% !important;">
+
+        <!-- Baris Tombol Aksi di Atas Card -->
+        <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-end align-items-center gap-2 flex-shrink-0">
+          <button type="button" class="btn btn-sm btn-light border border-secondary-subtle px-3 py-1 fs-7 d-inline-flex align-items-center gap-2 shadow-sm rounded-2 text-dark" id="btn-refresh-pegawai">
+            <i class="fas fa-sync-alt text-secondary fs-7"></i> Segarkan
+          </button>
+          <button type="button" class="btn btn-sm px-3 py-1 fs-7 d-inline-flex align-items-center gap-2 shadow-sm rounded-2 text-white" id="btn-nav-import-excel" style="background-color: #146c43; border-color: #13653f;">
+            <i class="fa-solid fa-file-excel text-white fs-7"></i> Import Excel
+          </button>
+          <button type="button" class="btn btn-sm btn-success px-3 py-1 fs-7 d-inline-flex align-items-center gap-2 shadow-sm rounded-2 text-white" id="btn-nav-export-excel">
+            <i class="fa-solid fa-file-excel text-white fs-7"></i> Export Excel
+          </button>
+          <button type="button" class="btn btn-sm btn-primary px-3 py-1 fs-7 d-inline-flex align-items-center gap-2 shadow-sm rounded-2 text-white" id="btn-nav-tambah-pegawai">
+            <i class="fas fa-user-plus text-white fs-7"></i> Tambah Pegawai
+          </button>
+        </div>
+
+        <!-- Filter Toolbar -->
+        <div class="filter-panel p-3 bg-light border-bottom flex-shrink-0">
+          <div class="row g-2 align-items-end">
+            <!-- 1. Pencarian Pegawai (col-lg-4) -->
+            <div class="col-lg-4 col-md-6">
+              <label class="form-label small fw-semibold text-muted mb-1">Pencarian Pegawai</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
+                <input type="text" class="form-control" id="search-pegawai" placeholder="Cari NIP, NIK, atau Nama...">
+              </div>
+            </div>
+
+            <!-- 2. Unit / Bagian (col-lg-3) -->
+            <div class="col-lg-3 col-md-6 col-sm-6">
+              <label class="form-label small fw-semibold text-muted mb-1">Unit / Bagian</label>
+              <select class="form-select form-select-sm" id="filter-bagian" readonly="false">
+                <option value="">Semua Unit / Bagian</option>
+              </select>
+            </div>
+
+            <!-- 3. Jabatan (col-lg-2) -->
+            <div class="col-lg-2 col-md-4 col-sm-6">
+              <label class="form-label small fw-semibold text-muted mb-1">Jabatan</label>
+              <select class="form-select form-select-sm" id="filter-jabatan" readonly="false">
+                <option value="">Semua Jabatan</option>
+              </select>
+            </div>
+
+            <!-- 4. Status Kerja (col-lg-2) -->
+            <div class="col-lg-2 col-md-4 col-sm-6">
+              <label class="form-label small fw-semibold text-muted mb-1">Status Kerja</label>
+              <select class="form-select form-select-sm" id="filter-aktif">
+                <option value="">Semua</option>
+                <option value="1" selected>Aktif</option>
+                <option value="0">Nonaktif</option>
+              </select>
+            </div>
+
+            <!-- 5. Tombol Reset (col-lg-1) -->
+            <div class="col-lg-1 col-md-4 col-sm-6">
+              <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="btn-reset-filter" title="Reset Filter">
+                <i class="fas fa-undo me-1"></i> Reset
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Table Responsive (HANYA AREA INI YANG AKAN ADA SCROLL BAR) -->
+        <div class="table-responsive bg-white mb-0 flex-grow-1" style="min-height: 0 !important; overflow-y: auto !important; overflow-x: auto !important;">
+          <table class="table table-hover table-striped align-middle table-pegawai mb-0 text-nowrap">
+            <thead class="table-light sticky-top" style="z-index: 1;">
+              <tr>
+                <th class="text-center" style="width: 50px;">No</th>
+                <th style="width: 110px;">ID Pegawai</th>
+                <th style="width: 140px;">NIP</th>
+                <th>Nama</th>
+                <th style="width: 140px;">Tempat Lahir</th>
+                <th style="width: 120px;">Tgl. Lahir</th>
+                <th>Alamat</th>
+                <th class="text-end" style="width: 190px;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="table-pegawai-body">
+              <!-- Rendered via JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Loading State -->
+        <div id="table-pegawai-loading" class="text-center py-5 d-none flex-grow-1">
+          <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Memuat data...</span>
+          </div>
+          <div class="text-muted small mt-2">Memuat data pegawai...</div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="table-pegawai-empty" class="text-center py-5 d-none flex-grow-1">
+          <div class="text-muted mb-2">
+            <i class="fas fa-user-slash fa-3x"></i>
+          </div>
+          <h6 class="fw-bold text-secondary">Data Pegawai Tidak Ditemukan</h6>
+          <p class="text-muted small mb-0">Silakan sesuaikan kata kunci pencarian atau ubah kriteria filter.</p>
+        </div>
+
+        <!-- Footer Card: Pagination & Info -->
+        <div class="card-footer bg-white border-top py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2 flex-shrink-0" style="overflow: visible;">
+          <div class="d-flex align-items-center gap-2">
+            <span class="text-muted small" id="pegawai-total-info">Menyiapkan data...</span>
+            <div class="d-flex align-items-center ms-2">
+              <label class="small text-muted me-1 mb-0">Baris:</label>
+              <div style="width: 82px;">
+                <select class="form-select form-select-sm" id="filter-limit" clearable="false">
+                  <option value="10" selected>10</option>
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="pagination-container" id="pegawai-pagination">
+            <!-- Rendered via JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 2: EXPANDABLE DETAIL / EDIT PEGAWAI INLINE -->
+    <div id="section-detail-pegawai" class="d-none flex-column flex-grow-1" style="min-height: 0; overflow: hidden;">
+      <div class="card border-0 shadow-sm mb-3 flex-shrink-0">
+        <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2 bg-white rounded-3 border">
+          <div class="d-flex align-items-center">
+            <button type="button" class="btn btn-sm btn-outline-secondary me-3 shadow-sm" id="btn-tutup-detail-inline">
+              <i class="fas fa-arrow-left me-1"></i> Kembali ke Daftar Pegawai
+            </button>
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="badge bg-primary px-2 py-1"><i class="fas fa-user-edit me-1"></i> Edit Data Pegawai</span>
+              <span class="fw-bold text-dark fs-6" id="label-pegawai-sedang-diedit">Memuat Data Pegawai...</span>
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-outline-primary" id="btn-cetak-detail-inline">
+              <i class="fas fa-print me-1"></i> Cetak Riwayat Hidup
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="container-detail-inline" class="flex-grow-1" style="min-height: 0; overflow-y: auto;">
+        <!-- VdetailPegawai will be injected here -->
+      </div>
+    </div>
+
+  </div>
+</template>
+
 <script type="module">
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoPopup from './components/EvoPopup.js';
   import EvoSelector from './components/EvoSelector.js';
 
-  const apiUrl = (typeof config !== 'undefined' && config.api_url) 
-    ? config.api_url 
+  const apiUrl = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
     : `${window.location.origin}/evoHRIS_v2.1/api`;
 
   let state = {
@@ -97,6 +283,23 @@
 
   let popupTambah = null;
   let popupImport = null;
+  let selBagian = null;
+  let selJabatan = null;
+  let selAktif = null;
+  let selLimit = null;
+
+  function initFilterSelectors() {
+    if (document.getElementById('filter-bagian')) selBagian = new EvoSelector('filter-bagian');
+    if (document.getElementById('filter-jabatan')) selJabatan = new EvoSelector('filter-jabatan');
+    if (document.getElementById('filter-aktif')) {
+      selAktif = new EvoSelector('filter-aktif');
+      selAktif.value = '1';
+    }
+    if (document.getElementById('filter-limit')) {
+      selLimit = new EvoSelector('filter-limit');
+      selLimit.value = '10';
+    }
+  }
 
   async function initMasterFilters() {
     try {
@@ -105,24 +308,23 @@
         masterData.bagian = res.data.bagian || [];
         masterData.jabatan = res.data.jabatan || [];
 
-        populateSelect('filter-bagian', masterData.bagian, 'KD_BAGIAN', 'BAGIAN', 'Semua Unit / Bagian');
-        populateSelect('filter-jabatan', masterData.jabatan, 'KD_JABATAN', 'JABATAN', 'Semua Jabatan');
+        populateSelect(selBagian, masterData.bagian, 'KD_BAGIAN', 'BAGIAN', 'Semua Unit / Bagian');
+        populateSelect(selJabatan, masterData.jabatan, 'KD_JABATAN', 'JABATAN', 'Semua Jabatan');
       }
     } catch (err) {
       console.warn('Gagal memuat master filter pegawai:', err);
     }
   }
 
-  function populateSelect(id, list, keyVal, keyText, defaultLabel) {
-    const sel = document.getElementById(id);
-    if (!sel) return;
-    let opts = `<option value="">${defaultLabel}</option>`;
+  function populateSelect(selector, list, keyVal, keyText, defaultLabel) {
+    if (!selector) return;
+    const opts = [{ text: defaultLabel, value: '' }];
     list.forEach(item => {
       const val = item[keyVal] ?? '';
       const txt = item[keyText] ?? '';
-      opts += `<option value="${val}">${txt}</option>`;
+      opts.push({ text: String(txt), value: String(val) });
     });
-    sel.innerHTML = opts;
+    selector.addOptions(opts);
   }
 
   async function loadData(page = 1) {
@@ -227,27 +429,27 @@
       html += `
         <tr>
           <td class="text-center align-middle">${no}</td>
-          <td class="align-middle fw-semibold font-monospace">${idPeg}</td>
+          <td class="align-middle fw-semibold font-monospace">${evoEscHtml(idPeg)}</td>
           <td class="align-middle">
-            <span class="badge bg-light text-dark border font-monospace px-2 py-1">${nip}</span>
+            <span class="badge bg-light text-dark border font-monospace px-2 py-1">${evoEscHtml(nip)}</span>
           </td>
           <td class="align-middle">
-            <a href="javascript:void(0)" class="fw-bold text-decoration-none text-primary link-nama-pegawai" data-id="${idPeg}" data-nama="${namaLengkap}">
-              ${namaLengkap}
+            <a href="javascript:void(0)" class="fw-bold text-decoration-none text-primary link-nama-pegawai" data-id="${evoEscHtml(idPeg)}" data-nama="${evoEscHtml(namaLengkap)}">
+              ${evoEscHtml(namaLengkap)}
             </a>
           </td>
-          <td class="align-middle">${tempatLahir}</td>
-          <td class="align-middle">${tglLahir}</td>
-          <td class="align-middle text-wrap" style="max-width: 250px;">${alamat}</td>
+          <td class="align-middle">${evoEscHtml(tempatLahir)}</td>
+          <td class="align-middle">${evoEscHtml(tglLahir)}</td>
+          <td class="align-middle text-wrap" style="max-width: 250px;">${evoEscHtml(alamat)}</td>
           <td class="text-end align-middle">
             <div class="btn-group btn-action-group text-nowrap" role="group">
-              <button type="button" class="btn btn-outline-primary btn-edit-pegawai" data-id="${idPeg}" data-nama="${namaLengkap}" title="Edit Data & Rekam Jejak Pegawai">
+              <button type="button" class="btn btn-outline-primary btn-edit-pegawai" data-id="${evoEscHtml(idPeg)}" data-nama="${evoEscHtml(namaLengkap)}" title="Edit Data & Rekam Jejak Pegawai">
                 <i class="fas fa-edit me-1"></i> Edit
               </button>
-              <button type="button" class="btn btn-outline-secondary btn-cetak-pegawai" data-id="${idPeg}" title="Cetak Riwayat Lengkap">
+              <button type="button" class="btn btn-outline-secondary btn-cetak-pegawai" data-id="${evoEscHtml(idPeg)}" title="Cetak Riwayat Lengkap">
                 <i class="fas fa-print"></i> Cetak Riwayat
               </button>
-              <button type="button" class="btn btn-outline-danger btn-hapus-pegawai" data-id="${idPeg}" data-nama="${namaLengkap}" title="Hapus Pegawai">
+              <button type="button" class="btn btn-outline-danger btn-hapus-pegawai" data-id="${evoEscHtml(idPeg)}" data-nama="${evoEscHtml(namaLengkap)}" title="Hapus Pegawai">
                 <i class="fas fa-trash-alt"></i> Hapus
               </button>
             </div>
@@ -258,7 +460,6 @@
 
     tbody.innerHTML = html;
 
-    // Bind Edit inline expandable
     tbody.querySelectorAll('.btn-edit-pegawai, .link-nama-pegawai').forEach(el => {
       el.addEventListener('click', (e) => {
         e.preventDefault();
@@ -269,14 +470,14 @@
     });
 
     tbody.querySelectorAll('.btn-cetak-pegawai').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-id');
         bukaCetakRiwayat(id);
       });
     });
 
     tbody.querySelectorAll('.btn-hapus-pegawai').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-id');
         const nama = btn.getAttribute('data-nama');
         konfirmasiHapusPegawai(id, nama);
@@ -294,7 +495,7 @@
     }
 
     let html = '<ul class="pagination pagination-sm mb-0">';
-    
+
     html += `
       <li class="page-item ${state.page === 1 ? 'disabled' : ''}">
         <a class="page-link" href="javascript:void(0)" data-page="${state.page - 1}">&laquo;</a>
@@ -345,7 +546,6 @@
     });
   }
 
-  // Buka Pop Up Tambah Pegawai via EvoPopup
   function bukaPopupTambahPegawai() {
     if (!popupTambah) {
       popupTambah = new EvoPopup('modalTambahPegawai');
@@ -366,7 +566,6 @@
     });
   }
 
-  // Buka Pop Up Import Excel via EvoPopup
   async function bukaPopupImportExcel() {
     try {
       if (!popupImport) {
@@ -388,15 +587,10 @@
       });
     } catch (err) {
       console.error('Error saat membuka modal import excel:', err);
-      const modalEl = document.getElementById('modalImportPegawai');
-      if (modalEl && typeof bootstrap !== 'undefined') {
-        const bsModal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
-        bsModal.show();
-      }
+      evoAlert('Gagal membuka jendela Import Excel.', 'danger');
     }
   }
 
-  // Expand section Edit Pegawai
   function expandEditPegawai(id, nama) {
     if (!id) return;
     sessionStorage.setItem('selected_pegawai_id', id);
@@ -405,7 +599,6 @@
     const sectionList = document.getElementById('section-list-pegawai');
     const sectionDetail = document.getElementById('section-detail-pegawai');
     const labelHeader = document.getElementById('label-pegawai-sedang-diedit');
-    const container = document.getElementById('container-detail-inline');
 
     if (labelHeader) {
       labelHeader.textContent = nama || `Pegawai #${id}`;
@@ -421,7 +614,6 @@
     }
   }
 
-  // Tutup section Edit Pegawai dan kembali ke direktori
   function collapseDetailPegawai() {
     const sectionList = document.getElementById('section-list-pegawai');
     const sectionDetail = document.getElementById('section-detail-pegawai');
@@ -439,29 +631,22 @@
   async function bukaCetakRiwayat(id) {
     if (!id) return;
     try {
-      if (typeof showLoader === 'function') showLoader();
+      evoShowLoader();
       const rs = await httpPost(`${config.api_url}/cTambahPegawai/print/${id}`, { id: id });
-      if (typeof hideLoader === 'function') hideLoader();
+      evoHideLoader();
       if (rs && rs.code === 200 && rs.data && rs.data.length > 0 && rs.data[0].file) {
         let fileUrl = rs.data[0].file;
         try {
           const parsed = new URL(fileUrl);
-          // Selaraskan host & port dengan browser saat ini agar tidak refused to connect
           fileUrl = `${window.location.origin}${parsed.pathname}${parsed.search}`;
         } catch (e) {}
         window.open(fileUrl, '_blank');
       } else {
         const msg = (rs && rs.message) ? rs.message : 'Gagal mencetak riwayat pegawai.';
-        if (typeof showDialog === 'function') {
-          showDialog({ ui: 'interactive', size: 'large', type: 'warning', label: `<span class="text-danger">${msg}</span>` });
-        } else if (typeof Swal !== 'undefined') {
-          Swal.fire('Cetak Gagal', msg, 'warning');
-        } else {
-          alert(msg);
-        }
+        evoAlert(msg, 'warning');
       }
     } catch (err) {
-      if (typeof hideLoader === 'function') hideLoader();
+      evoHideLoader();
       console.error('Error saat mencetak riwayat:', err);
       window.open(`${config.api_url}/cTambahPegawai/print/${id}`, '_blank');
     }
@@ -469,76 +654,36 @@
 
   async function konfirmasiHapusPegawai(id, nama) {
     if (!id) return;
-    
-    let confirmResult = false;
-    if (typeof Swal !== 'undefined') {
-      const res = await Swal.fire({
-        title: 'Konfirmasi Hapus Pegawai',
-        text: `Apakah Anda yakin ingin menghapus data pegawai "${nama}" (ID: ${id})?`,
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#dc3545',
-        cancelButtonColor: '#6c757d',
-        confirmButtonText: '<i class="fas fa-trash-alt me-1"></i> Ya, Hapus',
-        cancelButtonText: 'Batal'
-      });
-      confirmResult = res.isConfirmed;
-    } else {
-      confirmResult = confirm(`Peringatan:\nApakah Anda yakin ingin menghapus data pegawai "${nama}" (ID: ${id})?\nTindakan ini juga akan menonaktifkan akun terkait.`);
-    }
 
+    const confirmResult = await evoConfirm(
+      `Apakah Anda yakin ingin menghapus data pegawai "${nama}" (ID: ${id})? Tindakan ini juga akan menonaktifkan akun terkait.`,
+      { title: 'Konfirmasi Hapus Pegawai', confirmText: 'Ya, Hapus', type: 'warning' }
+    );
     if (!confirmResult) return;
 
     try {
+      evoShowLoader();
       const res = await httpPost(`${apiUrl}/cPegawai/delete_data`, {
         mode: 'pegawai',
         id: id
       });
+      evoHideLoader();
       if (res && res.code === 200) {
-        if (typeof Swal !== 'undefined') {
-          Swal.fire({
-            icon: 'success',
-            title: 'Berhasil',
-            text: 'Data pegawai berhasil dihapus.',
-            timer: 1500,
-            showConfirmButton: false
-          });
-        } else {
-          alert('Data pegawai berhasil dihapus.');
-        }
+        evoToast('Data pegawai berhasil dihapus.', 'success');
         loadData(state.page);
       } else {
-        const msg = res?.data?.message || 'Gagal menghapus data pegawai.';
-        if (typeof Swal !== 'undefined') {
-          Swal.fire('Gagal Hapus', msg, 'error');
-        } else {
-          alert(msg);
-        }
+        evoAlert(res?.data?.message || 'Gagal menghapus data pegawai.', 'danger');
       }
     } catch (err) {
+      evoHideLoader();
       console.error('Error delete pegawai:', err);
-      if (typeof Swal !== 'undefined') {
-        Swal.fire('Error', 'Terjadi kesalahan saat menghapus data pegawai.', 'error');
-      } else {
-        alert('Terjadi kesalahan saat menghapus data pegawai.');
-      }
+      evoAlert('Terjadi kesalahan saat menghapus data pegawai.', 'danger');
     }
   }
 
-  // Export Data Pegawai ke Excel
   async function exportExcel() {
     try {
-      if (typeof Swal !== 'undefined') {
-        Swal.fire({
-          title: 'Mengekspor Data Pegawai',
-          text: 'Sedang mengambil dan menyusun data Excel...',
-          allowOutsideClick: false,
-          allowEscapeKey: false,
-          didOpen: () => {
-            Swal.showLoading();
-          }
-        });
-      }
+      evoShowLoader();
 
       const params = {
         page: 1,
@@ -550,14 +695,12 @@
       };
 
       const res = await httpGet(`${apiUrl}/cTambahPegawai/index`, params);
+      evoHideLoader();
+
       const rows = res?.data?.data || [];
 
       if (!rows.length) {
-        if (typeof Swal !== 'undefined') {
-          Swal.fire('Informasi', 'Tidak ada data pegawai yang dapat diekspor.', 'info');
-        } else {
-          alert('Tidak ada data pegawai yang dapat diekspor.');
-        }
+        evoAlert('Tidak ada data pegawai yang dapat diekspor.', 'info');
         return;
       }
 
@@ -691,26 +834,14 @@
       document.body.removeChild(link);
       URL.revokeObjectURL(downloadUrl);
 
-      if (typeof Swal !== 'undefined') {
-        Swal.fire({
-          icon: 'success',
-          title: 'Ekspor Berhasil',
-          text: `Berhasil mengunduh ${rows.length} data pegawai ke dalam format Excel.`,
-          timer: 2000,
-          showConfirmButton: false
-        });
-      }
+      evoToast(`Berhasil mengunduh ${rows.length} data pegawai ke dalam format Excel.`, 'success');
     } catch (err) {
+      evoHideLoader();
       console.error('Error saat ekspor Excel data pegawai:', err);
-      if (typeof Swal !== 'undefined') {
-        Swal.fire('Error', 'Terjadi kesalahan saat mengekspor data ke Excel.', 'error');
-      } else {
-        alert('Terjadi kesalahan saat mengekspor data ke Excel.');
-      }
+      evoAlert('Terjadi kesalahan saat mengekspor data ke Excel.', 'danger');
     }
   }
 
-  // Bind UI Controls
   function bindEvents() {
     const btnImportExcel = document.getElementById('btn-nav-import-excel');
     if (btnImportExcel) {
@@ -719,14 +850,6 @@
         bukaPopupImportExcel();
       });
     }
-
-    document.addEventListener('click', (e) => {
-      const btn = e.target.closest('#btn-nav-import-excel');
-      if (btn) {
-        e.preventDefault();
-        bukaPopupImportExcel();
-      }
-    });
 
     const btnExportExcel = document.getElementById('btn-nav-export-excel');
     if (btnExportExcel) {
@@ -783,25 +906,33 @@
       });
     }
 
-    const selBagian = document.getElementById('filter-bagian');
-    if (selBagian) {
-      selBagian.addEventListener('change', (e) => {
+    const elBagian = document.getElementById('filter-bagian');
+    if (elBagian) {
+      elBagian.addEventListener('change', (e) => {
         state.kd_bagian = e.target.value;
         loadData(1);
       });
     }
 
-    const selJabatan = document.getElementById('filter-jabatan');
-    if (selJabatan) {
-      selJabatan.addEventListener('change', (e) => {
+    const elJabatan = document.getElementById('filter-jabatan');
+    if (elJabatan) {
+      elJabatan.addEventListener('change', (e) => {
         state.kd_jabatan = e.target.value;
         loadData(1);
       });
     }
 
-    const selLimit = document.getElementById('filter-limit');
-    if (selLimit) {
-      selLimit.addEventListener('change', (e) => {
+    const elAktif = document.getElementById('filter-aktif');
+    if (elAktif) {
+      elAktif.addEventListener('change', (e) => {
+        state.status_aktif = e.target.value === '' ? '' : e.target.value;
+        loadData(1);
+      });
+    }
+
+    const elLimit = document.getElementById('filter-limit');
+    if (elLimit) {
+      elLimit.addEventListener('change', (e) => {
         state.limit = parseInt(e.target.value) || 10;
         loadData(1);
       });
@@ -813,16 +944,18 @@
         if (inputSearch) inputSearch.value = '';
         if (selBagian) selBagian.value = '';
         if (selJabatan) selJabatan.value = '';
+        if (selAktif) selAktif.value = '1';
+        if (selLimit) selLimit.value = '10';
         state.search = '';
         state.kd_bagian = '';
         state.kd_jabatan = '';
         state.status_aktif = 1;
+        state.limit = 10;
         loadData(1);
       });
     }
   }
 
-  // Global namespace hooks
   window.vpegawai = {
     loadData,
     initMasterFilters,
@@ -836,181 +969,8 @@
   window.bukaPopupImportExcel = bukaPopupImportExcel;
   document.vpegawai = window.vpegawai;
 
-  // Initialize
+  initFilterSelectors();
   bindEvents();
   initMasterFilters();
   loadData(1);
 </script>
-
-<template>
-  <!-- 1. Jarak aman diubah ke 115px untuk menyerap bug pembulatan pixel di Chrome saat zoom 67% -->
-  <div class="container-fluid px-3 py-3 d-flex flex-column" style="height: calc(100vh - 115px) !important; max-height: calc(100vh - 115px) !important; overflow: hidden !important;">
-    
-    <!-- SECTION 1: DIREKTORI LIST PEGAWAI -->
-    <div id="section-list-pegawai" class="d-flex flex-column flex-grow-1" style="min-height: 0 !important; max-height: 100% !important; overflow: hidden !important;">
-      
-      <!-- Header Page Utama -->
-      <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2 flex-shrink-0">
-        <div>
-          <h4 class="mb-0 text-primary fw-bold">
-            <i class="fas fa-users me-2"></i>Data Pegawai
-          </h4>
-          <p class="text-muted mb-0 small" style="font-size: 13px;">
-            Direktori profil kepegawaian terintegrasi, unit penempatan, dan manajemen rekam jejak karyawan.
-          </p>
-        </div>
-      </div>
-
-      <!-- Main Card -->
-      <div class="card card-pegawai d-flex flex-column flex-grow-1 shadow-sm mb-0 border-0" style="min-height: 0 !important; max-height: 100% !important; overflow: hidden !important;">
-        
-        <!-- Baris Tombol Aksi di Atas Card -->
-        <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-end align-items-center gap-2 flex-shrink-0">
-          <button type="button" class="btn btn-sm btn-light border border-secondary-subtle px-3 py-1 fs-7 d-inline-flex align-items-center gap-2 shadow-sm rounded-2 text-dark" id="btn-refresh-pegawai">
-            <i class="fas fa-sync-alt text-secondary fs-7"></i> Segarkan
-          </button>
-          <button type="button" class="btn btn-sm px-3 py-1 fs-7 d-inline-flex align-items-center gap-2 shadow-sm rounded-2 text-white" id="btn-nav-import-excel" style="background-color: #146c43; border-color: #13653f;">
-            <i class="fa-solid fa-file-excel text-white fs-7"></i> Import Excel
-          </button>
-          <button type="button" class="btn btn-sm btn-success px-3 py-1 fs-7 d-inline-flex align-items-center gap-2 shadow-sm rounded-2 text-white" id="btn-nav-export-excel">
-            <i class="fa-solid fa-file-excel text-white fs-7"></i> Export Excel
-          </button>
-          <button type="button" class="btn btn-sm btn-primary px-3 py-1 fs-7 d-inline-flex align-items-center gap-2 shadow-sm rounded-2 text-white" id="btn-nav-tambah-pegawai">
-            <i class="fas fa-user-plus text-white fs-7"></i> Tambah Pegawai
-          </button>
-        </div>
-
-        <!-- Filter Toolbar -->
-<div class="filter-panel p-3 bg-light border-bottom flex-shrink-0">
-  <div class="row g-2 align-items-end">
-    <!-- 1. Pencarian Pegawai (col-lg-4) -->
-    <div class="col-lg-4 col-md-6">
-      <label class="form-label small fw-semibold text-muted mb-1">Pencarian Pegawai</label>
-      <div class="input-group input-group-sm">
-        <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
-        <input type="text" class="form-control" id="search-pegawai" placeholder="Cari NIP, NIK, atau Nama...">
-      </div>
-    </div>
-
-    <!-- 2. Unit / Bagian (col-lg-3) -->
-    <div class="col-lg-3 col-md-6 col-sm-6">
-      <label class="form-label small fw-semibold text-muted mb-1">Unit / Bagian</label>
-      <select class="form-select form-select-sm" id="filter-bagian">
-        <option value="">Semua Bagian</option>
-      </select>
-    </div>
-
-    <!-- 3. Jabatan (col-lg-2) -->
-    <div class="col-lg-2 col-md-4 col-sm-6">
-      <label class="form-label small fw-semibold text-muted mb-1">Jabatan</label>
-      <select class="form-select form-select-sm" id="filter-jabatan">
-        <option value="">Semua Jabatan</option>
-      </select>
-    </div>
-
-    <!-- 4. Status Kerja (col-lg-2) -->
-    <div class="col-lg-2 col-md-4 col-sm-6">
-      <label class="form-label small fw-semibold text-muted mb-1">Status Kerja</label>
-      <select class="form-select form-select-sm" id="filter-aktif">
-        <option value="">Semua</option>
-        <option value="1">Aktif</option>
-        <option value="0">Nonaktif</option>
-      </select>
-    </div>
-
-    <!-- 5. Tombol Reset (col-lg-1) -->
-    <div class="col-lg-1 col-md-4 col-sm-6">
-      <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="btn-reset-filter" title="Reset Filter">
-        <i class="fas fa-undo me-1"></i> Reset
-      </button>
-    </div>
-  </div>
-</div>
-
-        <!-- Table Responsive (HANYA AREA INI YANG AKAN ADA SCROLL BAR) -->
-        <div class="table-responsive bg-white mb-0 flex-grow-1" style="min-height: 0 !important; overflow-y: auto !important; overflow-x: auto !important;">
-          <table class="table table-hover table-striped align-middle table-pegawai mb-0 text-nowrap">
-            <thead class="table-light sticky-top" style="z-index: 1;">
-              <tr>
-                <th class="text-center" style="width: 50px;">No</th>
-                <th style="width: 110px;">ID Pegawai</th>
-                <th style="width: 140px;">NIP</th>
-                <th>Nama</th>
-                <th style="width: 140px;">Tempat Lahir</th>
-                <th style="width: 120px;">Tgl. Lahir</th>
-                <th>Alamat</th>
-                <th class="text-end" style="width: 190px;">Aksi</th>
-              </tr>
-            </thead>
-            <tbody id="table-pegawai-body">
-              <!-- Rendered via JS -->
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Loading State -->
-        <div id="table-pegawai-loading" class="text-center py-5 d-none flex-grow-1">
-          <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Memuat data...</span>
-          </div>
-          <div class="text-muted small mt-2">Memuat data pegawai...</div>
-        </div>
-
-        <!-- Empty State -->
-        <div id="table-pegawai-empty" class="text-center py-5 d-none flex-grow-1">
-          <div class="text-muted mb-2">
-            <i class="fas fa-user-slash fa-3x"></i>
-          </div>
-          <h6 class="fw-bold text-secondary">Data Pegawai Tidak Ditemukan</h6>
-          <p class="text-muted small mb-0">Silakan sesuaikan kata kunci pencarian atau ubah kriteria filter.</p>
-        </div>
-
-        <!-- Footer Card: Pagination & Info -->
-        <div class="card-footer bg-white border-top py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2 flex-shrink-0">
-          <div class="d-flex align-items-center gap-2">
-            <span class="text-muted small" id="pegawai-total-info">Menyiapkan data...</span>
-            <div class="d-flex align-items-center ms-2">
-              <label class="small text-muted me-1 mb-0">Baris:</label>
-              <select class="form-select form-select-sm py-0 ps-2 pe-4" style="width: 65px; height: 26px; font-size: 0.75rem;" id="filter-limit">
-                <option value="10" selected>10</option>
-                <option value="25">25</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-              </select>
-            </div>
-          </div>
-          <div class="pagination-container" id="pegawai-pagination">
-            <!-- Rendered via JS -->
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- SECTION 2: EXPANDABLE DETAIL / EDIT PEGAWAI INLINE -->
-    <div id="section-detail-pegawai" class="d-none flex-column flex-grow-1" style="min-height: 0; overflow: hidden;">
-      <div class="card border-0 shadow-sm mb-3 flex-shrink-0">
-        <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2 bg-white rounded-3 border">
-          <div class="d-flex align-items-center">
-            <button type="button" class="btn btn-sm btn-outline-secondary me-3 shadow-sm" id="btn-tutup-detail-inline">
-              <i class="fas fa-arrow-left me-1"></i> Kembali ke Daftar Pegawai
-            </button>
-            <div class="d-flex align-items-center flex-wrap gap-2">
-              <span class="badge bg-primary px-2 py-1"><i class="fas fa-user-edit me-1"></i> Edit Data Pegawai</span>
-              <span class="fw-bold text-dark fs-6" id="label-pegawai-sedang-diedit">Memuat Data Pegawai...</span>
-            </div>
-          </div>
-          <div class="d-flex align-items-center gap-2">
-            <button type="button" class="btn btn-sm btn-outline-primary" id="btn-cetak-detail-inline">
-              <i class="fas fa-print me-1"></i> Cetak Riwayat Hidup
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div id="container-detail-inline" class="flex-grow-1" style="min-height: 0; overflow-y: auto;">
-        <!-- VdetailPegawai will be injected here -->
-      </div>
-    </div>
-
-  </div>
-</template>

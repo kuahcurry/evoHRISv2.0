@@ -27,10 +27,6 @@
   }
 </style>
 
-<script type="module">
-  console.log('Laporan Jumlah SDM RS ready');
-</script>
-
 <template>
   <div class="container-fluid p-0">
     <div class="report-page-header d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -38,11 +34,11 @@
         <h4 class="mb-1 text-dark fw-bold"><i class="fas fa-hospital-user text-primary me-2"></i>Laporan Jumlah SDM RS</h4>
         <p class="text-muted small mb-0">Rekapitulasi total sumber daya manusia rumah sakit berdasarkan unit kerja dan gender</p>
       </div>
-      <div class="d-flex gap-2">
-        <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+      <div class="d-flex gap-2 no-print">
+        <button class="btn btn-outline-secondary btn-sm" id="btn-print-sdm">
           <i class="fas fa-print me-1"></i> Cetak
         </button>
-        <button class="btn btn-success btn-sm">
+        <button class="btn btn-success btn-sm" id="btn-excel-sdm">
           <i class="fas fa-file-excel me-1"></i> Export Excel
         </button>
       </div>
@@ -52,37 +48,40 @@
       <div class="col-md-3">
         <div class="metric-card border-start border-4 border-primary">
           <div class="metric-label">Total SDM Rumah Sakit</div>
-          <div class="metric-value text-primary mt-1">357</div>
+          <div class="metric-value text-primary mt-1" id="val-sdm-total">0</div>
           <div class="small text-muted mt-1"><i class="fas fa-users me-1"></i>Pegawai aktif tercatat</div>
         </div>
       </div>
       <div class="col-md-3">
         <div class="metric-card border-start border-4 border-info">
           <div class="metric-label">Pegawai Laki-Laki</div>
-          <div class="metric-value text-info mt-1">118</div>
-          <div class="small text-muted mt-1"><i class="fas fa-mars me-1"></i>33.05% dari total pegawai</div>
+          <div class="metric-value text-info mt-1" id="val-sdm-l">0</div>
+          <div class="small text-muted mt-1"><i class="fas fa-mars me-1"></i><span id="val-sdm-persen-l">0%</span> dari total pegawai</div>
         </div>
       </div>
       <div class="col-md-3">
         <div class="metric-card border-start border-4 border-danger">
           <div class="metric-label">Pegawai Perempuan</div>
-          <div class="metric-value text-danger mt-1">239</div>
-          <div class="small text-muted mt-1"><i class="fas fa-venus me-1"></i>66.95% dari total pegawai</div>
+          <div class="metric-value text-danger mt-1" id="val-sdm-p">0</div>
+          <div class="small text-muted mt-1"><i class="fas fa-venus me-1"></i><span id="val-sdm-persen-p">0%</span> dari total pegawai</div>
         </div>
       </div>
       <div class="col-md-3">
         <div class="metric-card border-start border-4 border-success">
           <div class="metric-label">Status Kepegawaian Tetap</div>
-          <div class="metric-value text-success mt-1">284</div>
-          <div class="small text-muted mt-1"><i class="fas fa-id-card me-1"></i>79.5% berstatus tetap</div>
+          <div class="metric-value text-success mt-1" id="val-sdm-tetap">0</div>
+          <div class="small text-muted mt-1"><i class="fas fa-id-card me-1"></i><span id="val-sdm-persen-tetap">0%</span> berstatus tetap</div>
         </div>
       </div>
     </div>
 
     <div class="card shadow-sm border-0 mb-4">
-      <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+      <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
         <h6 class="mb-0 fw-bold text-dark"><i class="fas fa-table me-2"></i>Rekapitulasi SDM per Bagian / Instalasi</h6>
-        <span class="badge bg-light text-dark border">Data Per April 2026</span>
+        <div class="d-flex align-items-center gap-2">
+          <input type="text" class="form-control form-control-sm no-print" id="filter-sdm-search" placeholder="Cari bagian / instalasi..." style="width: 210px;">
+          <span class="badge bg-light text-dark border" id="badge-sdm-periode">Data Live</span>
+        </div>
       </div>
       <div class="table-responsive">
         <table class="table table-hover table-striped align-middle mb-0" style="font-size: 0.85rem;">
@@ -96,59 +95,135 @@
               <th>Persentase (%)</th>
             </tr>
           </thead>
-          <tbody class="text-center">
+          <tbody class="text-center" id="tbody-jumlah-sdm">
             <tr>
-              <td>1</td>
-              <td class="text-start fw-bold">Instalasi Gawat Darurat (IGD)</td>
-              <td>22</td>
-              <td>33</td>
-              <td><strong class="text-primary">55</strong></td>
-              <td>15.41%</td>
-            </tr>
-            <tr>
-              <td>2</td>
-              <td class="text-start fw-bold">Instalasi Rawat Inap</td>
-              <td>32</td>
-              <td>97</td>
-              <td><strong class="text-primary">129</strong></td>
-              <td>36.13%</td>
-            </tr>
-            <tr>
-              <td>3</td>
-              <td class="text-start fw-bold">Instalasi Rawat Jalan (Poliklinik)</td>
-              <td>18</td>
-              <td>57</td>
-              <td><strong class="text-primary">75</strong></td>
-              <td>21.01%</td>
-            </tr>
-            <tr>
-              <td>4</td>
-              <td class="text-start fw-bold">Instalasi Bedah Sentral (IBS)</td>
-              <td>14</td>
-              <td>23</td>
-              <td><strong class="text-primary">37</strong></td>
-              <td>10.36%</td>
-            </tr>
-            <tr>
-              <td>5</td>
-              <td class="text-start fw-bold">Manajemen & Administrasi</td>
-              <td>32</td>
-              <td>29</td>
-              <td><strong class="text-primary">61</strong></td>
-              <td>17.09%</td>
+              <td colspan="6" class="text-center py-4 text-muted">
+                <span class="spinner-border spinner-border-sm me-2"></span>Memuat rekapitulasi SDM...
+              </td>
             </tr>
           </tbody>
-          <tfoot class="table-light fw-bold text-center">
-            <tr>
-              <td colspan="2" class="text-end">Jumlah Total SDM RS:</td>
-              <td>118</td>
-              <td>239</td>
-              <td><span class="badge bg-primary fs-6">357</span></td>
-              <td>100.0%</td>
-            </tr>
-          </tfoot>
+          <tfoot class="table-light fw-bold text-center" id="tfoot-jumlah-sdm"></tfoot>
         </table>
       </div>
     </div>
   </div>
 </template>
+
+<script type="module">
+  import { httpGet } from './assets/js/core/http.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml, evoExportExcel } from './assets/js/core/ui.js';
+
+  const apiUrl = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : `${window.location.origin}/evoHRIS_v2.1/api`;
+
+  let allRows = [];
+  let filteredRows = [];
+
+  async function loadData() {
+    try {
+      evoShowLoader();
+      const res = await httpGet(`${apiUrl}/pegawai/laporan/jumlah-sdm`);
+      evoHideLoader();
+
+      if (res && res.code === 200 && res.data) {
+        const d = res.data;
+        const s = d.summary || {};
+        document.getElementById('val-sdm-total').textContent = s.total_sdm ?? 0;
+        document.getElementById('val-sdm-l').textContent = s.laki_laki ?? 0;
+        document.getElementById('val-sdm-persen-l').textContent = `${s.persen_l ?? 0}%`;
+        document.getElementById('val-sdm-p').textContent = s.perempuan ?? 0;
+        document.getElementById('val-sdm-persen-p').textContent = `${s.persen_p ?? 0}%`;
+        document.getElementById('val-sdm-tetap').textContent = s.tetap ?? 0;
+        document.getElementById('val-sdm-persen-tetap').textContent = `${s.persen_tetap ?? 0}%`;
+        document.getElementById('badge-sdm-periode').textContent = `Data Per ${d.periode || '-'}`;
+
+        allRows = Array.isArray(d.rows) ? d.rows : [];
+        applyFilter();
+      } else {
+        allRows = [];
+        applyFilter();
+        evoAlert(res?.message || 'Gagal memuat laporan Jumlah SDM.', 'warning');
+      }
+    } catch (err) {
+      evoHideLoader();
+      console.error('Error load jumlah sdm:', err);
+      evoAlert('Terjadi kesalahan saat menghubungi server.', 'danger');
+    }
+  }
+
+  function applyFilter() {
+    const q = (document.getElementById('filter-sdm-search')?.value || '').trim().toLowerCase();
+    filteredRows = !q
+      ? [...allRows]
+      : allRows.filter(r => r.bagian && r.bagian.toLowerCase().includes(q));
+    renderTable();
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('tbody-jumlah-sdm');
+    const tfoot = document.getElementById('tfoot-jumlah-sdm');
+    if (!tbody) return;
+
+    if (!filteredRows.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Tidak ada data jumlah SDM</td></tr>';
+      if (tfoot) tfoot.innerHTML = '';
+      return;
+    }
+
+    let totL = 0;
+    let totP = 0;
+    let totAll = 0;
+
+    tbody.innerHTML = filteredRows.map((r, i) => {
+      totL += Number(r.laki_laki || 0);
+      totP += Number(r.perempuan || 0);
+      totAll += Number(r.total || 0);
+
+      return `
+        <tr>
+          <td>${i + 1}</td>
+          <td class="text-start fw-bold">${evoEscHtml(r.bagian || '-')}</td>
+          <td>${r.laki_laki ?? 0}</td>
+          <td>${r.perempuan ?? 0}</td>
+          <td><strong class="text-primary">${r.total ?? 0}</strong></td>
+          <td>${r.persentase ?? 0}%</td>
+        </tr>
+      `;
+    }).join('');
+
+    if (tfoot) {
+      tfoot.innerHTML = `
+        <tr>
+          <td colspan="2" class="text-end">Jumlah Total SDM RS:</td>
+          <td>${totL}</td>
+          <td>${totP}</td>
+          <td><span class="badge bg-primary fs-6">${totAll}</span></td>
+          <td>100.0%</td>
+        </tr>
+      `;
+    }
+  }
+
+  function handleExportExcel() {
+    if (!filteredRows.length) {
+      evoAlert('Tidak ada data untuk diekspor.', 'info');
+      return;
+    }
+    evoExportExcel(
+      `Laporan_Jumlah_SDM_RS_${new Date().toISOString().slice(0, 10)}.xls`,
+      ['No', 'Bagian / Instalasi', 'Laki-Laki (L)', 'Perempuan (P)', 'Total Pegawai', 'Persentase (%)'],
+      filteredRows.map((r, i) => [i + 1, r.bagian || '-', r.laki_laki ?? 0, r.perempuan ?? 0, r.total ?? 0, `${r.persentase ?? 0}%`]),
+      { title: 'Laporan Jumlah SDM RS', sheetName: 'Jumlah SDM RS' }
+    );
+  }
+
+  document.getElementById('filter-sdm-search')?.addEventListener('input', applyFilter);
+  document.getElementById('btn-print-sdm')?.addEventListener('click', () => window.print());
+  document.getElementById('btn-excel-sdm')?.addEventListener('click', handleExportExcel);
+
+  window.vjumlahsdm = { loadData };
+  document.vjumlahsdm = window.vjumlahsdm;
+
+  loadData();
+</script>

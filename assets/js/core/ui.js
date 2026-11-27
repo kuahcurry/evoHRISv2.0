@@ -1,0 +1,203 @@
+import EvoDialog from '../../components/EvoDialog.js';
+import EvoLoader from '../../components/EvoLoader.js';
+
+let sharedLoader = null;
+let dialogCounter = 0;
+
+/**
+ * Escapes HTML special characters to prevent XSS when rendering untrusted values.
+ */
+export const evoEscHtml = (str) => {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+};
+
+/**
+ * Shows the shared EvoLoader modal, delegating to main.html global helper when present.
+ */
+export const evoShowLoader = (label = 'Memuat data...') => {
+  if (typeof window.showLoader === 'function') {
+    window.showLoader(label);
+    return;
+  }
+  if (!sharedLoader) {
+    sharedLoader = new EvoLoader('evoSharedLoader');
+  }
+  sharedLoader.show({ label });
+};
+
+/**
+ * Hides the shared EvoLoader modal.
+ */
+export const evoHideLoader = () => {
+  if (typeof window.hideLoader === 'function') {
+    window.hideLoader();
+    return;
+  }
+  if (sharedLoader) {
+    sharedLoader.hide();
+  }
+};
+
+/**
+ * Displays an interactive EvoDialog alert and resolves when closed.
+ */
+export const evoAlert = (message, type = 'info', title = null, isHtml = false) => new Promise((resolve) => {
+  const id = `evoUiDialog_${++dialogCounter}`;
+  const d = new EvoDialog(id);
+  const typeTitles = {
+    info: '<span class="text-black">Informasi</span>',
+    success: '<span class="text-black">Berhasil</span>',
+    warning: '<span class="text-danger">Peringatan</span>',
+    question: '<span class="text-black">Konfirmasi</span>'
+  };
+  const normType = type === 'error' || type === 'danger' ? 'warning' : (typeTitles[type] ? type : 'info');
+  const bodyHtml = isHtml ? String(message ?? '') : `<span class="${normType === 'warning' ? 'text-danger' : 'text-black'}">${evoEscHtml(message)}</span>`;
+  let settled = false;
+
+  d.on('onClosed', () => {
+    document.getElementById(id)?.remove();
+    if (!settled) {
+      settled = true;
+      resolve();
+    }
+  });
+
+  d.open({ size: 'small', theme: 'onleftborder' }, {
+    type: normType,
+    title: title ?? typeTitles[normType],
+    label: bodyHtml,
+    buttons: [{
+      label: 'OK',
+      class: 'btn-primary',
+      onClick: () => d.close()
+    }]
+  });
+});
+
+/**
+ * Displays an auto-closing non-interactive EvoDialog toast notification.
+ */
+export const evoToast = (message, type = 'success', title = null, isHtml = false) => {
+  const normType = type === 'error' || type === 'danger' ? 'warning' : (['info', 'success', 'warning', 'question'].includes(type) ? type : 'success');
+  const bodyHtml = isHtml ? String(message ?? '') : `<span class="text-black">${evoEscHtml(message)}</span>`;
+
+  if (typeof window.showDialog === 'function') {
+    window.showDialog({
+      ui: 'non-interactive',
+      type: normType,
+      title: title ?? (normType === 'warning' ? '<span class="text-danger">Peringatan</span>' : '<span class="text-black">Informasi</span>'),
+      label: bodyHtml,
+      size: 'small',
+      theme: 'onleftborder'
+    });
+    return;
+  }
+
+  const id = `evoUiToast_${++dialogCounter}`;
+  const d = new EvoDialog(id);
+  d.on('onClosed', () => document.getElementById(id)?.remove());
+  d.open({ size: 'small', theme: 'onleftborder', autoclose: true, autoCloseAfter: 2000 }, {
+    type: normType,
+    title: title ?? 'Informasi',
+    label: bodyHtml,
+    buttons: []
+  });
+};
+
+/**
+ * Displays a confirmation EvoDialog and resolves true if confirmed, false otherwise.
+ */
+export const evoConfirm = (message, opts = {}) => new Promise((resolve) => {
+  const {
+    title = '<span class="text-black">Konfirmasi</span>',
+    confirmLabel = 'Ya, Lanjutkan',
+    confirmClass = 'btn-danger',
+    cancelLabel = 'Batal',
+    type = 'question',
+    isHtml = false
+  } = opts;
+
+  const id = `evoUiConfirm_${++dialogCounter}`;
+  const d = new EvoDialog(id);
+  const bodyHtml = isHtml ? String(message ?? '') : `<span class="text-black">${evoEscHtml(message)}</span>`;
+  let confirmed = false;
+  let settled = false;
+
+  d.on('onClosed', () => {
+    document.getElementById(id)?.remove();
+    if (!settled) {
+      settled = true;
+      resolve(confirmed);
+    }
+  });
+
+  d.open({ size: 'small', theme: 'onleftborder' }, {
+    type,
+    title,
+    label: bodyHtml,
+    buttons: [
+      {
+        label: cancelLabel,
+        class: 'btn-secondary',
+        onClick: () => {
+          confirmed = false;
+          d.close();
+        }
+      },
+      {
+        label: confirmLabel,
+        class: confirmClass,
+        onClick: () => {
+          confirmed = true;
+          d.close();
+        }
+      }
+    ]
+  });
+});
+
+/**
+ * Exports an HTML table string as an Excel (.xls) download.
+ */
+export const evoExportExcel = (tableHtml, filename = 'Laporan.xls', sheetName = 'Laporan') => {
+  const safeSheet = evoEscHtml(sheetName);
+  const excelTemplate = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <meta http-equiv="Content-Type" content="application/vnd.ms-excel; charset=utf-8">
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>${safeSheet}</x:Name>
+              <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <style>
+        .text { mso-number-format: "\\@"; }
+        th { border: 0.5pt solid #000000; padding: 6px; background-color: #f8fafc; font-weight: bold; }
+        td { border: 0.5pt solid #cbd5e1; padding: 4px 6px; }
+      </style>
+    </head>
+    <body>${tableHtml}</body>
+    </html>
+  `;
+  const blob = new Blob([excelTemplate], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+  const downloadUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = downloadUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(downloadUrl);
+};

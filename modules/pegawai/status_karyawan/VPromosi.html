@@ -355,13 +355,12 @@
         <ul class="pagination pagination-sm mb-0" id="promosi-pagination"></ul>
       </div>
     </div>
-
-    </div>
   </div>
 </template>
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url) 
@@ -383,7 +382,6 @@
   let lookupPegawai = [];
   let currentPage = 1;
   const rowsPerPage = 10;
-  let lookupModalInstance = null;
 
   // EvoSelector instances
   let selNip = null;
@@ -811,20 +809,27 @@
         const nama = btn.getAttribute('data-nama') || 'Pegawai';
         if (!id) return;
 
-        const konfirmasi = confirm(`Apakah Anda yakin ingin menghapus data promosi untuk [${nama}]?`);
+        const konfirmasi = await evoConfirm(`Apakah Anda yakin ingin menghapus data promosi untuk [${nama}]?`, {
+          title: 'Konfirmasi Hapus',
+          confirmText: 'Ya, Hapus',
+          type: 'warning'
+        });
         if (!konfirmasi) return;
 
         try {
+          evoShowLoader();
           const res = await httpPost(`${apiUrl}/pegawai/promosi/delete/${id}`, {});
+          evoHideLoader();
           if (res && (res.code === 200 || res.status === 'ok')) {
-            alert('Data promosi berhasil dihapus!');
+            evoToast('Data promosi berhasil dihapus!', 'success');
             loadData();
           } else {
-            alert(res?.message || 'Gagal menghapus data promosi.');
+            evoAlert(res?.message || 'Gagal menghapus data promosi.', 'danger');
           }
         } catch (e) {
+          evoHideLoader();
           console.error('Error delete promosi:', e);
-          alert('Terjadi kesalahan saat menghapus data promosi.');
+          evoAlert('Terjadi kesalahan saat menghapus data promosi.', 'danger');
         }
       });
     });
@@ -924,7 +929,7 @@
 
     const nip = (selNip?.value && selNip.value !== '-' ? selNip.value : '').trim();
     if (!nip) {
-      alert('Silakan pilih atau masukkan NIP Pegawai terlebih dahulu!');
+      evoAlert('Silakan pilih atau masukkan NIP Pegawai terlebih dahulu!', 'warning');
       return;
     }
 
@@ -967,17 +972,20 @@
     if (statusEl) statusEl.textContent = 'Menyimpan data promosi ke server...';
 
     try {
+      evoShowLoader();
       const res = await httpPost(`${apiUrl}/pegawai/promosi/save`, payload);
+      evoHideLoader();
       if (res && (res.code === 200 || res.status === 'ok')) {
-        alert('Data promosi berhasil disimpan!');
+        evoToast('Data promosi berhasil disimpan!', 'success');
         resetForm();
         await loadData();
       } else {
-        alert(res?.message || 'Gagal menyimpan data promosi.');
+        evoAlert(res?.message || 'Gagal menyimpan data promosi.', 'danger');
       }
     } catch (err) {
+      evoHideLoader();
       console.error('Error saat simpan promosi:', err);
-      alert('Terjadi kesalahan koneksi saat menyimpan promosi.');
+      evoAlert('Terjadi kesalahan koneksi saat menyimpan promosi.', 'danger');
     } finally {
       if (btnSave) {
         btnSave.disabled = false;

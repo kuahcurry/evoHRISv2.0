@@ -177,6 +177,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import EvoPopup from './components/EvoPopup.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
@@ -419,6 +420,7 @@
     const catatan = (document.getElementById('input-catatan-hrd')?.value || '').trim();
     if (!kdCuti) return;
 
+    evoShowLoader();
     try {
       let endpoint = `${apiUrl}/pegawai/cuti/action-hrd`;
       let payload = { kd_cuti: kdCuti, catatan_hrd: catatan };
@@ -445,6 +447,8 @@
       console.error(err);
       hrdActionPopup.close();
       showAlert('Gagal memperbarui status cuti. Silakan coba lagi.', 'danger');
+    } finally {
+      evoHideLoader();
     }
   }
 
@@ -452,6 +456,7 @@
     const tbody = document.getElementById('tbody-approval-hrd');
     tbody.innerHTML = `<tr><td colspan="12" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data cuti...</td></tr>`;
 
+    evoShowLoader();
     try {
       const res = await httpGet(`${apiUrl}/pegawai/cuti`);
       const data = (res && res.data && Array.isArray(res.data)) ? res.data : [];
@@ -479,6 +484,8 @@
     } catch (err) {
       console.error(err);
       tbody.innerHTML = `<tr><td colspan="12" class="text-center py-4 text-danger">Gagal memuat data dari server.</td></tr>`;
+    } finally {
+      evoHideLoader();
     }
   }
 

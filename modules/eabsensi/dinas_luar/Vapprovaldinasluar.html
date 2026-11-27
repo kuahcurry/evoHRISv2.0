@@ -196,6 +196,7 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
+  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
 
@@ -458,6 +459,7 @@
       `;
     }
 
+    evoShowLoader();
     try {
       const res = await httpGet(`${apiUrl}/pegawai/dinas-luar`);
       if (res && res.code === 200 && Array.isArray(res.data)) {
@@ -480,6 +482,8 @@
           </tr>
         `;
       }
+    } finally {
+      evoHideLoader();
     }
   }
 

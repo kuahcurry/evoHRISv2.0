@@ -355,13 +355,12 @@
         <ul class="pagination pagination-sm mb-0" id="demosi-pagination"></ul>
       </div>
     </div>
-
-    </div>
   </div>
 </template>
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url) 
@@ -383,7 +382,6 @@
   let lookupPegawai = [];
   let currentPage = 1;
   const rowsPerPage = 10;
-  let lookupModalInstance = null;
 
   // EvoSelector instances
   let selNip = null;
@@ -811,20 +809,27 @@
         const nama = btn.getAttribute('data-nama') || 'Pegawai';
         if (!id) return;
 
-        const konfirmasi = confirm(`Apakah Anda yakin ingin menghapus data demosi untuk [${nama}]?`);
+        const konfirmasi = await evoConfirm(`Apakah Anda yakin ingin menghapus data demosi untuk [${nama}]?`, {
+          title: 'Konfirmasi Hapus',
+          confirmText: 'Ya, Hapus',
+          type: 'warning'
+        });
         if (!konfirmasi) return;
 
         try {
+          evoShowLoader();
           const res = await httpPost(`${apiUrl}/pegawai/demosi/delete/${id}`, {});
+          evoHideLoader();
           if (res && (res.code === 200 || res.status === 'ok')) {
-            alert('Data demosi berhasil dihapus!');
+            evoToast('Data demosi berhasil dihapus!', 'success');
             loadData();
           } else {
-            alert(res?.message || 'Gagal menghapus data demosi.');
+            evoAlert(res?.message || 'Gagal menghapus data demosi.', 'danger');
           }
         } catch (e) {
+          evoHideLoader();
           console.error('Error delete demosi:', e);
-          alert('Terjadi kesalahan saat menghapus data demosi.');
+          evoAlert('Terjadi kesalahan saat menghapus data demosi.', 'danger');
         }
       });
     });
@@ -922,7 +927,7 @@
 
     const nip = (selNip?.value && selNip.value !== '-' ? selNip.value : '').trim();
     if (!nip) {
-      alert('Silakan pilih atau masukkan NIP Pegawai terlebih dahulu!');
+      evoAlert('Silakan pilih atau masukkan NIP Pegawai terlebih dahulu!', 'warning');
       return;
     }
 
@@ -965,17 +970,20 @@
     if (statusEl) statusEl.textContent = 'Menyimpan data demosi ke server...';
 
     try {
+      evoShowLoader();
       const res = await httpPost(`${apiUrl}/pegawai/demosi/save`, payload);
+      evoHideLoader();
       if (res && (res.code === 200 || res.status === 'ok')) {
-        alert('Data demosi berhasil disimpan!');
+        evoToast('Data demosi berhasil disimpan!', 'success');
         resetForm();
         await loadData();
       } else {
-        alert(res?.message || 'Gagal menyimpan data demosi.');
+        evoAlert(res?.message || 'Gagal menyimpan data demosi.', 'danger');
       }
     } catch (err) {
+      evoHideLoader();
       console.error('Error saat simpan demosi:', err);
-      alert('Terjadi kesalahan koneksi saat menyimpan demosi.');
+      evoAlert('Terjadi kesalahan koneksi saat menyimpan demosi.', 'danger');
     } finally {
       if (btnSave) {
         btnSave.disabled = false;
@@ -1033,8 +1041,6 @@
     loadData: loadData,
     reload: loadData
   };
-  window['vdemosi'] = modObj;
-  document['vdemosi'] = modObj;
   window['vdemosi'] = modObj;
   document['vdemosi'] = modObj;
   window['status_demosi'] = modObj;

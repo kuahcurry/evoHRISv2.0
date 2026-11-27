@@ -175,6 +175,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
@@ -395,6 +396,7 @@
       `;
     }
 
+    evoShowLoader();
     try {
       const res = await httpGet(`${apiUrl}/pegawai/lembur`);
       if (res && res.code === 200 && Array.isArray(res.data)) {
@@ -415,6 +417,8 @@
           </tr>
         `;
       }
+    } finally {
+      evoHideLoader();
     }
   }
 
@@ -462,6 +466,7 @@
   async function handleApproveAtasan(idLembur) {
     const catatan = document.getElementById('modal-lembur-catatan')?.value || '';
 
+    evoShowLoader();
     try {
       const res = await httpPost(`${apiUrl}/pegawai/lembur/approve-atasan`, {
         id_lembur: idLembur,
@@ -478,6 +483,8 @@
       }
     } catch (e) {
       await showMsgDialog('Peringatan', 'Terjadi kesalahan jaringan', 'warning');
+    } finally {
+      evoHideLoader();
     }
   }
 
@@ -489,6 +496,7 @@
       return;
     }
 
+    evoShowLoader();
     try {
       const res = await httpPost(`${apiUrl}/pegawai/lembur/reject-atasan`, {
         id_lembur: idLembur,
@@ -505,6 +513,8 @@
       }
     } catch (e) {
       await showMsgDialog('Peringatan', 'Terjadi kesalahan jaringan', 'warning');
+    } finally {
+      evoHideLoader();
     }
   }
 

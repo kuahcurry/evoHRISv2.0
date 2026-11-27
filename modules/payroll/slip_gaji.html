@@ -1,13 +1,13 @@
-<template>
-  <style>
+<style>
     :root {
       --sg-bg: #f8fafc;
       --sg-surface: #ffffff;
       --sg-text: #0f172a;
       --sg-muted: #64748b;
-      --sg-border: #cbd5e1;
-      --sg-header: #5c5c5c;
-      --sg-radius: 0.4rem;
+      --sg-primary: #2c7be5;
+      --sg-border: #e2e8f0;
+      --sg-header: #f8fafc;
+      --sg-radius: 0.75rem;
     }
 
     .sg-wrapper {
@@ -31,27 +31,30 @@
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      padding: 0.7rem 1.15rem;
+      padding: 0.9rem 1.25rem;
       background: var(--sg-header);
-      color: #ffffff;
+      color: #1e293b;
+      border-bottom: 1px solid var(--sg-border);
     }
 
     .sg-card-title {
-      font-size: 0.95rem;
-      font-weight: 600;
+      font-size: 0.98rem;
+      font-weight: 700;
       display: flex;
       align-items: center;
       gap: 0.5rem;
       margin: 0;
     }
 
+    .sg-card-title i { color: var(--sg-primary); }
+
     .sg-collapse-btn {
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      background: rgba(255, 255, 255, 0.15);
-      color: #ffffff;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
       width: 26px;
       height: 26px;
-      border-radius: 0.25rem;
+      border-radius: 0.35rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -61,7 +64,7 @@
     }
 
     .sg-collapse-btn:hover {
-      background: rgba(255, 255, 255, 0.25);
+      background: #f1f5f9;
     }
 
     .sg-collapse-btn[aria-expanded="true"] .sg-icon-plus {
@@ -104,8 +107,8 @@
 
     .sg-select:focus {
       outline: none;
-      border-color: #5c5c5c;
-      box-shadow: 0 0 0 2px rgba(92, 92, 92, 0.2);
+      border-color: var(--sg-primary);
+      box-shadow: 0 0 0 3px rgba(44, 123, 229, 0.2);
     }
 
     .sg-row-filter {
@@ -135,20 +138,20 @@
       display: inline-flex;
       align-items: center;
       gap: 0.45rem;
-      background-color: #555555;
-      border: 1px solid #444444;
+      background-color: #2c7be5;
+      border: 1px solid #2c7be5;
       color: #ffffff;
       font-size: 0.85rem;
-      font-weight: 500;
+      font-weight: 600;
       padding: 0.46rem 1rem;
-      border-radius: 0.3rem;
+      border-radius: 0.375rem;
       cursor: pointer;
       transition: background 0.15s ease, transform 0.05s ease;
       white-space: nowrap;
     }
 
     .sg-btn-print:hover {
-      background-color: #404040;
+      background-color: #1a68d1;
     }
 
     .sg-btn-print:active {
@@ -178,8 +181,9 @@
         justify-content: center;
       }
     }
-  </style>
+</style>
 
+<template>
   <div class="sg-wrapper">
     <div class="sg-card" id="sgCard">
       <div class="sg-card-header">

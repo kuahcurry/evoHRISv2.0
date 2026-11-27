@@ -1,15 +1,14 @@
-<template>
-  <style>
+<style>
     :root {
       --kdg-bg: #f8fafc;
       --kdg-surface: #ffffff;
       --kdg-text: #0f172a;
       --kdg-muted: #64748b;
-      --kdg-primary: #0891b2;
-      --kdg-border: #cbd5e1;
+      --kdg-primary: #2c7be5;
+      --kdg-border: #e2e8f0;
       --kdg-line: #e2e8f0;
-      --kdg-header: #5c5c5c;
-      --kdg-radius: 0.5rem;
+      --kdg-header: #f8fafc;
+      --kdg-radius: 0.75rem;
     }
 
     .kdg-wrapper {
@@ -34,27 +33,30 @@
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      padding: 0.75rem 1.25rem;
+      padding: 0.9rem 1.25rem;
       background: var(--kdg-header);
-      color: #ffffff;
+      color: #1e293b;
+      border-bottom: 1px solid var(--kdg-line);
     }
 
     .kdg-card-title {
       font-size: 0.98rem;
-      font-weight: 600;
+      font-weight: 700;
       display: flex;
       align-items: center;
       gap: 0.55rem;
       margin: 0;
     }
 
+    .kdg-card-title i { color: var(--kdg-primary); }
+
     .kdg-collapse-btn {
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      background: rgba(255, 255, 255, 0.12);
-      color: #ffffff;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
       width: 28px;
       height: 28px;
-      border-radius: 0.3rem;
+      border-radius: 0.35rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -62,7 +64,7 @@
       transition: background 0.15s ease;
     }
 
-    .kdg-collapse-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .kdg-collapse-btn:hover { background: #f1f5f9; }
     .kdg-collapse-btn[aria-expanded="true"] .kdg-icon-plus { display: none; }
     .kdg-collapse-btn[aria-expanded="false"] .kdg-icon-minus { display: none; }
 
@@ -97,7 +99,7 @@
     .kdg-input:focus {
       outline: none;
       border-color: var(--kdg-primary);
-      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+      box-shadow: 0 0 0 3px rgba(44, 123, 229, 0.2);
     }
 
     .kdg-form-actions {
@@ -128,11 +130,11 @@
     }
 
     .kdg-btn-submit {
-      background: #5c5c5c;
+      background: #2c7be5;
       color: #ffffff;
     }
 
-    .kdg-btn-submit:hover { filter: brightness(0.9); }
+    .kdg-btn-submit:hover { background: #1a68d1; }
 
     .kdg-btn-cancel {
       background: #ffffff;
@@ -151,7 +153,6 @@
     .kdg-table-card {
       background: var(--kdg-surface);
       border: 1px solid var(--kdg-line);
-      border-top: 3px solid #d0a711;
       border-radius: var(--kdg-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
       overflow: hidden;
@@ -170,17 +171,18 @@
 
     .kdg-table th,
     .kdg-table td {
-      border: 1px solid #eef2f6;
+      border: 1px solid #e2e8f0;
       padding: 0.62rem 0.75rem;
       vertical-align: middle;
     }
 
     .kdg-table thead th {
-      background: #ffffff;
-      color: #1e293b;
+      background: #f8fafc;
+      color: #475569;
       font-weight: 700;
       font-size: 0.82rem;
       text-align: left;
+      border-bottom: 2px solid #cbd5e1;
     }
 
     .kdg-table tbody tr:hover td {
@@ -275,8 +277,9 @@
         padding: 1rem;
       }
     }
-  </style>
+</style>
 
+<template>
   <div class="kdg-wrapper">
     <div class="kdg-form-card" id="kdgFormCard">
       <div class="kdg-card-header">

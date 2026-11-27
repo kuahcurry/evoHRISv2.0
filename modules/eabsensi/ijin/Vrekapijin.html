@@ -185,6 +185,7 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
+  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import EvoPopup from './components/EvoPopup.js';
   import EvoDialog from './components/EvoDialog.js';
 
@@ -298,6 +299,7 @@
       </tr>
     `;
 
+    evoShowLoader();
     try {
       let url = `${apiUrl}/pegawai/ijin`;
       if (keyword && keyword.trim() !== '') {
@@ -321,6 +323,8 @@
           </td>
         </tr>
       `;
+    } finally {
+      evoHideLoader();
     }
   }
 

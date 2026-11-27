@@ -27,22 +27,18 @@
   }
 </style>
 
-<script type="module">
-  console.log('Laporan Distribusi Ketenagaan ready');
-</script>
-
-<template>
+<template id="template-vdistribusi">
   <div class="container-fluid p-0">
     <div class="report-page-header d-flex flex-wrap justify-content-between align-items-center gap-2">
       <div>
         <h4 class="mb-1 text-dark fw-bold"><i class="fas fa-project-diagram text-primary me-2"></i>Laporan Distribusi Ketenagaan</h4>
         <p class="text-muted small mb-0">Sebaran kualifikasi dan profesi ketenagaan per unit instalasi dan bagian Rumah Sakit</p>
       </div>
-      <div class="d-flex gap-2">
-        <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+      <div class="d-flex gap-2 no-print">
+        <button class="btn btn-outline-secondary btn-sm" id="btn-print-distribusi">
           <i class="fas fa-print me-1"></i> Cetak
         </button>
-        <button class="btn btn-success btn-sm">
+        <button class="btn btn-success btn-sm" id="btn-excel-distribusi">
           <i class="fas fa-file-excel me-1"></i> Export Excel
         </button>
       </div>
@@ -52,37 +48,40 @@
       <div class="col-md-3">
         <div class="metric-card border-start border-4 border-primary">
           <div class="metric-label">Tenaga Medis (Dokter)</div>
-          <div class="metric-value text-primary mt-1">48</div>
-          <div class="small text-muted mt-1">Spesialis & Dokter Umum</div>
+          <div class="metric-value text-primary mt-1" id="val-medis">0</div>
+          <div class="small text-muted mt-1">Spesialis &amp; Dokter Umum</div>
         </div>
       </div>
       <div class="col-md-3">
         <div class="metric-card border-start border-4 border-info">
           <div class="metric-label">Tenaga Keperawatan</div>
-          <div class="metric-value text-info mt-1">164</div>
-          <div class="small text-muted mt-1">Perawat & Bidan</div>
+          <div class="metric-value text-info mt-1" id="val-keperawatan">0</div>
+          <div class="small text-muted mt-1">Perawat &amp; Bidan</div>
         </div>
       </div>
       <div class="col-md-3">
         <div class="metric-card border-start border-4 border-success">
           <div class="metric-label">Tenaga Penunjang Medis</div>
-          <div class="metric-value text-success mt-1">72</div>
-          <div class="small text-muted mt-1">Farmasi, Lab, Radiologi, Gizi</div>
+          <div class="metric-value text-success mt-1" id="val-penunjang">0</div>
+          <div class="small text-muted mt-1">Farmasi, Lab, Radiologi</div>
         </div>
       </div>
       <div class="col-md-3">
         <div class="metric-card border-start border-4 border-secondary">
           <div class="metric-label">Tenaga Non Medis / Admin</div>
-          <div class="metric-value text-secondary mt-1">86</div>
-          <div class="small text-muted mt-1">Manajemen, Keuangan & IT</div>
+          <div class="metric-value text-secondary mt-1" id="val-non-medis">0</div>
+          <div class="small text-muted mt-1">Manajemen, Keuangan &amp; Umum</div>
         </div>
       </div>
     </div>
 
     <div class="card shadow-sm border-0 mb-4">
-      <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+      <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
         <h6 class="mb-0 fw-bold text-dark"><i class="fas fa-table me-2"></i>Matriks Distribusi Tenaga per Bagian</h6>
-        <span class="badge bg-light text-dark border">Pembaruan Real-Time</span>
+        <div class="d-flex align-items-center gap-2 no-print">
+          <input type="text" class="form-control form-control-sm" id="filter-unit-distribusi" placeholder="Cari unit / instalasi..." style="width: 220px;">
+          <span class="badge bg-light text-dark border">Data Live Database</span>
+        </div>
       </div>
       <div class="table-responsive">
         <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 0.85rem;">
@@ -90,7 +89,7 @@
             <tr>
               <th rowspan="2" style="width: 50px;">No</th>
               <th rowspan="2">Unit / Instalasi</th>
-              <th colspan="3">Tenaga Medis & Paramedis</th>
+              <th colspan="3">Tenaga Medis &amp; Paramedis</th>
               <th colspan="3">Tenaga Penunjang</th>
               <th rowspan="2">Non Medis</th>
               <th rowspan="2">Total SDM</th>
@@ -104,83 +103,137 @@
               <th>Radiologi</th>
             </tr>
           </thead>
-          <tbody class="text-center">
+          <tbody class="text-center" id="tbody-distribusi">
             <tr>
-              <td>1</td>
-              <td class="text-start fw-bold">Instalasi Gawat Darurat (IGD)</td>
-              <td>12</td>
-              <td>28</td>
-              <td>4</td>
-              <td>3</td>
-              <td>2</td>
-              <td>2</td>
-              <td>4</td>
-              <td><strong class="text-primary">55</strong></td>
-            </tr>
-            <tr>
-              <td>2</td>
-              <td class="text-start fw-bold">Instalasi Rawat Inap</td>
-              <td>15</td>
-              <td>75</td>
-              <td>18</td>
-              <td>6</td>
-              <td>4</td>
-              <td>3</td>
-              <td>8</td>
-              <td><strong class="text-primary">129</strong></td>
-            </tr>
-            <tr>
-              <td>3</td>
-              <td class="text-start fw-bold">Instalasi Rawat Jalan (Poliklinik)</td>
-              <td>18</td>
-              <td>24</td>
-              <td>6</td>
-              <td>8</td>
-              <td>4</td>
-              <td>3</td>
-              <td>12</td>
-              <td><strong class="text-primary">75</strong></td>
-            </tr>
-            <tr>
-              <td>4</td>
-              <td class="text-start fw-bold">Instalasi Bedah Sentral (IBS)</td>
-              <td>8</td>
-              <td>22</td>
-              <td>0</td>
-              <td>2</td>
-              <td>1</td>
-              <td>1</td>
-              <td>3</td>
-              <td><strong class="text-primary">37</strong></td>
-            </tr>
-            <tr>
-              <td>5</td>
-              <td class="text-start fw-bold">Manajemen & Administrasi</td>
-              <td>2</td>
-              <td>0</td>
-              <td>0</td>
-              <td>0</td>
-              <td>0</td>
-              <td>0</td>
-              <td>59</td>
-              <td><strong class="text-primary">61</strong></td>
+              <td colspan="10" class="text-center py-4 text-muted">
+                <span class="spinner-border spinner-border-sm me-2"></span>Memuat data distribusi...
+              </td>
             </tr>
           </tbody>
-          <tfoot class="table-light fw-bold text-center">
-            <tr>
-              <td colspan="2" class="text-end">Jumlah Total:</td>
-              <td>55</td>
-              <td>149</td>
-              <td>28</td>
-              <td>19</td>
-              <td>11</td>
-              <td>9</td>
-              <td>86</td>
-              <td><span class="badge bg-primary fs-6">357</span></td>
-            </tr>
-          </tfoot>
+          <tfoot class="table-light fw-bold text-center" id="tfoot-distribusi"></tfoot>
         </table>
       </div>
     </div>
   </div>
 </template>
+
+<script type="module">
+  import { httpGet } from './assets/js/core/http.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml, evoExportExcel } from './assets/js/core/ui.js';
+
+  const apiUrl = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : `${window.location.origin}/evoHRIS_v2.1/api`;
+
+  let currentRows = [];
+
+  async function loadData() {
+    const search = (document.getElementById('filter-unit-distribusi')?.value || '').trim();
+    try {
+      evoShowLoader();
+      const res = await httpGet(`${apiUrl}/pegawai/laporan/distribusi`, { search });
+      evoHideLoader();
+
+      if (res && res.code === 200 && res.data) {
+        const s = res.data.summary || {};
+        document.getElementById('val-medis').textContent = s.medis ?? 0;
+        document.getElementById('val-keperawatan').textContent = s.keperawatan ?? 0;
+        document.getElementById('val-penunjang').textContent = s.penunjang ?? 0;
+        document.getElementById('val-non-medis').textContent = s.non_medis ?? 0;
+
+        currentRows = Array.isArray(res.data.rows) ? res.data.rows : [];
+        renderTable();
+      } else {
+        currentRows = [];
+        renderTable();
+        evoAlert(res?.message || 'Gagal memuat laporan distribusi ketenagaan.', 'warning');
+      }
+    } catch (err) {
+      evoHideLoader();
+      console.error('Error load distribusi:', err);
+      evoAlert('Terjadi kesalahan saat menghubungi server.', 'danger');
+    }
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('tbody-distribusi');
+    const tfoot = document.getElementById('tfoot-distribusi');
+    if (!tbody) return;
+
+    if (!currentRows.length) {
+      tbody.innerHTML = '<tr><td colspan="10" class="text-center py-4 text-muted">Tidak ada data distribusi tenaga kerja</td></tr>';
+      if (tfoot) tfoot.innerHTML = '';
+      return;
+    }
+
+    const totals = { dokter: 0, perawat: 0, bidan: 0, farmasi: 0, laboratorium: 0, radiologi: 0, non_medis: 0, total: 0 };
+
+    tbody.innerHTML = currentRows.map((r, i) => {
+      totals.dokter += Number(r.dokter || 0);
+      totals.perawat += Number(r.perawat || 0);
+      totals.bidan += Number(r.bidan || 0);
+      totals.farmasi += Number(r.farmasi || 0);
+      totals.laboratorium += Number(r.laboratorium || 0);
+      totals.radiologi += Number(r.radiologi || 0);
+      totals.non_medis += Number(r.non_medis || 0);
+      totals.total += Number(r.total || 0);
+
+      return `
+        <tr>
+          <td>${i + 1}</td>
+          <td class="text-start fw-bold">${evoEscHtml(r.unit || '-')}</td>
+          <td>${r.dokter ?? 0}</td>
+          <td>${r.perawat ?? 0}</td>
+          <td>${r.bidan ?? 0}</td>
+          <td>${r.farmasi ?? 0}</td>
+          <td>${r.laboratorium ?? 0}</td>
+          <td>${r.radiologi ?? 0}</td>
+          <td>${r.non_medis ?? 0}</td>
+          <td><strong class="text-primary">${r.total ?? 0}</strong></td>
+        </tr>
+      `;
+    }).join('');
+
+    if (tfoot) {
+      tfoot.innerHTML = `
+        <tr>
+          <td colspan="2" class="text-end">Jumlah Total:</td>
+          <td>${totals.dokter}</td>
+          <td>${totals.perawat}</td>
+          <td>${totals.bidan}</td>
+          <td>${totals.farmasi}</td>
+          <td>${totals.laboratorium}</td>
+          <td>${totals.radiologi}</td>
+          <td>${totals.non_medis}</td>
+          <td><span class="badge bg-primary fs-6">${totals.total}</span></td>
+        </tr>
+      `;
+    }
+  }
+
+  function handleExportExcel() {
+    if (!currentRows.length) {
+      evoAlert('Tidak ada data untuk diekspor.', 'info');
+      return;
+    }
+    evoExportExcel(
+      `Laporan_Distribusi_Ketenagaan_${new Date().toISOString().slice(0, 10)}.xls`,
+      ['No', 'Unit / Instalasi', 'Dokter', 'Perawat', 'Bidan', 'Farmasi', 'Laboratorium', 'Radiologi', 'Non Medis', 'Total SDM'],
+      currentRows.map((r, i) => [i + 1, r.unit || '-', r.dokter ?? 0, r.perawat ?? 0, r.bidan ?? 0, r.farmasi ?? 0, r.laboratorium ?? 0, r.radiologi ?? 0, r.non_medis ?? 0, r.total ?? 0]),
+      { title: 'Laporan Distribusi Ketenagaan', sheetName: 'Distribusi' }
+    );
+  }
+
+  let t = null;
+  document.getElementById('filter-unit-distribusi')?.addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(loadData, 350);
+  });
+  document.getElementById('btn-print-distribusi')?.addEventListener('click', () => window.print());
+  document.getElementById('btn-excel-distribusi')?.addEventListener('click', handleExportExcel);
+
+  window.vdistribusi = { loadData };
+  document.vdistribusi = window.vdistribusi;
+
+  loadData();
+</script>

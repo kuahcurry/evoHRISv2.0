@@ -285,13 +285,12 @@
         <ul class="pagination pagination-sm mb-0" id="sanksi-pagination"></ul>
       </div>
     </div>
-
-    </div>
   </div>
 </template>
 
 <script type="module" defer>
-  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { httpGet, httpPost, httpPostFormData } from './assets/js/core/http.js';
+  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url) 
@@ -312,7 +311,6 @@
   let lookupPegawai = [];
   let currentPage = 1;
   const rowsPerPage = 10;
-  let lookupModalInstance = null;
 
   // EvoSelector instances
   let selNip = null;
@@ -702,20 +700,27 @@
         const nama = btn.getAttribute('data-nama') || 'Pegawai';
         if (!id) return;
 
-        const konfirmasi = confirm(`Apakah Anda yakin ingin menghapus data sanksi untuk [${nama}]?`);
+        const konfirmasi = await evoConfirm(`Apakah Anda yakin ingin menghapus data sanksi untuk [${nama}]?`, {
+          title: 'Konfirmasi Hapus',
+          confirmText: 'Ya, Hapus',
+          type: 'warning'
+        });
         if (!konfirmasi) return;
 
         try {
+          evoShowLoader();
           const res = await httpPost(`${apiUrl}/pegawai/sanksi/delete/${id}`, { id });
+          evoHideLoader();
           if (res && (res.code === 200 || res.status === 'ok')) {
-            alert('Data sanksi berhasil dihapus!');
+            evoToast('Data sanksi berhasil dihapus!', 'success');
             loadData();
           } else {
-            alert(res?.message || 'Gagal menghapus data sanksi.');
+            evoAlert(res?.message || 'Gagal menghapus data sanksi.', 'danger');
           }
         } catch (e) {
+          evoHideLoader();
           console.error('Error delete sanksi:', e);
-          alert('Terjadi kesalahan saat menghapus data sanksi.');
+          evoAlert('Terjadi kesalahan saat menghapus data sanksi.', 'danger');
         }
       });
     });
@@ -819,15 +824,7 @@
     formData.append('berkas', fileInput.files[0]);
 
     try {
-      const upRes = await fetch(`${apiUrl}/cPegawai/upload_berkas`, {
-        method: 'POST',
-        body: formData,
-        headers: {
-          'Accept': 'application/json',
-          'Authorization-Key': typeof config !== 'undefined' ? config.auth_key : '12345'
-        }
-      });
-      const jsonRes = await upRes.json();
+      const jsonRes = await httpPostFormData(`${apiUrl}/cPegawai/upload_berkas`, formData);
       if (jsonRes && (jsonRes.code === 200 || jsonRes.status === 'ok') && jsonRes.data && jsonRes.data.file_name) {
         return jsonRes.data.file_name;
       }
@@ -846,13 +843,13 @@
 
     const nip = (selNip?.value && selNip.value !== '-' ? selNip.value : '').trim();
     if (!nip) {
-      alert('Silakan pilih atau masukkan NIP Pegawai terlebih dahulu!');
+      evoAlert('Silakan pilih atau masukkan NIP Pegawai terlebih dahulu!', 'warning');
       return;
     }
 
     const noSurat = document.querySelector('#replacement_no_surat')?.value?.trim();
     if (!noSurat) {
-      alert('Silakan masukkan Nomor Surat Sanksi terlebih dahulu!');
+      evoAlert('Silakan masukkan Nomor Surat Sanksi terlebih dahulu!', 'warning');
       return;
     }
 
@@ -909,17 +906,20 @@
     };
 
     try {
+      evoShowLoader();
       const res = await httpPost(`${apiUrl}/pegawai/sanksi/save`, payload);
+      evoHideLoader();
       if (res && (res.code === 200 || res.status === 'ok')) {
-        alert('Data sanksi berhasil disimpan!');
+        evoToast('Data sanksi berhasil disimpan!', 'success');
         resetForm();
         await loadData();
       } else {
-        alert(res?.message || 'Gagal menyimpan data sanksi.');
+        evoAlert(res?.message || 'Gagal menyimpan data sanksi.', 'danger');
       }
     } catch (err) {
+      evoHideLoader();
       console.error('Error saat simpan sanksi:', err);
-      alert('Terjadi kesalahan koneksi saat menyimpan sanksi.');
+      evoAlert('Terjadi kesalahan koneksi saat menyimpan sanksi.', 'danger');
     } finally {
       if (btnSave) {
         btnSave.disabled = false;
@@ -977,8 +977,6 @@
     loadData: loadData,
     reload: loadData
   };
-  window['vsanksi'] = modObj;
-  document['vsanksi'] = modObj;
   window['vsanksi'] = modObj;
   document['vsanksi'] = modObj;
   window['status_sanksi'] = modObj;

@@ -1,13 +1,12 @@
-<template>
-  <style>
+<style>
     :root {
       --la-bg: #f8fafc;
       --la-surface: #ffffff;
       --la-text: #0f172a;
       --la-muted: #64748b;
-      --la-primary: #0891b2;
+      --la-primary: #2c7be5;
       --la-border: #e2e8f0;
-      --la-head: #d7f4ab;
+      --la-head: #f8fafc;
       --la-radius: 0.75rem;
     }
 
@@ -22,7 +21,6 @@
     .la-card {
       background: var(--la-surface);
       border: 1px solid var(--la-border);
-      border-top: 3px solid #d0a711;
       border-radius: var(--la-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
       overflow: visible;
@@ -35,7 +33,7 @@
       gap: 1rem;
       padding: 1rem 1.25rem;
       border-bottom: 1px solid var(--la-border);
-      background: #ffffff;
+      background: #f8fafc;
       flex-wrap: wrap;
     }
 
@@ -71,7 +69,7 @@
     .la-select:focus {
       outline: none;
       border-color: var(--la-primary);
-      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+      box-shadow: 0 0 0 3px rgba(44, 123, 229, 0.2);
     }
 
     .la-btn {
@@ -85,12 +83,12 @@
       gap: 0.4rem;
       cursor: pointer;
       color: #ffffff;
-      background: #5c5c5c;
+      background: #2c7be5;
       transition: filter 0.15s ease;
       white-space: nowrap;
     }
 
-    .la-btn:hover { filter: brightness(0.9); }
+    .la-btn:hover { background: #1a68d1; }
     .la-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
     .la-body {
@@ -117,13 +115,14 @@
 
     .la-table thead th {
       background: var(--la-head);
-      color: #1e293b;
+      color: #475569;
       font-size: 0.8rem;
       font-weight: 700;
       line-height: 1.25;
+      border-bottom: 2px solid #cbd5e1;
     }
 
-    .la-table tbody tr:hover td { background: #fbfdf7; }
+    .la-table tbody tr:hover td { background: #f8fafc; }
 
     .la-center { text-align: center !important; }
     .la-right { text-align: right !important; }
@@ -208,8 +207,9 @@
       color: #94a3b8;
       user-select: none;
     }
-  </style>
+</style>
 
+<template>
   <div class="la-wrapper">
     <div class="la-card">
       <div class="la-toolbar">

@@ -1,11 +1,10 @@
-<template>
-  <style>
+<style>
     :root {
       --tskp-bg: #f8fafc;
       --tskp-surface: #ffffff;
       --tskp-text: #0f172a;
       --tskp-muted: #64748b;
-      --tskp-primary: #0891b2;
+      --tskp-primary: #2c7be5;
       --tskp-border: #e2e8f0;
       --tskp-radius: 0.75rem;
     }
@@ -33,7 +32,7 @@
       gap: 0.6rem;
       padding: 1rem 1.25rem;
       border-bottom: 1px solid var(--tskp-border);
-      background: #f1f5f9;
+      background: #f8fafc;
       font-weight: 700;
       font-size: 0.95rem;
       color: #1e293b;
@@ -64,7 +63,7 @@
     .tskp-input:focus {
       outline: none;
       border-color: var(--tskp-primary);
-      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+      box-shadow: 0 0 0 3px rgba(44, 123, 229, 0.2);
       background: #fff;
     }
 
@@ -82,8 +81,8 @@
       white-space: nowrap;
     }
 
-    .tskp-btn-primary { background: #0891b2; color: #fff; }
-    .tskp-btn-primary:hover { background: #0e7490; }
+    .tskp-btn-primary { background: #2c7be5; color: #fff; }
+    .tskp-btn-primary:hover { background: #1a68d1; }
     .tskp-btn-outline { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
     .tskp-btn-outline:hover { background: #f1f5f9; }
     .tskp-btn:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -102,12 +101,13 @@
     }
 
     .tskp-table thead th {
-      background: #ddf3c2;
-      color: #1e293b;
+      background: #f8fafc;
+      color: #475569;
       font-size: 0.78rem;
       font-weight: 700;
       text-align: center;
       line-height: 1.2;
+      border-bottom: 2px solid #cbd5e1;
     }
 
     .tskp-table thead th.group-title { text-align: left; }
@@ -185,7 +185,7 @@
     }
 
     .tskp-page:hover { background: #f1f5f9; }
-    .tskp-page.active { background: #0891b2; border-color: #0891b2; color: #fff; }
+    .tskp-page.active { background: #2c7be5; border-color: #2c7be5; color: #fff; }
     .tskp-page:disabled { opacity: 0.5; cursor: not-allowed; }
 
     .tskp-page-ellipsis {
@@ -205,7 +205,9 @@
       color: var(--tskp-muted);
       margin-top: 0.5rem;
     }
-  </style>
+</style>
+
+<template>
 
   <div class="tskp-wrapper">
     <!-- FORM TARGET SKP -->

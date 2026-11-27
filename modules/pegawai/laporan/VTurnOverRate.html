@@ -27,10 +27,6 @@
   }
 </style>
 
-<script type="module">
-  console.log('Laporan Turn Over Rate ready');
-</script>
-
 <template>
   <div class="container-fluid p-0">
     <div class="report-page-header d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -38,11 +34,14 @@
         <h4 class="mb-1 text-dark fw-bold"><i class="fas fa-sync-alt text-primary me-2"></i>Laporan Turn Over Rate (TOR)</h4>
         <p class="text-muted small mb-0">Tingkat perputaran tenaga kerja rumah sakit, rasio retensi pegawai, dan analisis retensi</p>
       </div>
-      <div class="d-flex gap-2">
-        <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+      <div class="d-flex gap-2 align-items-center no-print">
+        <div style="width: 130px;">
+          <select class="form-select form-select-sm" id="filter-tahun-tor"></select>
+        </div>
+        <button class="btn btn-outline-secondary btn-sm" id="btn-print-tor">
           <i class="fas fa-print me-1"></i> Cetak
         </button>
-        <button class="btn btn-success btn-sm">
+        <button class="btn btn-success btn-sm" id="btn-excel-tor">
           <i class="fas fa-file-excel me-1"></i> Export Excel
         </button>
       </div>
@@ -52,36 +51,36 @@
       <div class="col-md-3">
         <div class="metric-card border-start border-4 border-primary">
           <div class="metric-label">Turnover Rate (TOR) Tahunan</div>
-          <div class="metric-value text-primary mt-1">2.8%</div>
-          <div class="small text-success mt-1"><i class="fas fa-check-circle me-1"></i>Di bawah batas ideal (&lt; 5%)</div>
+          <div class="metric-value text-primary mt-1" id="val-tor-tahunan">0%</div>
+          <div class="small text-success mt-1" id="val-tor-note"><i class="fas fa-check-circle me-1"></i>Batas ideal (&lt; 5%)</div>
         </div>
       </div>
       <div class="col-md-3">
         <div class="metric-card border-start border-4 border-info">
           <div class="metric-label">Rata-rata SDM Aktif</div>
-          <div class="metric-value text-info mt-1">355</div>
+          <div class="metric-value text-info mt-1" id="val-tor-rata">0</div>
           <div class="small text-muted mt-1">Populasi dasar perhitungan TOR</div>
         </div>
       </div>
       <div class="col-md-3">
         <div class="metric-card border-start border-4 border-danger">
           <div class="metric-label">Total Keluar (Separations)</div>
-          <div class="metric-value text-danger mt-1">10</div>
+          <div class="metric-value text-danger mt-1" id="val-tor-keluar">0</div>
           <div class="small text-muted mt-1">Pegawai keluar kumulatif</div>
         </div>
       </div>
       <div class="col-md-3">
         <div class="metric-card border-start border-4 border-success">
           <div class="metric-label">Tingkat Retensi (Retention)</div>
-          <div class="metric-value text-success mt-1">97.2%</div>
-          <div class="small text-muted mt-1">Loyalitas ketenagaan stabil</div>
+          <div class="metric-value text-success mt-1" id="val-tor-retensi">100%</div>
+          <div class="small text-muted mt-1">Rasio keberlangsungan SDM</div>
         </div>
       </div>
     </div>
 
     <div class="card shadow-sm border-0 mb-4">
       <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-        <h6 class="mb-0 fw-bold text-dark"><i class="fas fa-calendar-alt me-2"></i>Rincian Turn Over Rate per Bulan (Tahun 2026)</h6>
+        <h6 class="mb-0 fw-bold text-dark"><i class="fas fa-calendar-alt me-2"></i>Rincian Turn Over Rate per Bulan (<span id="lbl-tor-tahun">-</span>)</h6>
         <span class="badge bg-light text-dark border">Formula: (Out &divide; Rata-rata Pegawai) &times; 100%</span>
       </div>
       <div class="table-responsive">
@@ -99,50 +98,11 @@
               <th>Kategori</th>
             </tr>
           </thead>
-          <tbody class="text-center">
+          <tbody class="text-center" id="tbody-tor">
             <tr>
-              <td>1</td>
-              <td class="text-start fw-bold">Januari 2026</td>
-              <td>350</td>
-              <td>5</td>
-              <td>1</td>
-              <td>354</td>
-              <td>352.0</td>
-              <td><strong class="text-success">0.28%</strong></td>
-              <td><span class="badge bg-success">Sangat Rendah</span></td>
-            </tr>
-            <tr>
-              <td>2</td>
-              <td class="text-start fw-bold">Februari 2026</td>
-              <td>354</td>
-              <td>4</td>
-              <td>2</td>
-              <td>356</td>
-              <td>355.0</td>
-              <td><strong class="text-success">0.56%</strong></td>
-              <td><span class="badge bg-success">Sangat Rendah</span></td>
-            </tr>
-            <tr>
-              <td>3</td>
-              <td class="text-start fw-bold">Maret 2026</td>
-              <td>356</td>
-              <td>3</td>
-              <td>1</td>
-              <td>358</td>
-              <td>357.0</td>
-              <td><strong class="text-success">0.28%</strong></td>
-              <td><span class="badge bg-success">Sangat Rendah</span></td>
-            </tr>
-            <tr>
-              <td>4</td>
-              <td class="text-start fw-bold">April 2026</td>
-              <td>358</td>
-              <td>0</td>
-              <td>1</td>
-              <td>357</td>
-              <td>357.5</td>
-              <td><strong class="text-success">0.28%</strong></td>
-              <td><span class="badge bg-success">Sangat Rendah</span></td>
+              <td colspan="9" class="text-center py-4 text-muted">
+                <span class="spinner-border spinner-border-sm me-2"></span>Memuat data turnover...
+              </td>
             </tr>
           </tbody>
         </table>
@@ -150,3 +110,110 @@
     </div>
   </div>
 </template>
+
+<script type="module">
+  import { httpGet } from './assets/js/core/http.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml, evoExportExcel } from './assets/js/core/ui.js';
+  import EvoSelector from './components/EvoSelector.js';
+
+  const apiUrl = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : `${window.location.origin}/evoHRIS_v2.1/api`;
+
+  let currentRows = [];
+  let selTahun = null;
+  let yearsLoaded = false;
+
+  const curYear = String(new Date().getFullYear());
+  if (document.getElementById('filter-tahun-tor')) {
+    selTahun = new EvoSelector('filter-tahun-tor', [{ text: curYear, value: curYear }]);
+    selTahun.value = curYear;
+  }
+
+  async function loadData() {
+    const tahun = document.getElementById('filter-tahun-tor')?.value || curYear;
+    try {
+      evoShowLoader();
+      const res = await httpGet(`${apiUrl}/pegawai/laporan/turnover`, { tahun });
+      evoHideLoader();
+
+      if (res && res.code === 200 && res.data) {
+        const d = res.data;
+        if (!yearsLoaded && Array.isArray(d.years) && selTahun) {
+          yearsLoaded = true;
+          selTahun.addOptions(d.years.map(y => ({ text: String(y), value: String(y) })));
+          selTahun.value = String(d.tahun || tahun);
+        }
+
+        const s = d.summary || {};
+        document.getElementById('val-tor-tahunan').textContent = `${s.tor_tahunan ?? 0}%`;
+        document.getElementById('val-tor-rata').textContent = s.rata_rata_sdm ?? 0;
+        document.getElementById('val-tor-keluar').textContent = s.total_keluar ?? 0;
+        document.getElementById('val-tor-retensi').textContent = `${s.retensi ?? 100}%`;
+        document.getElementById('lbl-tor-tahun').textContent = `Tahun ${d.tahun || tahun}`;
+
+        currentRows = Array.isArray(d.rows) ? d.rows : [];
+        renderTable();
+      } else {
+        currentRows = [];
+        renderTable();
+        evoAlert(res?.message || 'Gagal memuat laporan Turn Over Rate.', 'warning');
+      }
+    } catch (err) {
+      evoHideLoader();
+      console.error('Error load turnover:', err);
+      evoAlert('Terjadi kesalahan saat menghubungi server.', 'danger');
+    }
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('tbody-tor');
+    if (!tbody) return;
+
+    if (!currentRows.length) {
+      tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-muted">Belum ada data perhitungan Turn Over Rate untuk tahun terpilih</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = currentRows.map((r, i) => {
+      const kat = r.kategori || 'Sangat Rendah';
+      const badgeCls = kat === 'Sangat Rendah' ? 'bg-success' : (kat === 'Normal' ? 'bg-info text-dark' : 'bg-warning text-dark');
+
+      return `
+        <tr>
+          <td>${i + 1}</td>
+          <td class="text-start fw-bold">${evoEscHtml(r.bulan || '-')}</td>
+          <td>${r.awal ?? 0}</td>
+          <td>${r.masuk ?? 0}</td>
+          <td>${r.keluar ?? 0}</td>
+          <td>${r.akhir ?? 0}</td>
+          <td>${r.rata_rata ?? 0}</td>
+          <td><strong class="${Number(r.tor || 0) <= 3 ? 'text-success' : 'text-danger'}">${r.tor ?? 0}%</strong></td>
+          <td><span class="badge ${badgeCls}">${evoEscHtml(kat)}</span></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function handleExportExcel() {
+    if (!currentRows.length) {
+      evoAlert('Tidak ada data untuk diekspor.', 'info');
+      return;
+    }
+    evoExportExcel(
+      `Laporan_Turnover_Rate_${new Date().toISOString().slice(0, 10)}.xls`,
+      ['No', 'Bulan', 'Pegawai Awal', 'Masuk (In)', 'Keluar (Out)', 'Pegawai Akhir', 'Rata-rata Pegawai', 'TOR (%)', 'Kategori'],
+      currentRows.map((r, i) => [i + 1, r.bulan || '-', r.awal ?? 0, r.masuk ?? 0, r.keluar ?? 0, r.akhir ?? 0, r.rata_rata ?? 0, `${r.tor ?? 0}%`, r.kategori || '-']),
+      { title: 'Laporan Turn Over Rate (TOR)', sheetName: 'Turn Over Rate' }
+    );
+  }
+
+  document.getElementById('filter-tahun-tor')?.addEventListener('change', loadData);
+  document.getElementById('btn-print-tor')?.addEventListener('click', () => window.print());
+  document.getElementById('btn-excel-tor')?.addEventListener('click', handleExportExcel);
+
+  window.vturnoverrate = { loadData };
+  document.vturnoverrate = window.vturnoverrate;
+
+  loadData();
+</script>

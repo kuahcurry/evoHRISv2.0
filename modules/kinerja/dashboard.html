@@ -1,11 +1,10 @@
-<template>
-  <style>
+<style>
     :root {
       --dsh-bg: #f8fafc;
       --dsh-text: #0f172a;
       --dsh-muted: #64748b;
       --dsh-border: #e2e8f0;
-      --dsh-primary: #0891b2;
+      --dsh-primary: #2c7be5;
     }
 
     .dsh-wrapper {
@@ -126,9 +125,9 @@
       pointer-events: none;
     }
 
-    .dsh-stat-blue   { background: linear-gradient(135deg, #3a72a8 0%, #316395 55%, #274f78 100%); }
-    .dsh-stat-red    { background: linear-gradient(135deg, #ad2a2a 0%, #951e1e 55%, #7a1616 100%); }
-    .dsh-stat-yellow { background: linear-gradient(135deg, #dfb722 0%, #d0a711 55%, #b08d0a 100%); }
+    .dsh-stat-blue   { background: linear-gradient(135deg, #2c7be5 0%, #1a68d1 100%); }
+    .dsh-stat-red    { background: linear-gradient(135deg, #e63757 0%, #c81e3f 100%); }
+    .dsh-stat-yellow { background: linear-gradient(135deg, #f58029 0%, #d96b18 100%); }
 
     .dsh-stat-suffix {
       font-size: 1.4rem;
@@ -155,7 +154,9 @@
       font-size: 0.76rem;
       color: var(--dsh-muted);
     }
-  </style>
+</style>
+
+<template>
 
   <div class="dsh-wrapper">
     <div class="dsh-header">

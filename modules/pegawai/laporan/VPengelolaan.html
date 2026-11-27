@@ -7,7 +7,6 @@
     margin-bottom: 1.25rem;
     border: 1px solid rgba(0, 0, 0, 0.08);
   }
-
   .metric-card {
     background: #fff;
     border-radius: 0.5rem;
@@ -15,13 +14,11 @@
     padding: 1rem 1.25rem;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   }
-
   .metric-value {
     font-size: 1.75rem;
     font-weight: 700;
     line-height: 1.2;
   }
-
   .metric-label {
     font-size: 0.8rem;
     text-transform: uppercase;
@@ -30,24 +27,18 @@
   }
 </style>
 
-<script type="module">
-  console.log('Laporan Pengelolaan Ketenagaan ready');
-</script>
-
 <template>
   <div class="container-fluid p-0">
     <div class="report-page-header d-flex flex-wrap justify-content-between align-items-center gap-2">
       <div>
-        <h4 class="mb-1 text-dark fw-bold"><i class="fas fa-tasks text-primary me-2"></i>Laporan Pengelolaan Ketenagaan
-        </h4>
-        <p class="text-muted small mb-0">Evaluasi masa kontrak, sertifikasi, kredensial klinis, dan pengembangan karir
-          SDM</p>
+        <h4 class="mb-1 text-dark fw-bold"><i class="fas fa-tasks text-primary me-2"></i>Laporan Pengelolaan Ketenagaan</h4>
+        <p class="text-muted small mb-0">Evaluasi masa kontrak, sertifikasi, kredensial klinis, dan persiapan pensiun SDM</p>
       </div>
-      <div class="d-flex gap-2">
-        <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+      <div class="d-flex gap-2 no-print">
+        <button class="btn btn-outline-secondary btn-sm" id="btn-print-pengelolaan">
           <i class="fas fa-print me-1"></i> Cetak
         </button>
-        <button class="btn btn-success btn-sm">
+        <button class="btn btn-success btn-sm" id="btn-excel-pengelolaan">
           <i class="fas fa-file-excel me-1"></i> Export Excel
         </button>
       </div>
@@ -57,40 +48,35 @@
       <div class="col-md-4">
         <div class="metric-card border-start border-4 border-warning">
           <div class="metric-label">Kontrak Berakhir &le; 30 Hari</div>
-          <div class="metric-value text-warning mt-1">8</div>
+          <div class="metric-value text-warning mt-1" id="val-kontrak-30">0</div>
           <div class="small text-muted mt-1"><i class="fas fa-clock me-1"></i>Perlu evaluasi perpanjangan PKWT</div>
         </div>
       </div>
       <div class="col-md-4">
         <div class="metric-card border-start border-4 border-danger">
           <div class="metric-label">STR / SIP Mendekati Kadaluarsa</div>
-          <div class="metric-value text-danger mt-1">5</div>
-          <div class="small text-muted mt-1"><i class="fas fa-exclamation-triangle me-1"></i>Masa berlaku izin praktik
-            &le; 60 hari</div>
+          <div class="metric-value text-danger mt-1" id="val-str-sip-60">0</div>
+          <div class="small text-muted mt-1"><i class="fas fa-exclamation-triangle me-1"></i>Masa berlaku izin praktik &le; 60 hari</div>
         </div>
       </div>
       <div class="col-md-4">
         <div class="metric-card border-start border-4 border-success">
           <div class="metric-label">Kredensial Selesai / Terverifikasi</div>
-          <div class="metric-value text-success mt-1">94.2%</div>
-          <div class="small text-muted mt-1"><i class="fas fa-check-circle me-1"></i>Kepatuhan kredensial Komite Medis &
-            Keperawatan</div>
+          <div class="metric-value text-success mt-1" id="val-kredensial-pct">100%</div>
+          <div class="small text-muted mt-1"><i class="fas fa-check-circle me-1"></i>Kepatuhan kredensial Komite Medis &amp; Keperawatan</div>
         </div>
       </div>
     </div>
 
     <!-- Card Pemantauan Pengelolaan Masa Tugas Pegawai -->
     <div class="card shadow-sm border-0 mb-4">
-
-      <!-- Header Card & Filter Kategori -->
-      <div
-        class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2" style="overflow: visible;">
         <div class="d-flex align-items-center gap-2">
           <i class="fas fa-user-check text-dark"></i>
           <h6 class="fw-bold text-dark mb-0">Daftar Pemantauan Pengelolaan Masa Tugas Pegawai</h6>
         </div>
 
-        <div style="min-width: 180px;">
+        <div class="no-print" style="min-width: 220px;">
           <select class="form-select form-select-sm bg-white" id="filter-kategori-masa-tugas">
             <option value="">Semua Kategori</option>
             <option value="kontrak">Kontrak PKWT</option>
@@ -100,7 +86,6 @@
         </div>
       </div>
 
-      <!-- Body Tabel -->
       <div class="card-body p-0">
         <div class="table-responsive">
           <table class="table table-hover align-middle mb-0" id="table-pemantauan-masa-tugas">
@@ -116,65 +101,12 @@
                 <th class="pe-4 py-3 fw-semibold">Tindakan Rekomendasi</th>
               </tr>
             </thead>
-            <tbody class="small">
-
-              <!-- Baris 1 -->
+            <tbody class="small" id="tbody-pengelolaan">
               <tr>
-                <td class="ps-4 text-muted">1</td>
-                <td class="text-muted">199607142023012005</td>
-                <td class="fw-bold text-dark">Ahmad Farhan, A.Md.Kep</td>
-                <td class="text-secondary">Perawat Pelaksana - IGD</td>
-                <td>
-                  <span class="badge bg-warning text-white px-2 py-1">Kontrak PKWT II</span>
-                </td>
-                <td>
-                  <span class="text-danger fw-bold">30-04-2026</span>
-                  <span class="text-muted">(20 hari lagi)</span>
-                </td>
-                <td>
-                  <span class="badge bg-success px-2 py-1">Aktif s/d 2028</span>
-                </td>
-                <td class="pe-4">
-                  <span class="badge border border-primary text-primary bg-primary-subtle px-2 py-1">Evaluasi
-                    Kinerja</span>
+                <td colspan="8" class="text-center py-4 text-muted">
+                  <span class="spinner-border spinner-border-sm me-2"></span>Memuat data pemantauan...
                 </td>
               </tr>
-
-              <!-- Baris 2 -->
-              <tr>
-                <td class="ps-4 text-muted">2</td>
-                <td class="text-muted">199103252018021004</td>
-                <td class="fw-bold text-dark">dr. Maya Safitri</td>
-                <td class="text-secondary">Dokter Umum - Rawat Inap</td>
-                <td>
-                  <span class="badge bg-primary px-2 py-1">Pegawai Tetap</span>
-                </td>
-                <td class="text-muted">-</td>
-                <td>
-                  <span class="badge bg-danger px-2 py-1">SIP Expired 15-05-2026</span>
-                </td>
-                <td class="pe-4">
-                  <span class="badge border border-danger text-danger bg-danger-subtle px-2 py-1">Pemberitahuan
-                    SIP</span>
-                </td>
-              </tr>
-
-              <!-- Baris 3 -->
-              <tr>
-                <td class="ps-4 text-muted">3</td>
-                <td class="text-muted">196805121994031001</td>
-                <td class="fw-bold text-dark">H. Bambang Irawan, SKM</td>
-                <td class="text-secondary">Kepala Bagian Umum &amp; RT</td>
-                <td>
-                  <span class="badge bg-primary px-2 py-1">PNS / Tetap</span>
-                </td>
-                <td class="text-muted">-</td>
-                <td class="text-muted">-</td>
-                <td class="pe-4">
-                  <span class="badge bg-secondary px-2 py-1">Persiapan MPP / Pensiun</span>
-                </td>
-              </tr>
-
             </tbody>
           </table>
         </div>
@@ -182,3 +114,110 @@
     </div>
   </div>
 </template>
+
+<script type="module">
+  import { httpGet } from './assets/js/core/http.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml, evoExportExcel } from './assets/js/core/ui.js';
+  import EvoSelector from './components/EvoSelector.js';
+
+  const apiUrl = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : `${window.location.origin}/evoHRIS_v2.1/api`;
+
+  let currentRows = [];
+
+  if (document.getElementById('filter-kategori-masa-tugas')) {
+    new EvoSelector('filter-kategori-masa-tugas');
+  }
+
+  async function loadData() {
+    const kategori = document.getElementById('filter-kategori-masa-tugas')?.value || '';
+    try {
+      evoShowLoader();
+      const res = await httpGet(`${apiUrl}/pegawai/laporan/pengelolaan`, { kategori });
+      evoHideLoader();
+
+      if (res && res.code === 200 && res.data) {
+        const s = res.data.summary || {};
+        document.getElementById('val-kontrak-30').textContent = s.kontrak_30 ?? 0;
+        document.getElementById('val-str-sip-60').textContent = s.str_sip_60 ?? 0;
+        document.getElementById('val-kredensial-pct').textContent = `${s.kredensial_pct ?? 100}%`;
+
+        currentRows = Array.isArray(res.data.rows) ? res.data.rows : [];
+        renderTable();
+      } else {
+        currentRows = [];
+        renderTable();
+        evoAlert(res?.message || 'Gagal memuat laporan pengelolaan ketenagaan.', 'warning');
+      }
+    } catch (err) {
+      evoHideLoader();
+      console.error('Error load pengelolaan:', err);
+      evoAlert('Terjadi kesalahan saat menghubungi server.', 'danger');
+    }
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('tbody-pengelolaan');
+    if (!tbody) return;
+
+    if (!currentRows.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">Tidak ada pegawai yang memerlukan tindak lanjut masa tugas pada kategori ini</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = currentRows.map((r, i) => {
+      const kontrakInfo = r.TGL_AKHIR_KONTRAK && r.TGL_AKHIR_KONTRAK !== '-'
+        ? `<span class="${(r.KONTRAK_SISA_HARI ?? 999) <= 30 ? 'text-danger fw-bold' : 'text-dark fw-semibold'}">${evoEscHtml(r.TGL_AKHIR_KONTRAK)}</span>
+           <span class="text-muted">(${r.KONTRAK_SISA_HARI} hari)</span>`
+        : '<span class="text-muted">-</span>';
+
+      let sipBadge = '<span class="text-muted">-</span>';
+      if (r.SIP_SAMPAI && r.SIP_SAMPAI !== '-') {
+        const sisa = Number(r.SIP_SISA_HARI ?? 999);
+        const cls = sisa < 0 ? 'bg-danger' : (sisa <= 60 ? 'bg-warning text-dark' : 'bg-success');
+        const label = sisa < 0 ? `SIP Expired ${evoEscHtml(r.SIP_SAMPAI)}` : `Aktif s/d ${evoEscHtml(r.SIP_SAMPAI)}`;
+        sipBadge = `<span class="badge ${cls} px-2 py-1">${label}</span>`;
+      }
+
+      const rekCls = r.KATEGORI === 'sip'
+        ? 'border-danger text-danger bg-danger-subtle'
+        : (r.KATEGORI === 'kontrak' ? 'border-primary text-primary bg-primary-subtle' : 'border-secondary text-secondary bg-light');
+
+      return `
+        <tr>
+          <td class="ps-4 text-muted">${i + 1}</td>
+          <td class="text-muted">${evoEscHtml(r.NIP || '-')}</td>
+          <td class="fw-bold text-dark">${evoEscHtml(r.NAMA || '-')}</td>
+          <td class="text-secondary">${evoEscHtml(r.JABATAN_UNIT || '-')}</td>
+          <td><span class="badge bg-primary px-2 py-1">${evoEscHtml(r.STATUS_PEGAWAI || '-')}</span></td>
+          <td>${kontrakInfo}</td>
+          <td>${sipBadge}</td>
+          <td class="pe-4"><span class="badge border ${rekCls} px-2 py-1">${evoEscHtml(r.REKOMENDASI || '-')}</span></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function handleExportExcel() {
+    if (!currentRows.length) {
+      evoAlert('Tidak ada data untuk diekspor.', 'info');
+      return;
+    }
+    evoExportExcel(
+      `Laporan_Pengelolaan_Ketenagaan_${new Date().toISOString().slice(0, 10)}.xls`,
+      ['No', 'NIP', 'Nama Pegawai', 'Jabatan & Unit', 'Status Kerja', 'Akhir Kontrak', 'SIP Sampai', 'Rekomendasi'],
+      currentRows.map((r, i) => [i + 1, r.NIP || '-', r.NAMA || '-', r.JABATAN_UNIT || '-', r.STATUS_PEGAWAI || '-', r.TGL_AKHIR_KONTRAK || '-', r.SIP_SAMPAI || '-', r.REKOMENDASI || '-']),
+      { title: 'Laporan Pengelolaan Ketenagaan', sheetName: 'Pengelolaan SDM' }
+    );
+  }
+
+  document.getElementById('filter-kategori-masa-tugas')?.addEventListener('change', loadData);
+  document.getElementById('btn-print-pengelolaan')?.addEventListener('click', () => window.print());
+  document.getElementById('btn-excel-pengelolaan')?.addEventListener('click', handleExportExcel);
+
+  window.vpengelolaan = { loadData };
+  document.vpengelolaan = window.vpengelolaan;
+
+  loadData();
+</script>

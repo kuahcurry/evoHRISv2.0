@@ -355,13 +355,12 @@
         <ul class="pagination pagination-sm mb-0" id="mutasi-pagination"></ul>
       </div>
     </div>
-
-    </div>
   </div>
 </template>
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url) 
@@ -383,7 +382,6 @@
   let lookupPegawai = [];
   let currentPage = 1;
   const rowsPerPage = 10;
-  let lookupModalInstance = null;
 
   // EvoSelector instances
   let selNip = null;
@@ -812,20 +810,27 @@
         const nama = btn.getAttribute('data-nama') || 'Pegawai';
         if (!id) return;
 
-        const konfirmasi = confirm(`Apakah Anda yakin ingin menghapus data mutasi untuk [${nama}]?`);
+        const konfirmasi = await evoConfirm(`Apakah Anda yakin ingin menghapus data mutasi untuk [${nama}]?`, {
+          title: 'Konfirmasi Hapus',
+          confirmText: 'Ya, Hapus',
+          type: 'warning'
+        });
         if (!konfirmasi) return;
 
         try {
+          evoShowLoader();
           const res = await httpPost(`${apiUrl}/pegawai/mutasi/delete/${id}`, { id });
+          evoHideLoader();
           if (res && (res.code === 200 || res.status === 'ok')) {
-            alert('Data mutasi berhasil dihapus!');
+            evoToast('Data mutasi berhasil dihapus!', 'success');
             loadData();
           } else {
-            alert(res?.message || 'Gagal menghapus data mutasi.');
+            evoAlert(res?.message || 'Gagal menghapus data mutasi.', 'danger');
           }
         } catch (e) {
+          evoHideLoader();
           console.error('Error delete mutasi:', e);
-          alert('Terjadi kesalahan saat menghapus data mutasi.');
+          evoAlert('Terjadi kesalahan saat menghapus data mutasi.', 'danger');
         }
       });
     });
@@ -923,7 +928,7 @@
 
     const nip = (selNip?.value && selNip.value !== '-' ? selNip.value : '').trim();
     if (!nip) {
-      alert('Silakan pilih atau masukkan NIP Pegawai terlebih dahulu!');
+      evoAlert('Silakan pilih atau masukkan NIP Pegawai terlebih dahulu!', 'warning');
       return;
     }
 
@@ -996,17 +1001,20 @@
     if (statusEl) statusEl.textContent = 'Menyimpan data mutasi ke server...';
 
     try {
+      evoShowLoader();
       const res = await httpPost(`${apiUrl}/pegawai/mutasi/save`, payload);
+      evoHideLoader();
       if (res && (res.code === 200 || res.status === 'ok')) {
-        alert('Data mutasi berhasil disimpan!');
+        evoToast('Data mutasi berhasil disimpan!', 'success');
         resetForm();
         await loadData();
       } else {
-        alert(res?.message || 'Gagal menyimpan data mutasi.');
+        evoAlert(res?.message || 'Gagal menyimpan data mutasi.', 'danger');
       }
     } catch (err) {
+      evoHideLoader();
       console.error('Error saat simpan mutasi:', err);
-      alert('Terjadi kesalahan koneksi saat menyimpan mutasi.');
+      evoAlert('Terjadi kesalahan koneksi saat menyimpan mutasi.', 'danger');
     } finally {
       if (btnSave) {
         btnSave.disabled = false;
@@ -1064,8 +1072,6 @@
     loadData: loadData,
     reload: loadData
   };
-  window['vmutasi'] = modObj;
-  document['vmutasi'] = modObj;
   window['vmutasi'] = modObj;
   document['vmutasi'] = modObj;
   window['status_mutasi'] = modObj;

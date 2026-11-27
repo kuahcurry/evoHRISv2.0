@@ -1,11 +1,10 @@
-<template>
-  <style>
+<style>
     :root {
       --pkj-bg: #f8fafc;
       --pkj-surface: #ffffff;
       --pkj-text: #0f172a;
       --pkj-muted: #64748b;
-      --pkj-primary: #0891b2;
+      --pkj-primary: #2c7be5;
       --pkj-border: #e2e8f0;
       --pkj-radius: 0.75rem;
     }
@@ -33,7 +32,7 @@
       gap: 0.6rem;
       padding: 1rem 1.25rem;
       border-bottom: 1px solid var(--pkj-border);
-      background: #f1f5f9;
+      background: #f8fafc;
       font-weight: 700;
       font-size: 0.95rem;
       color: #1e293b;
@@ -65,7 +64,7 @@
     .pkj-input:focus {
       outline: none;
       border-color: var(--pkj-primary);
-      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+      box-shadow: 0 0 0 3px rgba(44, 123, 229, 0.2);
       background: #fff;
     }
 
@@ -83,8 +82,8 @@
       white-space: nowrap;
     }
 
-    .pkj-btn-primary { background: #0891b2; color: #fff; }
-    .pkj-btn-primary:hover { background: #0e7490; }
+    .pkj-btn-primary { background: #2c7be5; color: #fff; }
+    .pkj-btn-primary:hover { background: #1a68d1; }
     .pkj-btn-outline { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
     .pkj-btn-outline:hover { background: #f1f5f9; }
     .pkj-btn:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -103,12 +102,13 @@
     }
 
     .pkj-table thead th {
-      background: #ddf3c2;
-      color: #334155;
+      background: #f8fafc;
+      color: #475569;
       font-size: 0.72rem;
       text-transform: uppercase;
       letter-spacing: 0.03em;
       font-weight: 700;
+      border-bottom: 2px solid #cbd5e1;
     }
 
     .pkj-table tbody tr:hover td { background: #f8fafc; }
@@ -180,7 +180,7 @@
     }
 
     .pkj-page:hover { background: #f1f5f9; }
-    .pkj-page.active { background: #0891b2; border-color: #0891b2; color: #fff; }
+    .pkj-page.active { background: #2c7be5; border-color: #2c7be5; color: #fff; }
     .pkj-page:disabled { opacity: 0.5; cursor: not-allowed; }
 
     .pkj-page-ellipsis {
@@ -200,7 +200,9 @@
       color: var(--pkj-muted);
       margin-top: 0.5rem;
     }
-  </style>
+</style>
+
+<template>
 
   <div class="pkj-wrapper">
     <!-- FORM PROGRAM KERJA -->

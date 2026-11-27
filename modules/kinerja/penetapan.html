@@ -1,15 +1,14 @@
-<template>
-  <style>
+<style>
     :root {
       --pen-bg: #f8fafc;
       --pen-surface: #ffffff;
       --pen-text: #0f172a;
       --pen-muted: #64748b;
-      --pen-primary: #0891b2;
-      --pen-border: #cbd5e1;
+      --pen-primary: #2c7be5;
+      --pen-border: #e2e8f0;
       --pen-line: #e2e8f0;
-      --pen-header: #5c5c5c;
-      --pen-radius: 0.5rem;
+      --pen-header: #f8fafc;
+      --pen-radius: 0.75rem;
     }
 
     .pen-wrapper {
@@ -33,27 +32,30 @@
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      padding: 0.75rem 1.25rem;
+      padding: 0.9rem 1.25rem;
       background: var(--pen-header);
-      color: #ffffff;
+      color: #1e293b;
+      border-bottom: 1px solid var(--pen-line);
     }
 
     .pen-card-title {
       font-size: 0.98rem;
-      font-weight: 600;
+      font-weight: 700;
       display: flex;
       align-items: center;
       gap: 0.55rem;
       margin: 0;
     }
 
+    .pen-card-title i { color: var(--pen-primary); }
+
     .pen-collapse-btn {
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      background: rgba(255, 255, 255, 0.12);
-      color: #ffffff;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
       width: 28px;
       height: 28px;
-      border-radius: 0.3rem;
+      border-radius: 0.35rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -61,7 +63,7 @@
       transition: background 0.15s ease;
     }
 
-    .pen-collapse-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .pen-collapse-btn:hover { background: #f1f5f9; }
     .pen-collapse-btn[aria-expanded="true"] .pen-icon-plus { display: none; }
     .pen-collapse-btn[aria-expanded="false"] .pen-icon-minus { display: none; }
 
@@ -257,10 +259,11 @@
 
     .pen-btn:hover { filter: brightness(0.92); }
     .pen-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .pen-btn-danger { background: #d93829; }
-    .pen-btn-dark { background: #5c5c5c; }
-  </style>
+    .pen-btn-danger { background: #e63757; }
+    .pen-btn-dark { background: #2c7be5; }
+</style>
 
+<template>
   <div class="pen-wrapper">
     <div class="pen-card">
       <div class="pen-card-header">

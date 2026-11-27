@@ -1,11 +1,10 @@
-<template>
-  <style>
+<style>
     :root {
       --eki-bg: #f8fafc;
       --eki-surface: #ffffff;
       --eki-text: #0f172a;
       --eki-muted: #64748b;
-      --eki-primary: #0891b2;
+      --eki-primary: #2c7be5;
       --eki-border: #e2e8f0;
       --eki-radius: 0.75rem;
     }
@@ -33,7 +32,7 @@
       gap: 0.6rem;
       padding: 1rem 1.25rem;
       border-bottom: 1px solid var(--eki-border);
-      background: #f1f5f9;
+      background: #f8fafc;
       font-weight: 700;
       font-size: 0.95rem;
       color: #1e293b;
@@ -65,7 +64,7 @@
     .eki-input:focus {
       outline: none;
       border-color: var(--eki-primary);
-      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+      box-shadow: 0 0 0 3px rgba(44, 123, 229, 0.2);
       background: #fff;
     }
 
@@ -83,10 +82,10 @@
       white-space: nowrap;
     }
 
-    .eki-btn-primary { background: #0891b2; color: #fff; }
-    .eki-btn-primary:hover { background: #0e7490; }
-    .eki-btn-dark { background: #334155; color: #fff; }
-    .eki-btn-dark:hover { background: #1e293b; }
+    .eki-btn-primary { background: #2c7be5; color: #fff; }
+    .eki-btn-primary:hover { background: #1a68d1; }
+    .eki-btn-dark { background: #2c7be5; color: #fff; }
+    .eki-btn-dark:hover { background: #1a68d1; }
     .eki-btn-outline { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
     .eki-btn-outline:hover { background: #f1f5f9; }
     .eki-btn:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -128,11 +127,12 @@
     .eki-table thead th {
       position: sticky;
       top: 0;
-      background: #f1f5f9;
+      background: #f8fafc;
       font-size: 0.7rem;
       text-transform: uppercase;
       letter-spacing: 0.03em;
       color: #475569;
+      border-bottom: 2px solid #cbd5e1;
       z-index: 1;
     }
 
@@ -153,9 +153,9 @@
       border-radius: 999px;
       font-size: 0.72rem;
       font-weight: 700;
-      background: #ecfeff;
-      color: #0e7490;
-      border: 1px solid #a5f3fc;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
     }
 
     .eki-empty {
@@ -170,7 +170,9 @@
       color: var(--eki-muted);
       margin-top: 0.5rem;
     }
-  </style>
+</style>
+
+<template>
 
   <div class="eki-wrapper">
     <!-- 1. IMPORT / SIMPAN eKINERJA -->
@@ -286,6 +288,7 @@
 </template>
 
 <script type="module" defer>
+  import { httpGet, httpPost, httpPostFormData } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
   import EvoSelector from './components/EvoSelector.js';
@@ -401,9 +404,9 @@
     }
 
     async function fetchJson(url) {
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
-      const json = await res.json().catch(() => ({}));
-      return { ok: res.ok, json };
+      const json = await httpGet(url);
+      const ok = !!json && Number(json.code) >= 200 && Number(json.code) < 300;
+      return { ok, json: json || {} };
     }
 
     async function loadMaster() {
@@ -535,15 +538,10 @@
         if (elTahun?.value) fd.append('tahun', elTahun.value);
         if (elPegawai?.value && elPegawai.value !== '-') fd.append('id_pegawai', elPegawai.value);
 
-        const res = await fetch(`${apiBase}/kinerja/ekinerja/import`, {
-          method: 'POST',
-          headers: { Accept: 'application/json' },
-          body: fd
-        });
-        const json = await res.json().catch(() => ({}));
+        const json = await httpPostFormData(`${apiBase}/kinerja/ekinerja/import`, fd);
 
-        if (!res.ok || !json.data?.rows?.length) {
-          await showMsg(json.message || json.data?.message || 'Berkas tidak dapat dibaca.', 'warning');
+        if (!json || Number(json.code) !== 200 || !json.data?.rows?.length) {
+          await showMsg(json?.message || json?.data?.message || 'Berkas tidak dapat dibaca.', 'warning');
           return;
         }
 
@@ -575,20 +573,14 @@
 
       startLoader('Menyimpan data eKinerja...');
       try {
-        const body = new URLSearchParams();
-        body.append('bulan', bulan);
-        body.append('tahun', tahun);
-        body.append('rows', JSON.stringify(previewRows));
-
-        const res = await fetch(`${apiBase}/kinerja/ekinerja/simpan`, {
-          method: 'POST',
-          headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: body.toString()
+        const json = await httpPost(`${apiBase}/kinerja/ekinerja/simpan`, {
+          bulan,
+          tahun,
+          rows: JSON.stringify(previewRows)
         });
-        const json = await res.json().catch(() => ({}));
 
-        if (!res.ok) {
-          await showMsg(json.message || 'Data eKinerja gagal disimpan.', 'warning');
+        if (!json || Number(json.code) !== 200) {
+          await showMsg(json?.message || 'Data eKinerja gagal disimpan.', 'warning');
           return;
         }
 

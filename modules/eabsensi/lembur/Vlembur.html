@@ -278,6 +278,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
@@ -576,6 +577,7 @@
       `;
     }
 
+    evoShowLoader();
     try {
       let queryParams = [];
       if (searchVal && searchVal.trim() !== '') {
@@ -606,6 +608,8 @@
           </tr>
         `;
       }
+    } finally {
+      evoHideLoader();
     }
   }
 
@@ -685,6 +689,7 @@
     );
     if (!confirmed) return;
 
+    evoShowLoader();
     try {
       const res = await httpPost(`${apiUrl}/pegawai/lembur/delete`, { id_lembur: idLembur });
       if (res && res.code === 200) {
@@ -695,6 +700,8 @@
       }
     } catch (e) {
       await showMsgDialog('Peringatan', 'Terjadi kesalahan saat menghubungi server', 'warning');
+    } finally {
+      evoHideLoader();
     }
   }
 
@@ -746,6 +753,7 @@
     btnSubmit.disabled = true;
     btnSubmit.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...';
 
+    evoShowLoader();
     try {
       const res = await httpPost(`${apiUrl}/pegawai/lembur/save`, payload);
       if (res && res.code === 200) {
@@ -768,6 +776,7 @@
       console.error(err);
       await showMsgDialog('Peringatan', 'Terjadi kesalahan koneksi saat menyimpan pengajuan', 'warning');
     } finally {
+      evoHideLoader();
       btnSubmit.disabled = false;
       btnSubmit.innerHTML = '<i class="fas fa-paper-plane me-1"></i> Kirim Pengajuan';
     }

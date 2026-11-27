@@ -27,10 +27,6 @@
   }
 </style>
 
-<script type="module">
-  console.log('Laporan Pola Ketenagaan ready');
-</script>
-
 <template>
   <div class="container-fluid p-0">
     <div class="report-page-header d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -38,11 +34,11 @@
         <h4 class="mb-1 text-dark fw-bold"><i class="fas fa-chart-line text-primary me-2"></i>Laporan Pola Ketenagaan</h4>
         <p class="text-muted small mb-0">Analisis Beban Kerja (ABK) dan penghitungan kebutuhan riil vs standar ketenagaan rumah sakit</p>
       </div>
-      <div class="d-flex gap-2">
-        <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+      <div class="d-flex gap-2 no-print">
+        <button class="btn btn-outline-secondary btn-sm" id="btn-print-pola">
           <i class="fas fa-print me-1"></i> Cetak
         </button>
-        <button class="btn btn-success btn-sm">
+        <button class="btn btn-success btn-sm" id="btn-excel-pola">
           <i class="fas fa-file-excel me-1"></i> Export Excel
         </button>
       </div>
@@ -51,31 +47,34 @@
     <div class="row g-3 mb-3">
       <div class="col-md-4">
         <div class="metric-card border-start border-4 border-primary">
-          <div class="metric-label">Kebutuhan Standar (ABK / WISN)</div>
-          <div class="metric-value text-primary mt-1">385</div>
-          <div class="small text-muted mt-1"><i class="fas fa-calculator me-1"></i>Formasi ideal hasil analisa beban kerja</div>
+          <div class="metric-label">Kebutuhan Standar (ABK / Baseline)</div>
+          <div class="metric-value text-primary mt-1" id="val-pola-kebutuhan">0</div>
+          <div class="small text-muted mt-1"><i class="fas fa-calculator me-1"></i>Formasi kebutuhan per unit &amp; profesi</div>
         </div>
       </div>
       <div class="col-md-4">
         <div class="metric-card border-start border-4 border-success">
           <div class="metric-label">Ketenagaan Eksisting (Riil)</div>
-          <div class="metric-value text-success mt-1">357</div>
+          <div class="metric-value text-success mt-1" id="val-pola-eksisting">0</div>
           <div class="small text-muted mt-1"><i class="fas fa-users me-1"></i>Pegawai aktif saat ini</div>
         </div>
       </div>
       <div class="col-md-4">
         <div class="metric-card border-start border-4 border-warning">
           <div class="metric-label">Defisit / Selisih Kebutuhan</div>
-          <div class="metric-value text-warning mt-1">-28</div>
-          <div class="small text-muted mt-1"><i class="fas fa-user-plus text-warning me-1"></i>Usulan formasi rekrutmen baru</div>
+          <div class="metric-value text-warning mt-1" id="val-pola-selisih">0</div>
+          <div class="small text-muted mt-1"><i class="fas fa-user-plus text-warning me-1"></i>Selisih formasi ketenagaan</div>
         </div>
       </div>
     </div>
 
     <div class="card shadow-sm border-0 mb-4">
-      <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-        <h6 class="mb-0 fw-bold text-dark"><i class="fas fa-balance-scale me-2"></i>Komparasi Kebutuhan Riil vs Standar WISN per Ruangan</h6>
-        <span class="badge bg-light text-dark border">Tahun Analisis: 2026</span>
+      <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h6 class="mb-0 fw-bold text-dark"><i class="fas fa-balance-scale me-2"></i>Komparasi Kebutuhan Riil vs Standar per Ruangan</h6>
+        <div class="d-flex align-items-center gap-2">
+          <input type="text" class="form-control form-control-sm no-print" id="filter-pola-search" placeholder="Cari unit / profesi..." style="width: 200px;">
+          <span class="badge bg-light text-dark border" id="badge-pola-tahun">Tahun Analisis: -</span>
+        </div>
       </div>
       <div class="table-responsive">
         <table class="table table-hover table-striped align-middle mb-0" style="font-size: 0.85rem;">
@@ -84,53 +83,18 @@
               <th class="text-center" style="width: 50px;">No</th>
               <th>Unit / Instalasi</th>
               <th>Profesi / Formasi</th>
-              <th class="text-center">Kebutuhan WISN</th>
+              <th class="text-center">Kebutuhan</th>
               <th class="text-center">Eksisting</th>
               <th class="text-center">Selisih</th>
               <th>Status Pemenuhan</th>
               <th>Rekomendasi</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody id="tbody-pola">
             <tr>
-              <td class="text-center">1</td>
-              <td class="fw-bold">IGD (Instalasi Gawat Darurat)</td>
-              <td>Perawat Mahir Gadar</td>
-              <td class="text-center fw-bold">32</td>
-              <td class="text-center">28</td>
-              <td class="text-center text-danger fw-bold">-4</td>
-              <td><span class="badge bg-danger">Kurang (87.5%)</span></td>
-              <td>Penambahan formasi perawat IGD</td>
-            </tr>
-            <tr>
-              <td class="text-center">2</td>
-              <td class="fw-bold">ICU / ICCU</td>
-              <td>Perawat Kritis Bersertifikat</td>
-              <td class="text-center fw-bold">20</td>
-              <td class="text-center">16</td>
-              <td class="text-center text-danger fw-bold">-4</td>
-              <td><span class="badge bg-danger">Kurang (80%)</span></td>
-              <td>Pelatihan sertifikasi intensif perawat</td>
-            </tr>
-            <tr>
-              <td class="text-center">3</td>
-              <td class="fw-bold">Instalasi Farmasi</td>
-              <td>Apoteker Pendamping</td>
-              <td class="text-center fw-bold">10</td>
-              <td class="text-center">10</td>
-              <td class="text-center text-success fw-bold">0</td>
-              <td><span class="badge bg-success">Optimal (100%)</span></td>
-              <td>Pertahankan formasi</td>
-            </tr>
-            <tr>
-              <td class="text-center">4</td>
-              <td class="fw-bold">Instalasi Radiologi</td>
-              <td>Radiografer</td>
-              <td class="text-center fw-bold">12</td>
-              <td class="text-center">9</td>
-              <td class="text-center text-danger fw-bold">-3</td>
-              <td><span class="badge bg-warning text-dark">Kurang (75%)</span></td>
-              <td>Rekrutmen Radiografer D-IV</td>
+              <td colspan="8" class="text-center py-4 text-muted">
+                <span class="spinner-border spinner-border-sm me-2"></span>Memuat data pola ketenagaan...
+              </td>
             </tr>
           </tbody>
         </table>
@@ -138,3 +102,110 @@
     </div>
   </div>
 </template>
+
+<script type="module">
+  import { httpGet } from './assets/js/core/http.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml, evoExportExcel } from './assets/js/core/ui.js';
+
+  const apiUrl = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : `${window.location.origin}/evoHRIS_v2.1/api`;
+
+  let allRows = [];
+  let filteredRows = [];
+
+  async function loadData() {
+    try {
+      evoShowLoader();
+      const res = await httpGet(`${apiUrl}/pegawai/laporan/pola-ketenagaan`);
+      evoHideLoader();
+
+      if (res && res.code === 200 && res.data) {
+        const d = res.data;
+        const s = d.summary || {};
+        document.getElementById('val-pola-kebutuhan').textContent = s.total_kebutuhan ?? 0;
+        document.getElementById('val-pola-eksisting').textContent = s.total_eksisting ?? 0;
+        const selisih = Number(s.selisih ?? 0);
+        const selEl = document.getElementById('val-pola-selisih');
+        if (selEl) {
+          selEl.textContent = selisih > 0 ? `+${selisih}` : String(selisih);
+        }
+        document.getElementById('badge-pola-tahun').textContent = `Tahun Analisis: ${d.tahun || new Date().getFullYear()}`;
+
+        allRows = Array.isArray(d.rows) ? d.rows : [];
+        applyFilter();
+      } else {
+        allRows = [];
+        applyFilter();
+        evoAlert(res?.message || 'Gagal memuat laporan pola ketenagaan.', 'warning');
+      }
+    } catch (err) {
+      evoHideLoader();
+      console.error('Error load pola ketenagaan:', err);
+      evoAlert('Terjadi kesalahan saat menghubungi server.', 'danger');
+    }
+  }
+
+  function applyFilter() {
+    const q = (document.getElementById('filter-pola-search')?.value || '').trim().toLowerCase();
+    filteredRows = !q
+      ? [...allRows]
+      : allRows.filter(r =>
+          (r.unit && r.unit.toLowerCase().includes(q)) ||
+          (r.profesi && r.profesi.toLowerCase().includes(q))
+        );
+    renderTable();
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('tbody-pola');
+    if (!tbody) return;
+
+    if (!filteredRows.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">Tidak ada data pola ketenagaan</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filteredRows.map((r, i) => {
+      const sel = Number(r.selisih ?? 0);
+      const selCls = sel < 0 ? 'text-danger' : 'text-success';
+      const pct = Number(r.persentase ?? 100);
+      const badgeCls = pct >= 100 ? 'bg-success' : (pct >= 80 ? 'bg-warning text-dark' : 'bg-danger');
+
+      return `
+        <tr>
+          <td class="text-center">${i + 1}</td>
+          <td class="fw-bold">${evoEscHtml(r.unit || '-')}</td>
+          <td>${evoEscHtml(r.profesi || '-')}</td>
+          <td class="text-center fw-bold">${r.kebutuhan ?? 0}</td>
+          <td class="text-center">${r.eksisting ?? 0}</td>
+          <td class="text-center ${selCls} fw-bold">${sel > 0 ? '+' + sel : sel}</td>
+          <td><span class="badge ${badgeCls}">${evoEscHtml(r.status_pemenuhan || 'Optimal')} (${pct}%)</span></td>
+          <td>${evoEscHtml(r.rekomendasi || '-')}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function handleExportExcel() {
+    if (!filteredRows.length) {
+      evoAlert('Tidak ada data untuk diekspor.', 'info');
+      return;
+    }
+    evoExportExcel(
+      `Laporan_Pola_Ketenagaan_${new Date().toISOString().slice(0, 10)}.xls`,
+      ['No', 'Unit / Instalasi', 'Profesi / Formasi', 'Kebutuhan', 'Eksisting', 'Selisih', 'Status Pemenuhan', 'Rekomendasi'],
+      filteredRows.map((r, i) => [i + 1, r.unit || '-', r.profesi || '-', r.kebutuhan ?? 0, r.eksisting ?? 0, r.selisih ?? 0, `${r.status_pemenuhan || ''} (${r.persentase ?? 100}%)`, r.rekomendasi || '-']),
+      { title: 'Laporan Pola Ketenagaan', sheetName: 'Pola Ketenagaan' }
+    );
+  }
+
+  document.getElementById('filter-pola-search')?.addEventListener('input', applyFilter);
+  document.getElementById('btn-print-pola')?.addEventListener('click', () => window.print());
+  document.getElementById('btn-excel-pola')?.addEventListener('click', handleExportExcel);
+
+  window.vpolaketenagaan = { loadData };
+  document.vpolaketenagaan = window.vpolaketenagaan;
+
+  loadData();
+</script>

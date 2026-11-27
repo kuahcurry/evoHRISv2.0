@@ -53,11 +53,18 @@
     justify-content: center;
     box-shadow: 0 2px 5px rgba(0,0,0,0.2);
   }
-  .nav-tabs-pegawai {
+  .detail-pegawai-tabs {
+    border: 0 !important;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    overflow: visible !important;
+  }
+  .detail-pegawai-tabs .nav-tabs {
     border-bottom: 2px solid #edf2f7;
     gap: 0.25rem;
+    padding: 0.5rem 1rem 0 1rem;
+    background: #ffffff;
   }
-  .nav-tabs-pegawai .nav-link {
+  .detail-pegawai-tabs .nav-tabs .nav-link {
     font-size: 0.82rem;
     font-weight: 600;
     color: #64748b;
@@ -67,14 +74,20 @@
     border-radius: 0;
     transition: all 0.2s ease;
   }
-  .nav-tabs-pegawai .nav-link:hover {
+  .detail-pegawai-tabs .nav-tabs .nav-link:hover {
     color: #2c7be5;
     border-bottom-color: #cbd5e1;
   }
-  .nav-tabs-pegawai .nav-link.active {
+  .detail-pegawai-tabs .nav-tabs .nav-link.active {
     color: #2c7be5;
     background: transparent;
     border-bottom: 2px solid #2c7be5;
+  }
+  .detail-pegawai-tabs .tab-content {
+    overflow: visible !important;
+    max-height: none !important;
+    border: none !important;
+    background: #ffffff;
   }
   .tab-badge {
     font-size: 0.7rem;
@@ -83,7 +96,7 @@
     background: #edf2f7;
     color: #475569;
   }
-  .nav-tabs-pegawai .nav-link.active .tab-badge {
+  .detail-pegawai-tabs .nav-tabs .nav-link.active .tab-badge {
     background: rgba(44, 123, 229, 0.15);
     color: #2c7be5;
   }
@@ -96,25 +109,815 @@
   }
 </style>
 
-<script type="module">
-  import { httpGet, httpPost } from './assets/js/core/http.js';
+<template>
+  <div class="container-fluid px-3 py-3">
+    <!-- State Loading -->
+    <div id="detail-loading-state" class="text-center py-5">
+      <div class="spinner-border text-primary mb-2" role="status"></div>
+      <div class="text-muted small">Memuat detail profil dan 18 riwayat kepegawaian...</div>
+    </div>
 
-  const apiUrl = (typeof config !== 'undefined' && config.api_url) 
-    ? config.api_url 
+    <!-- Main Content -->
+    <div id="detail-main-content" class="d-none">
+      <!-- Profile Hero Card -->
+      <div class="profile-hero-card mb-3">
+        <div class="profile-cover position-relative">
+          <div class="position-absolute top-0 end-0 p-3">
+            <button type="button" class="btn btn-light btn-sm shadow-sm" id="btn-kembali-ke-direktori">
+              <i class="fas fa-arrow-left me-1"></i> Kembali ke Direktori
+            </button>
+          </div>
+        </div>
+        <div class="p-3 pt-0">
+          <div class="d-flex flex-wrap align-items-end justify-content-between gap-3">
+            <div class="d-flex align-items-end gap-3">
+              <div id="header-avatar-container" class="profile-avatar-wrap">
+                <!-- Avatar Loaded Dynamically -->
+              </div>
+              <input type="file" id="input-quick-foto" class="d-none" accept="image/jpeg,image/png,image/jpg">
+              <div class="mb-2">
+                <h4 class="mb-1 text-dark fw-bold" id="header-nama">-</h4>
+                <div class="d-flex flex-wrap align-items-center gap-2 text-muted small">
+                  <span><i class="fas fa-id-badge text-primary me-1"></i>NIP: <strong id="header-nip">-</strong></span>
+                  <span class="text-secondary opacity-50">|</span>
+                  <span><i class="fas fa-id-card text-info me-1"></i>NIK: <span id="header-nik">-</span></span>
+                  <span class="text-secondary opacity-50">|</span>
+                  <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="fas fa-check-circle me-1"></i><span id="header-status">Pegawai</span></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Top Actions -->
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <button type="button" class="btn btn-outline-primary btn-sm" id="btn-modal-ganti-pass">
+                <i class="fas fa-key me-1"></i> Ganti Password
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-cetak-riwayat-a4">
+                <i class="fas fa-print me-1"></i> Cetak Riwayat Pegawai
+              </button>
+            </div>
+          </div>
+
+          <!-- Metadata Badges Bar -->
+          <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
+            <div class="badge bg-light text-dark border py-2 px-3 fw-normal">
+              <i class="fas fa-hospital me-1 text-primary"></i> Unit: <strong id="header-bagian">-</strong>
+            </div>
+            <div class="badge bg-light text-dark border py-2 px-3 fw-normal">
+              <i class="fas fa-briefcase me-1 text-info"></i> Jabatan: <strong id="header-jabatan">-</strong>
+            </div>
+            <div class="badge bg-light text-dark border py-2 px-3 fw-normal">
+              <i class="fas fa-medal me-1 text-warning"></i> Pangkat: <strong id="header-pangkat">-</strong>
+            </div>
+            <div class="badge bg-light text-dark border py-2 px-3 fw-normal">
+              <i class="fas fa-calendar-alt me-1 text-success"></i> TMT: <strong id="header-tgl-masuk">-</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- EvoTabs Target -->
+      <div id="detailPegawaiTabs" class="detail-pegawai-tabs mb-4" data-lazy-load="false" data-active-only="false" height="none"></div>
+
+      <!-- Hidden Source Panes moved into EvoTabs at init -->
+      <div id="detailPegawaiTabsSource" class="d-none">
+        <!-- TAB 1: FORM EDIT PROFIL & BIODATA -->
+        <div data-tab-id="tab-profil" data-tab-tag="profil" data-tab-label='<i class="fas fa-user-circle me-1"></i> Biodata & Profil'>
+          <form id="form-edit-profil-pegawai">
+            <div class="row g-3">
+              <div class="col-lg-12">
+                <h6 class="fw-bold text-primary mb-3 border-bottom pb-2">
+                  <i class="fas fa-id-card me-1"></i> Identitas Pribadi
+                </h6>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Gelar Depan</label>
+                <input type="text" class="form-control form-control-sm" id="edit-gelar-depan">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Nama Lengkap <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm" id="edit-nama" required>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">Gelar Belakang</label>
+                <input type="text" class="form-control form-control-sm" id="edit-gelar-belakang">
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">NIP Pegawai</label>
+                <input type="text" class="form-control form-control-sm" id="edit-nip">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">NIK (KTP)</label>
+                <input type="text" class="form-control form-control-sm" id="edit-nik" maxlength="16">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">Nomor Kartu Keluarga (KK)</label>
+                <input type="text" class="form-control form-control-sm" id="edit-kk" maxlength="16">
+              </div>
+
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Jenis Kelamin</label>
+                <select class="form-select form-select-sm" id="edit-jk">
+                  <option value="L">Laki-laki</option>
+                  <option value="P">Perempuan</option>
+                </select>
+              </div>
+              <div class="col-md-5">
+                <label class="form-label small fw-semibold text-muted mb-1">Tempat Lahir</label>
+                <input type="text" class="form-control form-control-sm" id="edit-tempat-lahir">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">Tanggal Lahir</label>
+                <input type="date" class="form-control form-control-sm" id="edit-tgl-lahir">
+              </div>
+
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Agama</label>
+                <select class="form-select form-select-sm" id="edit-agama"></select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Gol. Darah</label>
+                <select class="form-select form-select-sm" id="edit-goldar"></select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Rhesus</label>
+                <select class="form-select form-select-sm" id="edit-rhesus">
+                  <option value="">-</option>
+                  <option value="+">+</option>
+                  <option value="-">-</option>
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Status Nikah</label>
+                <select class="form-select form-select-sm" id="edit-status-nikah"></select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Pendidikan Terakhir</label>
+                <select class="form-select form-select-sm" id="edit-pendidikan" readonly="false"></select>
+              </div>
+
+              <!-- Penempatan -->
+              <div class="col-lg-12 mt-4">
+                <h6 class="fw-bold text-primary mb-3 border-bottom pb-2">
+                  <i class="fas fa-briefcase me-1"></i> Penempatan & Status Kerja
+                </h6>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">Bagian / Unit Kerja</label>
+                <select class="form-select form-select-sm" id="edit-bagian" readonly="false"></select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">Jabatan Pegawai</label>
+                <select class="form-select form-select-sm" id="edit-jabatan" readonly="false"></select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">Pangkat / Golongan</label>
+                <select class="form-select form-select-sm" id="edit-pangkat" readonly="false"></select>
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">Jenis Pegawai</label>
+                <select class="form-select form-select-sm" id="edit-jenis-pegawai" readonly="false"></select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">TMT Mulai Bekerja</label>
+                <input type="date" class="form-control form-control-sm" id="edit-tgl-masuk">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">Status Kerja</label>
+                <select class="form-select form-select-sm" id="edit-status-aktif">
+                  <option value="1">Aktif</option>
+                  <option value="0">Non-Aktif</option>
+                </select>
+              </div>
+
+              <!-- Kontak & Domisili -->
+              <div class="col-lg-12 mt-4">
+                <h6 class="fw-bold text-primary mb-3 border-bottom pb-2">
+                  <i class="fas fa-map-marker-alt me-1"></i> Kontak & Domisili
+                </h6>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">No. Handphone / WhatsApp</label>
+                <input type="text" class="form-control form-control-sm" id="edit-hp">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Email Aktif</label>
+                <input type="email" class="form-control form-control-sm" id="edit-email">
+              </div>
+              <div class="col-md-12">
+                <label class="form-label small fw-semibold text-muted mb-1">Alamat Jalan</label>
+                <textarea class="form-control form-control-sm" id="edit-alamat" rows="2"></textarea>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Provinsi</label>
+                <select class="form-select form-select-sm" id="edit-provinsi" readonly="false"></select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Kabupaten / Kota</label>
+                <select class="form-select form-select-sm" id="edit-kabupaten" readonly="false"></select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Kecamatan</label>
+                <select class="form-select form-select-sm" id="edit-kecamatan" readonly="false"></select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Kelurahan / Desa</label>
+                <select class="form-select form-select-sm" id="edit-kelurahan" readonly="false"></select>
+              </div>
+
+              <!-- BPJS & Pajak -->
+              <div class="col-lg-12 mt-4">
+                <h6 class="fw-bold text-primary mb-3 border-bottom pb-2">
+                  <i class="fas fa-shield-alt me-1"></i> Jaminan & Perpajakan
+                </h6>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">BPJS Kesehatan</label>
+                <input type="text" class="form-control form-control-sm" id="edit-bpjs-kes">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">BPJS Ketenagakerjaan</label>
+                <input type="text" class="form-control form-control-sm" id="edit-bpjs-tk">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">NPWP</label>
+                <input type="text" class="form-control form-control-sm" id="edit-npwp">
+              </div>
+
+              <div class="col-12 text-end mt-4">
+                <button type="submit" class="btn btn-primary btn-sm px-4" id="btn-simpan-update-profil">
+                  <i class="fas fa-save me-1"></i> Simpan Perubahan Profil
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- TAB 2: PENEMPATAN -->
+        <div data-tab-id="tab-penempatan" data-tab-tag="penempatan" data-tab-label='<i class="fas fa-hospital-user me-1"></i> Penempatan <span class="tab-badge" id="badge-count-penempatan">0</span>'>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-hospital-user text-primary me-2"></i>Riwayat Penempatan Unit</h6>
+            <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="penempatan">
+              <i class="fas fa-plus me-1"></i> Tambah Penempatan
+            </button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover table-striped riwayat-table align-middle">
+              <thead>
+                <tr>
+                  <th class="text-center" style="width: 40px;">No</th>
+                  <th>Unit / Bagian</th>
+                  <th>Jabatan</th>
+                  <th>Tgl Mulai</th>
+                  <th>Tgl Selesai</th>
+                  <th>Keterangan</th>
+                  <th class="text-end" style="width: 90px;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="table-penempatan-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 3: PENDIDIKAN -->
+        <div data-tab-id="tab-pendidikan" data-tab-tag="pendidikan" data-tab-label='<i class="fas fa-graduation-cap me-1"></i> Pendidikan <span class="tab-badge" id="badge-count-pendidikan">0</span>'>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-graduation-cap text-primary me-2"></i>Riwayat Pendidikan Formal</h6>
+            <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="pendidikan">
+              <i class="fas fa-plus me-1"></i> Tambah Pendidikan
+            </button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover table-striped riwayat-table align-middle">
+              <thead>
+                <tr>
+                  <th class="text-center" style="width: 40px;">No</th>
+                  <th>Jenjang</th>
+                  <th>Institusi / Universitas</th>
+                  <th>Jurusan</th>
+                  <th>Tahun Lulus</th>
+                  <th>No. Ijazah</th>
+                  <th class="text-end" style="width: 90px;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="table-pendidikan-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 4: PELATIHAN -->
+        <div data-tab-id="tab-pelatihan" data-tab-tag="pelatihan" data-tab-label='<i class="fas fa-chalkboard-teacher me-1"></i> Pelatihan <span class="tab-badge" id="badge-count-pelatihan">0</span>'>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-chalkboard-teacher text-primary me-2"></i>Riwayat Diklat & Kursus</h6>
+            <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="pelatihan">
+              <i class="fas fa-plus me-1"></i> Tambah Pelatihan
+            </button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover table-striped riwayat-table align-middle">
+              <thead>
+                <tr>
+                  <th class="text-center" style="width: 40px;">No</th>
+                  <th>Nama Pelatihan</th>
+                  <th>Penyelenggara</th>
+                  <th>Tanggal</th>
+                  <th>Durasi (Jam)</th>
+                  <th>No. Sertifikat</th>
+                  <th class="text-end" style="width: 90px;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="table-pelatihan-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 5: STR & SIP -->
+        <div data-tab-id="tab-medis" data-tab-tag="medis" data-tab-label='<i class="fas fa-stethoscope me-1"></i> STR & SIP'>
+          <div class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-id-card-alt text-primary me-2"></i>Surat Tanda Registrasi (STR Nakes)</h6>
+              <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="str">
+                <i class="fas fa-plus me-1"></i> Tambah STR
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover table-striped riwayat-table align-middle">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width: 40px;">No</th>
+                    <th>Nomor STR</th>
+                    <th>Tgl Terbit</th>
+                    <th>Berlaku Sampai</th>
+                    <th>Keterangan</th>
+                    <th class="text-end" style="width: 90px;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="table-str-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-file-medical text-primary me-2"></i>Surat Izin Praktik (SIP Dokter / Nakes)</h6>
+              <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="sip">
+                <i class="fas fa-plus me-1"></i> Tambah SIP
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover table-striped riwayat-table align-middle">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width: 40px;">No</th>
+                    <th>Nomor SIP</th>
+                    <th>Instansi Penerbit</th>
+                    <th>Tgl Berlaku</th>
+                    <th>Berlaku Sampai</th>
+                    <th class="text-end" style="width: 90px;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="table-sip-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 6: MUTASI & PROMOSI -->
+        <div data-tab-id="tab-karir" data-tab-tag="karir" data-tab-label='<i class="fas fa-chart-line me-1"></i> Mutasi & Promosi'>
+          <div class="mb-4">
+            <h6 class="fw-bold mb-2 text-dark"><i class="fas fa-exchange-alt text-primary me-2"></i>Catatan Mutasi Internal</h6>
+            <div class="table-responsive">
+              <table class="table table-hover table-striped riwayat-table align-middle">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width: 40px;">No</th>
+                    <th>No. SK</th>
+                    <th>Tgl SK</th>
+                    <th>Unit Lama</th>
+                    <th>Unit Baru</th>
+                    <th>Keterangan</th>
+                    <th class="text-end" style="width: 90px;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="table-mutasi-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h6 class="fw-bold mb-2 text-dark"><i class="fas fa-level-up-alt text-primary me-2"></i>Catatan Promosi & Kepangkatan</h6>
+            <div class="table-responsive">
+              <table class="table table-hover table-striped riwayat-table align-middle">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width: 40px;">No</th>
+                    <th>No. SK</th>
+                    <th>Tgl SK</th>
+                    <th>Jabatan Lama</th>
+                    <th>Jabatan Baru</th>
+                    <th>Pangkat Baru</th>
+                    <th class="text-end" style="width: 90px;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="table-promosi-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 7: KONTRAK KERJA -->
+        <div data-tab-id="tab-kontrak" data-tab-tag="kontrak" data-tab-label='<i class="fas fa-file-contract me-1"></i> Kontrak <span class="tab-badge" id="badge-count-kontrak">0</span>'>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-file-contract text-primary me-2"></i>Riwayat Perjanjian Kerja (PKWT / Kontrak)</h6>
+            <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="kontrak">
+              <i class="fas fa-plus me-1"></i> Tambah Kontrak
+            </button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover table-striped riwayat-table align-middle">
+              <thead>
+                <tr>
+                  <th class="text-center" style="width: 40px;">No</th>
+                  <th>No. Kontrak</th>
+                  <th>Mulai</th>
+                  <th>Akhir</th>
+                  <th>Keterangan</th>
+                  <th class="text-end" style="width: 90px;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="table-kontrak-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 8: CUTI & IZIN -->
+        <div data-tab-id="tab-cuti" data-tab-tag="cuti" data-tab-label='<i class="fas fa-calendar-minus me-1"></i> Cuti <span class="tab-badge" id="badge-count-cuti">0</span>'>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-calendar-minus text-primary me-2"></i>Riwayat Cuti & Izin Pegawai</h6>
+            <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="cuti">
+              <i class="fas fa-plus me-1"></i> Ajukan / Catat Cuti
+            </button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover table-striped riwayat-table align-middle">
+              <thead>
+                <tr>
+                  <th class="text-center" style="width: 40px;">No</th>
+                  <th>Jenis Cuti</th>
+                  <th>Dari</th>
+                  <th>Sampai</th>
+                  <th>Hari</th>
+                  <th>Alasan</th>
+                  <th class="text-end" style="width: 90px;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="table-cuti-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 9: KELUARGA -->
+        <div data-tab-id="tab-keluarga" data-tab-tag="keluarga" data-tab-label='<i class="fas fa-users me-1"></i> Keluarga <span class="tab-badge" id="badge-count-keluarga">0</span>'>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-users text-primary me-2"></i>Susunan Anggota Keluarga & Tanggungan</h6>
+            <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="keluarga">
+              <i class="fas fa-plus me-1"></i> Tambah Keluarga
+            </button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover table-striped riwayat-table align-middle">
+              <thead>
+                <tr>
+                  <th class="text-center" style="width: 40px;">No</th>
+                  <th>Nama Anggota</th>
+                  <th>Hubungan</th>
+                  <th>Tempat Lahir</th>
+                  <th>Tgl Lahir</th>
+                  <th>Pekerjaan</th>
+                  <th class="text-end" style="width: 90px;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="table-keluarga-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 10: PENGALAMAN & SKILL -->
+        <div data-tab-id="tab-skill" data-tab-tag="skill" data-tab-label='<i class="fas fa-briefcase me-1"></i> Pengalaman & Skill'>
+          <div class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-history text-primary me-2"></i>Pengalaman Kerja Terdahulu</h6>
+              <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="pengalaman">
+                <i class="fas fa-plus me-1"></i> Tambah Pengalaman
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover table-striped riwayat-table align-middle">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width: 40px;">No</th>
+                    <th>Instansi / Perusahaan</th>
+                    <th>Jabatan</th>
+                    <th>Mulai</th>
+                    <th>Selesai</th>
+                    <th>Deskripsi</th>
+                    <th class="text-end" style="width: 90px;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="table-pengalaman-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-star text-warning me-2"></i>Keahlian Spesifik</h6>
+                <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="keahlian">
+                  <i class="fas fa-plus me-1"></i> Tambah
+                </button>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover table-striped riwayat-table align-middle">
+                  <thead>
+                    <tr>
+                      <th class="text-center" style="width: 40px;">No</th>
+                      <th>Keahlian</th>
+                      <th>Tingkat</th>
+                      <th>Sertifikasi</th>
+                      <th class="text-end" style="width: 80px;">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="table-keahlian-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-language text-info me-2"></i>Kemampuan Bahasa & IT</h6>
+                <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="kemampuan">
+                  <i class="fas fa-plus me-1"></i> Tambah
+                </button>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover table-striped riwayat-table align-middle">
+                  <thead>
+                    <tr>
+                      <th class="text-center" style="width: 40px;">No</th>
+                      <th>Kemampuan</th>
+                      <th>Tingkat</th>
+                      <th>Keterangan</th>
+                      <th class="text-end" style="width: 80px;">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="table-kemampuan-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 11: MCU & KESEHATAN -->
+        <div data-tab-id="tab-kesehatan" data-tab-tag="kesehatan" data-tab-label='<i class="fas fa-heartbeat me-1"></i> MCU <span class="tab-badge" id="badge-count-mcu">0</span>'>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-heartbeat text-danger me-2"></i>Medical Check Up (Pemeriksaan Kesehatan Berkala)</h6>
+            <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="mcu">
+              <i class="fas fa-plus me-1"></i> Tambah Hasil MCU
+            </button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover table-striped riwayat-table align-middle">
+              <thead>
+                <tr>
+                  <th class="text-center" style="width: 40px;">No</th>
+                  <th>Tanggal MCU</th>
+                  <th>Hasil Pemeriksaan</th>
+                  <th>Dokter Pemeriksa</th>
+                  <th>Catatan / Rekomendasi</th>
+                  <th class="text-end" style="width: 90px;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="table-mcu-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 12: PRESTASI & DISIPLIN -->
+        <div data-tab-id="tab-disiplin" data-tab-tag="disiplin" data-tab-label='<i class="fas fa-award me-1"></i> Prestasi & Disiplin'>
+          <div class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-award text-success me-2"></i>Penghargaan & Prestasi Kerja</h6>
+              <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="penghargaan">
+                <i class="fas fa-plus me-1"></i> Tambah Penghargaan
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover table-striped riwayat-table align-middle">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width: 40px;">No</th>
+                    <th>Nama Penghargaan</th>
+                    <th>Instansi Pemberi</th>
+                    <th>Tahun</th>
+                    <th>Keterangan</th>
+                    <th class="text-end" style="width: 90px;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="table-penghargaan-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-gavel text-danger me-2"></i>Catatan Disiplin & Sanksi</h6>
+              <button type="button" class="btn btn-sm btn-outline-danger btn-open-modal-riwayat" data-mode="sanksi">
+                <i class="fas fa-plus me-1"></i> Tambah Sanksi
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover table-striped riwayat-table align-middle">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width: 40px;">No</th>
+                    <th>Tingkat Sanksi</th>
+                    <th>No. SK</th>
+                    <th>Tanggal</th>
+                    <th>Pelanggaran</th>
+                    <th class="text-end" style="width: 90px;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="table-sanksi-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 13: PHK & PENSIUN -->
+        <div data-tab-id="tab-phk" data-tab-tag="phk" data-tab-label='<i class="fas fa-user-times me-1"></i> PHK & Pensiun'>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-user-times text-danger me-2"></i>Catatan Pemberhentian Kerja / PHK / Pensiun</h6>
+            <button type="button" class="btn btn-sm btn-outline-danger btn-open-modal-riwayat" data-mode="phk">
+              <i class="fas fa-plus me-1"></i> Tambah Catatan PHK
+            </button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover table-striped riwayat-table align-middle">
+              <thead>
+                <tr>
+                  <th class="text-center" style="width: 40px;">No</th>
+                  <th>Status / Alasan PHK</th>
+                  <th>No. SK</th>
+                  <th>Tanggal Efektif</th>
+                  <th>Keterangan</th>
+                  <th class="text-end" style="width: 90px;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="table-phk-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 14: ARSIP RAK & BUKU TANAH -->
+        <div data-tab-id="tab-arsip" data-tab-tag="arsip" data-tab-label='<i class="fas fa-archive me-1"></i> Lemari Rak & Buku Tanah'>
+          <div class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div>
+                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-archive text-primary me-2"></i>Lokasi Rak Lemari Arsip Dokumen (tb_rak)</h6>
+                <small class="text-muted">Manajemen penempatan berkas fisik pegawai di lemari arsip kepegawaian RS</small>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="rak">
+                <i class="fas fa-plus me-1"></i> Tambah Rak Lemari
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover table-striped riwayat-table align-middle">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width: 40px;">No</th>
+                    <th>Nomor Lemari</th>
+                    <th>Nama / Posisi Rak</th>
+                    <th class="text-end" style="width: 90px;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="table-rak-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div>
+                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-book text-success me-2"></i>Buku Tanah & Legalitas Aset (tb_buku_tanah)</h6>
+                <small class="text-muted">Pencatatan arsip sertifikat hak dan buku tanah legalitas Rumah Sakit</small>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-success btn-open-modal-riwayat" data-mode="buku">
+                <i class="fas fa-plus me-1"></i> Tambah Buku Tanah
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover table-striped riwayat-table align-middle">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width: 40px;">No</th>
+                    <th>No. Hak</th>
+                    <th>Jenis Hak</th>
+                    <th>Tahun</th>
+                    <th>Lemari</th>
+                    <th>Rak</th>
+                    <th class="text-end" style="width: 90px;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="table-buku-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EvoPopup Hosts -->
+    <div id="popup-ganti-password"></div>
+    <div id="popup-tambah-riwayat"></div>
+  </div>
+</template>
+
+<script type="module">
+  import { httpGet, httpPost, httpPostFormData } from './assets/js/core/http.js';
+  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import EvoSelector from './components/EvoSelector.js';
+  import EvoPopup from './components/EvoPopup.js';
+  import EvoTabs from './components/EvoTabs.js';
+
+  const apiUrl = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
     : `${window.location.origin}/evoHRIS_v2.1/api`;
 
   let currentPegawaiId = null;
   let detailData = null;
   let masterData = {};
+  let popupGantiPass = null;
+  let popupRiwayat = null;
+  let tabsInstance = null;
+
+  const EDIT_SELECT_IDS = [
+    'edit-jk', 'edit-agama', 'edit-goldar', 'edit-rhesus', 'edit-status-nikah',
+    'edit-pendidikan', 'edit-bagian', 'edit-jabatan', 'edit-pangkat',
+    'edit-jenis-pegawai', 'edit-status-aktif',
+    'edit-provinsi', 'edit-kabupaten', 'edit-kecamatan', 'edit-kelurahan'
+  ];
+
+  async function initTabs() {
+    const source = document.getElementById('detailPegawaiTabsSource');
+    const host = document.getElementById('detailPegawaiTabs');
+    if (!source || !host) return;
+
+    const panes = Array.from(source.children).filter(el => el.dataset.tabId);
+    const tabDefs = panes.map((pane, idx) => ({
+      id: pane.dataset.tabId,
+      tag: pane.dataset.tabTag || pane.dataset.tabId,
+      label: pane.dataset.tabLabel || pane.dataset.tabId,
+      type: 'text',
+      content: pane.innerHTML,
+      closeable: false,
+      active: idx === 0
+    }));
+
+    source.remove();
+    tabsInstance = new EvoTabs('detailPegawaiTabs', tabDefs);
+  }
+
+  function initProfileSelectors() {
+    EDIT_SELECT_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el && !el.evoSelector) {
+        new EvoSelector(id);
+      }
+    });
+  }
+
+  function initPopups() {
+    if (document.getElementById('popup-ganti-password') && !popupGantiPass) {
+      popupGantiPass = new EvoPopup('popup-ganti-password');
+    }
+    if (document.getElementById('popup-tambah-riwayat') && !popupRiwayat) {
+      popupRiwayat = new EvoPopup('popup-tambah-riwayat');
+    }
+  }
 
   async function init() {
-    // Ambil ID pegawai dari sessionStorage, window, atau URL query
     const urlParams = new URLSearchParams(window.location.search);
-    currentPegawaiId = sessionStorage.getItem('selected_pegawai_id') 
-      || window.selected_pegawai_id 
-      || urlParams.get('id') 
+    currentPegawaiId = sessionStorage.getItem('selected_pegawai_id')
+      || window.selected_pegawai_id
+      || urlParams.get('id')
       || '1666';
 
+    await initTabs();
+    initProfileSelectors();
+    initPopups();
     bindHeaderEvents();
     await loadMasterDropdowns();
     await loadDetailData();
@@ -135,8 +938,8 @@
   function populateDropdowns() {
     fillSelect('edit-agama', masterData.agama, 'KD_AGAMA', 'AGAMA', 'Pilih Agama');
     fillSelect('edit-identitas', masterData.identitas, 'KD_IDENTITAS', 'IDENTITAS', 'Pilih Identitas');
-    fillSelect('edit-goldar', masterData.gol_darah, 'KD_GOLONGAN_DARAH', 'GOLONGAN_DARAH', 'Pilih Golongan Darah');
-    fillSelect('edit-status-nikah', masterData.perkawinan, 'KD_STATUS_PERKAWINAN', 'STATUS_PERKAWINAN', 'Pilih Status Perkawinan');
+    fillSelect('edit-goldar', masterData.gol_darah || masterData.golda, 'KD_GOLONGAN_DARAH', 'GOLONGAN_DARAH', 'Pilih Golongan Darah');
+    fillSelect('edit-status-nikah', masterData.perkawinan || masterData.status_perkawinan, 'KD_STATUS_PERKAWINAN', 'STATUS_PERKAWINAN', 'Pilih Status Perkawinan');
     fillSelect('edit-bagian', masterData.bagian, 'KD_BAGIAN', 'BAGIAN', 'Pilih Bagian');
     fillSelect('edit-jabatan', masterData.jabatan, 'KD_JABATAN', 'JABATAN', 'Pilih Jabatan');
     fillSelect('edit-pangkat', masterData.pangkat, 'KD_PANGKAT', 'PANGKAT', 'Pilih Pangkat');
@@ -148,12 +951,20 @@
 
   function fillSelect(elId, list = [], valKey, textKey, placeholder) {
     const el = document.getElementById(elId);
-    if (!el) return;
-    let opts = `<option value="">-- ${placeholder} --</option>`;
+    if (!el || !Array.isArray(list)) return;
+
+    const opts = [{ text: `-- ${placeholder} --`, value: '' }];
     list.forEach(item => {
-      opts += `<option value="${item[valKey]}">${item[textKey]}</option>`;
+      const val = item[valKey] ?? item['KD_GOLDA'] ?? '';
+      const txt = item[textKey] ?? '';
+      opts.push({ text: String(txt), value: String(val) });
     });
-    el.innerHTML = opts;
+
+    if (el.evoSelector) {
+      el.evoSelector.addOptions(opts);
+    } else {
+      el.innerHTML = opts.map(o => `<option value="${evoEscHtml(o.value)}">${evoEscHtml(o.text)}</option>`).join('');
+    }
   }
 
   async function loadDetailData() {
@@ -171,11 +982,11 @@
         renderAllRiwayatTables();
         updateTabBadges();
       } else {
-        alert(res?.data?.message || 'Data pegawai tidak ditemukan.');
+        evoAlert(res?.data?.message || 'Data pegawai tidak ditemukan.', 'warning');
       }
     } catch (err) {
       console.error('Error load detail pegawai:', err);
-      alert('Gagal memuat detail pegawai dari server.');
+      evoAlert('Gagal memuat detail pegawai dari server.', 'danger');
     } finally {
       if (loadingCard) loadingCard.classList.add('d-none');
       if (mainContent) mainContent.classList.remove('d-none');
@@ -188,7 +999,6 @@
     const nik = p.NO_IDENTITAS || '-';
     const bagian = p.NAMA_BAGIAN || p.BAGIAN || '-';
     const jabatan = p.NAMA_JABATAN || p.JABATAN || '-';
-    const statusPeg = p.STATUS_PEGAWAI || '-';
     const pangkat = p.PANGKAT || '-';
     const tglMasuk = p.TGL_MASUK ? new Date(p.TGL_MASUK).toLocaleDateString('id-ID', { year: 'numeric', month: 'short', day: 'numeric' }) : '-';
 
@@ -203,8 +1013,8 @@
       headerStatus.innerText = isAktif ? 'Aktif' : 'Non-Aktif';
       const badgeParent = headerStatus.closest('.badge');
       if (badgeParent) {
-        badgeParent.className = isAktif 
-          ? 'badge bg-success-subtle text-success border border-success-subtle' 
+        badgeParent.className = isAktif
+          ? 'badge bg-success-subtle text-success border border-success-subtle'
           : 'badge bg-danger-subtle text-danger border border-danger-subtle';
       }
     }
@@ -213,17 +1023,22 @@
 
     const avatarWrap = document.getElementById('header-avatar-container');
     if (avatarWrap) {
-      const avatarSrc = p.FOTO ? `./assets/user/${p.FOTO}` : null;
+      const avatarSrc = p.FOTO ? `./assets/user/${encodeURIComponent(p.FOTO)}` : null;
+      const initial = evoEscHtml(nama.charAt(0).toUpperCase());
       if (avatarSrc) {
         avatarWrap.innerHTML = `
-          <img src="${avatarSrc}" class="profile-avatar-img" alt="${nama}" onerror="this.onerror=null;this.parentElement.innerHTML='<div class=\\'profile-avatar-placeholder\\'>${nama.charAt(0).toUpperCase()}</div>';">
+          <img src="${avatarSrc}" class="profile-avatar-img" alt="${evoEscHtml(nama)}" id="img-header-avatar">
           <button type="button" class="btn btn-sm btn-primary btn-change-photo" id="btn-trigger-upload-foto" title="Ganti Foto">
             <i class="fas fa-camera"></i>
           </button>
         `;
+        const imgEl = document.getElementById('img-header-avatar');
+        imgEl?.addEventListener('error', () => {
+          imgEl.outerHTML = `<div class="profile-avatar-placeholder">${initial}</div>`;
+        });
       } else {
         avatarWrap.innerHTML = `
-          <div class="profile-avatar-placeholder">${nama.charAt(0).toUpperCase()}</div>
+          <div class="profile-avatar-placeholder">${initial}</div>
           <button type="button" class="btn btn-sm btn-primary btn-change-photo" id="btn-trigger-upload-foto" title="Unggah Foto">
             <i class="fas fa-camera"></i>
           </button>
@@ -269,7 +1084,6 @@
     setVal('edit-bpjs-tk', p.NO_BPJS_TK);
     setVal('edit-npwp', p.NPWP);
 
-    // Cascading lokasi jika ada
     if (p.KD_PROVINSI) {
       loadKabupatenOptions(p.KD_PROVINSI, p.KD_KABUPATEN);
     }
@@ -316,7 +1130,6 @@
     } catch (e) { console.error(e); }
   }
 
-  // Update profil submit
   async function submitUpdateProfil(e) {
     if (e) e.preventDefault();
     const btn = document.getElementById('btn-simpan-update-profil');
@@ -346,7 +1159,7 @@
       KD_BAGIAN: document.getElementById('edit-bagian')?.value || '',
       KD_JABATAN: document.getElementById('edit-jabatan')?.value || '',
       KD_PANGKAT: document.getElementById('edit-pangkat')?.value || '',
-      KD_STATUS_PEGAWAI: document.getElementById('edit-status-pegawai')?.value || (currentPegawai?.KD_STATUS_PEGAWAI || ''),
+      KD_STATUS_PEGAWAI: document.getElementById('edit-status-pegawai')?.value || (detailData?.pegawai?.KD_STATUS_PEGAWAI || ''),
       KD_JENIS_PEGAWAI: document.getElementById('edit-jenis-pegawai')?.value || '',
       TGL_MASUK: document.getElementById('edit-tgl-masuk')?.value || '',
       STATUS_AKTIF: document.getElementById('edit-status-aktif')?.value || '1',
@@ -366,29 +1179,31 @@
     };
 
     try {
+      evoShowLoader();
       const res = await httpPost(`${apiUrl}/cPegawai/update_data_pegawai/${currentPegawaiId}`, payload);
+      evoHideLoader();
       if (btn) {
         btn.disabled = false;
         btn.innerHTML = oldText;
       }
 
       if (res && res.code === 200) {
-        alert('Data profil pegawai berhasil diperbarui!');
+        evoToast('Data profil pegawai berhasil diperbarui!', 'success');
         loadDetailData();
       } else {
-        alert(res?.data?.message || 'Gagal memperbarui profil pegawai.');
+        evoAlert(res?.data?.message || 'Gagal memperbarui profil pegawai.', 'danger');
       }
     } catch (err) {
+      evoHideLoader();
       console.error('Error update profil:', err);
       if (btn) {
         btn.disabled = false;
         btn.innerHTML = oldText;
       }
-      alert('Terjadi kesalahan saat menyimpan perubahan profil.');
+      evoAlert('Terjadi kesalahan saat menyimpan perubahan profil.', 'danger');
     }
   }
 
-  // --- RIWAYAT TABLES RENDERING ---
   function renderAllRiwayatTables() {
     renderTableGeneric('penempatan', detailData.penempatan || [], [
       { key: 'BAGIAN', label: 'Unit / Bagian' },
@@ -515,13 +1330,11 @@
       { key: 'KETERANGAN', label: 'Keterangan' }
     ], 'KD_PHK');
 
-    // Rak Lemari Arsip
     renderTableGeneric('rak', detailData.rak || [], [
       { key: 'no_lemari', label: 'Nomor Lemari' },
       { key: 'nama_rak', label: 'Nama / Posisi Rak' }
     ], 'no_rak');
 
-    // Buku Tanah
     renderTableGeneric('buku', detailData.buku || [], [
       { key: 'no_hak', label: 'Nomor Hak' },
       { key: 'jenis_hak', label: 'Jenis Hak' },
@@ -536,7 +1349,7 @@
     if (!tbody) return;
 
     if (!items || items.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="${columns.length + 2}" class="text-center py-3 text-muted small">Belum ada riwayat ${mode} tercatat.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="${columns.length + 2}" class="text-center py-3 text-muted small">Belum ada riwayat ${evoEscHtml(mode)} tercatat.</td></tr>`;
       return;
     }
 
@@ -545,12 +1358,12 @@
       const idVal = item[idKey] || item.NO_AUTO || idx;
       html += `<tr><td class="text-center text-muted small" style="width: 40px;">${idx + 1}</td>`;
       columns.forEach(col => {
-        let val = item[col.key] || item[col.key.toLowerCase()] || '-';
-        html += `<td class="small">${val}</td>`;
+        const val = item[col.key] || item[col.key.toLowerCase()] || '-';
+        html += `<td class="small">${evoEscHtml(val)}</td>`;
       });
       html += `
         <td class="text-end" style="width: 90px;">
-          <button type="button" class="btn btn-xs btn-outline-danger btn-delete-riwayat py-0 px-2" data-mode="${mode}" data-id="${idVal}" title="Hapus Riwayat">
+          <button type="button" class="btn btn-xs btn-outline-danger btn-delete-riwayat py-0 px-2" data-mode="${evoEscHtml(mode)}" data-id="${evoEscHtml(idVal)}" title="Hapus Riwayat">
             <i class="fas fa-trash-alt"></i>
           </button>
         </td>
@@ -598,25 +1411,278 @@
   }
 
   async function hapusRiwayatGeneric(mode, id) {
-    if (!confirm(`Apakah Anda yakin ingin menghapus catatan riwayat ${mode} ini?`)) return;
+    const ok = await evoConfirm(`Apakah Anda yakin ingin menghapus catatan riwayat ${mode} ini?`, {
+      title: 'Konfirmasi Hapus Riwayat',
+      confirmText: 'Ya, Hapus',
+      type: 'warning'
+    });
+    if (!ok) return;
 
     try {
+      evoShowLoader();
       const res = await httpPost(`${apiUrl}/cPegawai/delete_data`, {
         mode: mode,
         id: id
       });
+      evoHideLoader();
       if (res && res.code === 200) {
+        evoToast('Catatan riwayat berhasil dihapus.', 'success');
         loadDetailData();
       } else {
-        alert(res?.data?.message || 'Gagal menghapus catatan riwayat.');
+        evoAlert(res?.data?.message || 'Gagal menghapus catatan riwayat.', 'danger');
       }
     } catch (err) {
+      evoHideLoader();
       console.error('Error delete riwayat:', err);
-      alert('Terjadi kesalahan saat menghapus data.');
+      evoAlert('Terjadi kesalahan saat menghapus data.', 'danger');
     }
   }
 
-  // Bind Header Events & Navigations
+  async function openPopupGantiPassword() {
+    if (!popupGantiPass) return;
+
+    const formHtml = `
+      <form id="form-ganti-pass" class="p-2">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-muted mb-1">Password Lama <span class="text-danger">*</span></label>
+          <input type="password" class="form-control form-control-sm" id="pass-lama" required placeholder="Masukkan password saat ini">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-muted mb-1">Password Baru <span class="text-danger">*</span></label>
+          <input type="password" class="form-control form-control-sm" id="pass-baru" required placeholder="Minimal 5 karakter">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-muted mb-1">Konfirmasi Password Baru <span class="text-danger">*</span></label>
+          <input type="password" class="form-control form-control-sm" id="pass-konfirmasi" required placeholder="Ulangi password baru">
+        </div>
+        <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-batal-ganti-pass">Batal</button>
+          <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save me-1"></i> Perbarui Password</button>
+        </div>
+      </form>
+    `;
+
+    await popupGantiPass.open({ size: 'medium' }, {
+      title: '<i class="fas fa-key text-primary me-2"></i>Ubah Password Akun Pengguna',
+      content: formHtml
+    });
+
+    document.getElementById('btn-batal-ganti-pass')?.addEventListener('click', () => popupGantiPass.close());
+    document.getElementById('form-ganti-pass')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const passLama = document.getElementById('pass-lama')?.value;
+      const passBaru = document.getElementById('pass-baru')?.value;
+      const passKonf = document.getElementById('pass-konfirmasi')?.value;
+
+      if (!passLama) {
+        evoAlert('Password lama wajib diisi!', 'warning');
+        return;
+      }
+      if (!passBaru || passBaru.length < 5) {
+        evoAlert('Password baru minimal 5 karakter!', 'warning');
+        return;
+      }
+      if (passBaru !== passKonf) {
+        evoAlert('Konfirmasi password baru tidak cocok!', 'warning');
+        return;
+      }
+
+      try {
+        evoShowLoader();
+        const cekRes = await httpPost(`${apiUrl}/cPegawai/cek_pass`, {
+          id_pegawai: currentPegawaiId,
+          password: passLama
+        });
+
+        if (!cekRes || cekRes.code !== 200) {
+          evoHideLoader();
+          evoAlert('Password lama yang Anda masukkan salah!', 'danger');
+          return;
+        }
+
+        const upRes = await httpPost(`${apiUrl}/cPegawai/update_pass`, {
+          id_pegawai: currentPegawaiId,
+          password: passBaru
+        });
+        evoHideLoader();
+
+        if (upRes && upRes.code === 200) {
+          evoToast('Password akun pengguna berhasil diperbarui!', 'success');
+          popupGantiPass.close();
+        } else {
+          evoAlert(upRes?.data?.message || 'Gagal mengubah password.', 'danger');
+        }
+      } catch (err) {
+        evoHideLoader();
+        console.error('Error ganti password:', err);
+        evoAlert('Terjadi kesalahan saat memproses password.', 'danger');
+      }
+    });
+  }
+
+  function getRiwayatModalMeta(mode) {
+    const map = {
+      penempatan: { title: 'Tambah Riwayat Penempatan Unit', labels: ['Bagian / Unit', 'Jabatan', 'Tgl Mulai (YYYY-MM-DD)', 'Tgl Selesai', 'Keterangan'] },
+      pendidikan: { title: 'Tambah Riwayat Pendidikan Formal', labels: ['Jenjang Pendidikan', 'Nama Institusi / Universitas', 'Jurusan', 'Tahun Lulus', 'No. Ijazah'] },
+      pelatihan: { title: 'Tambah Riwayat Diklat & Pelatihan', labels: ['Nama Pelatihan', 'Penyelenggara', 'Tanggal (YYYY-MM-DD)', 'Durasi (Jam)', 'No. Sertifikat'] },
+      str: { title: 'Tambah Catatan STR Nakes', labels: ['Nomor STR', 'Tgl Terbit (YYYY-MM-DD)', 'Berlaku Sampai', 'Keterangan'] },
+      sip: { title: 'Tambah Catatan SIP Dokter / Nakes', labels: ['Nomor SIP', 'Instansi Penerbit', 'Tgl Mulai', 'Tgl Berakhir'] },
+      kontrak: { title: 'Tambah Riwayat Kontrak Kerja (PKWT)', labels: ['Nomor Kontrak', 'Tgl Awal', 'Tgl Akhir', 'Keterangan'] },
+      cuti: { title: 'Tambah Catatan Cuti Pegawai', labels: ['Jenis Cuti (Tahunan/Sakit/dsb)', 'Tgl Mulai', 'Tgl Selesai', 'Jumlah Hari', 'Keterangan / Alasan'] },
+      keluarga: { title: 'Tambah Anggota Keluarga', labels: ['Nama Lengkap', 'Hubungan (Suami/Istri/Anak)', 'Tempat Lahir', 'Tanggal Lahir', 'Pekerjaan'] },
+      pengalaman: { title: 'Tambah Pengalaman Kerja Terdahulu', labels: ['Nama Instansi / Perusahaan', 'Jabatan / Posisi', 'Tgl Masuk', 'Tgl Selesai', 'Deskripsi Pekerjaan'] },
+      keahlian: { title: 'Tambah Keahlian Khusus', labels: ['Nama Keahlian', 'Tingkat Kemahiran', 'Lembaga Sertifikasi'] },
+      kemampuan: { title: 'Tambah Kemampuan Bahasa / IT', labels: ['Bahasa / Bidang IT', 'Tingkat Kemahiran (Dasar/Mahir/Aktif)', 'Keterangan'] },
+      mcu: { title: 'Tambah Catatan Medical Check Up', labels: ['Tanggal MCU (YYYY-MM-DD)', 'Hasil MCU (Fit / Unfit)', 'Dokter Pemeriksa', 'Catatan / Rekomendasi'] },
+      penghargaan: { title: 'Tambah Riwayat Penghargaan / Prestasi', labels: ['Nama Penghargaan', 'Instansi Pemberi', 'Tahun Perolehan', 'Keterangan'] },
+      sanksi: { title: 'Tambah Catatan Sanksi / Disiplin', labels: ['Jenis Sanksi (Teguran/SP1/SP2/SP3)', 'No. SK', 'Tanggal SK', 'Pelanggaran yang Dilakukan'] },
+      phk: { title: 'Tambah Catatan PHK / Pensiun', labels: ['Alasan (Pensiun/Resign/PHK)', 'No. SK', 'Tanggal Efektif', 'Keterangan Tambahan'] },
+      rak: { title: 'Tambah Rak Lemari Arsip', labels: ['Nomor Lemari', 'Nama / Posisi Rak'] },
+      buku: { title: 'Tambah Dokumen Buku Tanah', labels: ['Nomor Hak', 'Jenis Hak', 'Tahun', 'KD Lemari', 'KD Rak'] }
+    };
+    return map[mode] || null;
+  }
+
+  async function openModalTambahRiwayat(mode) {
+    const meta = getRiwayatModalMeta(mode);
+    if (!popupRiwayat || !meta) return;
+
+    const fieldsHtml = [0, 1, 2, 3, 4].map(i => {
+      const lbl = meta.labels[i];
+      if (!lbl) return '';
+      return `
+        <div class="mb-2">
+          <label class="form-label small fw-semibold text-muted mb-1">${evoEscHtml(lbl)}</label>
+          <input type="text" class="form-control form-control-sm" id="modal-riwayat-field${i + 1}">
+        </div>
+      `;
+    }).join('');
+
+    const formHtml = `
+      <form id="form-modal-riwayat" class="p-2">
+        <input type="hidden" id="modal-riwayat-mode" value="${evoEscHtml(mode)}">
+        ${fieldsHtml}
+        <div class="d-flex justify-content-end gap-2 pt-2 border-top mt-3">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-batal-riwayat">Batal</button>
+          <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save me-1"></i> Simpan Catatan</button>
+        </div>
+      </form>
+    `;
+
+    await popupRiwayat.open({ size: 'medium' }, {
+      title: evoEscHtml(meta.title),
+      content: formHtml
+    });
+
+    document.getElementById('btn-batal-riwayat')?.addEventListener('click', () => popupRiwayat.close());
+    document.getElementById('form-modal-riwayat')?.addEventListener('submit', handleSubmitModalRiwayat);
+  }
+
+  async function handleSubmitModalRiwayat(e) {
+    e.preventDefault();
+    const mode = document.getElementById('modal-riwayat-mode')?.value;
+    if (!mode) return;
+
+    const f1 = document.getElementById('modal-riwayat-field1')?.value || '';
+    const f2 = document.getElementById('modal-riwayat-field2')?.value || '';
+    const f3 = document.getElementById('modal-riwayat-field3')?.value || '';
+    const f4 = document.getElementById('modal-riwayat-field4')?.value || '';
+    const f5 = document.getElementById('modal-riwayat-field5')?.value || '';
+
+    const payload = { ID_PEGAWAI: currentPegawaiId, id_pegawai: currentPegawaiId };
+
+    let endpoint = '';
+    switch (mode) {
+      case 'penempatan':
+        endpoint = `${apiUrl}/cPegawai/update_data_penempatan`;
+        payload.KD_BAGIAN = f1; payload.KD_JABATAN = f2; payload.TGL_MULAI = f3; payload.TGL_SELESAI = f4; payload.KETERANGAN = f5;
+        break;
+      case 'pendidikan':
+        endpoint = `${apiUrl}/cPegawai/update_data_pendidikan`;
+        payload.KD_JENJANG = f1; payload.NAMA_SEKOLAH = f2; payload.JURUSAN = f3; payload.TAHUN_LULUS = f4; payload.NO_IJAZAH = f5;
+        break;
+      case 'pelatihan':
+        endpoint = `${apiUrl}/cPegawai/update_data_pelatihan`;
+        payload.NAMA_PELATIHAN = f1; payload.PENYELENGGARA = f2; payload.TGL_PELATIHAN = f3; payload.JUMLAH_JAM = f4; payload.NO_SERTIFIKAT = f5;
+        break;
+      case 'str':
+        endpoint = `${apiUrl}/cPegawai/update_data_str`;
+        payload.NO_STR = f1; payload.TGL_TERBIT = f2; payload.TGL_KADALUARSA = f3; payload.KETERANGAN = f4;
+        break;
+      case 'sip':
+        endpoint = `${apiUrl}/cPegawai/update_data_sip`;
+        payload.NO_SIP = f1; payload.INSTANSI_PENERBIT = f2; payload.TGL_BERLAKU = f3; payload.TGL_KADALUARSA = f4;
+        break;
+      case 'kontrak':
+        endpoint = `${apiUrl}/cPegawai/update_data_kontrak`;
+        payload.NO_KONTRAK = f1; payload.TGL_AWAL = f2; payload.TGL_AKHIR = f3; payload.KETERANGAN = f4;
+        break;
+      case 'cuti':
+        endpoint = `${apiUrl}/cPegawai/update_data_cuti`;
+        payload.KD_JENIS_CUTI = f1; payload.TGL_MULAI = f2; payload.TGL_SELESAI = f3; payload.JUMLAH_HARI = f4; payload.KETERANGAN = f5;
+        break;
+      case 'keluarga':
+        endpoint = `${apiUrl}/cPegawai/update_data_keluarga`;
+        payload.NAMA = f1; payload.KD_HUBUNGAN = f2; payload.TEMPAT_LAHIR = f3; payload.TGL_LAHIR = f4; payload.PEKERJAAN = f5;
+        break;
+      case 'pengalaman':
+        endpoint = `${apiUrl}/cPegawai/update_data_pengalaman`;
+        payload.PERUSAHAAN = f1; payload.JABATAN = f2; payload.TGL_MASUK = f3; payload.TGL_KELUAR = f4; payload.DESKRIPSI = f5;
+        break;
+      case 'keahlian':
+        endpoint = `${apiUrl}/cPegawai/update_data_keahlian`;
+        payload.KEAHLIAN = f1; payload.TINGKAT = f2; payload.SERTIFIKASI = f3;
+        break;
+      case 'kemampuan':
+        endpoint = `${apiUrl}/cPegawai/update_data_kemampuan`;
+        payload.NAMA_KEMAMPUAN = f1; payload.TINGKAT_KEMAHIRAN = f2; payload.KETERANGAN = f3;
+        break;
+      case 'mcu':
+        endpoint = `${apiUrl}/cPegawai/update_data_mcu`;
+        payload.TGL_MCU = f1; payload.HASIL_MCU = f2; payload.DOKTER_PEMERIKSA = f3; payload.CATATAN = f4;
+        break;
+      case 'penghargaan':
+        endpoint = `${apiUrl}/cPegawai/update_data_penghargaan`;
+        payload.NAMA_PENGHARGAAN = f1; payload.PEMBERI = f2; payload.TAHUN = f3; payload.KETERANGAN = f4;
+        break;
+      case 'sanksi':
+        endpoint = `${apiUrl}/cPegawai/update_data_sanksi`;
+        payload.KD_JENIS_SANKSI = f1; payload.NO_SK = f2; payload.TGL_SANKSI = f3; payload.PELANGGARAN = f4;
+        break;
+      case 'phk':
+        endpoint = `${apiUrl}/cPegawai/update_data_phk`;
+        payload.KD_JENIS_PHK = f1; payload.NO_SK = f2; payload.TGL_PHK = f3; payload.KETERANGAN = f4;
+        break;
+      case 'rak':
+        endpoint = `${apiUrl}/cPegawai/update_data_rak`;
+        payload.no_lemari = f1; payload.nama_rak = f2;
+        break;
+      case 'buku':
+        endpoint = `${apiUrl}/cPegawai/update_data_buku`;
+        payload.no_hak = f1; payload.jenis_hak = f2; payload.tahun = f3; payload.kd_lemari = f4; payload.kd_rak = f5;
+        break;
+      default:
+        return;
+    }
+
+    try {
+      evoShowLoader();
+      const res = await httpPost(endpoint, payload);
+      evoHideLoader();
+      if (res && res.code === 200) {
+        popupRiwayat?.close();
+        evoToast('Catatan riwayat berhasil disimpan.', 'success');
+        loadDetailData();
+      } else {
+        evoAlert(res?.data?.message || 'Gagal menyimpan riwayat.', 'danger');
+      }
+    } catch (err) {
+      evoHideLoader();
+      console.error('Error simpan riwayat:', err);
+      evoAlert('Terjadi kesalahan saat menyimpan riwayat.', 'danger');
+    }
+  }
+
   function bindHeaderEvents() {
     document.getElementById('btn-kembali-ke-direktori')?.addEventListener('click', () => {
       const sectionDetail = document.getElementById('section-detail-pegawai');
@@ -637,29 +1703,22 @@
     document.getElementById('btn-cetak-riwayat-a4')?.addEventListener('click', async () => {
       if (!currentPegawaiId) return;
       try {
-        if (typeof showLoader === 'function') showLoader();
+        evoShowLoader();
         const rs = await httpPost(`${config.api_url}/cTambahPegawai/print/${currentPegawaiId}`, { id: currentPegawaiId });
-        if (typeof hideLoader === 'function') hideLoader();
+        evoHideLoader();
         if (rs && rs.code === 200 && rs.data && rs.data.length > 0 && rs.data[0].file) {
           let fileUrl = rs.data[0].file;
           try {
             const parsed = new URL(fileUrl);
-            // Selaraskan host & port dengan browser saat ini agar tidak refused to connect
             fileUrl = `${window.location.origin}${parsed.pathname}${parsed.search}`;
           } catch (e) {}
           window.open(fileUrl, '_blank');
         } else {
           const msg = (rs && rs.message) ? rs.message : 'Gagal mencetak riwayat pegawai.';
-          if (typeof showDialog === 'function') {
-            showDialog({ ui: 'interactive', size: 'large', type: 'warning', label: `<span class="text-danger">${msg}</span>` });
-          } else if (typeof Swal !== 'undefined') {
-            Swal.fire('Cetak Gagal', msg, 'warning');
-          } else {
-            alert(msg);
-          }
+          evoAlert(msg, 'warning');
         }
       } catch (err) {
-        if (typeof hideLoader === 'function') hideLoader();
+        evoHideLoader();
         console.error('Error saat mencetak riwayat:', err);
         window.open(`${config.api_url}/cTambahPegawai/print/${currentPegawaiId}`, '_blank');
       }
@@ -667,7 +1726,6 @@
 
     document.getElementById('form-edit-profil-pegawai')?.addEventListener('submit', submitUpdateProfil);
 
-    // Quick upload foto
     document.getElementById('input-quick-foto')?.addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -677,25 +1735,22 @@
       formData.append('id_pegawai', currentPegawaiId);
 
       try {
-        const upRes = await fetch(`${apiUrl}/cPegawai/upload_foto`, {
-          method: 'POST',
-          headers: { 'Authorization-Key': config.auth_key },
-          body: formData
-        });
-        const upJson = await upRes.json();
+        evoShowLoader();
+        const upJson = await httpPostFormData(`${apiUrl}/cPegawai/upload_foto`, formData);
+        evoHideLoader();
         if (upJson && (upJson.code === 200 || upJson.status === true)) {
-          alert('Foto profil berhasil diperbarui!');
+          evoToast('Foto profil berhasil diperbarui!', 'success');
           loadDetailData();
         } else {
-          alert(upJson?.message || 'Gagal mengunggah foto profil.');
+          evoAlert(upJson?.message || 'Gagal mengunggah foto profil.', 'danger');
         }
       } catch (err) {
+        evoHideLoader();
         console.error('Upload foto error:', err);
-        alert('Terjadi kesalahan saat mengunggah foto.');
+        evoAlert('Terjadi kesalahan saat mengunggah foto.', 'danger');
       }
     });
 
-    // Cascading Wilayah on edit
     document.getElementById('edit-provinsi')?.addEventListener('change', (e) => {
       loadKabupatenOptions(e.target.value);
     });
@@ -706,1169 +1761,21 @@
       loadKelurahanOptions(e.target.value);
     });
 
-    // Modal Ubah Password
-    document.getElementById('btn-modal-ganti-pass')?.addEventListener('click', () => {
-      document.getElementById('form-ganti-pass')?.reset();
-      const modalEl = document.getElementById('modal-ganti-password');
-      if (modalEl && window.bootstrap) {
-        bootstrap.Modal.getOrCreateInstance(modalEl).show();
-      }
-    });
+    document.getElementById('btn-modal-ganti-pass')?.addEventListener('click', openPopupGantiPassword);
 
-    document.getElementById('form-ganti-pass')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const passLama = document.getElementById('pass-lama')?.value;
-      const passBaru = document.getElementById('pass-baru')?.value;
-      const passKonf = document.getElementById('pass-konfirmasi')?.value;
-
-      if (!passLama) {
-        alert('Password lama wajib diisi!');
-        return;
-      }
-      if (!passBaru || passBaru.length < 5) {
-        alert('Password baru minimal 5 karakter!');
-        return;
-      }
-      if (passBaru !== passKonf) {
-        alert('Konfirmasi password baru tidak cocok!');
-        return;
-      }
-
-      // Verifikasi password lama via cek_pass
-      try {
-        const cekRes = await httpPost(`${apiUrl}/cPegawai/cek_pass`, {
-          id_pegawai: currentPegawaiId,
-          password: passLama
-        });
-
-        if (!cekRes || cekRes.code !== 200) {
-          alert('Password lama yang Anda masukkan salah!');
-          return;
-        }
-
-        // Update password baru
-        const upRes = await httpPost(`${apiUrl}/cPegawai/update_pass`, {
-          id_pegawai: currentPegawaiId,
-          password: passBaru
-        });
-
-        if (upRes && upRes.code === 200) {
-          alert('Password akun pengguna berhasil diperbarui!');
-          const modalEl = document.getElementById('modal-ganti-password');
-          if (modalEl && window.bootstrap) {
-            bootstrap.Modal.getOrCreateInstance(modalEl).hide();
-          }
-        } else {
-          alert(upRes?.data?.message || 'Gagal mengubah password.');
-        }
-      } catch (err) {
-        console.error('Error ganti password:', err);
-        alert('Terjadi kesalahan saat memproses password.');
-      }
-    });
-
-    // Modal Generic Tambah Riwayat Form
-    bindModalTambahRiwayat();
-  }
-
-  function bindModalTambahRiwayat() {
-    // Tombol Tambah Riwayat Generic
     document.querySelectorAll('.btn-open-modal-riwayat').forEach(btn => {
       btn.addEventListener('click', () => {
         const mode = btn.getAttribute('data-mode');
         openModalTambahRiwayat(mode);
       });
     });
-
-    document.getElementById('form-modal-riwayat')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const mode = document.getElementById('modal-riwayat-mode')?.value;
-      if (!mode) return;
-
-      const f1 = document.getElementById('modal-riwayat-field1')?.value || '';
-      const f2 = document.getElementById('modal-riwayat-field2')?.value || '';
-      const f3 = document.getElementById('modal-riwayat-field3')?.value || '';
-      const f4 = document.getElementById('modal-riwayat-field4')?.value || '';
-      const f5 = document.getElementById('modal-riwayat-field5')?.value || '';
-
-      const payload = { ID_PEGAWAI: currentPegawaiId, id_pegawai: currentPegawaiId };
-
-      let endpoint = '';
-      switch (mode) {
-        case 'penempatan':
-          endpoint = `${apiUrl}/cPegawai/update_data_penempatan`;
-          payload.KD_BAGIAN = f1; payload.KD_JABATAN = f2; payload.TGL_MULAI = f3; payload.TGL_SELESAI = f4; payload.KETERANGAN = f5;
-          break;
-        case 'pendidikan':
-          endpoint = `${apiUrl}/cPegawai/update_data_pendidikan`;
-          payload.KD_JENJANG = f1; payload.NAMA_SEKOLAH = f2; payload.JURUSAN = f3; payload.TAHUN_LULUS = f4; payload.NO_IJAZAH = f5;
-          break;
-        case 'pelatihan':
-          endpoint = `${apiUrl}/cPegawai/update_data_pelatihan`;
-          payload.NAMA_PELATIHAN = f1; payload.PENYELENGGARA = f2; payload.TGL_PELATIHAN = f3; payload.JUMLAH_JAM = f4; payload.NO_SERTIFIKAT = f5;
-          break;
-        case 'str':
-          endpoint = `${apiUrl}/cPegawai/update_data_str`;
-          payload.NO_STR = f1; payload.TGL_TERBIT = f2; payload.TGL_KADALUARSA = f3; payload.KETERANGAN = f4;
-          break;
-        case 'sip':
-          endpoint = `${apiUrl}/cPegawai/update_data_sip`;
-          payload.NO_SIP = f1; payload.INSTANSI_PENERBIT = f2; payload.TGL_BERLAKU = f3; payload.TGL_KADALUARSA = f4;
-          break;
-        case 'kontrak':
-          endpoint = `${apiUrl}/cPegawai/update_data_kontrak`;
-          payload.NO_KONTRAK = f1; payload.TGL_AWAL = f2; payload.TGL_AKHIR = f3; payload.KETERANGAN = f4;
-          break;
-        case 'cuti':
-          endpoint = `${apiUrl}/cPegawai/update_data_cuti`;
-          payload.KD_JENIS_CUTI = f1; payload.TGL_MULAI = f2; payload.TGL_SELESAI = f3; payload.JUMLAH_HARI = f4; payload.KETERANGAN = f5;
-          break;
-        case 'keluarga':
-          endpoint = `${apiUrl}/cPegawai/update_data_keluarga`;
-          payload.NAMA = f1; payload.KD_HUBUNGAN = f2; payload.TEMPAT_LAHIR = f3; payload.TGL_LAHIR = f4; payload.PEKERJAAN = f5;
-          break;
-        case 'pengalaman':
-          endpoint = `${apiUrl}/cPegawai/update_data_pengalaman`;
-          payload.PERUSAHAAN = f1; payload.JABATAN = f2; payload.TGL_MASUK = f3; payload.TGL_KELUAR = f4; payload.DESKRIPSI = f5;
-          break;
-        case 'keahlian':
-          endpoint = `${apiUrl}/cPegawai/update_data_keahlian`;
-          payload.KEAHLIAN = f1; payload.TINGKAT = f2; payload.SERTIFIKASI = f3;
-          break;
-        case 'kemampuan':
-          endpoint = `${apiUrl}/cPegawai/update_data_kemampuan`;
-          payload.NAMA_KEMAMPUAN = f1; payload.TINGKAT_KEMAHIRAN = f2; payload.KETERANGAN = f3;
-          break;
-        case 'mcu':
-          endpoint = `${apiUrl}/cPegawai/update_data_mcu`;
-          payload.TGL_MCU = f1; payload.HASIL_MCU = f2; payload.DOKTER_PEMERIKSA = f3; payload.CATATAN = f4;
-          break;
-        case 'penghargaan':
-          endpoint = `${apiUrl}/cPegawai/update_data_penghargaan`;
-          payload.NAMA_PENGHARGAAN = f1; payload.PEMBERI = f2; payload.TAHUN = f3; payload.KETERANGAN = f4;
-          break;
-        case 'sanksi':
-          endpoint = `${apiUrl}/cPegawai/update_data_sanksi`;
-          payload.KD_JENIS_SANKSI = f1; payload.NO_SK = f2; payload.TGL_SANKSI = f3; payload.PELANGGARAN = f4;
-          break;
-        case 'phk':
-          endpoint = `${apiUrl}/cPegawai/update_data_phk`;
-          payload.KD_JENIS_PHK = f1; payload.NO_SK = f2; payload.TGL_PHK = f3; payload.KETERANGAN = f4;
-          break;
-        case 'rak':
-          endpoint = `${apiUrl}/cPegawai/update_data_rak`;
-          payload.no_lemari = f1; payload.nama_rak = f2;
-          break;
-        case 'buku':
-          endpoint = `${apiUrl}/cPegawai/update_data_buku`;
-          payload.no_hak = f1; payload.jenis_hak = f2; payload.tahun = f3; payload.kd_lemari = f4; payload.kd_rak = f5;
-          break;
-        default:
-          return;
-      }
-
-      try {
-        const res = await httpPost(endpoint, payload);
-        if (res && res.code === 200) {
-          const mEl = document.getElementById('modal-tambah-riwayat');
-          if (mEl && window.bootstrap) bootstrap.Modal.getOrCreateInstance(mEl).hide();
-          loadDetailData();
-        } else {
-          alert(res?.data?.message || 'Gagal menyimpan riwayat.');
-        }
-      } catch (err) {
-        console.error('Error simpan riwayat:', err);
-        alert('Terjadi kesalahan saat menyimpan riwayat.');
-      }
-    });
   }
 
-  function openModalTambahRiwayat(mode) {
-    const modalEl = document.getElementById('modal-tambah-riwayat');
-    if (!modalEl || !window.bootstrap) return;
-
-    document.getElementById('form-modal-riwayat')?.reset();
-    document.getElementById('modal-riwayat-mode').value = mode;
-
-    const titleEl = document.getElementById('modal-riwayat-title');
-    const f1Group = document.getElementById('group-riwayat-f1');
-    const f2Group = document.getElementById('group-riwayat-f2');
-    const f3Group = document.getElementById('group-riwayat-f3');
-    const f4Group = document.getElementById('group-riwayat-f4');
-    const f5Group = document.getElementById('group-riwayat-f5');
-
-    // Reset visual visibility
-    f1Group.classList.remove('d-none');
-    f2Group.classList.remove('d-none');
-    f3Group.classList.remove('d-none');
-    f4Group.classList.remove('d-none');
-    f5Group.classList.remove('d-none');
-
-    // Customize per mode
-    if (mode === 'penempatan') {
-      titleEl.innerText = 'Tambah Riwayat Penempatan Unit';
-      setLabel('lbl-f1', 'Bagian / Unit'); setLabel('lbl-f2', 'Jabatan'); setLabel('lbl-f3', 'Tgl Mulai (YYYY-MM-DD)'); setLabel('lbl-f4', 'Tgl Selesai'); setLabel('lbl-f5', 'Keterangan');
-    } else if (mode === 'pendidikan') {
-      titleEl.innerText = 'Tambah Riwayat Pendidikan Formal';
-      setLabel('lbl-f1', 'Jenjang Pendidikan'); setLabel('lbl-f2', 'Nama Institusi / Universitas'); setLabel('lbl-f3', 'Jurusan'); setLabel('lbl-f4', 'Tahun Lulus'); setLabel('lbl-f5', 'No. Ijazah');
-    } else if (mode === 'pelatihan') {
-      titleEl.innerText = 'Tambah Riwayat Diklat & Pelatihan';
-      setLabel('lbl-f1', 'Nama Pelatihan'); setLabel('lbl-f2', 'Penyelenggara'); setLabel('lbl-f3', 'Tanggal (YYYY-MM-DD)'); setLabel('lbl-f4', 'Durasi (Jam)'); setLabel('lbl-f5', 'No. Sertifikat');
-    } else if (mode === 'str') {
-      titleEl.innerText = 'Tambah Catatan STR Nakes';
-      setLabel('lbl-f1', 'Nomor STR'); setLabel('lbl-f2', 'Tgl Terbit (YYYY-MM-DD)'); setLabel('lbl-f3', 'Berlaku Sampai'); setLabel('lbl-f4', 'Keterangan');
-      f5Group.classList.add('d-none');
-    } else if (mode === 'sip') {
-      titleEl.innerText = 'Tambah Catatan SIP Dokter / Nakes';
-      setLabel('lbl-f1', 'Nomor SIP'); setLabel('lbl-f2', 'Instansi Penerbit'); setLabel('lbl-f3', 'Tgl Mulai'); setLabel('lbl-f4', 'Tgl Berakhir');
-      f5Group.classList.add('d-none');
-    } else if (mode === 'kontrak') {
-      titleEl.innerText = 'Tambah Riwayat Kontrak Kerja (PKWT)';
-      setLabel('lbl-f1', 'Nomor Kontrak'); setLabel('lbl-f2', 'Tgl Awal'); setLabel('lbl-f3', 'Tgl Akhir'); setLabel('lbl-f4', 'Keterangan');
-      f5Group.classList.add('d-none');
-    } else if (mode === 'cuti') {
-      titleEl.innerText = 'Tambah Catatan Cuti Pegawai';
-      setLabel('lbl-f1', 'Jenis Cuti (Tahunan/Sakit/dsb)'); setLabel('lbl-f2', 'Tgl Mulai'); setLabel('lbl-f3', 'Tgl Selesai'); setLabel('lbl-f4', 'Jumlah Hari'); setLabel('lbl-f5', 'Keterangan / Alasan');
-    } else if (mode === 'keluarga') {
-      titleEl.innerText = 'Tambah Anggota Keluarga';
-      setLabel('lbl-f1', 'Nama Lengkap'); setLabel('lbl-f2', 'Hubungan (Suami/Istri/Anak)'); setLabel('lbl-f3', 'Tempat Lahir'); setLabel('lbl-f4', 'Tanggal Lahir'); setLabel('lbl-f5', 'Pekerjaan');
-    } else if (mode === 'pengalaman') {
-      titleEl.innerText = 'Tambah Pengalaman Kerja Terdahulu';
-      setLabel('lbl-f1', 'Nama Instansi / Perusahaan'); setLabel('lbl-f2', 'Jabatan / Posisi'); setLabel('lbl-f3', 'Tgl Masuk'); setLabel('lbl-f4', 'Tgl Selesai'); setLabel('lbl-f5', 'Deskripsi Pekerjaan');
-    } else if (mode === 'keahlian') {
-      titleEl.innerText = 'Tambah Keahlian Khusus';
-      setLabel('lbl-f1', 'Nama Keahlian'); setLabel('lbl-f2', 'Tingkat Kemahiran'); setLabel('lbl-f3', 'Lembaga Sertifikasi');
-      f4Group.classList.add('d-none'); f5Group.classList.add('d-none');
-    } else if (mode === 'kemampuan') {
-      titleEl.innerText = 'Tambah Kemampuan Bahasa / IT';
-      setLabel('lbl-f1', 'Bahasa / Bidang IT'); setLabel('lbl-f2', 'Tingkat Kemahiran (Dasar/Mahir/Aktif)'); setLabel('lbl-f3', 'Keterangan');
-      f4Group.classList.add('d-none'); f5Group.classList.add('d-none');
-    } else if (mode === 'mcu') {
-      titleEl.innerText = 'Tambah Catatan Medical Check Up';
-      setLabel('lbl-f1', 'Tanggal MCU (YYYY-MM-DD)'); setLabel('lbl-f2', 'Hasil MCU (Fit / Unfit)'); setLabel('lbl-f3', 'Dokter Pemeriksa'); setLabel('lbl-f4', 'Catatan / Rekomendasi');
-      f5Group.classList.add('d-none');
-    } else if (mode === 'penghargaan') {
-      titleEl.innerText = 'Tambah Riwayat Penghargaan / Prestasi';
-      setLabel('lbl-f1', 'Nama Penghargaan'); setLabel('lbl-f2', 'Instansi Pemberi'); setLabel('lbl-f3', 'Tahun Perolehan'); setLabel('lbl-f4', 'Keterangan');
-      f5Group.classList.add('d-none');
-    } else if (mode === 'sanksi') {
-      titleEl.innerText = 'Tambah Catatan Sanksi / Disiplin';
-      setLabel('lbl-f1', 'Jenis Sanksi (Teguran/SP1/SP2/SP3)'); setLabel('lbl-f2', 'No. SK'); setLabel('lbl-f3', 'Tanggal SK'); setLabel('lbl-f4', 'Pelanggaran yang Dilakukan');
-      f5Group.classList.add('d-none');
-    } else if (mode === 'phk') {
-      titleEl.innerText = 'Tambah Catatan PHK / Pensiun';
-      setLabel('lbl-f1', 'Alasan (Pensiun/Resign/PHK)'); setLabel('lbl-f2', 'No. SK'); setLabel('lbl-f3', 'Tanggal Efektif'); setLabel('lbl-f4', 'Keterangan Tambahan');
-      f5Group.classList.add('d-none');
-    } else if (mode === 'rak') {
-      titleEl.innerText = 'Tambah Rak Lemari Arsip';
-      setLabel('lbl-f1', 'Nomor Lemari'); setLabel('lbl-f2', 'Nama / Posisi Rak');
-      f3Group.classList.add('d-none'); f4Group.classList.add('d-none'); f5Group.classList.add('d-none');
-    } else if (mode === 'buku') {
-      titleEl.innerText = 'Tambah Dokumen Buku Tanah';
-      setLabel('lbl-f1', 'Nomor Hak'); setLabel('lbl-f2', 'Jenis Hak'); setLabel('lbl-f3', 'Tahun'); setLabel('lbl-f4', 'KD Lemari'); setLabel('lbl-f5', 'KD Rak');
-    }
-
-    bootstrap.Modal.getOrCreateInstance(modalEl).show();
-  }
-
-  function setLabel(id, text) {
-    const el = document.getElementById(id);
-    if (el) el.innerText = text;
-  }
-
-  // Global namespace hooks
   window.vdetailpegawai = {
     init,
     loadDetailData
   };
   document.vdetailpegawai = window.vdetailpegawai;
 
-  // Run initialization
   init();
 </script>
-
-<template>
-  <div class="container-fluid px-3 py-3">
-    <!-- State Loading -->
-    <div id="detail-loading-state" class="text-center py-5">
-      <div class="spinner-border text-primary mb-2" role="status"></div>
-      <div class="text-muted small">Memuat detail profil dan 18 riwayat kepegawaian...</div>
-    </div>
-
-    <!-- Main Content -->
-    <div id="detail-main-content" class="d-none">
-      <!-- Profile Hero Card -->
-      <div class="profile-hero-card">
-        <div class="profile-cover position-relative">
-          <div class="position-absolute top-0 end-0 p-3">
-            <button type="button" class="btn btn-light btn-sm shadow-sm" id="btn-kembali-ke-direktori">
-              <i class="fas fa-arrow-left me-1"></i> Kembali ke Direktori
-            </button>
-          </div>
-        </div>
-        <div class="p-3 pt-0">
-          <div class="d-flex flex-wrap align-items-end justify-content-between gap-3">
-            <div class="d-flex align-items-end gap-3">
-              <div id="header-avatar-container" class="profile-avatar-wrap">
-                <!-- Avatar Loaded Dynamically -->
-              </div>
-              <input type="file" id="input-quick-foto" class="d-none" accept="image/jpeg,image/png,image/jpg">
-              <div class="mb-2">
-                <h4 class="mb-1 text-dark fw-bold" id="header-nama">-</h4>
-                <div class="d-flex flex-wrap align-items-center gap-2 text-muted small">
-                  <span><i class="fas fa-id-badge text-primary me-1"></i>NIP: <strong id="header-nip">-</strong></span>
-                  <span class="text-secondary opacity-50">|</span>
-                  <span><i class="fas fa-id-card text-info me-1"></i>NIK: <span id="header-nik">-</span></span>
-                  <span class="text-secondary opacity-50">|</span>
-                  <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="fas fa-check-circle me-1"></i><span id="header-status">Pegawai</span></span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Top Actions -->
-            <div class="d-flex align-items-center gap-2 mb-2">
-              <button type="button" class="btn btn-outline-primary btn-sm" id="btn-modal-ganti-pass">
-                <i class="fas fa-key me-1"></i> Ganti Password
-              </button>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-cetak-riwayat-a4">
-                <i class="fas fa-print me-1"></i> Cetak Riwayat Pegawai
-              </button>
-            </div>
-          </div>
-
-          <!-- Metadata Badges Bar -->
-          <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
-            <div class="badge bg-light text-dark border py-2 px-3 fw-normal">
-              <i class="fas fa-hospital me-1 text-primary"></i> Unit: <strong id="header-bagian">-</strong>
-            </div>
-            <div class="badge bg-light text-dark border py-2 px-3 fw-normal">
-              <i class="fas fa-briefcase me-1 text-info"></i> Jabatan: <strong id="header-jabatan">-</strong>
-            </div>
-            <div class="badge bg-light text-dark border py-2 px-3 fw-normal">
-              <i class="fas fa-medal me-1 text-warning"></i> Pangkat: <strong id="header-pangkat">-</strong>
-            </div>
-            <div class="badge bg-light text-dark border py-2 px-3 fw-normal">
-              <i class="fas fa-calendar-alt me-1 text-success"></i> TMT: <strong id="header-tgl-masuk">-</strong>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Tab Navigation -->
-      <div class="card shadow-sm border-0 mb-4">
-        <div class="card-header bg-white border-bottom p-0">
-          <ul class="nav nav-tabs nav-tabs-pegawai px-3 pt-2" id="detailPegawaiTabs" role="tablist">
-            <li class="nav-item">
-              <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-profil" type="button">
-                <i class="fas fa-user-circle me-1"></i> Biodata & Profil
-              </button>
-            </li>
-            <li class="nav-item">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-penempatan" type="button">
-                <i class="fas fa-hospital-user me-1"></i> Penempatan <span class="tab-badge" id="badge-count-penempatan">0</span>
-              </button>
-            </li>
-            <li class="nav-item">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-pendidikan" type="button">
-                <i class="fas fa-graduation-cap me-1"></i> Pendidikan <span class="tab-badge" id="badge-count-pendidikan">0</span>
-              </button>
-            </li>
-            <li class="nav-item">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-pelatihan" type="button">
-                <i class="fas fa-chalkboard-teacher me-1"></i> Pelatihan <span class="tab-badge" id="badge-count-pelatihan">0</span>
-              </button>
-            </li>
-            <li class="nav-item">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-medis" type="button">
-                <i class="fas fa-stethoscope me-1"></i> STR & SIP
-              </button>
-            </li>
-            <li class="nav-item">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-karir" type="button">
-                <i class="fas fa-chart-line me-1"></i> Mutasi & Promosi
-              </button>
-            </li>
-            <li class="nav-item">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-kontrak" type="button">
-                <i class="fas fa-file-contract me-1"></i> Kontrak <span class="tab-badge" id="badge-count-kontrak">0</span>
-              </button>
-            </li>
-            <li class="nav-item">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-cuti" type="button">
-                <i class="fas fa-calendar-minus me-1"></i> Cuti <span class="tab-badge" id="badge-count-cuti">0</span>
-              </button>
-            </li>
-            <li class="nav-item">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-keluarga" type="button">
-                <i class="fas fa-users me-1"></i> Keluarga <span class="tab-badge" id="badge-count-keluarga">0</span>
-              </button>
-            </li>
-            <li class="nav-item">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-skill" type="button">
-                <i class="fas fa-briefcase me-1"></i> Pengalaman & Skill
-              </button>
-            </li>
-            <li class="nav-item">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-kesehatan" type="button">
-                <i class="fas fa-heartbeat me-1"></i> MCU <span class="tab-badge" id="badge-count-mcu">0</span>
-              </button>
-            </li>
-            <li class="nav-item">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-disiplin" type="button">
-                <i class="fas fa-award me-1"></i> Prestasi & Disiplin
-              </button>
-            </li>
-            <li class="nav-item">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-phk" type="button">
-                <i class="fas fa-user-times me-1"></i> PHK & Pensiun
-              </button>
-            </li>
-            <li class="nav-item">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-arsip" type="button">
-                <i class="fas fa-archive me-1"></i> Lemari Rak & Buku Tanah
-              </button>
-            </li>
-          </ul>
-        </div>
-
-        <div class="card-body p-3">
-          <div class="tab-content" id="detailPegawaiTabContent">
-            <!-- TAB 1: FORM EDIT PROFIL & BIODATA -->
-            <div class="tab-pane fade show active" id="tab-profil" role="tabpanel">
-              <form id="form-edit-profil-pegawai">
-                <div class="row g-3">
-                  <div class="col-lg-12">
-                    <h6 class="fw-bold text-primary mb-3 border-bottom pb-2">
-                      <i class="fas fa-id-card me-1"></i> Identitas Pribadi
-                    </h6>
-                  </div>
-                  <div class="col-md-2">
-                    <label class="form-label small fw-semibold text-muted mb-1">Gelar Depan</label>
-                    <input type="text" class="form-control form-control-sm" id="edit-gelar-depan">
-                  </div>
-                  <div class="col-md-6">
-                    <label class="form-label small fw-semibold text-muted mb-1">Nama Lengkap <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control form-control-sm" id="edit-nama" required>
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-muted mb-1">Gelar Belakang</label>
-                    <input type="text" class="form-control form-control-sm" id="edit-gelar-belakang">
-                  </div>
-
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-muted mb-1">NIP Pegawai</label>
-                    <input type="text" class="form-control form-control-sm" id="edit-nip">
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-muted mb-1">NIK (KTP)</label>
-                    <input type="text" class="form-control form-control-sm" id="edit-nik" maxlength="16">
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-muted mb-1">Nomor Kartu Keluarga (KK)</label>
-                    <input type="text" class="form-control form-control-sm" id="edit-kk" maxlength="16">
-                  </div>
-
-                  <div class="col-md-3">
-                    <label class="form-label small fw-semibold text-muted mb-1">Jenis Kelamin</label>
-                    <select class="form-select form-select-sm" id="edit-jk">
-                      <option value="L">Laki-laki</option>
-                      <option value="P">Perempuan</option>
-                    </select>
-                  </div>
-                  <div class="col-md-5">
-                    <label class="form-label small fw-semibold text-muted mb-1">Tempat Lahir</label>
-                    <input type="text" class="form-control form-control-sm" id="edit-tempat-lahir">
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-muted mb-1">Tanggal Lahir</label>
-                    <input type="date" class="form-control form-control-sm" id="edit-tgl-lahir">
-                  </div>
-
-                  <div class="col-md-3">
-                    <label class="form-label small fw-semibold text-muted mb-1">Agama</label>
-                    <select class="form-select form-select-sm" id="edit-agama"></select>
-                  </div>
-                  <div class="col-md-2">
-                    <label class="form-label small fw-semibold text-muted mb-1">Gol. Darah</label>
-                    <select class="form-select form-select-sm" id="edit-goldar"></select>
-                  </div>
-                  <div class="col-md-2">
-                    <label class="form-label small fw-semibold text-muted mb-1">Rhesus</label>
-                    <select class="form-select form-select-sm" id="edit-rhesus">
-                      <option value="">-</option>
-                      <option value="+">+</option>
-                      <option value="-">-</option>
-                    </select>
-                  </div>
-                  <div class="col-md-2">
-                    <label class="form-label small fw-semibold text-muted mb-1">Status Nikah</label>
-                    <select class="form-select form-select-sm" id="edit-status-nikah"></select>
-                  </div>
-                  <div class="col-md-3">
-                    <label class="form-label small fw-semibold text-muted mb-1">Pendidikan Terakhir</label>
-                    <select class="form-select form-select-sm" id="edit-pendidikan"></select>
-                  </div>
-
-                  <!-- Penempatan -->
-                  <div class="col-lg-12 mt-4">
-                    <h6 class="fw-bold text-primary mb-3 border-bottom pb-2">
-                      <i class="fas fa-briefcase me-1"></i> Penempatan & Status Kerja
-                    </h6>
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-muted mb-1">Bagian / Unit Kerja</label>
-                    <select class="form-select form-select-sm" id="edit-bagian"></select>
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-muted mb-1">Jabatan Pegawai</label>
-                    <select class="form-select form-select-sm" id="edit-jabatan"></select>
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-muted mb-1">Pangkat / Golongan</label>
-                    <select class="form-select form-select-sm" id="edit-pangkat"></select>
-                  </div>
-
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-muted mb-1">Jenis Pegawai</label>
-                    <select class="form-select form-select-sm" id="edit-jenis-pegawai"></select>
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-muted mb-1">TMT Mulai Bekerja</label>
-                    <input type="date" class="form-control form-control-sm" id="edit-tgl-masuk">
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-muted mb-1">Status Kerja</label>
-                    <select class="form-select form-select-sm" id="edit-status-aktif">
-                      <option value="1">Aktif</option>
-                      <option value="0">Non-Aktif</option>
-                    </select>
-                  </div>
-
-                  <!-- Kontak & Domisili -->
-                  <div class="col-lg-12 mt-4">
-                    <h6 class="fw-bold text-primary mb-3 border-bottom pb-2">
-                      <i class="fas fa-map-marker-alt me-1"></i> Kontak & Domisili
-                    </h6>
-                  </div>
-                  <div class="col-md-6">
-                    <label class="form-label small fw-semibold text-muted mb-1">No. Handphone / WhatsApp</label>
-                    <input type="text" class="form-control form-control-sm" id="edit-hp">
-                  </div>
-                  <div class="col-md-6">
-                    <label class="form-label small fw-semibold text-muted mb-1">Email Aktif</label>
-                    <input type="email" class="form-control form-control-sm" id="edit-email">
-                  </div>
-                  <div class="col-md-12">
-                    <label class="form-label small fw-semibold text-muted mb-1">Alamat Jalan</label>
-                    <textarea class="form-control form-control-sm" id="edit-alamat" rows="2"></textarea>
-                  </div>
-                  <div class="col-md-3">
-                    <label class="form-label small fw-semibold text-muted mb-1">Provinsi</label>
-                    <select class="form-select form-select-sm" id="edit-provinsi"></select>
-                  </div>
-                  <div class="col-md-3">
-                    <label class="form-label small fw-semibold text-muted mb-1">Kabupaten / Kota</label>
-                    <select class="form-select form-select-sm" id="edit-kabupaten"></select>
-                  </div>
-                  <div class="col-md-3">
-                    <label class="form-label small fw-semibold text-muted mb-1">Kecamatan</label>
-                    <select class="form-select form-select-sm" id="edit-kecamatan"></select>
-                  </div>
-                  <div class="col-md-3">
-                    <label class="form-label small fw-semibold text-muted mb-1">Kelurahan / Desa</label>
-                    <select class="form-select form-select-sm" id="edit-kelurahan"></select>
-                  </div>
-
-                  <!-- BPJS & Pajak -->
-                  <div class="col-lg-12 mt-4">
-                    <h6 class="fw-bold text-primary mb-3 border-bottom pb-2">
-                      <i class="fas fa-shield-alt me-1"></i> Jaminan & Perpajakan
-                    </h6>
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-muted mb-1">BPJS Kesehatan</label>
-                    <input type="text" class="form-control form-control-sm" id="edit-bpjs-kes">
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-muted mb-1">BPJS Ketenagakerjaan</label>
-                    <input type="text" class="form-control form-control-sm" id="edit-bpjs-tk">
-                  </div>
-                  <div class="col-md-4">
-                    <label class="form-label small fw-semibold text-muted mb-1">NPWP</label>
-                    <input type="text" class="form-control form-control-sm" id="edit-npwp">
-                  </div>
-
-                  <div class="col-12 text-end mt-4">
-                    <button type="submit" class="btn btn-primary btn-sm px-4" id="btn-simpan-update-profil">
-                      <i class="fas fa-save me-1"></i> Simpan Perubahan Profil
-                    </button>
-                  </div>
-                </div>
-              </form>
-            </div>
-
-            <!-- TAB 2: PENEMPATAN -->
-            <div class="tab-pane fade" id="tab-penempatan" role="tabpanel">
-              <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-hospital-user text-primary me-2"></i>Riwayat Penempatan Unit</h6>
-                <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="penempatan">
-                  <i class="fas fa-plus me-1"></i> Tambah Penempatan
-                </button>
-              </div>
-              <div class="table-responsive">
-                <table class="table table-hover table-striped riwayat-table align-middle">
-                  <thead>
-                    <tr>
-                      <th class="text-center" style="width: 40px;">No</th>
-                      <th>Unit / Bagian</th>
-                      <th>Jabatan</th>
-                      <th>Tgl Mulai</th>
-                      <th>Tgl Selesai</th>
-                      <th>Keterangan</th>
-                      <th class="text-end" style="width: 90px;">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody id="table-penempatan-body"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- TAB 3: PENDIDIKAN -->
-            <div class="tab-pane fade" id="tab-pendidikan" role="tabpanel">
-              <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-graduation-cap text-primary me-2"></i>Riwayat Pendidikan Formal</h6>
-                <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="pendidikan">
-                  <i class="fas fa-plus me-1"></i> Tambah Pendidikan
-                </button>
-              </div>
-              <div class="table-responsive">
-                <table class="table table-hover table-striped riwayat-table align-middle">
-                  <thead>
-                    <tr>
-                      <th class="text-center" style="width: 40px;">No</th>
-                      <th>Jenjang</th>
-                      <th>Institusi / Universitas</th>
-                      <th>Jurusan</th>
-                      <th>Tahun Lulus</th>
-                      <th>No. Ijazah</th>
-                      <th class="text-end" style="width: 90px;">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody id="table-pendidikan-body"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- TAB 4: PELATIHAN -->
-            <div class="tab-pane fade" id="tab-pelatihan" role="tabpanel">
-              <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-chalkboard-teacher text-primary me-2"></i>Riwayat Diklat & Kursus</h6>
-                <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="pelatihan">
-                  <i class="fas fa-plus me-1"></i> Tambah Pelatihan
-                </button>
-              </div>
-              <div class="table-responsive">
-                <table class="table table-hover table-striped riwayat-table align-middle">
-                  <thead>
-                    <tr>
-                      <th class="text-center" style="width: 40px;">No</th>
-                      <th>Nama Pelatihan</th>
-                      <th>Penyelenggara</th>
-                      <th>Tanggal</th>
-                      <th>Durasi (Jam)</th>
-                      <th>No. Sertifikat</th>
-                      <th class="text-end" style="width: 90px;">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody id="table-pelatihan-body"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- TAB 5: STR & SIP -->
-            <div class="tab-pane fade" id="tab-medis" role="tabpanel">
-              <!-- STR -->
-              <div class="mb-4">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                  <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-id-card-alt text-primary me-2"></i>Surat Tanda Registrasi (STR Nakes)</h6>
-                  <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="str">
-                    <i class="fas fa-plus me-1"></i> Tambah STR
-                  </button>
-                </div>
-                <div class="table-responsive">
-                  <table class="table table-hover table-striped riwayat-table align-middle">
-                    <thead>
-                      <tr>
-                        <th class="text-center" style="width: 40px;">No</th>
-                        <th>Nomor STR</th>
-                        <th>Tgl Terbit</th>
-                        <th>Berlaku Sampai</th>
-                        <th>Keterangan</th>
-                        <th class="text-end" style="width: 90px;">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody id="table-str-body"></tbody>
-                  </table>
-                </div>
-              </div>
-
-              <!-- SIP -->
-              <div>
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                  <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-file-medical text-primary me-2"></i>Surat Izin Praktik (SIP Dokter / Nakes)</h6>
-                  <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="sip">
-                    <i class="fas fa-plus me-1"></i> Tambah SIP
-                  </button>
-                </div>
-                <div class="table-responsive">
-                  <table class="table table-hover table-striped riwayat-table align-middle">
-                    <thead>
-                      <tr>
-                        <th class="text-center" style="width: 40px;">No</th>
-                        <th>Nomor SIP</th>
-                        <th>Instansi Penerbit</th>
-                        <th>Tgl Berlaku</th>
-                        <th>Berlaku Sampai</th>
-                        <th class="text-end" style="width: 90px;">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody id="table-sip-body"></tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-
-            <!-- TAB 6: MUTASI & PROMOSI -->
-            <div class="tab-pane fade" id="tab-karir" role="tabpanel">
-              <!-- Mutasi -->
-              <div class="mb-4">
-                <h6 class="fw-bold mb-2 text-dark"><i class="fas fa-exchange-alt text-primary me-2"></i>Catatan Mutasi Internal</h6>
-                <div class="table-responsive">
-                  <table class="table table-hover table-striped riwayat-table align-middle">
-                    <thead>
-                      <tr>
-                        <th class="text-center" style="width: 40px;">No</th>
-                        <th>No. SK</th>
-                        <th>Tgl SK</th>
-                        <th>Unit Lama</th>
-                        <th>Unit Baru</th>
-                        <th>Keterangan</th>
-                        <th class="text-end" style="width: 90px;">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody id="table-mutasi-body"></tbody>
-                  </table>
-                </div>
-              </div>
-
-              <!-- Promosi -->
-              <div>
-                <h6 class="fw-bold mb-2 text-dark"><i class="fas fa-level-up-alt text-primary me-2"></i>Catatan Promosi & Kepangkatan</h6>
-                <div class="table-responsive">
-                  <table class="table table-hover table-striped riwayat-table align-middle">
-                    <thead>
-                      <tr>
-                        <th class="text-center" style="width: 40px;">No</th>
-                        <th>No. SK</th>
-                        <th>Tgl SK</th>
-                        <th>Jabatan Lama</th>
-                        <th>Jabatan Baru</th>
-                        <th>Pangkat Baru</th>
-                        <th class="text-end" style="width: 90px;">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody id="table-promosi-body"></tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-
-            <!-- TAB 7: KONTRAK KERJA -->
-            <div class="tab-pane fade" id="tab-kontrak" role="tabpanel">
-              <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-file-contract text-primary me-2"></i>Riwayat Perjanjian Kerja (PKWT / Kontrak)</h6>
-                <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="kontrak">
-                  <i class="fas fa-plus me-1"></i> Tambah Kontrak
-                </button>
-              </div>
-              <div class="table-responsive">
-                <table class="table table-hover table-striped riwayat-table align-middle">
-                  <thead>
-                    <tr>
-                      <th class="text-center" style="width: 40px;">No</th>
-                      <th>No. Kontrak</th>
-                      <th>Mulai</th>
-                      <th>Akhir</th>
-                      <th>Keterangan</th>
-                      <th class="text-end" style="width: 90px;">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody id="table-kontrak-body"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- TAB 8: CUTI & IZIN -->
-            <div class="tab-pane fade" id="tab-cuti" role="tabpanel">
-              <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-calendar-minus text-primary me-2"></i>Riwayat Cuti & Izin Pegawai</h6>
-                <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="cuti">
-                  <i class="fas fa-plus me-1"></i> Ajukan / Catat Cuti
-                </button>
-              </div>
-              <div class="table-responsive">
-                <table class="table table-hover table-striped riwayat-table align-middle">
-                  <thead>
-                    <tr>
-                      <th class="text-center" style="width: 40px;">No</th>
-                      <th>Jenis Cuti</th>
-                      <th>Dari</th>
-                      <th>Sampai</th>
-                      <th>Hari</th>
-                      <th>Alasan</th>
-                      <th class="text-end" style="width: 90px;">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody id="table-cuti-body"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- TAB 9: KELUARGA -->
-            <div class="tab-pane fade" id="tab-keluarga" role="tabpanel">
-              <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-users text-primary me-2"></i>Susunan Anggota Keluarga & Tanggungan</h6>
-                <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="keluarga">
-                  <i class="fas fa-plus me-1"></i> Tambah Keluarga
-                </button>
-              </div>
-              <div class="table-responsive">
-                <table class="table table-hover table-striped riwayat-table align-middle">
-                  <thead>
-                    <tr>
-                      <th class="text-center" style="width: 40px;">No</th>
-                      <th>Nama Anggota</th>
-                      <th>Hubungan</th>
-                      <th>Tempat Lahir</th>
-                      <th>Tgl Lahir</th>
-                      <th>Pekerjaan</th>
-                      <th class="text-end" style="width: 90px;">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody id="table-keluarga-body"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- TAB 10: PENGALAMAN & SKILL -->
-            <div class="tab-pane fade" id="tab-skill" role="tabpanel">
-              <div class="mb-4">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                  <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-history text-primary me-2"></i>Pengalaman Kerja Terdahulu</h6>
-                  <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="pengalaman">
-                    <i class="fas fa-plus me-1"></i> Tambah Pengalaman
-                  </button>
-                </div>
-                <div class="table-responsive">
-                  <table class="table table-hover table-striped riwayat-table align-middle">
-                    <thead>
-                      <tr>
-                        <th class="text-center" style="width: 40px;">No</th>
-                        <th>Instansi / Perusahaan</th>
-                        <th>Jabatan</th>
-                        <th>Mulai</th>
-                        <th>Selesai</th>
-                        <th>Deskripsi</th>
-                        <th class="text-end" style="width: 90px;">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody id="table-pengalaman-body"></tbody>
-                  </table>
-                </div>
-              </div>
-
-              <!-- Keahlian & Kemampuan -->
-              <div class="row g-3">
-                <div class="col-md-6">
-                  <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-star text-warning me-2"></i>Keahlian Spesifik</h6>
-                    <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="keahlian">
-                      <i class="fas fa-plus me-1"></i> Tambah
-                    </button>
-                  </div>
-                  <div class="table-responsive">
-                    <table class="table table-hover table-striped riwayat-table align-middle">
-                      <thead>
-                        <tr>
-                          <th class="text-center" style="width: 40px;">No</th>
-                          <th>Keahlian</th>
-                          <th>Tingkat</th>
-                          <th>Sertifikasi</th>
-                          <th class="text-end" style="width: 80px;">Aksi</th>
-                        </tr>
-                      </thead>
-                      <tbody id="table-keahlian-body"></tbody>
-                    </table>
-                  </div>
-                </div>
-
-                <div class="col-md-6">
-                  <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-language text-info me-2"></i>Kemampuan Bahasa & IT</h6>
-                    <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="kemampuan">
-                      <i class="fas fa-plus me-1"></i> Tambah
-                    </button>
-                  </div>
-                  <div class="table-responsive">
-                    <table class="table table-hover table-striped riwayat-table align-middle">
-                      <thead>
-                        <tr>
-                          <th class="text-center" style="width: 40px;">No</th>
-                          <th>Kemampuan</th>
-                          <th>Tingkat</th>
-                          <th>Keterangan</th>
-                          <th class="text-end" style="width: 80px;">Aksi</th>
-                        </tr>
-                      </thead>
-                      <tbody id="table-kemampuan-body"></tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- TAB 11: MCU & KESEHATAN -->
-            <div class="tab-pane fade" id="tab-kesehatan" role="tabpanel">
-              <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-heartbeat text-danger me-2"></i>Medical Check Up (Pemeriksaan Kesehatan Berkala)</h6>
-                <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="mcu">
-                  <i class="fas fa-plus me-1"></i> Tambah Hasil MCU
-                </button>
-              </div>
-              <div class="table-responsive">
-                <table class="table table-hover table-striped riwayat-table align-middle">
-                  <thead>
-                    <tr>
-                      <th class="text-center" style="width: 40px;">No</th>
-                      <th>Tanggal MCU</th>
-                      <th>Hasil Pemeriksaan</th>
-                      <th>Dokter Pemeriksa</th>
-                      <th>Catatan / Rekomendasi</th>
-                      <th class="text-end" style="width: 90px;">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody id="table-mcu-body"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- TAB 12: PRESTASI & DISIPLIN -->
-            <div class="tab-pane fade" id="tab-disiplin" role="tabpanel">
-              <div class="mb-4">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                  <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-award text-success me-2"></i>Penghargaan & Prestasi Kerja</h6>
-                  <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="penghargaan">
-                    <i class="fas fa-plus me-1"></i> Tambah Penghargaan
-                  </button>
-                </div>
-                <div class="table-responsive">
-                  <table class="table table-hover table-striped riwayat-table align-middle">
-                    <thead>
-                      <tr>
-                        <th class="text-center" style="width: 40px;">No</th>
-                        <th>Nama Penghargaan</th>
-                        <th>Instansi Pemberi</th>
-                        <th>Tahun</th>
-                        <th>Keterangan</th>
-                        <th class="text-end" style="width: 90px;">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody id="table-penghargaan-body"></tbody>
-                  </table>
-                </div>
-              </div>
-
-              <div>
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                  <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-gavel text-danger me-2"></i>Catatan Disiplin & Sanksi</h6>
-                  <button type="button" class="btn btn-sm btn-outline-danger btn-open-modal-riwayat" data-mode="sanksi">
-                    <i class="fas fa-plus me-1"></i> Tambah Sanksi
-                  </button>
-                </div>
-                <div class="table-responsive">
-                  <table class="table table-hover table-striped riwayat-table align-middle">
-                    <thead>
-                      <tr>
-                        <th class="text-center" style="width: 40px;">No</th>
-                        <th>Tingkat Sanksi</th>
-                        <th>No. SK</th>
-                        <th>Tanggal</th>
-                        <th>Pelanggaran</th>
-                        <th class="text-end" style="width: 90px;">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody id="table-sanksi-body"></tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-
-            <!-- TAB 13: PHK & PENSIUN -->
-            <div class="tab-pane fade" id="tab-phk" role="tabpanel">
-              <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-user-times text-danger me-2"></i>Catatan Pemberhentian Kerja / PHK / Pensiun</h6>
-                <button type="button" class="btn btn-sm btn-outline-danger btn-open-modal-riwayat" data-mode="phk">
-                  <i class="fas fa-plus me-1"></i> Tambah Catatan PHK
-                </button>
-              </div>
-              <div class="table-responsive">
-                <table class="table table-hover table-striped riwayat-table align-middle">
-                  <thead>
-                    <tr>
-                      <th class="text-center" style="width: 40px;">No</th>
-                      <th>Status / Alasan PHK</th>
-                      <th>No. SK</th>
-                      <th>Tanggal Efektif</th>
-                      <th>Keterangan</th>
-                      <th class="text-end" style="width: 90px;">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody id="table-phk-body"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- TAB 14: ARSIP RAK & BUKU TANAH -->
-            <div class="tab-pane fade" id="tab-arsip" role="tabpanel">
-              <div class="mb-4">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                  <div>
-                    <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-archive text-primary me-2"></i>Lokasi Rak Lemari Arsip Dokumen (tb_rak)</h6>
-                    <small class="text-muted">Manajemen penempatan berkas fisik pegawai di lemari arsip kepegawaian RS</small>
-                  </div>
-                  <button type="button" class="btn btn-sm btn-outline-primary btn-open-modal-riwayat" data-mode="rak">
-                    <i class="fas fa-plus me-1"></i> Tambah Rak Lemari
-                  </button>
-                </div>
-                <div class="table-responsive">
-                  <table class="table table-hover table-striped riwayat-table align-middle">
-                    <thead>
-                      <tr>
-                        <th class="text-center" style="width: 40px;">No</th>
-                        <th>Nomor Lemari</th>
-                        <th>Nama / Posisi Rak</th>
-                        <th class="text-end" style="width: 90px;">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody id="table-rak-body"></tbody>
-                  </table>
-                </div>
-              </div>
-
-              <div>
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                  <div>
-                    <h6 class="fw-bold mb-0 text-dark"><i class="fas fa-book text-success me-2"></i>Buku Tanah & Legalitas Aset (tb_buku_tanah)</h6>
-                    <small class="text-muted">Pencatatan arsip sertifikat hak dan buku tanah legalitas Rumah Sakit</small>
-                  </div>
-                  <button type="button" class="btn btn-sm btn-outline-success btn-open-modal-riwayat" data-mode="buku">
-                    <i class="fas fa-plus me-1"></i> Tambah Buku Tanah
-                  </button>
-                </div>
-                <div class="table-responsive">
-                  <table class="table table-hover table-striped riwayat-table align-middle">
-                    <thead>
-                      <tr>
-                        <th class="text-center" style="width: 40px;">No</th>
-                        <th>No. Hak</th>
-                        <th>Jenis Hak</th>
-                        <th>Tahun</th>
-                        <th>Lemari</th>
-                        <th>Rak</th>
-                        <th class="text-end" style="width: 90px;">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody id="table-buku-body"></tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- MODAL GANTI PASSWORD -->
-    <div class="modal fade" id="modal-ganti-password" tabindex="-1" aria-hidden="true">
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content shadow border-0">
-          <div class="modal-header bg-light py-2">
-            <h6 class="modal-title fw-bold text-dark"><i class="fas fa-key text-primary me-2"></i>Ubah Password Akun Pengguna</h6>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <form id="form-ganti-pass">
-            <div class="modal-body py-3">
-              <div class="mb-3">
-                <label class="form-label small fw-semibold text-muted mb-1">Password Lama <span class="text-danger">*</span></label>
-                <input type="password" class="form-control form-control-sm" id="pass-lama" required placeholder="Masukkan password saat ini">
-              </div>
-              <div class="mb-3">
-                <label class="form-label small fw-semibold text-muted mb-1">Password Baru <span class="text-danger">*</span></label>
-                <input type="password" class="form-control form-control-sm" id="pass-baru" required placeholder="Minimal 5 karakter">
-              </div>
-              <div>
-                <label class="form-label small fw-semibold text-muted mb-1">Konfirmasi Password Baru <span class="text-danger">*</span></label>
-                <input type="password" class="form-control form-control-sm" id="pass-konfirmasi" required placeholder="Ulangi password baru">
-              </div>
-            </div>
-            <div class="modal-footer bg-light py-2">
-              <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-              <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save me-1"></i> Perbarui Password</button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-
-    <!-- MODAL DYNAMIC TAMBAH RIWAYAT -->
-    <div class="modal fade" id="modal-tambah-riwayat" tabindex="-1" aria-hidden="true">
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content shadow border-0">
-          <div class="modal-header bg-light py-2">
-            <h6 class="modal-title fw-bold text-dark" id="modal-riwayat-title">Tambah Riwayat</h6>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <form id="form-modal-riwayat">
-            <input type="hidden" id="modal-riwayat-mode">
-            <div class="modal-body py-3">
-              <div class="mb-2" id="group-riwayat-f1">
-                <label class="form-label small fw-semibold text-muted mb-1" id="lbl-f1">Field 1</label>
-                <input type="text" class="form-control form-control-sm" id="modal-riwayat-field1">
-              </div>
-              <div class="mb-2" id="group-riwayat-f2">
-                <label class="form-label small fw-semibold text-muted mb-1" id="lbl-f2">Field 2</label>
-                <input type="text" class="form-control form-control-sm" id="modal-riwayat-field2">
-              </div>
-              <div class="mb-2" id="group-riwayat-f3">
-                <label class="form-label small fw-semibold text-muted mb-1" id="lbl-f3">Field 3</label>
-                <input type="text" class="form-control form-control-sm" id="modal-riwayat-field3">
-              </div>
-              <div class="mb-2" id="group-riwayat-f4">
-                <label class="form-label small fw-semibold text-muted mb-1" id="lbl-f4">Field 4</label>
-                <input type="text" class="form-control form-control-sm" id="modal-riwayat-field4">
-              </div>
-              <div class="mb-2" id="group-riwayat-f5">
-                <label class="form-label small fw-semibold text-muted mb-1" id="lbl-f5">Field 5</label>
-                <input type="text" class="form-control form-control-sm" id="modal-riwayat-field5">
-              </div>
-            </div>
-            <div class="modal-footer bg-light py-2">
-              <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-              <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save me-1"></i> Simpan Catatan</button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-  </div>
-</template>

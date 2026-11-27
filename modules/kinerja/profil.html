@@ -1,5 +1,4 @@
-<template>
-  <style>
+<style>
     :root {
       --pr-bg: #f8fafc;
       --pr-surface: #ffffff;
@@ -20,7 +19,6 @@
     .pr-card {
       background: var(--pr-surface);
       border: 1px solid var(--pr-border);
-      border-top: 3px solid #d0a711;
       border-radius: var(--pr-radius);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
       overflow: hidden;
@@ -32,16 +30,16 @@
       justify-content: space-between;
       gap: 1rem;
       padding: 0.95rem 1.25rem;
-      border-bottom: 1px solid #f1f5f9;
-      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      background: #f8fafc;
       flex-wrap: wrap;
     }
 
     .pr-title {
       margin: 0;
       font-size: 1.08rem;
-      font-weight: 500;
-      color: #334155;
+      font-weight: 700;
+      color: #1e293b;
       letter-spacing: -0.01em;
     }
 
@@ -49,21 +47,21 @@
       display: inline-flex;
       align-items: center;
       gap: 0.45rem;
-      background: #f8fafc;
-      border: 1px solid #cbd5e1;
-      border-radius: 0.35rem;
+      background: #2c7be5;
+      border: 1px solid #2c7be5;
+      border-radius: 0.45rem;
       padding: 0.42rem 0.9rem;
       font-size: 0.84rem;
-      font-weight: 500;
-      color: #334155;
+      font-weight: 600;
+      color: #ffffff;
       cursor: pointer;
       transition: background-color 0.15s ease, border-color 0.15s ease;
       white-space: nowrap;
     }
 
     .pr-btn-excel:hover {
-      background: #e2e8f0;
-      border-color: #94a3b8;
+      background: #1a68d1;
+      border-color: #1a68d1;
     }
 
     .pr-btn-excel:disabled {
@@ -85,17 +83,18 @@
 
     .pr-table th,
     .pr-table td {
-      border: 1px solid #eef2f6;
+      border: 1px solid #e2e8f0;
       padding: 0.55rem 0.75rem;
       vertical-align: middle;
     }
 
     .pr-table thead th {
-      background: #ffffff;
-      color: #1e293b;
+      background: #f8fafc;
+      color: #475569;
       font-weight: 700;
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       text-align: center;
+      border-bottom: 2px solid #cbd5e1;
     }
 
     .pr-table.pr-table-compact thead th.pr-th-tahun {
@@ -158,8 +157,9 @@
         padding: 1rem;
       }
     }
-  </style>
+</style>
 
+<template>
   <div class="pr-wrapper">
     <div class="pr-card">
       <div class="pr-header">
@@ -200,7 +200,7 @@
 </template>
 
 <script type="module" defer>
-  import { httpGet } from './assets/js/core/http.js';
+  import { httpGet, httpGetBlob } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
 
@@ -375,20 +375,13 @@
       elBtnExcel.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Mengunduh...';
 
       try {
-        const isProd = typeof config !== 'undefined' && config.environment === 'production' && (config.debug === undefined || config.debug === false);
-        const rawKey = (typeof config !== 'undefined' && config.auth_key) ? String(config.auth_key) : '';
-        const authKey = isProd && rawKey ? btoa(rawKey) : rawKey;
-
-        const resp = await fetch(`${config.api_url}/kinerja/laporan-buku-tanah/excel`, {
-          method: 'GET',
-          headers: authKey ? { 'Authorization-Key': authKey } : {}
-        });
+        const resp = await httpGetBlob(`${config.api_url}/kinerja/laporan-buku-tanah/excel`);
 
         if (!resp.ok) {
           throw new Error(`HTTP ${resp.status}`);
         }
 
-        const blob = await resp.blob();
+        const blob = resp.blob;
         const url = URL.createObjectURL(blob);
         const now = new Date();
         const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;

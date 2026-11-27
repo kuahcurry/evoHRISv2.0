@@ -1,15 +1,14 @@
-<template>
-  <style>
+<style>
     :root {
       --rp-bg: #f8fafc;
       --rp-surface: #ffffff;
       --rp-text: #0f172a;
       --rp-muted: #64748b;
-      --rp-primary: #0891b2;
-      --rp-border: #cbd5e1;
+      --rp-primary: #2c7be5;
+      --rp-border: #e2e8f0;
       --rp-line: #e2e8f0;
-      --rp-header: #5c5c5c;
-      --rp-radius: 0.5rem;
+      --rp-header: #f8fafc;
+      --rp-radius: 0.75rem;
     }
 
     .rp-wrapper {
@@ -33,27 +32,30 @@
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      padding: 0.75rem 1.25rem;
+      padding: 0.9rem 1.25rem;
       background: var(--rp-header);
-      color: #ffffff;
+      color: #1e293b;
+      border-bottom: 1px solid var(--rp-line);
     }
 
     .rp-card-title {
       font-size: 0.98rem;
-      font-weight: 600;
+      font-weight: 700;
       display: flex;
       align-items: center;
       gap: 0.55rem;
       margin: 0;
     }
 
+    .rp-card-title i { color: var(--rp-primary); }
+
     .rp-collapse-btn {
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      background: rgba(255, 255, 255, 0.12);
-      color: #ffffff;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
       width: 28px;
       height: 28px;
-      border-radius: 0.3rem;
+      border-radius: 0.35rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -61,7 +63,7 @@
       transition: background 0.15s ease;
     }
 
-    .rp-collapse-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .rp-collapse-btn:hover { background: #f1f5f9; }
     .rp-collapse-btn[aria-expanded="true"] .rp-icon-plus { display: none; }
     .rp-collapse-btn[aria-expanded="false"] .rp-icon-minus { display: none; }
 
@@ -104,7 +106,7 @@
     .rp-select:focus {
       outline: none;
       border-color: var(--rp-primary);
-      box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+      box-shadow: 0 0 0 3px rgba(44, 123, 229, 0.2);
     }
 
     .rp-btn {
@@ -117,14 +119,14 @@
       align-items: center;
       gap: 0.45rem;
       cursor: pointer;
-      background: #5c5c5c;
+      background: #2c7be5;
       color: #ffffff;
-      transition: filter 0.15s ease;
+      transition: background-color 0.15s ease;
       white-space: nowrap;
       height: 36px;
     }
 
-    .rp-btn:hover { filter: brightness(0.9); }
+    .rp-btn:hover { background: #1a68d1; }
     .rp-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
     @media (max-width: 768px) {
@@ -135,8 +137,9 @@
         flex: 1 1 100%;
       }
     }
-  </style>
+</style>
 
+<template>
   <div class="rp-wrapper">
     <div class="rp-card">
       <div class="rp-card-header">

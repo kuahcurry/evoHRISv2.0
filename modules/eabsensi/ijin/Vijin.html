@@ -320,6 +320,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
@@ -557,6 +558,7 @@
       </tr>
     `;
 
+    evoShowLoader();
     try {
       let url = `${apiUrl}/pegawai/ijin`;
       if (keyword && keyword.trim() !== '') {
@@ -626,6 +628,8 @@
           </td>
         </tr>
       `;
+    } finally {
+      evoHideLoader();
     }
   }
 
@@ -824,6 +828,7 @@
     );
     if (!confirmed) return;
 
+    evoShowLoader();
     try {
       const res = await httpPost(`${apiUrl}/pegawai/ijin/delete`, {
         KD_CUTI: id,
@@ -839,6 +844,8 @@
     } catch (err) {
       console.error('Error saat soft delete ijin:', err);
       await showMsgDialog('Peringatan', 'Terjadi kesalahan saat menghapus data.', 'warning');
+    } finally {
+      evoHideLoader();
     }
   }
 
@@ -889,6 +896,7 @@
     btnSimpan.disabled = true;
     btnSimpan.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...';
 
+    evoShowLoader();
     try {
       const res = await httpPost(`${apiUrl}/pegawai/ijin/save`, payload);
       if (res && (res.code === 200 || res.status === 200 || res.status === true)) {
@@ -902,6 +910,7 @@
       console.error('Error saat menyimpan ijin:', err);
       await showMsgDialog('Peringatan', 'Terjadi kesalahan koneksi server saat menyimpan data.', 'warning');
     } finally {
+      evoHideLoader();
       btnSimpan.disabled = false;
       btnSimpan.innerHTML = originalText;
     }

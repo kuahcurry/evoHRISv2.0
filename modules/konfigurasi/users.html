@@ -1,14 +1,14 @@
-<template>
-  <style>
+<style>
     :root {
       --mu-bg: #f8fafc;
       --mu-surface: #ffffff;
       --mu-text: #0f172a;
       --mu-muted: #64748b;
-      --mu-border: #cbd5e1;
+      --mu-primary: #2c7be5;
+      --mu-border: #e2e8f0;
       --mu-line: #e2e8f0;
-      --mu-header: #5c5c5c;
-      --mu-radius: 0.4rem;
+      --mu-header: #f8fafc;
+      --mu-radius: 0.75rem;
     }
 
     .mu-wrapper {
@@ -22,7 +22,6 @@
     .mu-card {
       background: var(--mu-surface);
       border: 1px solid var(--mu-border);
-      border-top: 2px solid #eab308;
       border-radius: var(--mu-radius);
       box-shadow: 0 3px 6px -1px rgba(0, 0, 0, 0.05);
       overflow: visible;
@@ -53,7 +52,7 @@
 
     .mu-search-input {
       width: 185px;
-      border-radius: 0.25rem;
+      border-radius: 0.375rem;
       border: 1px solid #cbd5e1;
       padding: 0.38rem 0.65rem;
       font-size: 0.82rem;
@@ -63,17 +62,17 @@
 
     .mu-search-input:focus {
       outline: none;
-      border-color: #64748b;
-      box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.15);
+      border-color: var(--mu-primary);
+      box-shadow: 0 0 0 3px rgba(44, 123, 229, 0.2);
     }
 
     .mu-search-btn {
       height: 31px;
       width: 32px;
-      border-radius: 0.25rem;
-      border: 1px solid #cbd5e1;
-      background: #f1f5f9;
-      color: #334155;
+      border-radius: 0.375rem;
+      border: 1px solid #2c7be5;
+      background: #2c7be5;
+      color: #ffffff;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -83,7 +82,7 @@
     }
 
     .mu-search-btn:hover {
-      background: #e2e8f0;
+      background: #1a68d1;
     }
 
     .mu-table-wrap {
@@ -98,11 +97,12 @@
     }
 
     .mu-table thead th {
-      background: #ffffff;
-      color: #1e293b;
+      background: #f8fafc;
+      color: #475569;
       font-weight: 700;
       padding: 0.62rem 0.75rem;
       border: 1px solid var(--mu-line);
+      border-bottom: 2px solid #cbd5e1;
       text-align: left;
       white-space: nowrap;
     }
@@ -130,7 +130,7 @@
     }
 
     .mu-dot-online {
-      background-color: #52525b;
+      background-color: #16a34a;
     }
 
     .mu-dot-offline {
@@ -147,7 +147,7 @@
     .mu-act-btn {
       width: 26px;
       height: 24px;
-      border-radius: 0.2rem;
+      border-radius: 0.25rem;
       border: 1px solid #cbd5e1;
       background: #f8fafc;
       display: inline-flex;
@@ -182,7 +182,6 @@
       font-style: italic;
     }
 
-    /* Pagination matching screenshot */
     .mu-pagination-bar {
       display: flex;
       align-items: center;
@@ -196,7 +195,7 @@
       display: inline-flex;
       align-items: center;
       border: 1px solid #cbd5e1;
-      border-radius: 0.25rem;
+      border-radius: 0.35rem;
       overflow: hidden;
       background: #ffffff;
     }
@@ -221,7 +220,7 @@
     }
 
     .mu-page-btn.active {
-      background: #2563eb;
+      background: #2c7be5;
       color: #ffffff;
       font-weight: 600;
       cursor: default;
@@ -252,7 +251,7 @@
 
     .mu-input {
       width: 100%;
-      border-radius: 0.3rem;
+      border-radius: 0.375rem;
       border: 1px solid #cbd5e1;
       padding: 0.45rem 0.7rem;
       font-size: 0.83rem;
@@ -262,10 +261,12 @@
 
     .mu-input:focus {
       outline: none;
-      border-color: #5c5c5c;
-      box-shadow: 0 0 0 2px rgba(92, 92, 92, 0.18);
+      border-color: var(--mu-primary);
+      box-shadow: 0 0 0 3px rgba(44, 123, 229, 0.2);
     }
-  </style>
+</style>
+
+<template>
 
   <div class="mu-wrapper">
     <div class="mu-card">
@@ -314,7 +315,7 @@
 </template>
 
 <script type="module" defer>
-  import { httpGet } from './assets/js/core/http.js';
+  import { httpGet, httpPostJson } from './assets/js/core/http.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
   import EvoPopup from './components/EvoPopup.js';
@@ -390,21 +391,7 @@
     }[c]));
 
     async function postJson(url, payload) {
-      const key = window.config?.auth_key || '';
-      const env = window.config?.environment;
-      const isProdEncoded = env === 'production' && !window.config?.debug;
-      const authHeader = isProdEncoded ? btoa(key) : key;
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-          'Authorization-Key': authHeader
-        },
-        body: JSON.stringify(payload)
-      });
-      const text = await response.text();
-      return isProdEncoded ? JSON.parse(atob(text)) : JSON.parse(text);
+      return await httpPostJson(url, payload);
     }
 
     async function loadRolesOptions() {
@@ -710,7 +697,7 @@
           },
           {
             label: 'Simpan',
-            class: 'btn-dark',
+            class: 'btn-primary',
             onClick: () => saveUserModal()
           }
         ]

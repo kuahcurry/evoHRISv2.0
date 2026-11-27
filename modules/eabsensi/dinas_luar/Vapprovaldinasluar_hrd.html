@@ -307,6 +307,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
   import EvoDialog from './components/EvoDialog.js';
@@ -601,6 +602,7 @@
       `;
     }
 
+    evoShowLoader();
     try {
       const res = await httpGet(`${apiUrl}/pegawai/dinas-luar`);
       if (res && res.code === 200 && Array.isArray(res.data)) {
@@ -623,6 +625,8 @@
           </tr>
         `;
       }
+    } finally {
+      evoHideLoader();
     }
   }
 
@@ -657,6 +661,7 @@
       btnApprove.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...';
     }
 
+    evoShowLoader();
     try {
       const payload = {
         id_dinasluar: selectedItem.id_dinasluar,
@@ -679,6 +684,7 @@
       console.error('Error approve dinas luar:', err);
       await showMsgDialog('Peringatan', 'Terjadi kesalahan saat memproses approval HRD: ' + (err.message || 'Error'), 'warning');
     } finally {
+      evoHideLoader();
       if (btnApprove) {
         btnApprove.disabled = false;
         btnApprove.innerHTML = '<i class="fas fa-check-double me-1"></i>Setujui HRD';
@@ -693,6 +699,7 @@
       btnReject.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menolak...';
     }
 
+    evoShowLoader();
     try {
       const payload = {
         id_dinasluar: selectedItem.id_dinasluar,
@@ -711,6 +718,7 @@
       console.error('Error reject dinas luar:', err);
       await showMsgDialog('Peringatan', 'Terjadi kesalahan saat menolak dinas luar: ' + (err.message || 'Error'), 'warning');
     } finally {
+      evoHideLoader();
       if (btnReject) {
         btnReject.disabled = false;
         btnReject.innerHTML = '<i class="fas fa-times me-1"></i>Tolak HRD';
