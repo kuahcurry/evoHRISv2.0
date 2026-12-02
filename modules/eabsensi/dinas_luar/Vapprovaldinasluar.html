@@ -462,11 +462,10 @@
     evoShowLoader();
     try {
       const res = await httpGet(`${apiUrl}/pegawai/dinas-luar`);
-      if (res && res.code === 200 && Array.isArray(res.data)) {
-        rawDinasLuar = res.data;
-      } else {
-        rawDinasLuar = [];
+      if (!res || Number(res.code) !== 200) {
+        throw new Error(res?.message || 'Gagal memuat data dinas luar');
       }
+      rawDinasLuar = Array.isArray(res.data) ? res.data : [];
 
       updateStatCards(rawDinasLuar);
       applyFilters();
@@ -477,7 +476,7 @@
           <tr>
             <td colspan="12" class="text-center py-4 text-danger">
               <i class="fas fa-exclamation-triangle fa-2x mb-2 d-block text-danger"></i>
-              Gagal memuat data dinas luar: ${err.message || 'Terjadi kesalahan sistem'}
+              Gagal memuat data dinas luar: ${escHtml(err.message || 'Terjadi kesalahan sistem')}
             </td>
           </tr>
         `;
@@ -518,6 +517,9 @@
   });
 
   selLimitDl.on('selected', () => {
+    applyFilters();
+  });
+  selLimitDl.on('cleared', () => {
     applyFilters();
   });
 

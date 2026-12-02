@@ -177,7 +177,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoPopup from './components/EvoPopup.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
@@ -191,14 +191,7 @@
   let currentSearch = '';
   const hrdActionPopup = new EvoPopup('evoCutiHrdActionPopup');
 
-  function escHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  const escHtml = evoEscHtml;
 
   function showAlert(message, type = 'success') {
     const alertBox = document.getElementById('hrd-alert-container');
@@ -436,13 +429,12 @@
       const res = await httpPost(endpoint, payload);
       hrdActionPopup.close();
 
-      if (res && (res.code === 200 || res.status === 'ok' || res.status?.startsWith('ok'))) {
+      if (res && (Number(res.code) === 200 || res.status === 'ok' || res.status?.startsWith('ok'))) {
         showAlert(res.message || 'Status approval HRD berhasil diperbarui!', 'success');
+        await loadHrdData();
       } else {
-        showAlert(res?.message || 'Berhasil memperbarui status approval', 'info');
+        showAlert(res?.message || 'Gagal memperbarui status approval.', 'danger');
       }
-
-      await loadHrdData();
     } catch (err) {
       console.error(err);
       hrdActionPopup.close();
@@ -459,7 +451,10 @@
     evoShowLoader();
     try {
       const res = await httpGet(`${apiUrl}/pegawai/cuti`);
-      const data = (res && res.data && Array.isArray(res.data)) ? res.data : [];
+      if (!res || Number(res.code) !== 200) {
+        throw new Error(res?.message || 'Gagal memuat data cuti');
+      }
+      const data = Array.isArray(res.data) ? res.data : [];
       cachedCutiData = data;
 
       // Update Quick Stats

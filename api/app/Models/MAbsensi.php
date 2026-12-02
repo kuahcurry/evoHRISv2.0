@@ -1197,7 +1197,11 @@ class MAbsensi extends Model
             ->select('d.KD_CUTI, d.NIP, d.NAMA, d.KD_BAGIAN, COALESCE(b.BAGIAN, "-") AS BAGIAN, jc.JENIS_CUTI, d.TANGGAL_MULAI, d.TANGGAL_SAMPAI, d.KEPERLUAN, d.STATUS')
             ->join('jenis_cuti jc', 'jc.KD_JENIS_CUTI = d.KD_JENIS_CUTI', 'left')
             ->join('bagian b', 'b.KD_BAGIAN = d.KD_BAGIAN', 'left')
-            ->where('jc.KELOMPOK_IJIN', 0);
+            ->where('jc.KELOMPOK_IJIN', 0)
+            ->groupStart()
+                ->where('d.STATUS_BATAL', 0)
+                ->orWhere('d.STATUS_BATAL IS NULL', null, false)
+            ->groupEnd();
 
         if (!empty($tahun)) {
             $builder->where('YEAR(d.TANGGAL_MULAI)', (int)$tahun);
@@ -1248,7 +1252,11 @@ class MAbsensi extends Model
             ->select('d.KD_CUTI, d.NIP, d.NAMA, d.KD_BAGIAN, COALESCE(b.BAGIAN, "-") AS BAGIAN, jc.JENIS_CUTI, d.TANGGAL_MULAI, d.TANGGAL_SAMPAI, d.KEPERLUAN, d.STATUS')
             ->join('jenis_cuti jc', 'jc.KD_JENIS_CUTI = d.KD_JENIS_CUTI', 'left')
             ->join('bagian b', 'b.KD_BAGIAN = d.KD_BAGIAN', 'left')
-            ->where('jc.KELOMPOK_IJIN', 1);
+            ->where('jc.KELOMPOK_IJIN', 1)
+            ->groupStart()
+                ->where('d.STATUS_BATAL', 0)
+                ->orWhere('d.STATUS_BATAL IS NULL', null, false)
+            ->groupEnd();
 
         if (!empty($tahun)) {
             $builder->where('YEAR(d.TANGGAL_MULAI)', (int)$tahun);
@@ -1271,8 +1279,12 @@ class MAbsensi extends Model
                 try {
                     $d1 = new \DateTime($tglMulai);
                     $d2 = new \DateTime($tglSampai);
-                    $diff = $d1->diff($d2);
-                    $r['JUMLAH_HARI'] = ($diff->days + 1);
+                    if ($d2 < $d1) {
+                        $r['JUMLAH_HARI'] = 1;
+                    } else {
+                        $diff = $d1->diff($d2);
+                        $r['JUMLAH_HARI'] = ($diff->days + 1);
+                    }
                 } catch (\Exception $e) {
                     $r['JUMLAH_HARI'] = 1;
                 }
@@ -1308,7 +1320,10 @@ class MAbsensi extends Model
             $builder->where('MONTH(tl.tanggal_lembur)', (int)$bulan);
         }
         if (!empty($kdBagian) && $kdBagian !== 'all' && $kdBagian !== '-') {
-            $builder->where('tl.kd_bagian', $kdBagian);
+            $builder->groupStart()
+                ->where('tl.kd_bagian', $kdBagian)
+                ->orWhere('tl.kd_subbagian', $kdBagian)
+                ->groupEnd();
         }
 
         $rows = $builder->orderBy('tl.tanggal_lembur', 'ASC')->get()->getResultArray();
@@ -1337,6 +1352,8 @@ class MAbsensi extends Model
                 $r['JENIS_HARI_LABEL'] = 'Hari Kerja';
             } elseif ($r['jenis_hari'] == '2') {
                 $r['JENIS_HARI_LABEL'] = 'Hari Libur';
+            } elseif ($r['jenis_hari'] == '3') {
+                $r['JENIS_HARI_LABEL'] = 'Hari Raya';
             } else {
                 $r['JENIS_HARI_LABEL'] = '-';
             }
@@ -1422,7 +1439,7 @@ class MAbsensi extends Model
         if ($status === '0') {
             $where[] = "t.keterangan = 'JP-HAPUS'";
         } elseif ($status !== 'all') {
-            $where[] = "t.keterangan <> 'JP-HAPUS'";
+            $where[] = "(t.keterangan IS NULL OR t.keterangan <> 'JP-HAPUS')";
         }
 
         if (!empty($kdBagian) && $kdBagian !== 'all' && $kdBagian !== '-') {
@@ -1525,7 +1542,7 @@ class MAbsensi extends Model
                     ) d2 ON d1.ID_PEGAWAI = d2.ID_PEGAWAI AND d1.KD_PENEMPATAN = d2.max_kp
                 ) dpp ON dpp.ID_PEGAWAI = t.id_pegawai
                 LEFT JOIN jabatan jb ON jb.KD_JABATAN = dpp.KD_JABATAN
-                WHERE t.kd_bagian = ? AND t.tanggal_jadwal BETWEEN ? AND ? AND t.keterangan <> 'JP-HAPUS'
+                WHERE t.kd_bagian = ? AND t.tanggal_jadwal BETWEEN ? AND ? AND (t.keterangan IS NULL OR t.keterangan <> 'JP-HAPUS')
                 GROUP BY t.id_pegawai, p.NIP, p.NO_IDENTITAS, p.NAMA, jb.JABATAN
                 ORDER BY p.NAMA ASC";
         $pegawai = $this->db->query($sql, [$kdBagian, $start, $end])->getResultArray();
@@ -1538,7 +1555,7 @@ class MAbsensi extends Model
                       FROM t_perencanaan_harikerja t
                       LEFT JOIN standarisasi s ON s.KD_STANDARISASI = t.kd_standarisasi
                       LEFT JOIN tim tm ON tm.KD_TIM = t.kd_tim
-                      WHERE t.kd_bagian = ? AND t.tanggal_jadwal BETWEEN ? AND ? AND t.keterangan <> 'JP-HAPUS'
+                      WHERE t.kd_bagian = ? AND t.tanggal_jadwal BETWEEN ? AND ? AND (t.keterangan IS NULL OR t.keterangan <> 'JP-HAPUS')
                       ORDER BY t.id_pegawai ASC, t.tanggal_jadwal ASC, t.kd_jadwal ASC";
         $jadwalRows = $this->db->query($sqlJadwal, [$kdBagian, $start, $end])->getResultArray();
 
@@ -1779,7 +1796,10 @@ class MAbsensi extends Model
             ->where('kd_bagian', $kdBagian)
             ->where('tanggal_jadwal >=', $start)
             ->where('tanggal_jadwal <=', $end)
-            ->where('keterangan <>', self::JADWAL_DELETED)
+            ->groupStart()
+                ->where('keterangan IS NULL', null, false)
+                ->orWhere('keterangan <>', self::JADWAL_DELETED)
+            ->groupEnd()
             ->update($update);
 
         return ['affected' => $this->db->affectedRows()];
@@ -1805,7 +1825,10 @@ class MAbsensi extends Model
             ->where('kd_bagian', $kdBagian)
             ->where('tanggal_jadwal >=', $start)
             ->where('tanggal_jadwal <=', $end)
-            ->where('keterangan <>', self::JADWAL_DELETED);
+            ->groupStart()
+                ->where('keterangan IS NULL', null, false)
+                ->orWhere('keterangan <>', self::JADWAL_DELETED)
+            ->groupEnd();
 
         if (!empty($data['id_pegawai'])) {
             $builder->where('id_pegawai', $data['id_pegawai']);
@@ -1849,7 +1872,10 @@ class MAbsensi extends Model
             $activeRow = $this->db->table('t_perencanaan_harikerja')
                 ->where('id_pegawai', $row['id_pegawai'])
                 ->where('tanggal_jadwal', $row['tanggal_jadwal'])
-                ->where('keterangan <>', self::JADWAL_DELETED)
+                ->groupStart()
+                    ->where('keterangan IS NULL', null, false)
+                    ->orWhere('keterangan <>', self::JADWAL_DELETED)
+                ->groupEnd()
                 ->get()->getRowArray();
             if ($activeRow) continue;
 
@@ -1881,7 +1907,7 @@ class MAbsensi extends Model
                 LEFT JOIN pegawai p ON p.ID_PEGAWAI = t.id_pegawai
                 LEFT JOIN tim tm ON tm.KD_TIM = t.kd_tim
                 WHERE t.kd_bagian = ? AND t.tanggal_jadwal >= ? AND t.tanggal_jadwal <= ?
-                  AND t.keterangan <> 'JP-HAPUS'
+                  AND (t.keterangan IS NULL OR t.keterangan <> 'JP-HAPUS')
                 GROUP BY t.id_pegawai, p.NIP, p.NAMA, t.kd_tim, tm.NAMA_TIM
                 ORDER BY p.NAMA ASC";
         return $this->db->query($sql, [$kdBagian, $start, $end])->getResultArray();
@@ -1909,7 +1935,7 @@ class MAbsensi extends Model
                 LEFT JOIN bagian b ON b.KD_BAGIAN = t.kd_bagian
                 LEFT JOIN standarisasi s ON s.KD_STANDARISASI = t.kd_standarisasi
                 WHERE t.tanggal_jadwal >= ? AND t.tanggal_jadwal <= ?
-                  AND t.keterangan <> ?";
+                  AND (t.keterangan IS NULL OR t.keterangan <> ?)";
         $binds = [$mulai, $sampai, self::JADWAL_DELETED];
 
         if (!empty($kdBagian) && $kdBagian !== 'all' && $kdBagian !== '-') {
@@ -2054,7 +2080,7 @@ class MAbsensi extends Model
                 LEFT JOIN bagian b ON b.KD_BAGIAN = t.kd_bagian
                 LEFT JOIN standarisasi s ON s.KD_STANDARISASI = t.kd_standarisasi
                 WHERE t.tanggal_jadwal >= ? AND t.tanggal_jadwal <= ?
-                  AND t.keterangan <> ?";
+                  AND (t.keterangan IS NULL OR t.keterangan <> ?)";
         $binds = [$mulai, $sampai, self::JADWAL_DELETED];
 
         if (!empty($kdBagian) && $kdBagian !== 'all' && $kdBagian !== '-') {
@@ -2223,7 +2249,7 @@ class MAbsensi extends Model
                 LEFT JOIN bagian b ON b.KD_BAGIAN = t.kd_bagian
                 LEFT JOIN standarisasi s ON s.KD_STANDARISASI = t.kd_standarisasi
                 WHERE t.tanggal_jadwal >= ? AND t.tanggal_jadwal <= ?
-                  AND t.keterangan <> ?";
+                  AND (t.keterangan IS NULL OR t.keterangan <> ?)";
         $binds = [$start, $end, self::JADWAL_DELETED];
 
         if (!empty($kdBagian) && $kdBagian !== 'all' && $kdBagian !== '-') {
@@ -2362,7 +2388,7 @@ class MAbsensi extends Model
                 LEFT JOIN bagian b ON b.KD_BAGIAN = t.kd_bagian
                 LEFT JOIN standarisasi s ON s.KD_STANDARISASI = t.kd_standarisasi
                 WHERE t.tanggal_jadwal >= ? AND t.tanggal_jadwal <= ?
-                  AND t.keterangan <> ?";
+                  AND (t.keterangan IS NULL OR t.keterangan <> ?)";
         $binds = [$mulai, $sampai, self::JADWAL_DELETED];
 
         if (!empty($kdBagian) && $kdBagian !== 'all' && $kdBagian !== '-') {
@@ -2495,7 +2521,7 @@ class MAbsensi extends Model
                 INNER JOIN pegawai p ON p.ID_PEGAWAI = t.id_pegawai
                 LEFT JOIN standarisasi s ON s.KD_STANDARISASI = t.kd_standarisasi
                 WHERE t.tanggal_jadwal >= ? AND t.tanggal_jadwal <= ?
-                  AND t.keterangan <> ?";
+                  AND (t.keterangan IS NULL OR t.keterangan <> ?)";
         $binds = [$mulai, $sampai, self::JADWAL_DELETED];
 
         if (!empty($kdBagian) && $kdBagian !== 'all' && $kdBagian !== '-') {
@@ -2602,7 +2628,7 @@ class MAbsensi extends Model
                 LEFT JOIN bagian b ON b.KD_BAGIAN = t.kd_bagian
                 LEFT JOIN standarisasi s ON s.KD_STANDARISASI = t.kd_standarisasi
                 WHERE t.tanggal_jadwal >= ? AND t.tanggal_jadwal <= ?
-                  AND t.keterangan <> ?";
+                  AND (t.keterangan IS NULL OR t.keterangan <> ?)";
         $binds = [$mulai, $sampai, self::JADWAL_DELETED];
 
         if (!empty($kdBagian) && $kdBagian !== 'all' && $kdBagian !== '-') {
@@ -2695,7 +2721,7 @@ class MAbsensi extends Model
                 LEFT JOIN bagian b ON b.KD_BAGIAN = t.kd_bagian
                 LEFT JOIN standarisasi s ON s.KD_STANDARISASI = t.kd_standarisasi
                 WHERE t.tanggal_jadwal >= ? AND t.tanggal_jadwal <= ?
-                  AND t.keterangan <> ?
+                  AND (t.keterangan IS NULL OR t.keterangan <> ?)
                   AND dpp.KD_EKSELON IS NOT NULL AND dpp.KD_EKSELON > 0
                   AND LOWER(TRIM(COALESCE(ek.EKSELON, ''))) NOT IN ('', '-', 'non eselon', 'non ekselon', 'staf', 'staff')
                 ORDER BY t.tanggal_jadwal ASC, b.BAGIAN ASC, p.NAMA ASC";

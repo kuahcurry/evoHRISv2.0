@@ -278,11 +278,10 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoShowLoader, evoHideLoader, evoAlert, evoConfirm, evoEscHtml } from './assets/js/core/ui.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
-  import EvoDialog from './components/EvoDialog.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -294,51 +293,18 @@
   let listLemburPegawai = [];
   let selKetHari = null;
   const splPopup = new EvoPopup('evoSplPreviewPopup');
-  const lemburDialog = new EvoDialog('evoLemburDialog');
-
-  function escapeHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  const escapeHtml = evoEscHtml;
 
   function showMsgDialog(title, message, type = 'info') {
-    return new Promise((resolve) => {
-      let resolved = false;
-      const done = () => {
-        if (resolved) return;
-        resolved = true;
-        resolve();
-      };
-      lemburDialog.open({ size: 'small', theme: 'onleftborder' }, {
-        type,
-        title,
-        label: `<div class="p-1 text-dark">${escapeHtml(message)}</div>`,
-        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { lemburDialog.close(); done(); } }]
-      });
-    });
+    const t = type === 'warning' ? 'warning' : (type === 'error' || type === 'danger' ? 'danger' : (type === 'success' ? 'success' : 'info'));
+    return evoAlert(`<strong>${escapeHtml(title)}:</strong> ${escapeHtml(message)}`, t, true);
   }
 
   function showConfirmDialog(title, message, confirmLabel = 'Ya, Lanjutkan', confirmClass = 'btn-danger') {
-    return new Promise((resolve) => {
-      let decided = false;
-      lemburDialog.open({ size: 'small', theme: 'onleftborder' }, {
-        type: 'question',
-        title,
-        label: `<div class="p-1 text-dark">${escapeHtml(message)}</div>`,
-        buttons: [
-          { label: 'Batal', class: 'btn-secondary', onClick: () => { decided = true; lemburDialog.close(); resolve(false); } },
-          { label: confirmLabel, class: confirmClass, onClick: () => { decided = true; lemburDialog.close(); resolve(true); } }
-        ]
-      });
-      const onClosed = () => {
-        lemburDialog.off('onClosed', onClosed);
-        if (!decided) resolve(false);
-      };
-      lemburDialog.on('onClosed', onClosed);
+    return evoConfirm(`<strong>${escapeHtml(title)}:</strong> ${escapeHtml(message)}`, {
+      confirmLabel,
+      confirmClass,
+      isHtml: true
     });
   }
 
@@ -590,11 +556,10 @@
       const queryString = queryParams.length > 0 ? `?${queryParams.join('&')}` : '';
       const res = await httpGet(`${apiUrl}/pegawai/lembur${queryString}`);
 
-      if (res && res.code === 200 && Array.isArray(res.data)) {
-        listLemburPegawai = res.data;
-      } else {
-        listLemburPegawai = [];
+      if (!res || Number(res.code) !== 200) {
+        throw new Error(res?.message || 'Gagal memuat data lembur');
       }
+      listLemburPegawai = Array.isArray(res.data) ? res.data : [];
       renderTableLembur(listLemburPegawai);
     } catch (err) {
       console.error('Error loadDataLembur:', err);
@@ -719,6 +684,10 @@
     const jamSelesai = document.getElementById('lembur_jam_selesai').value;
     const keterangan = document.getElementById('lembur_keterangan').value;
 
+    if (!nip) {
+      await showMsgDialog('Peringatan', 'NIP pemohon tidak terdeteksi dari sesi aktif.', 'warning');
+      return;
+    }
     if (!tanggal) {
       await showMsgDialog('Peringatan', 'Silakan pilih Tanggal Lembur', 'warning');
       return;
@@ -736,16 +705,23 @@
       return;
     }
 
+    const fmtTime = (t, fallback) => {
+      const s = String(t || '').trim();
+      if (!s) return fallback;
+      return s.length === 5 ? `${s}:00` : s;
+    };
+
+    const idLemburVal = (document.getElementById('lembur_id')?.value || '').trim();
     const payload = {
-      id_lembur: document.getElementById('lembur_id').value || null,
+      id_lembur: idLemburVal,
       nip: nip,
       nama: nama,
       kd_bagian: currentUserData.kd_bagian || 0,
       tanggal: tanggal,
       ket_hari: ketHari,
       durasi: durasi,
-      jam_mulai: jamMulai ? `${jamMulai}:00` : '17:00:00',
-      jam_selesai: jamSelesai ? `${jamSelesai}:00` : '19:00:00',
+      jam_mulai: fmtTime(jamMulai, '17:00:00'),
+      jam_selesai: fmtTime(jamSelesai, '19:00:00'),
       keterangan: keterangan
     };
 

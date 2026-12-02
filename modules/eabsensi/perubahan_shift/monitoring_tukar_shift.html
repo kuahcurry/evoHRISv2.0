@@ -96,7 +96,7 @@
       <div class="d-flex flex-wrap align-items-center gap-2">
         <span class="badge bg-soft-success text-success px-3 py-2 fs--2 rounded-pill" id="monSumSudah">Sudah: 0</span>
         <span class="badge bg-soft-warning text-warning px-3 py-2 fs--2 rounded-pill" id="monSumBelum">Belum: 0</span>
-        <span class="badge bg-soft-danger text-danger px-3 py-2 fs--2 rounded-pill" id="monSumDitolak">DiTolak: 0</span>
+        <span class="badge bg-soft-danger text-danger px-3 py-2 fs--2 rounded-pill" id="monSumDitolak">Ditolak: 0</span>
         <span class="badge bg-soft-primary text-primary px-3 py-2 fs--2 rounded-pill" id="monSumTotal">Total: 0</span>
       </div>
     </div>
@@ -179,8 +179,6 @@
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
   import EvoSelector from './components/EvoSelector.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
   import EvoPopup from './components/EvoPopup.js';
   import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
 
@@ -191,8 +189,6 @@
         : `${window.location.origin}/api`);
 
   (async function initMonitoringTukarShiftModule() {
-    const localLoader = new EvoLoader('monLocalLoader');
-    const localDialog = new EvoDialog('monLocalDialog');
     const localPopup = new EvoPopup('monLocalPopup');
 
     const startLoader = (label = 'Memuat data monitoring...') => evoShowLoader(label);
@@ -228,8 +224,10 @@
     const elSumTotal = document.getElementById('monSumTotal');
 
     const now = new Date();
-    const defaultYear = String(now.getFullYear());
+    const curYear = now.getFullYear();
+    const defaultYear = String(curYear);
     const defaultMonth = String(now.getMonth() + 1).padStart(2, '0');
+    const defaultTahunList = [curYear + 1, curYear, curYear - 1, curYear - 2, curYear - 3, curYear - 4];
 
     async function loadMasterOptions() {
       try {
@@ -238,7 +236,7 @@
         const bagian = d.bagian || [];
         const tahunArr = Array.isArray(d.tahun) && d.tahun.length > 0
           ? d.tahun
-          : [2027, 2026, 2025, 2024, 2023, 2022];
+          : defaultTahunList;
 
         selTahun.clearOptions();
         selTahun.addOptions([
@@ -322,7 +320,7 @@
           localPopup.open(
             { size: 'xl', draggable: true },
             {
-              title: `<span class="fw-bold">Rincian Tukar Shift - ${namaBagian} (${bulan}/${tahun})</span>`,
+              title: `<span class="fw-bold">Rincian Tukar Shift - ${esc(namaBagian)} (${esc(bulan)}/${esc(tahun)})</span>`,
               content: html,
               buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => localPopup.close() }]
             }

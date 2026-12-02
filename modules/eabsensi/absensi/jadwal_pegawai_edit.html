@@ -115,8 +115,8 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoEscHtml, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
-  import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
 
   const apiBase = (typeof config !== 'undefined' && config.api_url)
@@ -131,24 +131,29 @@
     const form = document.getElementById('jpeForm');
     if (!form) return;
 
-    const localLoader = new EvoLoader('jpeLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
+    const startLoader = (label = 'Memuat data...') => evoShowLoader(label);
+    const stopLoader = () => evoHideLoader();
 
+    let dialogSeq = 0;
     const showMsg = (label, type = 'warning', title = null) => new Promise((resolve) => {
-      const id = `jpeDialog${Date.now()}`;
+      const id = `jpeDialog${Date.now()}_${++dialogSeq}`;
       const instance = new EvoDialog(id);
+      let settled = false;
+      const done = () => {
+        instance.off('onClosed', onClosed);
+        setTimeout(() => document.getElementById(id)?.remove(), 400);
+        if (!settled) {
+          settled = true;
+          resolve(true);
+        }
+      };
+      const onClosed = () => done();
+      instance.on('onClosed', onClosed);
       instance.open({ size: 'small', theme: 'onleftborder' }, {
         type,
         title: title || undefined,
         label,
-        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { instance.close(); setTimeout(() => document.getElementById(id)?.remove(), 400); resolve(true); } }]
+        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { instance.close(); done(); } }]
       });
     });
 
@@ -210,6 +215,9 @@
         const q = new URLSearchParams({ kd_bagian: kdBagian, bulan, tahun });
         const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/pegawai?${q.toString()}`);
         stopLoader();
+        if (!res || Number(res.code) !== 200) {
+          throw new Error(res?.message || 'Gagal memuat data jadwal pegawai');
+        }
 
         const d = res?.data || {};
         const terjadwal = Array.isArray(d.terjadwal) ? d.terjadwal : [];
@@ -319,9 +327,9 @@
           closePopup();
           await showMsg(
             `<div class="text-start"><div class="fw-bold mb-1">Perubahan berhasil disimpan</div>
-             <div>Pegawai: <strong>${pegawai.NAMA || '-'}</strong></div>
-             <div>Tim: <strong>${timOptions.find(t => t.value === String(kdTim))?.text || kdTim}</strong></div>
-             <div class="fs--2 text-muted mt-1">${affected} baris jadwal diperbarui.</div></div>`,
+             <div>Pegawai: <strong>${evoEscHtml(pegawai.NAMA || '-')}</strong></div>
+             <div>Tim: <strong>${evoEscHtml(timOptions.find(t => t.value === String(kdTim))?.text || kdTim)}</strong></div>
+             <div class="fs--2 text-muted mt-1">${evoEscHtml(affected)} baris jadwal diperbarui.</div></div>`,
             'success'
           );
         } else {

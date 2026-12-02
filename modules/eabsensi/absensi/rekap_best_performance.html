@@ -219,8 +219,8 @@
 
 <script type="module" defer>
     import { httpGet } from './assets/js/core/http.js';
+    import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
     import EvoSelector from './components/EvoSelector.js';
-    import EvoLoader from './components/EvoLoader.js';
     import EvoDialog from './components/EvoDialog.js';
 
     const apiBase = (typeof config !== 'undefined' && config.api_url)
@@ -230,28 +230,33 @@
             : `${window.location.origin}/api`);
 
     (function initRekapBestPerformanceModule() {
-        const localLoader = new EvoLoader('rbpLocalLoader');
-        const startLoader = (label = 'Memuat data...') => {
-            if (typeof window.showLoader === 'function') window.showLoader();
-            else localLoader.show({ label });
-        };
-        const stopLoader = () => {
-            if (typeof window.hideLoader === 'function') window.hideLoader();
-            else localLoader.hide();
-        };
+        const startLoader = (label = 'Memuat data...') => evoShowLoader(label);
+        const stopLoader = () => evoHideLoader();
 
         let dialogSeq = 0;
         const openDialog = (params) => new Promise((resolve) => {
             const id = `rbpDialog${++dialogSeq}`;
             const instance = new EvoDialog(id);
-            const closeWith = (index) => {
-                instance.close();
-                setTimeout(() => {
-                    const el = document.getElementById(id);
-                    if (el) el.remove();
-                }, 400);
-                resolve(index);
+            let settled = false;
+            const cleanup = () => {
+                instance.off('onClosed', onClosed);
+                setTimeout(() => document.getElementById(id)?.remove(), 400);
             };
+            const onClosed = () => {
+                cleanup();
+                if (!settled) {
+                    settled = true;
+                    resolve(-1);
+                }
+            };
+            const closeWith = (index) => {
+                if (!settled) {
+                    settled = true;
+                    resolve(index);
+                }
+                instance.close();
+            };
+            instance.on('onClosed', onClosed);
             const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
                 ...btn,
                 onClick: () => closeWith(idx)
@@ -402,6 +407,9 @@
             try {
                 const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/rekap-best-performance?${buildQuery()}`);
                 stopLoader();
+                if (!res || Number(res.code) !== 200) {
+                    throw new Error(res?.message || 'Gagal memuat data best performance');
+                }
 
                 const data = res?.data || {};
                 rows = Array.isArray(data.rows) ? data.rows : (Array.isArray(data) ? data : []);

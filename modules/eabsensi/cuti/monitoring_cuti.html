@@ -290,10 +290,9 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
-  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoShowLoader, evoHideLoader, evoAlert, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
-  import EvoDialog from './components/EvoDialog.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -321,14 +320,14 @@
 
   let rawMonitoringData = null;
   const monCutiPopup = new EvoPopup('evoMonitoringCutiPopup');
-  const monCutiDialog = new EvoDialog('evoMonitoringCutiDialog');
 
+  const _curYear = new Date().getFullYear();
   const selTahun = new EvoSelector('filter_tahun', [
     { value: '', text: '-- Pilih Tahun --' },
-    { value: '2027', text: '2027' },
-    { value: '2026', text: '2026' },
-    { value: '2025', text: '2025' },
-    { value: '2024', text: '2024' }
+    ...[_curYear + 1, _curYear, _curYear - 1, _curYear - 2, _curYear - 3].map(y => ({
+      value: String(y),
+      text: String(y)
+    }))
   ]);
   const selBulan = new EvoSelector('filter_bulan', [
     { value: '', text: '-- Pilih Bulan --' },
@@ -347,30 +346,12 @@
   ]);
 
   function showMsgDialog(title, message, type = 'warning') {
-    return new Promise((resolve) => {
-      let resolved = false;
-      const done = () => {
-        if (resolved) return;
-        resolved = true;
-        resolve();
-      };
-      monCutiDialog.open({ size: 'small', theme: 'onleftborder' }, {
-        type,
-        title,
-        label: `<div class="p-1 text-dark">${escapeXml(message)}</div>`,
-        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { monCutiDialog.close(); done(); } }]
-      });
-    });
+    const t = type === 'success' ? 'success' : (type === 'info' ? 'info' : 'warning');
+    return evoAlert(`<strong>${evoEscHtml(title)}:</strong> ${evoEscHtml(message)}`, t, true);
   }
 
   function escapeXml(unsafe) {
-    if (unsafe === null || unsafe === undefined) return '';
-    return String(unsafe)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&apos;');
+    return evoEscHtml(unsafe);
   }
 
   // Validasi Filter Wajib Isi
@@ -409,7 +390,7 @@
       const qs = queryParams.toString() ? `?${queryParams.toString()}` : '';
       const res = await httpGet(`${apiUrl}/pegawai/cuti/monitoring${qs}`);
 
-      if (!res || !res.data || !res.data.units) {
+      if (!res || Number(res.code) !== 200 || !res.data || !res.data.units) {
         tbody.innerHTML = `<tr><td colspan="22" class="text-center py-4 text-warning">Tidak dapat memuat matriks cuti.</td></tr>`;
         return;
       }
@@ -542,9 +523,10 @@
       rows = `<tr><td colspan="6" class="text-center py-3 text-muted">Tidak ada rincian data permohonan.</td></tr>`;
     } else {
       unit.detail.forEach((d, idx) => {
-        const statusBadge = (d.approval_hrd === 1)
+        const stHrd = Number(d.approval_hrd ?? 0);
+        const statusBadge = (stHrd === 1)
           ? '<span class="badge bg-soft-success text-success">Disetujui HRD</span>'
-          : (d.approval_hrd === 2 ? '<span class="badge bg-soft-danger text-danger">Ditolak HRD</span>' : '<span class="badge bg-soft-warning text-warning">Menunggu HRD</span>');
+          : (stHrd === 2 ? '<span class="badge bg-soft-danger text-danger">Ditolak HRD</span>' : '<span class="badge bg-soft-warning text-warning">Menunggu HRD</span>');
 
         rows += `
           <tr>

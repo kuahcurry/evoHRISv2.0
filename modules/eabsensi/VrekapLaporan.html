@@ -220,31 +220,30 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoEscHtml, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
-  import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
 
-  const localLoader = new EvoLoader('vrlLocalLoader');
-  const startLoader = (label = 'Memuat data...') => {
-    if (typeof window.showLoader === 'function') window.showLoader();
-    else localLoader.show({ label });
-  };
-  const stopLoader = () => {
-    if (typeof window.hideLoader === 'function') window.hideLoader();
-    else localLoader.hide();
-  };
+  const startLoader = (label = 'Memuat data...') => evoShowLoader(label);
+  const stopLoader = () => evoHideLoader();
 
   let dialogSeq = 0;
   const openDialog = (params) => new Promise((resolve) => {
     const id = `vrlDialog${++dialogSeq}`;
     const instance = new EvoDialog(id);
-    const closeWith = (index) => {
-      instance.close();
+    let settled = false;
+    const finish = (index) => {
+      if (settled) return;
+      settled = true;
       setTimeout(() => {
         const el = document.getElementById(id);
         if (el) el.remove();
       }, 400);
       resolve(index);
+    };
+    const closeWith = (index) => {
+      instance.close();
+      finish(index);
     };
     const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
       ...btn,
@@ -254,7 +253,8 @@
       type: params.type || 'info',
       title: params.title,
       label: params.label,
-      buttons
+      buttons,
+      onClosed: () => finish(-1)
     });
   });
   const showMsg = (label, type = 'warning') => openDialog({ label, type });
@@ -312,7 +312,7 @@
   async function loadMasterBagian() {
     try {
       const rs = await httpGet(`${apiUrl}/absensi/master`);
-      if (rs && rs.data && rs.data.bagian && Array.isArray(rs.data.bagian)) {
+      if (rs && Number(rs.code) === 200 && rs.data && Array.isArray(rs.data.bagian)) {
         const opts = [
           { text: '--Pilih--', value: '-' },
           { text: 'Semua Bagian / Unit Kerja', value: 'all' }
@@ -323,20 +323,27 @@
             value: String(b.KD_BAGIAN)
           });
         });
+        selBagian.clearOptions();
         selBagian.addOptions(opts);
+        selBagian.value = '-';
       }
     } catch (err) {
       console.warn('Gagal memuat master bagian:', err);
     }
   }
 
-  function checkFiltersValid() {
+  function checkFiltersValid(requireBulan = true) {
     const kdBagian = (selBagian?.value && selBagian.value !== '-') ? selBagian.value : '';
     const tahun = (selTahun?.value && selTahun.value !== '-') ? selTahun.value : '';
     const bulan = (selBulan?.value && selBulan.value !== '-') ? selBulan.value : '';
 
-    if (!kdBagian || !tahun || !bulan) {
-      showMsg('Silakan pilih Bagian, Tahun, dan Bulan terlebih dahulu.', 'warning');
+    if (!kdBagian || !tahun || (requireBulan && !bulan)) {
+      showMsg(
+        requireBulan
+          ? 'Silakan pilih Bagian, Tahun, dan Bulan terlebih dahulu.'
+          : 'Silakan pilih Bagian dan Tahun terlebih dahulu.',
+        'warning'
+      );
       return false;
     }
     return true;
@@ -363,15 +370,10 @@
 
   // Handle Cetak Dokumen A4
   async function handleCetak(type, btnElement) {
-    // Validasi semua 3 filter input wajib diisi
-    if (!checkFiltersValid()) return;
+    const requireBulan = (type === 'cuti_bulan' || type === 'ijin_bulan');
+    if (!checkFiltersValid(requireBulan)) return;
 
     const params = getFilterParams();
-
-    if ((type === 'cuti_bulan' || type === 'ijin_bulan') && !params.bulan) {
-      await showMsg('Silakan pilih Bulan terlebih dahulu untuk mencetak laporan bulanan.', 'warning');
-      return;
-    }
 
     setButtonLoading(btnElement, true);
     startLoader('Menyiapkan dokumen cetak...');
@@ -390,7 +392,7 @@
       const query = new URLSearchParams(params).toString();
       const res = await httpGet(`${apiUrl}${endpoint}?${query}`);
 
-      if (res && res.code === 200 && res.data && res.data.length > 0 && res.data[0].file) {
+      if (res && Number(res.code) === 200 && res.data && res.data.length > 0 && res.data[0].file) {
         let fileUrl = res.data[0].file;
         try {
           const parsed = new URL(fileUrl);
@@ -419,8 +421,9 @@
 
   // Load dan Tampilkan Pratinjau Tabular
   async function loadPreviewData(type = null) {
-    if (!checkFiltersValid()) return;
     if (!type) type = currentPreviewType;
+    const requireBulan = (type === 'cuti_bulan' || type === 'ijin_bulan');
+    if (!checkFiltersValid(requireBulan)) return;
     currentPreviewType = type;
 
     const params = getFilterParams();
@@ -456,7 +459,15 @@
       const query = new URLSearchParams({ ...params, type }).toString();
       const res = await httpGet(`${apiUrl}/absensi/rekap-data?${query}`);
 
-      const rows = (res && res.data && Array.isArray(res.data)) ? res.data : [];
+      if (!res || Number(res.code) !== 200) {
+        countElem.textContent = '0 Data Ditemukan';
+        summaryBadge.innerHTML = '';
+        tbody.innerHTML = `<tr><td colspan="10" class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle me-1"></i> ${evoEscHtml(res?.message || 'Gagal memuat pratinjau data.')}</td></tr>`;
+        document.getElementById('rekap-footer-info').textContent = 'Gagal memuat pratinjau.';
+        return;
+      }
+
+      const rows = Array.isArray(res.data) ? res.data : [];
       countElem.textContent = `${rows.length} Data Ditemukan`;
 
       if (type === 'lembur') {
@@ -484,17 +495,19 @@
         rows.forEach((r, idx) => {
           totalJam += (parseFloat(r.DURASI_JAM) || 0);
           const statusCls = (r.status == '1') ? 'badge-soft-success' : ((r.status == '2') ? 'badge-soft-danger' : 'badge-soft-warning');
+          const jamMulai = r.jam_mulai ? String(r.jam_mulai).substring(0, 5) : '';
+          const jamSelesai = r.jam_selesai ? String(r.jam_selesai).substring(0, 5) : '';
           html += `<tr>
             <td class="text-center">${idx + 1}</td>
-            <td class="nowrap fw-semi-bold">${r.NIP || '-'}</td>
-            <td class="fw-bold text-dark">${r.NAMA || '-'}</td>
-            <td>${r.BAGIAN || '-'}</td>
-            <td class="text-center nowrap">${r.tanggal_lembur || '-'}</td>
-            <td class="text-center nowrap">${(r.jam_mulai ? r.jam_mulai.substring(0,5) : '')} - ${(r.jam_selesai ? r.jam_selesai.substring(0,5) : '')}</td>
-            <td class="text-center fw-bold">${r.DURASI || '-'}</td>
-            <td class="text-center">${r.JENIS_HARI_LABEL || '-'}</td>
-            <td>${r.keterangan || '-'}</td>
-            <td class="text-center"><span class="badge ${statusCls}">${r.STATUS_LABEL || '-'}</span></td>
+            <td class="nowrap fw-semi-bold">${evoEscHtml(r.NIP || '-')}</td>
+            <td class="fw-bold text-dark">${evoEscHtml(r.NAMA || '-')}</td>
+            <td>${evoEscHtml(r.BAGIAN || '-')}</td>
+            <td class="text-center nowrap">${evoEscHtml(r.tanggal_lembur || '-')}</td>
+            <td class="text-center nowrap">${evoEscHtml(jamMulai)} - ${evoEscHtml(jamSelesai)}</td>
+            <td class="text-center fw-bold">${evoEscHtml(r.DURASI || '-')}</td>
+            <td class="text-center">${evoEscHtml(r.JENIS_HARI_LABEL || '-')}</td>
+            <td>${evoEscHtml(r.keterangan || '-')}</td>
+            <td class="text-center"><span class="badge ${statusCls}">${evoEscHtml(r.STATUS_LABEL || '-')}</span></td>
           </tr>`;
         });
         tbody.innerHTML = html;
@@ -522,7 +535,8 @@
         let totalHari = 0;
         let html = '';
         rows.forEach((r, idx) => {
-          totalHari += (parseInt(r.JUMLAH_HARI) || 0);
+          const jmlHari = parseInt(r.JUMLAH_HARI, 10) || 1;
+          totalHari += (parseInt(r.JUMLAH_HARI, 10) || 0);
           const statusCls = (r.STATUS == '1') ? 'badge-soft-success' : ((r.STATUS == '2') ? 'badge-soft-danger' : 'badge-soft-warning');
           const tglRange = (r.TANGGAL_MULAI === r.TANGGAL_SAMPAI || !r.TANGGAL_SAMPAI)
             ? (r.TANGGAL_MULAI || '-')
@@ -530,14 +544,14 @@
 
           html += `<tr>
             <td class="text-center">${idx + 1}</td>
-            <td class="nowrap fw-semi-bold">${r.NIP || '-'}</td>
-            <td class="fw-bold text-dark">${r.NAMA || '-'}</td>
-            <td>${r.BAGIAN || '-'}</td>
-            <td>${r.JENIS_CUTI || '-'}</td>
-            <td class="text-center nowrap">${tglRange}</td>
-            <td class="text-center fw-bold">${r.JUMLAH_HARI || 1} Hari</td>
-            <td>${r.KEPERLUAN || '-'}</td>
-            <td class="text-center"><span class="badge ${statusCls}">${r.STATUS_LABEL || '-'}</span></td>
+            <td class="nowrap fw-semi-bold">${evoEscHtml(r.NIP || '-')}</td>
+            <td class="fw-bold text-dark">${evoEscHtml(r.NAMA || '-')}</td>
+            <td>${evoEscHtml(r.BAGIAN || '-')}</td>
+            <td>${evoEscHtml(r.JENIS_CUTI || '-')}</td>
+            <td class="text-center nowrap">${evoEscHtml(tglRange)}</td>
+            <td class="text-center fw-bold">${jmlHari} Hari</td>
+            <td>${evoEscHtml(r.KEPERLUAN || '-')}</td>
+            <td class="text-center"><span class="badge ${statusCls}">${evoEscHtml(r.STATUS_LABEL || '-')}</span></td>
           </tr>`;
         });
         tbody.innerHTML = html;
@@ -574,6 +588,11 @@
 
   // Tombol Tampilkan Pratinjau
   document.getElementById('btn-preview-data')?.addEventListener('click', () => {
+    const params = getFilterParams();
+    if ((currentPreviewType === 'cuti_bulan' || currentPreviewType === 'ijin_bulan') && !params.bulan) {
+      loadPreviewData(currentPreviewType.replace('_bulan', '_tahun'));
+      return;
+    }
     loadPreviewData();
   });
 

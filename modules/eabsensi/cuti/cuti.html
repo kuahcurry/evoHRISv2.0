@@ -239,10 +239,9 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoEscHtml, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoEscHtml, evoShowLoader, evoHideLoader, evoAlert } from './assets/js/core/ui.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
   import EvoSelector from './components/EvoSelector.js';
-  import EvoDialog from './components/EvoDialog.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -254,32 +253,10 @@
   let selPegawaiPengganti = null;
   let cachedPegawaiList = [];
   let currentUserData = {};
-  const cutiDialog = new EvoDialog('evoCutiPegawaiDialog');
-
-  function escHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
 
   function showMsgDialog(title, message, type = 'info') {
-    return new Promise((resolve) => {
-      let resolved = false;
-      const done = () => {
-        if (resolved) return;
-        resolved = true;
-        resolve();
-      };
-      cutiDialog.open({ size: 'small', theme: 'onleftborder' }, {
-        type,
-        title,
-        label: `<div class="p-1 text-dark">${escHtml(message)}</div>`,
-        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { cutiDialog.close(); done(); } }]
-      });
-    });
+    const t = type === 'warning' ? 'warning' : (type === 'error' || type === 'danger' ? 'danger' : (type === 'success' ? 'success' : 'info'));
+    return evoAlert(`<strong>${evoEscHtml(title)}:</strong> ${evoEscHtml(message)}`, t, true);
   }
 
   // Utility Debounce
@@ -291,14 +268,21 @@
     };
   }
 
+  function parseLocalDate(str) {
+    if (!str || str === '0000-00-00') return null;
+    const parts = String(str).substring(0, 10).split('-');
+    if (parts.length !== 3) return null;
+    const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    return isNaN(d.getTime()) ? null : d;
+  }
+
   // Hitung selisih hari
   function calculateLamaHari(tglMulai, tglSampai) {
-    if (!tglMulai || !tglSampai) return 0;
-    const start = new Date(tglMulai);
-    const end = new Date(tglSampai);
-    if (isNaN(start) || isNaN(end) || end < start) return 0;
-    const diffTime = Math.abs(end - start);
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+    const start = parseLocalDate(tglMulai);
+    const end = parseLocalDate(tglSampai);
+    if (!start || !end || end < start) return 0;
+    const diffTime = end.getTime() - start.getTime();
+    return Math.round(diffTime / (1000 * 60 * 60 * 24)) + 1;
   }
 
   // Inisialisasi Data Pengguna
@@ -400,17 +384,18 @@
     }
   }
 
-  // Format Status Badge
-  function renderStatusBadge(status, statusBatal) {
-    if (statusBatal == 1 || status == 3 || String(status).toLowerCase() === 'ditolak') {
+  // Format Status Badge (0 = Menunggu HRD, 1 = Disetujui HRD, 2 = Ditolak)
+  function renderStatusBadge(status, statusBatal, approvalHrd) {
+    if (Number(statusBatal) === 1 || String(status).toLowerCase() === 'ditolak') {
       return `<span class="badge badge-status-ditolak"><i class="fas fa-times-circle me-1"></i>Ditolak</span>`;
     }
-    const s = parseInt(status);
+    const raw = (approvalHrd !== undefined && approvalHrd !== null && approvalHrd !== '') ? approvalHrd : status;
+    const s = parseInt(raw || 0, 10);
     switch (s) {
       case 1:
-        return `<span class="badge badge-status-disetujui"><i class="fas fa-check-circle me-1"></i>Disetujui</span>`;
-      case 2:
         return `<span class="badge badge-status-hrd"><i class="fas fa-check-double me-1"></i>Disetujui HRD</span>`;
+      case 2:
+        return `<span class="badge badge-status-ditolak"><i class="fas fa-times-circle me-1"></i>Ditolak</span>`;
       case 0:
       default:
         return `<span class="badge badge-status-menunggu"><i class="fas fa-clock me-1"></i>Menunggu</span>`;
@@ -426,7 +411,10 @@
     try {
       let queryParam = keyword ? `?keyword=${encodeURIComponent(keyword)}` : '';
       const res = await httpGet(`${apiUrl}/pegawai/cuti${queryParam}`);
-      const data = (res && res.data && Array.isArray(res.data)) ? res.data : [];
+      if (!res || Number(res.code) !== 200) {
+        throw new Error(res?.message || 'Gagal memuat data riwayat cuti');
+      }
+      const data = Array.isArray(res.data) ? res.data : [];
 
       document.getElementById('text-counter-cuti').textContent = `Ditemukan ${data.length} pengajuan cuti`;
       document.getElementById('footer-summary-cuti').textContent = `Total pengajuan: ${data.length}`;
@@ -452,7 +440,7 @@
         const tglMulai = item.TANGGAL_MULAI || '-';
         const tglSampai = item.TANGGAL_SAMPAI || '-';
         const keperluan = item.KEPERLUAN || '-';
-        const statusBadge = renderStatusBadge(item.STATUS, item.STATUS_BATAL);
+        const statusBadge = renderStatusBadge(item.STATUS, item.STATUS_BATAL, item.APPROVAL_HRD);
         const catatanAtasan = item.CATATAN_ATASAN || '-';
         const catatanHrd = item.CATATAN_HRD || '-';
 
@@ -530,6 +518,11 @@
       return;
     }
 
+    if (parseLocalDate(tglSampai) < parseLocalDate(tglMulai)) {
+      await showMsgDialog('Peringatan', 'Tanggal selesai cuti tidak boleh lebih awal dari tanggal mulai.', 'warning');
+      return;
+    }
+
     if (!kdJenisCuti) {
       await showMsgDialog('Peringatan', 'Silakan pilih Jenis Cuti.', 'warning');
       return;
@@ -559,7 +552,7 @@
     evoShowLoader();
     try {
       const res = await httpPost(`${apiUrl}/pegawai/cuti`, payload);
-      if (res && (res.code === 200 || res.status === 'ok')) {
+      if (res && (Number(res.code) === 200 || res.status === 'ok')) {
         await showMsgDialog('Berhasil', 'Pengajuan cuti berhasil dikirim.', 'success');
         // Reset form input
         document.getElementById('cuti_tgl_mulai').value = '';

@@ -276,11 +276,10 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoShowLoader, evoHideLoader, evoAlert, evoConfirm, evoEscHtml } from './assets/js/core/ui.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
-  import EvoDialog from './components/EvoDialog.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -292,51 +291,18 @@
   let selectedLemburItem = null;
   let selHrdStatus = null;
   const hrdRejectPopup = new EvoPopup('evoLemburHrdRejectPopup');
-  const hrdDialog = new EvoDialog('evoLemburHrdDialog');
-
-  function escHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  const escHtml = evoEscHtml;
 
   function showMsgDialog(title, message, type = 'info') {
-    return new Promise((resolve) => {
-      let resolved = false;
-      const done = () => {
-        if (resolved) return;
-        resolved = true;
-        resolve();
-      };
-      hrdDialog.open({ size: 'small', theme: 'onleftborder' }, {
-        type,
-        title,
-        label: `<div class="p-1 text-dark">${escHtml(message)}</div>`,
-        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { hrdDialog.close(); done(); } }]
-      });
-    });
+    const t = type === 'warning' ? 'warning' : (type === 'error' || type === 'danger' ? 'danger' : (type === 'success' ? 'success' : 'info'));
+    return evoAlert(`<strong>${escHtml(title)}:</strong> ${escHtml(message)}`, t, true);
   }
 
   function showConfirmDialog(title, message) {
-    return new Promise((resolve) => {
-      let decided = false;
-      hrdDialog.open({ size: 'small', theme: 'onleftborder' }, {
-        type: 'question',
-        title,
-        label: `<div class="p-1 text-dark">${escHtml(message).replace(/\n/g, '<br>')}</div>`,
-        buttons: [
-          { label: 'Batal', class: 'btn-secondary', onClick: () => { decided = true; hrdDialog.close(); resolve(false); } },
-          { label: 'Ya, Setujui', class: 'btn-success', onClick: () => { decided = true; hrdDialog.close(); resolve(true); } }
-        ]
-      });
-      const onClosed = () => {
-        hrdDialog.off('onClosed', onClosed);
-        if (!decided) resolve(false);
-      };
-      hrdDialog.on('onClosed', onClosed);
+    return evoConfirm(`<strong>${escHtml(title)}:</strong> ${escHtml(message).replace(/\n/g, '<br>')}`, {
+      confirmLabel: 'Ya, Setujui',
+      confirmClass: 'btn-success',
+      isHtml: true
     });
   }
 
@@ -425,12 +391,16 @@
     if (fDurasi) fDurasi.value = item.DURASI || (item.durasi ? item.durasi + ' Jam' : '-');
     if (fKeterangan) fKeterangan.value = item.keterangan || '-';
 
-    // Set realisasi fields with fallback
-    const tglDefault = item.tanggal_lembur || new Date().toISOString().substring(0, 10);
+    // Set realisasi fields with fallback (local date + HH:MM time)
+    const _now = new Date();
+    const localToday = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}-${String(_now.getDate()).padStart(2, '0')}`;
+    const tglDefault = item.tanggal_lembur || localToday;
+    const rawJamMulai = String(item.JAM_MULAI_REALISASI || item.jam_mulai || '17:00').substring(0, 5);
+    const rawJamSelesai = String(item.JAM_SELESAI_REALISASI || item.jam_pulang || item.jam_selesai || '20:00').substring(0, 5);
     if (fTglMulaiRealisasi) fTglMulaiRealisasi.value = item.TGL_MULAI_REALISASI || tglDefault;
-    if (fJamMulaiRealisasi) fJamMulaiRealisasi.value = item.JAM_MULAI_REALISASI || item.jam_mulai || '17:00';
+    if (fJamMulaiRealisasi) fJamMulaiRealisasi.value = rawJamMulai;
     if (fTglSelesaiRealisasi) fTglSelesaiRealisasi.value = item.TGL_SELESAI_REALISASI || tglDefault;
-    if (fJamSelesaiRealisasi) fJamSelesaiRealisasi.value = item.JAM_SELESAI_REALISASI || item.jam_pulang || item.jam_selesai || '20:00';
+    if (fJamSelesaiRealisasi) fJamSelesaiRealisasi.value = rawJamSelesai;
 
     if (btnApprove) btnApprove.disabled = false;
     if (btnReject) btnReject.disabled = false;
@@ -577,11 +547,10 @@
     evoShowLoader();
     try {
       const res = await httpGet(`${apiUrl}/pegawai/lembur`);
-      if (res && res.code === 200 && Array.isArray(res.data)) {
-        rawHrdList = res.data;
-      } else {
-        rawHrdList = [];
+      if (!res || Number(res.code) !== 200) {
+        throw new Error(res?.message || 'Gagal memuat data approval HRD');
       }
+      rawHrdList = Array.isArray(res.data) ? res.data : [];
 
       updateHrdStatCards(rawHrdList);
       applyFilterHrd();
@@ -592,7 +561,7 @@
           <tr>
             <td colspan="12" class="text-center py-4 text-danger">
               <i class="fas fa-exclamation-triangle fa-2x mb-2 d-block text-danger"></i>
-              Gagal memuat data lembur dari server: ${err.message || 'Terjadi kesalahan'}
+              Gagal memuat data lembur dari server: ${escHtml(err.message || 'Terjadi kesalahan')}
             </td>
           </tr>
         `;
@@ -734,6 +703,13 @@
       const val = selHrdStatus.value || 'all';
       document.querySelectorAll('.stat-card-hrd').forEach(c => c.classList.remove('active'));
       const matchedCard = document.querySelector(`.stat-card-hrd[data-filter-status="${val}"]`);
+      if (matchedCard) matchedCard.classList.add('active');
+      applyFilterHrd();
+    });
+    selHrdStatus.on('cleared', () => {
+      selHrdStatus.setValue('all');
+      document.querySelectorAll('.stat-card-hrd').forEach(c => c.classList.remove('active'));
+      const matchedCard = document.querySelector('.stat-card-hrd[data-filter-status="all"]');
       if (matchedCard) matchedCard.classList.add('active');
       applyFilterHrd();
     });

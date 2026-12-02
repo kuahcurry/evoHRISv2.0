@@ -251,6 +251,9 @@
     selBagian.on('selected', async () => {
       await populatePegawaiByBagian(selBagian.value);
     });
+    selBagian.on('cleared', async () => {
+      await populatePegawaiByBagian('-');
+    });
 
     async function populatePegawaiByBagian(kdBagian) {
       try {
@@ -354,8 +357,12 @@
         });
 
         const res = await httpGet(`${apiBase}/absensi/gaji/rekap-potongan-gaji?${qs.toString()}`);
-        if (res && res.code === 200 && res.data) {
+        if (res && Number(res.code) === 200 && res.data) {
           renderTable(res.data.rows || [], res.data.summary || {});
+        } else if (res && Number(res.code) !== 200) {
+          badgeTotal.textContent = '0 Baris';
+          tbody.innerHTML = `<tr><td colspan="11" class="text-center py-4 text-danger">${escHtml(res.message || 'Gagal memuat data rekap potongan gaji.')}</td></tr>`;
+          tfoot.classList.add('d-none');
         } else {
           renderTable([], {});
         }
@@ -414,6 +421,10 @@
     });
 
     btnExcel.addEventListener('click', () => {
+      if (tfoot.classList.contains('d-none')) {
+        showNotice('Perhatian', 'Tidak ada data untuk diexport ke Excel.', 'warning');
+        return;
+      }
       const table = document.getElementById('tbl_rekap_potongan_gaji');
       if (!table) return;
 

@@ -168,8 +168,6 @@
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import EvoSelector from './components/EvoSelector.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
   import EvoPopup from './components/EvoPopup.js';
   import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
 
@@ -180,8 +178,6 @@
         : `${window.location.origin}/api`);
 
   (async function initApprovalPenggantiModule() {
-    const localLoader = new EvoLoader('atspLocalLoader');
-    const localDialog = new EvoDialog('atspLocalDialog');
     const localPopup = new EvoPopup('atspLocalPopup');
 
     const startLoader = (label = 'Memproses konfirmasi...') => evoShowLoader(label);
@@ -313,7 +309,7 @@
 
       try {
         const q = new URLSearchParams({ limit: '100', cari, status_pengganti: statusPengganti, kd_bagian: kdBagian });
-        const res = await httpGet(`${apiBase}/absensi/tukar-shift?${q.toString()}`);
+        const res = await httpGet(`${apiBase}/absensi/tukar-shift/approval-pengganti?${q.toString()}`);
         if (!res || Number(res.code) !== 200) throw new Error(res?.message || 'Gagal memuat data');
         const payload = res?.data || {};
         currentRows = Array.isArray(payload.data) ? payload.data : (Array.isArray(payload) ? payload : []);
@@ -373,10 +369,10 @@
               <div class="d-flex align-items-center justify-content-center gap-1 flex-wrap">
                 ${statusPenggantiBadge(curSt)}
                 <div class="btn-group btn-group-sm ms-1">
-                  <button type="button" class="btn ${curSt === '1' ? 'btn-success' : 'btn-outline-success'} btn-act-pengganti" data-id="${escHtml(r.ID_APPROVAL)}" data-status="1" title="Bersedia Menggantikan">
+                  <button type="button" class="btn ${curSt === '1' ? 'btn-success' : 'btn-outline-success'} btn-act-pengganti" data-id="${escHtml(r.ID_APPROVAL)}" data-status="1" title="Bersedia Menggantikan" ${curSt === '1' ? 'disabled' : ''}>
                     <i class="fas fa-check"></i>
                   </button>
-                  <button type="button" class="btn ${curSt === '2' ? 'btn-danger' : 'btn-outline-danger'} btn-act-pengganti" data-id="${escHtml(r.ID_APPROVAL)}" data-status="2" title="Menolak Menggantikan">
+                  <button type="button" class="btn ${curSt === '2' ? 'btn-danger' : 'btn-outline-danger'} btn-act-pengganti" data-id="${escHtml(r.ID_APPROVAL)}" data-status="2" title="Menolak Menggantikan" ${curSt === '2' ? 'disabled' : ''}>
                     <i class="fas fa-times"></i>
                   </button>
                   <button type="button" class="btn btn-outline-secondary btn-act-detail" data-id="${escHtml(r.ID_APPROVAL)}" title="Detail">

@@ -165,6 +165,10 @@ class Absensi extends BaseController
         if (empty($idApproval)) {
             return sendResponse(400, ['message' => 'ID Approval tidak ditemukan']);
         }
+        $existing = $this->mAbsensi->getTukarShiftById($idApproval);
+        if (!$existing) {
+            return sendResponse(404, ['message' => 'Data tukar shift tidak ditemukan']);
+        }
 
         $this->mAbsensi->hapusTukarShift($idApproval);
         return sendResponse(200, ['message' => 'Data tukar shift berhasil dihapus']);
@@ -205,8 +209,17 @@ class Absensi extends BaseController
             [$idApproval, $status] = explode('#', $payload['id_data'], 2);
         }
 
-        if (empty($idApproval) || $status === null) {
+        if (empty($idApproval) || $status === null || $status === '') {
             return sendResponse(400, ['message' => 'ID Approval dan status persetujuan wajib diisi']);
+        }
+
+        if (!in_array((int)$status, [0, 1, 2], true)) {
+            return sendResponse(400, ['message' => 'Status persetujuan tidak valid']);
+        }
+
+        $existing = $this->mAbsensi->getTukarShiftById($idApproval);
+        if (!$existing) {
+            return sendResponse(404, ['message' => 'Data tukar shift tidak ditemukan']);
         }
 
         $this->mAbsensi->updateStatusTukarShift($idApproval, $status, $keterangan);
@@ -250,8 +263,17 @@ class Absensi extends BaseController
             [$idApproval, $status] = explode('#', $payload['id_data'], 2);
         }
 
-        if (empty($idApproval) || $status === null) {
+        if (empty($idApproval) || $status === null || $status === '') {
             return sendResponse(400, ['message' => 'ID Approval dan status persetujuan wajib diisi']);
+        }
+
+        if (!in_array((int)$status, [0, 1, 2], true)) {
+            return sendResponse(400, ['message' => 'Status persetujuan tidak valid']);
+        }
+
+        $existing = $this->mAbsensi->getTukarShiftById($idApproval);
+        if (!$existing) {
+            return sendResponse(404, ['message' => 'Data tukar shift tidak ditemukan']);
         }
 
         $this->mAbsensi->updateStatusPenggantiTukarShift($idApproval, $status, $keterangan);
@@ -325,7 +347,10 @@ class Absensi extends BaseController
             return sendResponse(400, ['message' => 'Kode jadwal tidak ditemukan']);
         }
 
-        $this->mAbsensi->hapusLanjutShift($kdJadwal);
+        $deleted = $this->mAbsensi->hapusLanjutShift($kdJadwal);
+        if (!$deleted) {
+            return sendResponse(404, ['message' => 'Data lanjut shift tidak ditemukan']);
+        }
         return sendResponse(200, ['message' => 'Data lanjut shift berhasil dihapus']);
     }
 
@@ -1610,12 +1635,16 @@ class Absensi extends BaseController
         foreach ($halaman as $cfg) {
             [$days, $hasSummary] = $cfg;
             $days = array_values(array_filter($days, static fn($d) => $d <= $jumlahHari));
-            if (empty($days)) {
+            if (empty($days) && !$hasSummary) {
                 continue;
             }
 
-            $judul = 'TANGGAL ' . $days[0] . ' S/D ' . $days[count($days) - 1];
-            if ($hasSummary) $judul .= ' & TOTAL';
+            if (!empty($days)) {
+                $judul = 'TANGGAL ' . $days[0] . ' S/D ' . $days[count($days) - 1];
+                if ($hasSummary) $judul .= ' & TOTAL';
+            } else {
+                $judul = 'REKAP TOTAL BULANAN';
+            }
 
             $colspan = 2 + (count($days) * 3) + ($hasSummary ? 4 : 0);
 

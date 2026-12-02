@@ -453,6 +453,7 @@
       try {
         const q = new URLSearchParams({ limit: '100', cari, kd_bagian: kdBagian });
         const res = await httpGet(`${apiBase}/absensi/lanjut-shift?${q.toString()}`);
+        if (!res || Number(res.code) !== 200) throw new Error(res?.message || 'Gagal memuat data');
         const payload = res?.data || {};
         currentRows = Array.isArray(payload.data) ? payload.data : (Array.isArray(payload) ? payload : []);
         const total = payload.total ?? currentRows.length;
@@ -624,6 +625,16 @@
       stopLoader();
     });
     selFilterBagian.on('selected', loadTable);
+    selFilterBagian.on('cleared', loadTable);
+    selBagian.on('cleared', () => {
+      currentPegawaiBagian = masterPegawai;
+      rebuildSelector(
+        selPegawai,
+        'Pilih Pegawai',
+        masterPegawai.map(p => ({ text: `${p.NAMA} (${p.NIP || '-'})`, value: String(p.ID_PEGAWAI) }))
+      );
+      if (elNip) elNip.value = '';
+    });
     elSearch?.addEventListener('input', () => {
       clearTimeout(searchTimer);
       searchTimer = setTimeout(loadTable, 300);

@@ -1882,7 +1882,7 @@ class MPegawai extends Model
                 LEFT JOIN jenis_cuti jc ON jc.KD_JENIS_CUTI = c.KD_JENIS_CUTI
                 LEFT JOIN bagian b ON b.KD_BAGIAN = c.KD_BAGIAN
                 LEFT JOIN pegawai pp ON pp.ID_PEGAWAI = c.PEGAWAI_PENGGANTI
-                WHERE 1=1";
+                WHERE (c.STATUS_BATAL = 0 OR c.STATUS_BATAL IS NULL)";
         $binds = [];
 
         if ($keyword !== '') {
@@ -1976,10 +1976,16 @@ class MPegawai extends Model
 
             $snapshot = $this->getPegawaiSnapshot($idPegawai);
             $kd = $data['KD_CUTI'] ?? '';
+            if (in_array(strtolower(trim((string)$kd)), ['', 'null', 'undefined', '0'], true)) {
+                $kd = '';
+            }
 
             $noSurat = !empty($data['NOMOR_SURAT']) ? trim($data['NOMOR_SURAT']) : (!empty($data['NO_SURAT']) ? trim($data['NO_SURAT']) : ('CUTI/' . date('Ymd') . '/' . ($snapshot['ID_PEGAWAI'] ?? $idPegawai)));
             $tglMulai = $this->normalizeDate($data['TANGGAL_MULAI'] ?? $data['TGL_CUTI_MULAI'] ?? null, date('Y-m-d'));
             $tglSampai = $this->normalizeDate($data['TANGGAL_SAMPAI'] ?? $data['TGL_CUTI_SAMPAI'] ?? null, date('Y-m-d'));
+            if ($tglSampai < $tglMulai) {
+                return ['code' => 422, 'message' => 'Tanggal selesai cuti tidak boleh lebih awal dari tanggal mulai'];
+            }
             $kdJenisCuti = !empty($data['KD_JENIS_CUTI']) ? (int)$data['KD_JENIS_CUTI'] : 1;
             $keperluan = !empty($data['KEPERLUAN']) ? $data['KEPERLUAN'] : (!empty($data['KETERANGAN']) ? $data['KETERANGAN'] : '-');
             $nip = !empty($data['NIP']) ? $data['NIP'] : (!empty($snapshot['NIP']) ? $snapshot['NIP'] : '');
@@ -1998,15 +2004,20 @@ class MPegawai extends Model
                 'NOMOR_SURAT'       => $noSurat,
                 'KEPERLUAN'         => $keperluan,
                 'PEGAWAI_PENGGANTI' => $data['PEGAWAI_PENGGANTI'] ?? $data['PENGGANTI'] ?? null,
-                'STATUS'            => isset($data['STATUS']) ? (int)$data['STATUS'] : 0,
                 'TANGGAL_INPUT'     => date('Y-m-d'),
             ];
 
             if (empty($kd)) {
                 $record['KD_CUTI'] = $this->getNextId('detail_cuti_pegawai', 'KD_CUTI');
+                $record['STATUS'] = isset($data['STATUS']) ? (int)$data['STATUS'] : 0;
+                $record['APPROVAL_HRD'] = 0;
+                $record['STATUS_BATAL'] = 0;
                 $this->db->table('detail_cuti_pegawai')->insert($record);
                 return ['code' => 200, 'message' => 'Pengajuan cuti berhasil disimpan'];
             } else {
+                if (isset($data['STATUS'])) {
+                    $record['STATUS'] = (int)$data['STATUS'];
+                }
                 $this->db->table('detail_cuti_pegawai')->where('KD_CUTI', $kd)->update($record);
                 return ['code' => 200, 'message' => 'Data cuti berhasil diperbarui'];
             }
@@ -2032,18 +2043,23 @@ class MPegawai extends Model
                 return ['code' => 400, 'message' => 'KD_CUTI diperlukan'];
             }
 
-            $statusApproval = (int)$statusApproval; // 1 = Approve, 2 = Reject
+            $statusApproval = (int)$statusApproval; // 0 = Reset/Menunggu, 1 = Approve, 2 = Reject
+            if (!in_array($statusApproval, [0, 1, 2], true)) {
+                return ['code' => 422, 'message' => 'Status approval tidak valid'];
+            }
+
+            $existing = $this->db->table('detail_cuti_pegawai')
+                ->where('KD_CUTI', $kdCuti)
+                ->get()->getRowArray();
+            if (!$existing) {
+                return ['code' => 404, 'message' => 'Data cuti/ijin tidak ditemukan'];
+            }
+
             $updateData = [
                 'APPROVAL_HRD' => $statusApproval,
+                'STATUS'       => $statusApproval, // 0 = Menunggu, 1 = Disetujui, 2 = Ditolak
                 'CATATAN_HRD'  => $catatanHRD,
             ];
-
-            // Selaraskan juga STATUS umum
-            if ($statusApproval === 1) {
-                $updateData['STATUS'] = 1; // Disetujui
-            } elseif ($statusApproval === 2) {
-                $updateData['STATUS'] = 2; // Ditolak
-            }
 
             $this->db->table('detail_cuti_pegawai')
                 ->where('KD_CUTI', $kdCuti)
@@ -2200,11 +2216,14 @@ class MPegawai extends Model
                 }
             }
 
-            // Jika tidak cocok langsung, cari substring
+            // Jika tidak cocok langsung, cari substring (hindari false-match alias pendek)
             if ($matchedIdx === -1 && $bagianName !== '') {
                 foreach ($unitsData as $idx => $u) {
                     foreach ($u['aliases'] as $alias) {
-                        if (strpos($bagianName, $alias) !== false || strpos($alias, $bagianName) !== false) {
+                        $matched = (strlen($alias) <= 3)
+                            ? (preg_match('/\b' . preg_quote($alias, '/') . '\b/i', $bagianName) === 1)
+                            : (strpos($bagianName, $alias) !== false || strpos($alias, $bagianName) !== false);
+                        if ($matched) {
                             $matchedIdx = $idx;
                             break 2;
                         }
@@ -2305,7 +2324,15 @@ class MPegawai extends Model
                 LEFT JOIN jenis_cuti jc ON jc.KD_JENIS_CUTI = c.KD_JENIS_CUTI
                 LEFT JOIN bagian b ON b.KD_BAGIAN = c.KD_BAGIAN
                 LEFT JOIN pegawai at ON (at.ID_PEGAWAI = c.ID_ATASAN OR at.NIP = c.NIP_ATASAN)
-                LEFT JOIN detail_penempatan_pegawai dpat ON dpat.ID_PEGAWAI = at.ID_PEGAWAI
+                LEFT JOIN (
+                    SELECT d1.ID_PEGAWAI, d1.KD_JABATAN
+                    FROM detail_penempatan_pegawai d1
+                    INNER JOIN (
+                        SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) AS max_kp
+                        FROM detail_penempatan_pegawai
+                        GROUP BY ID_PEGAWAI
+                    ) d2 ON d1.ID_PEGAWAI = d2.ID_PEGAWAI AND d1.KD_PENEMPATAN = d2.max_kp
+                ) dpat ON dpat.ID_PEGAWAI = at.ID_PEGAWAI
                 LEFT JOIN jabatan jat ON jat.KD_JABATAN = dpat.KD_JABATAN
                 WHERE (c.STATUS_BATAL = 0 OR c.STATUS_BATAL IS NULL)
                   AND (jc.JENIS_CUTI LIKE '%IJIN%' OR c.KD_JENIS_CUTI IN (11, 13, 14, 15, 27))";
@@ -2351,15 +2378,28 @@ class MPegawai extends Model
     {
         try {
             $kd = $data['KD_CUTI'] ?? '';
+            if (in_array(strtolower(trim((string)$kd)), ['', 'null', 'undefined', '0'], true)) {
+                $kd = '';
+            }
             $nip = !empty($data['NIP']) ? trim($data['NIP']) : '';
             $nama = !empty($data['NAMA']) ? trim($data['NAMA']) : '';
-            
-            $snapshot = $this->getPegawaiSnapshot($nip);
+
+            if ($nip === '' && empty($data['ID_PEGAWAI'])) {
+                return ['code' => 422, 'message' => 'NIP atau pegawai wajib diisi'];
+            }
+
+            $snapshot = $this->getPegawaiSnapshot(!empty($nip) ? $nip : $data['ID_PEGAWAI']);
             $idPegawai = $snapshot['ID_PEGAWAI'] ?? ($data['ID_PEGAWAI'] ?? 0);
+            if ($nama === '' && !empty($snapshot['NAMA'])) {
+                $nama = $snapshot['NAMA'];
+            }
             $kdBagian = !empty($data['KD_BAGIAN']) ? (int)$data['KD_BAGIAN'] : ($snapshot['KD_BAGIAN'] ?? 1);
             $kdJenis = !empty($data['KD_JENIS_CUTI']) ? (int)$data['KD_JENIS_CUTI'] : 13;
             $tglIjin = $this->normalizeDate($data['TANGGAL_IJIN'] ?? $data['TANGGAL_MULAI'] ?? null, date('Y-m-d'));
             $tglSampai = $this->normalizeDate($data['TANGGAL_SAMPAI'] ?? $tglIjin, $tglIjin);
+            if ($tglSampai < $tglIjin) {
+                return ['code' => 422, 'message' => 'Tanggal selesai ijin tidak boleh lebih awal dari tanggal mulai'];
+            }
             $jamMulai = !empty($data['JAM_MULAI']) ? trim($data['JAM_MULAI']) : '08:00:00';
             $jamSelesai = !empty($data['JAM_SELESAI']) ? trim($data['JAM_SELESAI']) : (!empty($data['JAM_PULANG']) ? trim($data['JAM_PULANG']) : '16:00:00');
             $keperluan = !empty($data['KEPERLUAN']) ? trim($data['KEPERLUAN']) : '-';
@@ -2378,17 +2418,20 @@ class MPegawai extends Model
                 'JAM_MULAI'      => $jamMulai,
                 'JAM_PULANG'     => $jamSelesai,
                 'KEPERLUAN'      => $keperluan,
-                'STATUS'         => isset($data['STATUS']) ? (int)$data['STATUS'] : 0,
-                'STATUS_BATAL'   => 0,
-                'APPROVAL_HRD'   => 0,
                 'TANGGAL_INPUT'  => date('Y-m-d H:i:s'),
             ];
 
             if (empty($kd)) {
                 $record['KD_CUTI'] = $this->getNextId('detail_cuti_pegawai', 'KD_CUTI');
+                $record['STATUS'] = isset($data['STATUS']) ? (int)$data['STATUS'] : 0;
+                $record['STATUS_BATAL'] = 0;
+                $record['APPROVAL_HRD'] = 0;
                 $this->db->table('detail_cuti_pegawai')->insert($record);
                 return ['code' => 200, 'message' => 'Permohonan ijin berhasil disimpan', 'data' => ['KD_CUTI' => $record['KD_CUTI']]];
             } else {
+                if (isset($data['STATUS'])) {
+                    $record['STATUS'] = (int)$data['STATUS'];
+                }
                 $this->db->table('detail_cuti_pegawai')->where('KD_CUTI', $kd)->update($record);
                 return ['code' => 200, 'message' => 'Data permohonan ijin berhasil diperbarui', 'data' => ['KD_CUTI' => $kd]];
             }
@@ -2853,7 +2896,15 @@ class MPegawai extends Model
                 LEFT JOIN pegawai p ON (tl.id_pegawai = p.ID_PEGAWAI OR tl.id_pegawai = p.NIP OR REPLACE(tl.id_pegawai, '.', '') = p.NIP)
                 LEFT JOIN bagian b ON tl.kd_bagian = b.KD_BAGIAN
                 LEFT JOIN bagian b_sub ON tl.kd_subbagian = b_sub.KD_BAGIAN
-                LEFT JOIN detail_penempatan_pegawai dp ON dp.ID_PEGAWAI = p.ID_PEGAWAI
+                LEFT JOIN (
+                    SELECT d1.ID_PEGAWAI, d1.KD_BAGIAN
+                    FROM detail_penempatan_pegawai d1
+                    INNER JOIN (
+                        SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) AS max_kp
+                        FROM detail_penempatan_pegawai
+                        GROUP BY ID_PEGAWAI
+                    ) d2 ON d1.ID_PEGAWAI = d2.ID_PEGAWAI AND d1.KD_PENEMPATAN = d2.max_kp
+                ) dp ON dp.ID_PEGAWAI = p.ID_PEGAWAI
                 LEFT JOIN bagian bp ON bp.KD_BAGIAN = dp.KD_BAGIAN
                 LEFT JOIN ket_hari kh ON kh.kd_kethari = tl.jenis_hari
                 LEFT JOIN pegawai at ON (tl.id_atasan IS NOT NULL AND tl.id_atasan != '0' AND tl.id_atasan != '' AND (at.ID_PEGAWAI = tl.id_atasan OR at.NIP = tl.id_atasan OR REPLACE(tl.id_atasan, '.', '') = at.NIP))
@@ -2970,14 +3021,22 @@ class MPegawai extends Model
     {
         try {
             $idLembur = $data['id_lembur'] ?? $data['ID_LEMBUR'] ?? null;
-            $idPegawai = $data['id_pegawai'] ?? $data['nip'] ?? $data['NIP'] ?? '';
-            $nama = $data['nama'] ?? $data['NAMA'] ?? '';
-            $tglLembur = $data['tanggal_lembur'] ?? $data['tanggal'] ?? date('Y-m-d');
+            if ($idLembur !== null && in_array(strtolower(trim((string)$idLembur)), ['', 'null', 'undefined', '0'], true)) {
+                $idLembur = null;
+            }
+
+            $idPegawai = trim((string)($data['id_pegawai'] ?? $data['nip'] ?? $data['NIP'] ?? ''));
+            $nama = trim((string)($data['nama'] ?? $data['NAMA'] ?? ''));
+            $tglLembur = trim((string)($data['tanggal_lembur'] ?? $data['tanggal'] ?? ''));
             $jenisHari = $data['jenis_hari'] ?? $data['ket_hari'] ?? 1;
-            $keterangan = $data['keterangan'] ?? $data['KETERANGAN'] ?? '';
+            $keterangan = trim((string)($data['keterangan'] ?? $data['KETERANGAN'] ?? ''));
             $durasiInput = $data['durasi'] ?? $data['DURASI'] ?? null;
             $jamMulai = $data['jam_mulai'] ?? null;
             $jamSelesai = $data['jam_selesai'] ?? null;
+
+            if ($idPegawai === '' || $tglLembur === '') {
+                return ['code' => 422, 'message' => 'Pegawai dan tanggal lembur wajib diisi'];
+            }
 
             // Jika durasi diberikan tapi jam tidak lengkap, tentukan default jam mulai & selesai
             if ((empty($jamMulai) || empty($jamSelesai)) && !empty($durasiInput)) {
@@ -2998,7 +3057,7 @@ class MPegawai extends Model
                 $cleanId = str_replace('.', '', (string)$idPegawai);
                 $peg = $this->db->table('pegawai p')
                     ->select('p.ID_PEGAWAI, p.NAMA, p.NIP, dp.KD_BAGIAN')
-                    ->join('detail_penempatan_pegawai dp', 'dp.ID_PEGAWAI = p.ID_PEGAWAI', 'left')
+                    ->join('(SELECT d1.ID_PEGAWAI, d1.KD_BAGIAN FROM detail_penempatan_pegawai d1 INNER JOIN (SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) AS max_kp FROM detail_penempatan_pegawai GROUP BY ID_PEGAWAI) d2 ON d1.ID_PEGAWAI = d2.ID_PEGAWAI AND d1.KD_PENEMPATAN = d2.max_kp) dp', 'dp.ID_PEGAWAI = p.ID_PEGAWAI', 'left', false)
                     ->where('p.NIP', $idPegawai)
                     ->orWhere('p.ID_PEGAWAI', $idPegawai)
                     ->orWhere("REPLACE(p.NIP, '.', '')", $cleanId)
@@ -3042,6 +3101,10 @@ class MPegawai extends Model
                 $newId = $this->db->insertID();
                 return ['code' => 200, 'message' => 'Pengajuan lembur berhasil disimpan', 'id_lembur' => $newId];
             } else {
+                $existing = $this->db->table('t_lembur')->where('id_lembur', $idLembur)->get()->getRowArray();
+                if (!$existing) {
+                    return ['code' => 404, 'message' => 'Data lembur tidak ditemukan'];
+                }
                 $this->db->table('t_lembur')->where('id_lembur', $idLembur)->update($record);
                 return ['code' => 200, 'message' => 'Pengajuan lembur berhasil diperbarui', 'id_lembur' => $idLembur];
             }
@@ -3057,8 +3120,16 @@ class MPegawai extends Model
                 return ['code' => 400, 'message' => 'ID lembur diperlukan'];
             }
 
-            $level = strtolower($level); // 'atasan' atau 'hrd'
-            $status = (int)$status;       // 1 = Approve, 2 = Reject, 0 = Reset
+            $existing = $this->db->table('t_lembur')->where('id_lembur', $idLembur)->get()->getRowArray();
+            if (!$existing) {
+                return ['code' => 404, 'message' => 'Data lembur tidak ditemukan'];
+            }
+
+            $level = strtolower((string)$level); // 'atasan' atau 'hrd'
+            $status = (int)$status;              // 1 = Approve, 2 = Reject, 0 = Reset
+            if (!in_array($status, [0, 1, 2], true)) {
+                return ['code' => 422, 'message' => 'Status approval lembur tidak valid'];
+            }
 
             $update = [];
             if ($level === 'atasan') {
@@ -3079,32 +3150,34 @@ class MPegawai extends Model
                 if ($status === 1) {
                     $update['progress_approval'] = 2; // Selesai
                     $update['status'] = 1;            // Disetujui
+                    // Simpan jam realisasi jika disertakan saat approve
+                    if (!empty($extra['jam_mulai_realisasi'])) {
+                        $update['jam_mulai'] = $extra['jam_mulai_realisasi'];
+                    }
+                    if (!empty($extra['jam_selesai_realisasi'])) {
+                        if ($this->db->fieldExists('jam_pulang', 't_lembur')) {
+                            $update['jam_pulang'] = $extra['jam_selesai_realisasi'];
+                        }
+                        $update['jam_selesai'] = $extra['jam_selesai_realisasi'];
+                    }
                 } elseif ($status === 2) {
                     $update['status'] = 2;            // Ditolak HRD
                 } else {
                     $update['progress_approval'] = 1;
                     $update['status'] = 0;
                 }
-
-                // Simpan jam realisasi jika disertakan
-                if (!empty($extra['jam_mulai_realisasi'])) {
-                    $update['jam_mulai'] = $extra['jam_mulai_realisasi'];
-                }
-                if (!empty($extra['jam_selesai_realisasi'])) {
-                    $update['jam_pulang'] = $extra['jam_selesai_realisasi'];
-                    $update['jam_selesai'] = $extra['jam_selesai_realisasi'];
-                }
             } else {
                 // Default generic approval
                 $update['status'] = $status;
                 if ($status === 1) {
                     $update['progress_approval'] = 2;
+                } elseif ($status === 0) {
+                    $update['progress_approval'] = 0;
                 }
             }
 
             if (!empty($catatan)) {
-                $existing = $this->db->table('t_lembur')->where('id_lembur', $idLembur)->get()->getRowArray();
-                if ($existing && !empty($existing['keterangan'])) {
+                if (!empty($existing['keterangan'])) {
                     $update['keterangan'] = $existing['keterangan'] . " [{$level}: {$catatan}]";
                 } else {
                     $update['keterangan'] = "[{$level}: {$catatan}]";
@@ -3226,7 +3299,10 @@ class MPegawai extends Model
                     break;
                 }
                 foreach ($uInfo['aliases'] as $alias) {
-                    if (strpos($bgLower, $alias) !== false || strpos($alias, $bgLower) !== false) {
+                    $matched = (strlen($alias) <= 3)
+                        ? (preg_match('/\b' . preg_quote($alias, '/') . '\b/i', $bgLower) === 1)
+                        : (strpos($bgLower, $alias) !== false || strpos($alias, $bgLower) !== false);
+                    if ($matched) {
                         $matchedUnitName = $uName;
                         break 2;
                     }
@@ -3387,7 +3463,15 @@ class MPegawai extends Model
                 {$colBagian}
             FROM t_dinasluar tdl
             LEFT JOIN pegawai p ON (p.ID_PEGAWAI = tdl.id_pegawai OR p.NIP = tdl.id_pegawai OR REPLACE(p.NIP, '.', '') = REPLACE(tdl.id_pegawai, '.', ''))
-            LEFT JOIN detail_penempatan_pegawai dp ON dp.ID_PEGAWAI = p.ID_PEGAWAI
+            LEFT JOIN (
+                SELECT d1.ID_PEGAWAI, d1.KD_BAGIAN
+                FROM detail_penempatan_pegawai d1
+                INNER JOIN (
+                    SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) AS max_kp
+                    FROM detail_penempatan_pegawai
+                    GROUP BY ID_PEGAWAI
+                ) d2 ON d1.ID_PEGAWAI = d2.ID_PEGAWAI AND d1.KD_PENEMPATAN = d2.max_kp
+            ) dp ON dp.ID_PEGAWAI = p.ID_PEGAWAI
             LEFT JOIN bagian b ON tdl.kd_bagian = b.KD_BAGIAN
             LEFT JOIN bagian bp ON dp.KD_BAGIAN = bp.KD_BAGIAN
             {$extraJoins}
@@ -3589,6 +3673,11 @@ class MPegawai extends Model
     {
         if (empty($id)) return ['code' => 400, 'message' => 'ID dinas luar tidak valid'];
 
+        $statusInt = (int)$status;
+        if (!in_array($statusInt, [0, 1, 2], true)) {
+            return ['code' => 422, 'message' => 'Status approval HRD tidak valid'];
+        }
+
         $existing = $this->db->table('t_dinasluar')->where('id_dinasluar', (int)$id)->get()->getRowArray();
         if (!$existing) return ['code' => 404, 'message' => 'Data dinas luar tidak ditemukan'];
 
@@ -3598,19 +3687,24 @@ class MPegawai extends Model
             $meta = json_decode($rawKet, true) ?: [];
         }
         $meta['keterangan'] = !empty($meta['keterangan']) ? $meta['keterangan'] : $rawKet;
-        $meta['tgl_realisasi'] = $realisasi['tgl_realisasi'] ?? $existing['tanggal_awaldl'];
-        $meta['jam_mulai_realisasi'] = $realisasi['jam_mulai_realisasi'] ?? '08:00';
-        $meta['jam_selesai_realisasi'] = $realisasi['jam_selesai_realisasi'] ?? '16:00';
-        $meta['waktu'] = $realisasi['waktu'] ?? '1 Hari';
+        if ($statusInt === 1) {
+            $meta['tgl_realisasi'] = $realisasi['tgl_realisasi'] ?? $existing['tanggal_awaldl'];
+            $meta['jam_mulai_realisasi'] = $realisasi['jam_mulai_realisasi'] ?? '08:00';
+            $meta['jam_selesai_realisasi'] = $realisasi['jam_selesai_realisasi'] ?? '16:00';
+            $meta['waktu'] = $realisasi['waktu'] ?? '1 Hari';
+        }
         $meta['catatan_hrd'] = $realisasi['catatan_hrd'] ?? '';
-        $meta['approval_hrd'] = (int)$status;
+        $meta['approval_hrd'] = $statusInt;
 
         $this->db->table('t_dinasluar')->where('id_dinasluar', (int)$id)->update([
-            'status' => (int)$status,
+            'status' => $statusInt,
             'keterangan' => json_encode($meta, JSON_UNESCAPED_UNICODE)
         ]);
 
-        return ['code' => 200, 'message' => ((int)$status === 1 ? 'Dinas luar berhasil disetujui HRD' : 'Dinas luar berhasil ditolak HRD')];
+        $msg = $statusInt === 1
+            ? 'Dinas luar berhasil disetujui HRD'
+            : ($statusInt === 2 ? 'Dinas luar berhasil ditolak HRD' : 'Status approval HRD dinas luar direset');
+        return ['code' => 200, 'message' => $msg];
     }
 
     public function deleteDinasLuar($id)

@@ -175,11 +175,10 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoShowLoader, evoHideLoader, evoAlert, evoEscHtml } from './assets/js/core/ui.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
-  import EvoDialog from './components/EvoDialog.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -191,32 +190,11 @@
   let rawLemburList = [];
   let selFilterStatus = null;
   const reviewPopup = new EvoPopup('evoReviewLemburPopup');
-  const appLemburDialog = new EvoDialog('evoAppLemburDialog');
-
-  function escHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  const escHtml = evoEscHtml;
 
   function showMsgDialog(title, message, type = 'info') {
-    return new Promise((resolve) => {
-      let resolved = false;
-      const done = () => {
-        if (resolved) return;
-        resolved = true;
-        resolve();
-      };
-      appLemburDialog.open({ size: 'small', theme: 'onleftborder' }, {
-        type,
-        title,
-        label: `<div class="p-1 text-dark">${escHtml(message)}</div>`,
-        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { appLemburDialog.close(); done(); } }]
-      });
-    });
+    const t = type === 'warning' ? 'warning' : (type === 'error' || type === 'danger' ? 'danger' : (type === 'success' ? 'success' : 'info'));
+    return evoAlert(`<strong>${escHtml(title)}:</strong> ${escHtml(message)}`, t, true);
   }
 
   function debounce(func, delay = 300) {
@@ -399,11 +377,10 @@
     evoShowLoader();
     try {
       const res = await httpGet(`${apiUrl}/pegawai/lembur`);
-      if (res && res.code === 200 && Array.isArray(res.data)) {
-        rawLemburList = res.data;
-      } else {
-        rawLemburList = [];
+      if (!res || Number(res.code) !== 200) {
+        throw new Error(res?.message || 'Gagal memuat data lembur');
       }
+      rawLemburList = Array.isArray(res.data) ? res.data : [];
       updateStatCards(rawLemburList);
       applyFilter();
     } catch (err) {
@@ -533,6 +510,13 @@
       const val = selFilterStatus.value || '0';
       document.querySelectorAll('.stat-card-lembur').forEach(card => {
         card.classList.toggle('active', card.getAttribute('data-filter-status') === val);
+      });
+      applyFilter();
+    });
+    selFilterStatus.on('cleared', () => {
+      selFilterStatus.setValue('all');
+      document.querySelectorAll('.stat-card-lembur').forEach(card => {
+        card.classList.toggle('active', card.getAttribute('data-filter-status') === 'all');
       });
       applyFilter();
     });

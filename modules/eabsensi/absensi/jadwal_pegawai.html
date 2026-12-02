@@ -317,8 +317,8 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoEscHtml, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
-  import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
   import EvoPopup from './components/EvoPopup.js';
 
@@ -331,30 +331,34 @@
   const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
   (function initJadwalPegawaiModule() {
-    const localLoader = new EvoLoader('jpLocalLoader');
+    const startLoader = (label = 'Memuat data...') => evoShowLoader(label);
+    const stopLoader = () => evoHideLoader();
 
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    // Dialog promise-based (mengembalikan index tombol yang diklik)
+    // Dialog promise-based (mengembalikan index tombol yang diklik, atau -1 jika ditutup lewat X)
     let dialogSeq = 0;
     const openDialog = (params) => new Promise((resolve) => {
       const id = `jpDialog${++dialogSeq}`;
       const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
+      let settled = false;
+      const cleanup = () => {
+        instance.off('onClosed', onClosed);
+        setTimeout(() => document.getElementById(id)?.remove(), 400);
       };
+      const onClosed = () => {
+        cleanup();
+        if (!settled) {
+          settled = true;
+          resolve(-1);
+        }
+      };
+      const closeWith = (index) => {
+        if (!settled) {
+          settled = true;
+          resolve(index);
+        }
+        instance.close();
+      };
+      instance.on('onClosed', onClosed);
       const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
         ...btn,
         onClick: () => closeWith(idx)
@@ -456,6 +460,9 @@
         if (state.tahun) q.set('tahun', state.tahun);
 
         const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/list?${q.toString()}`);
+        if (!res || Number(res.code) !== 200) {
+          throw new Error(res?.message || 'Gagal memuat data jadwal pegawai');
+        }
         const payload = res?.data || {};
         currentRows = Array.isArray(payload.data) ? payload.data : [];
         state.total = Number(payload.total || 0);
@@ -503,7 +510,7 @@
 
       elTableBody.innerHTML = rows.map((r, idx) => {
         const isDeleted = String(r.status) === '0';
-        const key = `${r.kd_bagian}|${r.bulan}|${r.tahun}`;
+        const key = `${evoEscHtml(r.kd_bagian)}|${evoEscHtml(r.bulan)}|${evoEscHtml(r.tahun)}`;
         const nomor = ((state.page - 1) * state.limit) + idx + 1;
         const statusBadge = isDeleted
           ? '<span class="badge bg-soft-danger text-danger">Terhapus</span>'
@@ -521,9 +528,9 @@
         return `
           <tr class="${isDeleted ? 'opacity-75' : ''}">
             <td class="text-center fw-semibold text-muted">${nomor}</td>
-            <td class="fw-semibold">${r.BAGIAN || '-'}</td>
-            <td class="text-center"><span class="jp-month-badge">${BULAN[Number(r.bulan) - 1] || r.bulan}</span></td>
-            <td class="text-center fw-bold">${r.tahun}</td>
+            <td class="fw-semibold">${evoEscHtml(r.BAGIAN || '-')}</td>
+            <td class="text-center"><span class="jp-month-badge">${evoEscHtml(BULAN[Number(r.bulan) - 1] || r.bulan)}</span></td>
+            <td class="text-center fw-bold">${evoEscHtml(r.tahun)}</td>
             <td class="text-center">${statusBadge}</td>
             <td class="text-center">${actions}</td>
           </tr>`;
@@ -659,7 +666,7 @@
 
     async function hapusJadwal(row) {
       if (!row) return;
-      const label = `Hapus jadwal <strong>${row.BAGIAN}</strong> periode <strong>${BULAN[Number(row.bulan) - 1]} ${row.tahun}</strong>?<br><span class="fs--2 text-muted">Data tidak dihapus permanen (soft delete) dan dapat dipulihkan kembali.</span>`;
+      const label = `Hapus jadwal <strong>${evoEscHtml(row.BAGIAN)}</strong> periode <strong>${evoEscHtml(BULAN[Number(row.bulan) - 1])} ${evoEscHtml(row.tahun)}</strong>?<br><span class="fs--2 text-muted">Data tidak dihapus permanen (soft delete) dan dapat dipulihkan kembali.</span>`;
       const choice = await showConfirm(label);
       if (choice !== 0) return;
 
@@ -685,7 +692,7 @@
 
     async function pulihkanJadwal(row) {
       if (!row) return;
-      const choice = await showConfirm(`Pulihkan jadwal <strong>${row.BAGIAN}</strong> periode <strong>${BULAN[Number(row.bulan) - 1]} ${row.tahun}</strong>?`);
+      const choice = await showConfirm(`Pulihkan jadwal <strong>${evoEscHtml(row.BAGIAN)}</strong> periode <strong>${evoEscHtml(BULAN[Number(row.bulan) - 1])} ${evoEscHtml(row.tahun)}</strong>?`);
       if (choice !== 0) return;
 
       startLoader('Memulihkan jadwal...');
@@ -726,11 +733,11 @@
         if (res && Number(res.code) === 200) {
           const d = res.data || {};
           let msg = `<div class="text-start"><div class="fw-bold mb-1">Upload selesai</div>
-            <div>Total baris: <strong>${d.total ?? 0}</strong></div>
-            <div>Berhasil diproses: <strong class="text-success">${d.imported ?? 0}</strong></div>
-            <div>Gagal: <strong class="text-danger">${d.failed ?? 0}</strong></div>`;
+            <div>Total baris: <strong>${evoEscHtml(d.total ?? 0)}</strong></div>
+            <div>Berhasil diproses: <strong class="text-success">${evoEscHtml(d.imported ?? 0)}</strong></div>
+            <div>Gagal: <strong class="text-danger">${evoEscHtml(d.failed ?? 0)}</strong></div>`;
           if (Array.isArray(d.errors) && d.errors.length > 0) {
-            msg += `<div class="mt-2 fs--2 text-danger" style="max-height:120px;overflow:auto;">${d.errors.map(x => `&bull; ${x}`).join('<br>')}</div>`;
+            msg += `<div class="mt-2 fs--2 text-danger" style="max-height:120px;overflow:auto;">${d.errors.map(x => `&bull; ${evoEscHtml(x)}`).join('<br>')}</div>`;
           }
           msg += '</div>';
           await showMsg(msg, 'info');

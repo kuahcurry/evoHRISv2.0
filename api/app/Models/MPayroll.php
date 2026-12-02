@@ -582,7 +582,11 @@ class MPayroll extends Model
             ->where('tph.tanggal_jadwal >=', $tglMulai)
             ->where('tph.tanggal_jadwal <=', $tglSampai)
             ->where('tph.jam_datang IS NOT NULL', null, false)
-            ->where('tph.jam_datang >', '2000-01-01');
+            ->where('tph.jam_datang >', '2000-01-01')
+            ->groupStart()
+                ->where('tph.keterangan IS NULL', null, false)
+                ->orWhere('tph.keterangan <>', 'JP-HAPUS')
+            ->groupEnd();
 
         if ($kdBagian !== '') {
             $builder->where('tph.kd_bagian', $kdBagian);

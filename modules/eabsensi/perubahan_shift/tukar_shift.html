@@ -441,7 +441,40 @@
       checkJadwalShift(selPegawaiPengganti.value, elTglJadwalPengganti.value, elInfoShiftPengganti);
     });
 
+    selBagianPemohon.on('cleared', () => {
+      pegawaiPemohonList = masterPegawai;
+      rebuildSelectorOptions(selPegawaiPemohon, 'Pilih Pegawai Pemohon', masterPegawai.map(p => ({
+        text: `${p.NAMA} (${p.NIP || '-'})`,
+        value: String(p.ID_PEGAWAI)
+      })));
+      if (elNip) elNip.value = '';
+      if (elInfoShiftPemohon) elInfoShiftPemohon.innerHTML = '';
+    });
+
+    selPegawaiPemohon.on('cleared', () => {
+      if (elNip) elNip.value = '';
+      if (elInfoShiftPemohon) elInfoShiftPemohon.innerHTML = '';
+    });
+
+    selBagianPengganti.on('cleared', () => {
+      pegawaiPenggantiList = masterPegawai;
+      rebuildSelectorOptions(selPegawaiPengganti, 'Pilih Pegawai Pengganti', masterPegawai.map(p => ({
+        text: `${p.NAMA} (${p.NIP || '-'})`,
+        value: String(p.ID_PEGAWAI)
+      })));
+      if (elNipPengganti) elNipPengganti.value = '';
+      if (elInfoShiftPengganti) elInfoShiftPengganti.innerHTML = '';
+    });
+
+    selPegawaiPengganti.on('cleared', () => {
+      if (elNipPengganti) elNipPengganti.value = '';
+      if (elInfoShiftPengganti) elInfoShiftPengganti.innerHTML = '';
+    });
+
     selFilterBagian.on('selected', () => {
+      loadTukarShift();
+    });
+    selFilterBagian.on('cleared', () => {
       loadTukarShift();
     });
 
@@ -488,6 +521,7 @@
       try {
         const q = new URLSearchParams({ limit: '100', cari, kd_bagian: kdBagian });
         const res = await httpGet(`${apiBase}/absensi/tukar-shift?${q.toString()}`);
+        if (!res || Number(res.code) !== 200) throw new Error(res?.message || 'Gagal memuat data');
         const payload = res?.data || {};
         currentRows = Array.isArray(payload.data) ? payload.data : (Array.isArray(payload) ? payload : []);
         const total = payload.total ?? currentRows.length;

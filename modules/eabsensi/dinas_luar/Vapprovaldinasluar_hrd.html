@@ -307,10 +307,9 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoShowLoader, evoHideLoader, evoAlert, evoConfirm, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
-  import EvoDialog from './components/EvoDialog.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -322,7 +321,6 @@
   let currentFilterStatus = '0'; // default: Menunggu HRD
   let selectedItem = null;
   const dlHrdRejectPopup = new EvoPopup('evoDlHrdRejectPopup');
-  const dlHrdDialog = new EvoDialog('evoDlHrdDialog');
   const selLimitHrd = new EvoSelector('select-limit-hrd', [
     { value: '25', text: '25' },
     { value: '50', text: '50' },
@@ -331,49 +329,18 @@
   ]);
   selLimitHrd.setValue('50');
 
-  function escHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  const escHtml = evoEscHtml;
 
   function showMsgDialog(title, message, type = 'info') {
-    return new Promise((resolve) => {
-      let resolved = false;
-      const done = () => {
-        if (resolved) return;
-        resolved = true;
-        resolve();
-      };
-      dlHrdDialog.open({ size: 'small', theme: 'onleftborder' }, {
-        type,
-        title,
-        label: `<div class="p-1 text-dark">${escHtml(message)}</div>`,
-        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { dlHrdDialog.close(); done(); } }]
-      });
-    });
+    const t = type === 'warning' ? 'warning' : (type === 'error' || type === 'danger' ? 'danger' : (type === 'success' ? 'success' : 'info'));
+    return evoAlert(`<strong>${escHtml(title)}:</strong> ${escHtml(message)}`, t, true);
   }
 
   function showConfirmDialog(title, message) {
-    return new Promise((resolve) => {
-      let decided = false;
-      dlHrdDialog.open({ size: 'small', theme: 'onleftborder' }, {
-        type: 'question',
-        title,
-        label: `<div class="p-1 text-dark">${escHtml(message).replace(/\n/g, '<br>')}</div>`,
-        buttons: [
-          { label: 'Batal', class: 'btn-secondary', onClick: () => { decided = true; dlHrdDialog.close(); resolve(false); } },
-          { label: 'Ya, Setujui', class: 'btn-success', onClick: () => { decided = true; dlHrdDialog.close(); resolve(true); } }
-        ]
-      });
-      const onClosed = () => {
-        dlHrdDialog.off('onClosed', onClosed);
-        if (!decided) resolve(false);
-      };
-      dlHrdDialog.on('onClosed', onClosed);
+    return evoConfirm(`<strong>${escHtml(title)}:</strong> ${escHtml(message).replace(/\n/g, '<br>')}`, {
+      confirmLabel: 'Ya, Setujui',
+      confirmClass: 'btn-success',
+      isHtml: true
     });
   }
 
@@ -447,7 +414,7 @@
     const berkasWrapper = document.getElementById('hrd_berkas_wrapper');
     if (berkasWrapper) {
       if (row.file_berkas && row.file_berkas !== '-') {
-        berkasWrapper.innerHTML = `<a href="assets/uploads/dinas_luar/${row.file_berkas}" target="_blank" class="btn btn-xs btn-outline-primary"><i class="fas fa-file-download me-1"></i>Unduh Berkas</a>`;
+        berkasWrapper.innerHTML = `<a href="assets/uploads/dinas_luar/${encodeURIComponent(row.file_berkas)}" target="_blank" class="btn btn-xs btn-outline-primary"><i class="fas fa-file-download me-1"></i>Unduh Berkas</a>`;
       } else {
         berkasWrapper.innerHTML = '<span class="text-muted fs--2">Tidak ada berkas</span>';
       }
@@ -605,11 +572,10 @@
     evoShowLoader();
     try {
       const res = await httpGet(`${apiUrl}/pegawai/dinas-luar`);
-      if (res && res.code === 200 && Array.isArray(res.data)) {
-        rawHrdList = res.data;
-      } else {
-        rawHrdList = [];
+      if (!res || Number(res.code) !== 200) {
+        throw new Error(res?.message || 'Gagal memuat data dinas luar');
       }
+      rawHrdList = Array.isArray(res.data) ? res.data : [];
 
       updateStatCards(rawHrdList);
       applyFiltersHrd();
@@ -620,7 +586,7 @@
           <tr>
             <td colspan="13" class="text-center py-4 text-danger">
               <i class="fas fa-exclamation-triangle fa-2x mb-2 d-block text-danger"></i>
-              Gagal memuat data dinas luar dari server: ${err.message || 'Terjadi kesalahan sistem'}
+              Gagal memuat data dinas luar dari server: ${escHtml(err.message || 'Terjadi kesalahan sistem')}
             </td>
           </tr>
         `;
@@ -812,6 +778,9 @@
   });
 
   selLimitHrd.on('selected', () => {
+    applyFiltersHrd();
+  });
+  selLimitHrd.on('cleared', () => {
     applyFiltersHrd();
   });
 

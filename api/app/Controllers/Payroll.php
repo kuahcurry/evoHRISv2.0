@@ -1107,14 +1107,19 @@ class Payroll extends BaseController
             return $this->response->setHeader('Content-Type', 'text/html; charset=utf-8')->setBody($html);
         }
 
-        $uploadDir = FCPATH . 'uploads';
-        if (!is_dir($uploadDir)) {
-            @mkdir($uploadDir, 0777, true);
+        helper('printing');
+        $root = getenv('app.root');
+        if (empty($root) || !is_dir($root)) {
+            $root = realpath(dirname(__DIR__, 2));
+        }
+        $cetakDir = rtrim((string)$root, '/\\') . '/cetak';
+        if (!is_dir($cetakDir)) {
+            @mkdir($cetakDir, 0777, true);
         }
         $filename = 'rekap_gaji_pegawai_' . date('Ymd_His') . '.html';
-        file_put_contents($uploadDir . '/' . $filename, $html);
+        file_put_contents($cetakDir . '/' . $filename, $html);
 
-        $fileUrl = base_url('public/uploads/' . $filename);
+        $fileUrl = resolve_api_base_url($root) . '/cetak/' . $filename;
         return sendResponse(200, [['file' => $fileUrl]]);
     }
 

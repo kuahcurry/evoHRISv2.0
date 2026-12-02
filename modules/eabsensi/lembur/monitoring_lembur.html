@@ -246,9 +246,8 @@
 
 <script type="module">
   import { httpGet } from './assets/js/core/http.js';
-  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoShowLoader, evoHideLoader, evoAlert, evoEscHtml } from './assets/js/core/ui.js';
   import EvoPopup from './components/EvoPopup.js';
-  import EvoDialog from './components/EvoDialog.js';
 
   const apiBase = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -258,33 +257,14 @@
 
   let rawMonitoringData = null;
   const monLemburPopup = new EvoPopup('evoMonitoringLemburPopup');
-  const monLemburDialog = new EvoDialog('evoMonitoringLemburDialog');
 
   function showMsgDialog(title, message, type = 'warning') {
-    return new Promise((resolve) => {
-      let resolved = false;
-      const done = () => {
-        if (resolved) return;
-        resolved = true;
-        resolve();
-      };
-      monLemburDialog.open({ size: 'small', theme: 'onleftborder' }, {
-        type,
-        title,
-        label: `<div class="p-1 text-dark">${escapeXml(message)}</div>`,
-        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { monLemburDialog.close(); done(); } }]
-      });
-    });
+    const t = type === 'success' ? 'success' : (type === 'info' ? 'info' : 'warning');
+    return evoAlert(`<strong>${evoEscHtml(title)}:</strong> ${evoEscHtml(message)}`, t, true);
   }
 
   function escapeXml(unsafe) {
-    if (unsafe === null || unsafe === undefined) return '';
-    return String(unsafe)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&apos;');
+    return evoEscHtml(unsafe);
   }
 
   // Validasi Input Filter: "isi terlebih dahulu"
@@ -548,7 +528,7 @@
       </head>
       <body>
         <h3>DATA MONITORING LEMBUR PEGAWAI PER UNIT KERJA</h3>
-        <p>Periode: Tgl Awal : ${tglAwal} | Tgl Akhir : ${tglAkhir}</p>
+        <p>Periode: Tgl Awal : ${escapeXml(tglAwal)} | Tgl Akhir : ${escapeXml(tglAkhir)}</p>
         <table border="1">
           <thead>
             <tr style="background-color: #d8e2ef; font-weight: bold;">
@@ -565,11 +545,11 @@
     rawMonitoringData.units.forEach(u => {
       tableHtml += `
         <tr>
-          <td>${u.no}</td>
-          <td>${u.unit}</td>
-          <td>${u.status_approval}</td>
-          <td>${u.total}</td>
-          <td>${u.keterangan}</td>
+          <td>${escapeXml(u.no)}</td>
+          <td>${escapeXml(u.unit)}</td>
+          <td>${escapeXml(u.status_approval)}</td>
+          <td>${escapeXml(u.total)}</td>
+          <td>${escapeXml(u.keterangan)}</td>
         </tr>
       `;
     });

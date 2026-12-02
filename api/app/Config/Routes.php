@@ -176,8 +176,8 @@ $routes->get('/pegawai/ijin', 'Pegawai::ijin');
 $routes->get('/pegawai/ijin/jenis', 'Pegawai::jenis_ijin');
 $routes->post('/pegawai/ijin', 'Pegawai::save_ijin');
 $routes->post('/pegawai/ijin/save', 'Pegawai::save_ijin');
-$routes->match(['post', 'delete', 'get'], '/pegawai/ijin/delete', 'Pegawai::delete_ijin');
-$routes->match(['post', 'delete', 'get'], '/pegawai/ijin/delete/(:segment)', 'Pegawai::delete_ijin/$1');
+$routes->match(['post', 'delete'], '/pegawai/ijin/delete', 'Pegawai::delete_ijin');
+$routes->match(['post', 'delete'], '/pegawai/ijin/delete/(:segment)', 'Pegawai::delete_ijin/$1');
 
 // Modul Lembur Pegawai
 $routes->get('/pegawai/lembur/monitoring', 'Pegawai::monitoring_lembur');
@@ -191,8 +191,8 @@ $routes->post('/pegawai/lembur/reject-atasan', 'Pegawai::reject_lembur_atasan');
 $routes->post('/pegawai/lembur/approve-hrd', 'Pegawai::approve_lembur_hrd');
 $routes->post('/pegawai/lembur/reject-hrd', 'Pegawai::reject_lembur_hrd');
 $routes->post('/pegawai/lembur/action', 'Pegawai::action_lembur');
-$routes->match(['post', 'delete', 'get'], '/pegawai/lembur/delete', 'Pegawai::delete_lembur');
-$routes->match(['post', 'delete', 'get'], '/pegawai/lembur/delete/(:segment)', 'Pegawai::delete_lembur/$1');
+$routes->match(['post', 'delete'], '/pegawai/lembur/delete', 'Pegawai::delete_lembur');
+$routes->match(['post', 'delete'], '/pegawai/lembur/delete/(:segment)', 'Pegawai::delete_lembur/$1');
 
 // Modul Dinas Luar Pegawai
 $routes->get('/pegawai/dinas-luar', 'Pegawai::dinas_luar');
@@ -204,8 +204,8 @@ $routes->post('/pegawai/dinas-luar/reject', 'Pegawai::reject_dinas_luar');
 $routes->post('/pegawai/dinas-luar/approve-hrd', 'Pegawai::approve_dinas_luar_hrd');
 $routes->post('/pegawai/dinas-luar/reject-hrd', 'Pegawai::reject_dinas_luar_hrd');
 $routes->post('/pegawai/dinas-luar/action', 'Pegawai::action_dinas_luar');
-$routes->match(['post', 'delete', 'get'], '/pegawai/dinas-luar/delete', 'Pegawai::delete_dinas_luar');
-$routes->match(['post', 'delete', 'get'], '/pegawai/dinas-luar/delete/(:segment)', 'Pegawai::delete_dinas_luar/$1');
+$routes->match(['post', 'delete'], '/pegawai/dinas-luar/delete', 'Pegawai::delete_dinas_luar');
+$routes->match(['post', 'delete'], '/pegawai/dinas-luar/delete/(:segment)', 'Pegawai::delete_dinas_luar/$1');
 
 // Laporan Kepegawaian Modern
 $routes->get('/pegawai/laporan/in-out', 'LaporanPegawai::inOut');
@@ -309,8 +309,8 @@ $routes->get('/absensi/jadwal-monitoring', 'Absensi::getJadwalMonitoring');
 $routes->get('/absensi/tukar-shift', 'Absensi::getTukarShift');
 $routes->post('/absensi/tukar-shift/save', 'Absensi::simpanTukarShift');
 $routes->post('/absensi/tukar-shift/simpan', 'Absensi::simpanTukarShift');
-$routes->match(['get', 'post'], '/absensi/tukar-shift/delete', 'Absensi::hapusTukarShift');
-$routes->match(['get', 'post'], '/absensi/tukar-shift/hapus', 'Absensi::hapusTukarShift');
+$routes->match(['post', 'delete'], '/absensi/tukar-shift/delete', 'Absensi::hapusTukarShift');
+$routes->match(['post', 'delete'], '/absensi/tukar-shift/hapus', 'Absensi::hapusTukarShift');
 $routes->get('/absensi/tukar-shift/approval', 'Absensi::getApprovalTukarShift');
 $routes->post('/absensi/tukar-shift/approve', 'Absensi::approveTukarShift');
 $routes->post('/absensi/tukar-shift/approval', 'Absensi::approveTukarShift');
@@ -320,8 +320,8 @@ $routes->post('/absensi/tukar-shift/approval-pengganti', 'Absensi::approveTukarS
 $routes->get('/absensi/lanjut-shift', 'Absensi::getLanjutShift');
 $routes->post('/absensi/lanjut-shift/save', 'Absensi::simpanLanjutShift');
 $routes->post('/absensi/lanjut-shift/simpan', 'Absensi::simpanLanjutShift');
-$routes->match(['get', 'post'], '/absensi/lanjut-shift/delete', 'Absensi::hapusLanjutShift');
-$routes->match(['get', 'post'], '/absensi/lanjut-shift/hapus', 'Absensi::hapusLanjutShift');
+$routes->match(['post', 'delete'], '/absensi/lanjut-shift/delete', 'Absensi::hapusLanjutShift');
+$routes->match(['post', 'delete'], '/absensi/lanjut-shift/hapus', 'Absensi::hapusLanjutShift');
 $routes->get('/absensi/monitoring-tukar-shift', 'Absensi::getMonitoringTukarShift');
 $routes->get('/absensi/perubahan-shift/master', 'Absensi::getMasterPerubahanShift');
 $routes->match(['get', 'post'], '/absensi/perubahan-shift/pegawai-bagian', 'Absensi::getPegawaiPerBagian');

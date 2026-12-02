@@ -320,11 +320,10 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoShowLoader, evoHideLoader, evoAlert, evoConfirm, evoEscHtml } from './assets/js/core/ui.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
-  import EvoDialog from './components/EvoDialog.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -336,51 +335,19 @@
   let currentUserData = {};
   let cachedIjinData = [];
   const ijinCetakPopup = new EvoPopup('evoIjinCetakPopup');
-  const ijinDialog = new EvoDialog('evoIjinDialog');
 
-  function escHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  const escHtml = evoEscHtml;
 
   function showMsgDialog(title, message, type = 'info') {
-    return new Promise((resolve) => {
-      let resolved = false;
-      const done = () => {
-        if (resolved) return;
-        resolved = true;
-        resolve();
-      };
-      ijinDialog.open({ size: 'small', theme: 'onleftborder' }, {
-        type,
-        title,
-        label: `<div class="p-1 text-dark">${escHtml(message)}</div>`,
-        buttons: [{ label: 'OK', class: 'btn-primary', onClick: () => { ijinDialog.close(); done(); } }]
-      });
-    });
+    const t = type === 'warning' ? 'warning' : (type === 'error' || type === 'danger' ? 'danger' : (type === 'success' ? 'success' : 'info'));
+    return evoAlert(`<strong>${escHtml(title)}:</strong> ${escHtml(message)}`, t, true);
   }
 
   function showConfirmDialog(title, message) {
-    return new Promise((resolve) => {
-      let decided = false;
-      ijinDialog.open({ size: 'small', theme: 'onleftborder' }, {
-        type: 'question',
-        title,
-        label: `<div class="p-1 text-dark">${escHtml(message)}</div>`,
-        buttons: [
-          { label: 'Batal', class: 'btn-secondary', onClick: () => { decided = true; ijinDialog.close(); resolve(false); } },
-          { label: 'Ya, Hapus', class: 'btn-danger', onClick: () => { decided = true; ijinDialog.close(); resolve(true); } }
-        ]
-      });
-      const onClosed = () => {
-        ijinDialog.off('onClosed', onClosed);
-        if (!decided) resolve(false);
-      };
-      ijinDialog.on('onClosed', onClosed);
+    return evoConfirm(`<strong>${escHtml(title)}:</strong> ${escHtml(message)}`, {
+      confirmLabel: 'Ya, Hapus',
+      confirmClass: 'btn-danger',
+      isHtml: true
     });
   }
 
@@ -402,12 +369,12 @@
 
   // Format Tanggal Indonesia
   function formatTanggalIndo(dateObj) {
-    const d = new Date(dateObj);
+    const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
     if (isNaN(d.getTime())) return '';
     return `${d.getDate()} ${BULAN_INDO[d.getMonth()]} ${d.getFullYear()}`;
   }
 
-  // Format Hari / YYYY-MM-DD
+  // Format Hari / YYYY-MM-DD (parses YYYY-MM-DD in local timezone)
   function formatHariTanggal(dateStr) {
     if (!dateStr || dateStr === '0000-00-00') {
       const today = new Date();
@@ -417,10 +384,15 @@
       const dd = String(today.getDate()).padStart(2, '0');
       return `${hari} / ${yyyy}-${mm}-${dd}`;
     }
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return `Jumat / ${dateStr}`;
-    const hari = HARI_INDO[d.getDay()];
-    return `${hari} / ${dateStr}`;
+    const clean = String(dateStr).substring(0, 10);
+    const parts = clean.split('-');
+    if (parts.length === 3) {
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (!isNaN(d.getTime())) {
+        return `${HARI_INDO[d.getDay()]} / ${clean}`;
+      }
+    }
+    return clean;
   }
 
   // Inisialisasi Data Pengguna dari Sesi Login Dinamis (Tanpa Hardcode)
@@ -507,17 +479,18 @@
     }
   }
 
-  // Render Status Badge
-  function renderStatusBadge(status, statusBatal) {
-    if (statusBatal == 1 || status == 3 || String(status).toLowerCase() === 'ditolak') {
+  // Render Status Badge (0 = Menunggu, 1 = Disetujui HRD, 2 = Ditolak)
+  function renderStatusBadge(status, statusBatal, approvalHrd) {
+    if (Number(statusBatal) === 1 || String(status).toLowerCase() === 'ditolak') {
       return `<span class="badge badge-status-ditolak"><i class="fas fa-times-circle me-1"></i>Ditolak</span>`;
     }
-    const s = parseInt(status);
+    const raw = (approvalHrd !== undefined && approvalHrd !== null && approvalHrd !== '') ? approvalHrd : status;
+    const s = parseInt(raw || 0, 10);
     switch (s) {
       case 1:
-        return `<span class="badge badge-status-disetujui"><i class="fas fa-check-circle me-1"></i>Disetujui</span>`;
-      case 2:
         return `<span class="badge badge-status-hrd"><i class="fas fa-check-double me-1"></i>Disetujui HRD</span>`;
+      case 2:
+        return `<span class="badge badge-status-ditolak"><i class="fas fa-times-circle me-1"></i>Ditolak</span>`;
       case 0:
       default:
         return `<span class="badge badge-status-menunggu"><i class="fas fa-clock me-1"></i>Menunggu</span>`;
@@ -566,10 +539,10 @@
       }
 
       const res = await httpGet(url);
-      let list = [];
-      if (res && res.code === 200 && Array.isArray(res.data)) {
-        list = res.data;
+      if (!res || Number(res.code) !== 200) {
+        throw new Error(res?.message || 'Gagal memuat data riwayat ijin');
       }
+      const list = Array.isArray(res.data) ? res.data : [];
       cachedIjinData = list;
 
       if (textCounter) textCounter.textContent = `Menampilkan ${list.length} data riwayat ijin`;
@@ -597,7 +570,7 @@
         const lama = item.LAMA || '1 Hari';
         const unit = item.BAGIAN || '-';
         const keperluan = item.KEPERLUAN || '-';
-        const statusBadge = renderStatusBadge(item.STATUS, item.STATUS_BATAL);
+        const statusBadge = renderStatusBadge(item.STATUS, item.STATUS_BATAL, item.APPROVAL_HRD);
         const aksiButtons = renderActionButtons(item);
 
         html += `
@@ -879,7 +852,6 @@
     }
 
     const payload = {
-      KD_CUTI: kdCuti || undefined,
       NIP: nipVal,
       NAMA: namaVal,
       TANGGAL_MULAI: tanggal,
@@ -890,6 +862,9 @@
       KD_JENIS_CUTI: jenisVal,
       KEPERLUAN: keperluan
     };
+    if (kdCuti) {
+      payload.KD_CUTI = kdCuti;
+    }
 
     const btnSimpan = document.getElementById('btn-simpan-ijin');
     const originalText = btnSimpan.innerHTML;
@@ -899,7 +874,7 @@
     evoShowLoader();
     try {
       const res = await httpPost(`${apiUrl}/pegawai/ijin/save`, payload);
-      if (res && (res.code === 200 || res.status === 200 || res.status === true)) {
+      if (res && (Number(res.code) === 200 || Number(res.status) === 200 || res.status === true)) {
         await showMsgDialog('Berhasil', res.message || 'Permohonan ijin berhasil disimpan!', 'success');
         resetFormIjin();
         loadDataIjin();

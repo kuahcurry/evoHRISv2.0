@@ -197,8 +197,8 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
+  import { evoEscHtml, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
-  import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
 
   const apiBase = (typeof config !== 'undefined' && config.api_url)
@@ -208,15 +208,8 @@
         : `${window.location.origin}/api`);
 
   (function initRekapAbsensiDetailModule() {
-    const localLoader = new EvoLoader('radLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
+    const startLoader = (label = 'Memuat data...') => evoShowLoader(label);
+    const stopLoader = () => evoHideLoader();
 
     let master = { bagian: [], pegawai: [] };
     let rows = [];
@@ -228,14 +221,26 @@
     const openDialog = (params) => new Promise((resolve) => {
       const id = `radDialog${++dialogSeq}`;
       const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
+      let settled = false;
+      const cleanup = () => {
+        instance.off('onClosed', onClosed);
+        setTimeout(() => document.getElementById(id)?.remove(), 400);
       };
+      const onClosed = () => {
+        cleanup();
+        if (!settled) {
+          settled = true;
+          resolve(-1);
+        }
+      };
+      const closeWith = (index) => {
+        if (!settled) {
+          settled = true;
+          resolve(index);
+        }
+        instance.close();
+      };
+      instance.on('onClosed', onClosed);
       const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
         ...btn,
         onClick: () => closeWith(idx)
@@ -432,25 +437,25 @@
         const dayCells = cfg.days.map(d => {
           const item = getDayData(r, d);
           return `
-            <td class="text-center">${item.shift || '-'}</td>
-            <td class="text-center">${item.in || '-'}</td>
-            <td class="text-center">${item.out || '-'}</td>
+            <td class="text-center">${evoEscHtml(item.shift || '-')}</td>
+            <td class="text-center">${evoEscHtml(item.in || '-')}</td>
+            <td class="text-center">${evoEscHtml(item.out || '-')}</td>
           `;
         }).join('');
 
         const summaryCells = cfg.hasSummary ? `
-          <td class="text-center fw-semibold">${r.total_jam ?? '-'}</td>
-          <td class="text-center fw-semibold">${r.total ?? r.total_hadir ?? '-'}</td>
-          <td class="text-center text-warning fw-semibold">${r.terlambat ?? '-'}</td>
-          <td class="text-center text-info fw-semibold">${r.izin ?? '-'}</td>
+          <td class="text-center fw-semibold">${evoEscHtml(r.total_jam ?? '-')}</td>
+          <td class="text-center fw-semibold">${evoEscHtml(r.total ?? r.total_hadir ?? '-')}</td>
+          <td class="text-center text-warning fw-semibold">${evoEscHtml(r.terlambat ?? '-')}</td>
+          <td class="text-center text-info fw-semibold">${evoEscHtml(r.izin ?? '-')}</td>
         ` : '';
 
         return `
           <tr>
             <td class="text-center fw-semibold text-muted">${idx + 1}</td>
             <td>
-              <div class="fw-semibold">${r.nama || r.NAMA || '-'}</div>
-              ${(r.nip || r.NIP) ? `<div class="fs--2 text-muted">${r.nip || r.NIP}</div>` : ''}
+              <div class="fw-semibold">${evoEscHtml(r.nama || r.NAMA || '-')}</div>
+              ${(r.nip || r.NIP) ? `<div class="fs--2 text-muted">${evoEscHtml(r.nip || r.NIP)}</div>` : ''}
             </td>
             ${dayCells}
             ${summaryCells}
@@ -495,6 +500,9 @@
       try {
         const res = await httpGet(`${apiBase}/absensi/jadwal-pegawai/rekap-absensi?${buildQuery()}`);
         stopLoader();
+        if (!res || Number(res.code) !== 200) {
+          throw new Error(res?.message || 'Gagal memuat data rekap absensi');
+        }
 
         const data = res?.data || {};
         rows = Array.isArray(data.rows) ? data.rows : (Array.isArray(data) ? data : []);
@@ -626,6 +634,8 @@
       exportCsv,
       cetak
     };
+    document.rekap_absensi = moduleApi;
+    window.rekap_absensi = moduleApi;
     document.rekap_absensi_detail = moduleApi;
     window.rekap_absensi_detail = moduleApi;
   })();

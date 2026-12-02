@@ -76,12 +76,12 @@
 
           <div class="col-md-2">
             <label class="form-label filter-label" for="txttgl_rekap_gaji">Mulai :</label>
-            <input type="date" id="txttgl_rekap_gaji" class="form-control form-control-sm" value="2024-09-01">
+            <input type="date" id="txttgl_rekap_gaji" class="form-control form-control-sm">
           </div>
 
           <div class="col-md-2">
             <label class="form-label filter-label" for="txttgl2_rekap_gaji">Sampai :</label>
-            <input type="date" id="txttgl2_rekap_gaji" class="form-control form-control-sm" value="2024-09-30">
+            <input type="date" id="txttgl2_rekap_gaji" class="form-control form-control-sm">
           </div>
 
           <div class="col-md-2 d-flex gap-1 flex-wrap">
@@ -210,6 +210,22 @@
 
     let allPegawai = [];
 
+    const pad = (val, len = 2) => String(val).padStart(len, '0');
+
+    const defaultPeriode = () => {
+      const now = new Date();
+      const first = new Date(now.getFullYear(), now.getMonth(), 1);
+      const last  = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      return {
+        start: `${first.getFullYear()}-${pad(first.getMonth() + 1)}-${pad(first.getDate())}`,
+        end:   `${last.getFullYear()}-${pad(last.getMonth() + 1)}-${pad(last.getDate())}`
+      };
+    };
+
+    const periode = defaultPeriode();
+    elTglMulai.value = periode.start;
+    elTglSampai.value = periode.end;
+
     const fmtNum = (val) => {
       const n = Number(val) || 0;
       return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(n);
@@ -253,6 +269,9 @@
     selBagian.on('selected', async () => {
       await populatePegawaiByBagian(selBagian.value);
     });
+    selBagian.on('cleared', async () => {
+      await populatePegawaiByBagian('-');
+    });
 
     async function populatePegawaiByBagian(kdBagian) {
       try {
@@ -292,7 +311,7 @@
           allPegawai = res.data.pegawai || [];
 
           const bagianItems = [
-            { text: '', value: '-' },
+            { text: '-- Semua Bagian --', value: '-' },
             ...bagianList.map(b => ({
               text: b.BAGIAN,
               value: String(b.KD_BAGIAN)
@@ -303,7 +322,7 @@
           selBagian.value = '-';
 
           const pegawaiItems = [
-            { text: '', value: '-' },
+            { text: '-- Semua Pegawai --', value: '-' },
             ...allPegawai.map(p => ({
               text: `${p.NAMA}${p.NIP ? ' (' + p.NIP + ')' : ''}`,
               value: String(p.ID_PEGAWAI)
@@ -340,6 +359,10 @@
           showNotice('Perhatian', 'Isi terlebih dahulu tanggal Mulai dan Sampai.', 'warning');
           return;
         }
+        if (params.tgl_mulai > params.tgl_sampai) {
+          showNotice('Perhatian', 'Tanggal Mulai tidak boleh lebih besar dari tanggal Sampai.', 'warning');
+          return;
+        }
       }
 
       loader('Memuat data rekap gaji pegawai...');
@@ -352,10 +375,14 @@
         });
 
         const res = await httpGet(`${apiBase}/absensi/gaji/rekap-gaji-pegawai?${qs.toString()}`);
-        if (res && res.code === 200 && res.data) {
+        if (res && Number(res.code) === 200 && res.data) {
           const rows = res.data.rows || [];
           const summary = res.data.summary || {};
           renderTable(rows, summary);
+        } else if (res && Number(res.code) !== 200) {
+          badgeTotal.textContent = '0 Pegawai';
+          tbody.innerHTML = `<tr><td colspan="13" class="text-center py-4 text-danger">${escHtml(res.message || 'Gagal memuat data rekap gaji pegawai.')}</td></tr>`;
+          tfoot.classList.add('d-none');
         } else {
           renderTable([], {});
         }
@@ -434,6 +461,10 @@
         showNotice('Perhatian', 'Isi terlebih dahulu tanggal Mulai dan Sampai.', 'warning');
         return;
       }
+      if (params.tgl_mulai > params.tgl_sampai) {
+        showNotice('Perhatian', 'Tanggal Mulai tidak boleh lebih besar dari tanggal Sampai.', 'warning');
+        return;
+      }
 
       loader('Menyiapkan dokumen cetak rekap gaji...');
       try {
@@ -444,8 +475,10 @@
           tgl_sampai: params.tgl_sampai
         });
         const res = await httpGet(`${apiBase}/absensi/gaji/rekap-gaji-pegawai/cetak?${qs.toString()}`);
-        if (res && res.code === 200 && Array.isArray(res.data) && res.data[0]?.file) {
+        if (res && Number(res.code) === 200 && Array.isArray(res.data) && res.data[0]?.file) {
           window.open(res.data[0].file, '_blank');
+        } else if (res && Number(res.code) !== 200) {
+          showNotice('Gagal Mencetak', res.message || 'Gagal menyiapkan dokumen cetak.', 'warning');
         } else {
           window.open(`${apiBase}/absensi/gaji/rekap-gaji-pegawai/cetak?direct=1&${qs.toString()}`, '_blank');
         }
@@ -458,6 +491,10 @@
     });
 
     btnExcel.addEventListener('click', () => {
+      if (tfoot.classList.contains('d-none')) {
+        showNotice('Perhatian', 'Tidak ada data untuk diexport ke Excel.', 'warning');
+        return;
+      }
       const table = document.getElementById('tbl_rekap_gaji_pegawai');
       if (!table) return;
 
