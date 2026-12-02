@@ -934,10 +934,29 @@ html.navbar-vertical-collapsed .navbar-vertical.navbar-expand-xl + .content .nav
 @media print {
   .no-print,
   .navbar-vertical,
-  .navbar-top {
+  .navbar-top,
+  #hide-card,
+  #infopasien-toggle {
     display: none !important;
   }
   .content {
     margin-left: 0 !important;
+    padding: 0 !important;
+  }
+  .table-responsive {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+  .card,
+  .report-page-header,
+  .metric-card {
+    box-shadow: none !important;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

@@ -98,6 +98,20 @@ class MPegawai extends Model
         return $default;
     }
 
+    private function cleanRefId($val): ?int
+    {
+        if ($val === null || $val === '' || $val === '-') {
+            return null;
+        }
+        return is_numeric($val) ? (int)$val : null;
+    }
+
+    private function cleanNonZeroRefId($val): ?int
+    {
+        $n = $this->cleanRefId($val);
+        return ($n === null || $n === 0) ? null : $n;
+    }
+
     public function getNextId($table, $pk)
     {
         $row = $this->db->query("SELECT COALESCE(MAX(`$pk`), 0) + 1 AS next_id FROM `$table`")->getRowArray();
@@ -812,7 +826,7 @@ class MPegawai extends Model
                        mm.NIP_PIMPINAN,
                        mm.NAMA_PIMPINAN,
                        mm.KETERANGAN,
-                       p.NAMA AS NAMA_PEGAWAI,
+                       COALESCE(p.NAMA, md.NAMA) AS NAMA_PEGAWAI,
                        b_asal.BAGIAN AS BAGIAN_ASAL,
                        b_baru.BAGIAN AS BAGIAN_BARU,
                        j_asal.JABATAN AS JABATAN_ASAL,
@@ -852,7 +866,8 @@ class MPegawai extends Model
         $binds = [];
 
         if ($keyword !== '') {
-            $sql .= " AND (p.NAMA LIKE ? OR md.NIP LIKE ? OR md.NO_SURAT LIKE ?)";
+            $sql .= " AND (p.NAMA LIKE ? OR md.NAMA LIKE ? OR md.NIP LIKE ? OR md.NO_SURAT LIKE ?)";
+            $binds[] = "%$keyword%";
             $binds[] = "%$keyword%";
             $binds[] = "%$keyword%";
             $binds[] = "%$keyword%";
@@ -926,24 +941,24 @@ class MPegawai extends Model
             $noSurat = !empty($data['NO_SURAT']) ? trim($data['NO_SURAT']) : ('MUT/' . date('Ymd') . '/' . $idPegawai);
 
             // Asal
-            $kdBagianAsal  = !empty($data['KD_BAGIAN_ASAL']) ? (int)$data['KD_BAGIAN_ASAL'] : $snapshot['KD_BAGIAN'];
-            $kdJabatanAsal = isset($data['KD_JABATAN_ASAL']) && $data['KD_JABATAN_ASAL'] !== '' ? (int)$data['KD_JABATAN_ASAL'] : $snapshot['KD_JABATAN'];
-            $kdEkselonAsal = !empty($data['KD_EKSELON_ASAL']) ? (int)$data['KD_EKSELON_ASAL'] : $snapshot['KD_EKSELON'];
-            $kdStatusAsal  = isset($data['KD_STATUS_PEGAWAI_ASAL']) && $data['KD_STATUS_PEGAWAI_ASAL'] !== '' ? (int)$data['KD_STATUS_PEGAWAI_ASAL'] : $snapshot['KD_STATUS_PEGAWAI'];
-            $kdGolAsal     = !empty($data['KD_GOLONGAN_ASAL']) ? (int)$data['KD_GOLONGAN_ASAL'] : $snapshot['KD_GOLONGAN'];
-            $kdPangkatAsal = !empty($data['KD_PANGKAT_ASAL']) ? (int)$data['KD_PANGKAT_ASAL'] : $snapshot['KD_PANGKAT'];
-            $kdJenisAsal   = !empty($data['KD_JENIS_PEGAWAI_ASAL']) ? (int)$data['KD_JENIS_PEGAWAI_ASAL'] : $snapshot['KD_JENIS_PEGAWAI'];
-            $kdLokasiAsal  = !empty($data['KD_LOKASI_ASAL']) ? (int)$data['KD_LOKASI_ASAL'] : $snapshot['KD_LOKASI'];
+            $kdBagianAsal  = $this->cleanNonZeroRefId($data['KD_BAGIAN_ASAL'] ?? null) ?? $snapshot['KD_BAGIAN'];
+            $kdJabatanAsal = $this->cleanRefId($data['KD_JABATAN_ASAL'] ?? null) ?? $snapshot['KD_JABATAN'];
+            $kdEkselonAsal = $this->cleanNonZeroRefId($data['KD_EKSELON_ASAL'] ?? null) ?? $snapshot['KD_EKSELON'];
+            $kdStatusAsal  = $this->cleanRefId($data['KD_STATUS_PEGAWAI_ASAL'] ?? null) ?? $snapshot['KD_STATUS_PEGAWAI'];
+            $kdGolAsal     = $this->cleanNonZeroRefId($data['KD_GOLONGAN_ASAL'] ?? null) ?? $snapshot['KD_GOLONGAN'];
+            $kdPangkatAsal = $this->cleanNonZeroRefId($data['KD_PANGKAT_ASAL'] ?? null) ?? $snapshot['KD_PANGKAT'];
+            $kdJenisAsal   = $this->cleanNonZeroRefId($data['KD_JENIS_PEGAWAI_ASAL'] ?? null) ?? $snapshot['KD_JENIS_PEGAWAI'];
+            $kdLokasiAsal  = $this->cleanNonZeroRefId($data['KD_LOKASI_ASAL'] ?? null) ?? $snapshot['KD_LOKASI'];
 
             // Tujuan / Baru
-            $kdBagianBaru = !empty($data['KD_BAGIAN_BARU']) ? (int)$data['KD_BAGIAN_BARU'] : (!empty($data['KD_BAGIAN_TUJUAN']) ? (int)$data['KD_BAGIAN_TUJUAN'] : (!empty($data['KD_BAGIAN']) ? (int)$data['KD_BAGIAN'] : $kdBagianAsal));
-            $kdJabatanBaru = isset($data['KD_JABATAN_BARU']) && $data['KD_JABATAN_BARU'] !== '' ? (int)$data['KD_JABATAN_BARU'] : (isset($data['KD_JABATAN_TUJUAN']) && $data['KD_JABATAN_TUJUAN'] !== '' ? (int)$data['KD_JABATAN_TUJUAN'] : (isset($data['KD_JABATAN']) && $data['KD_JABATAN'] !== '' ? (int)$data['KD_JABATAN'] : $kdJabatanAsal));
-            $kdEkselonBaru = !empty($data['KD_EKSELON_BARU']) ? (int)$data['KD_EKSELON_BARU'] : $kdEkselonAsal;
-            $kdStatusBaru  = isset($data['KD_STATUS_PEGAWAI_BARU']) && $data['KD_STATUS_PEGAWAI_BARU'] !== '' ? (int)$data['KD_STATUS_PEGAWAI_BARU'] : $kdStatusAsal;
-            $kdGolBaru     = !empty($data['KD_GOLONGAN_BARU']) ? (int)$data['KD_GOLONGAN_BARU'] : $kdGolAsal;
-            $kdPangkatBaru = !empty($data['KD_PANGKAT_BARU']) ? (int)$data['KD_PANGKAT_BARU'] : $kdPangkatAsal;
-            $kdJenisBaru   = !empty($data['KD_JENIS_PEGAWAI_BARU']) ? (int)$data['KD_JENIS_PEGAWAI_BARU'] : $kdJenisAsal;
-            $kdLokasiBaru  = !empty($data['KD_LOKASI_BARU']) ? (int)$data['KD_LOKASI_BARU'] : $kdLokasiAsal;
+            $kdBagianBaru  = $this->cleanNonZeroRefId($data['KD_BAGIAN_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_BAGIAN_TUJUAN'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_BAGIAN'] ?? null) ?? $kdBagianAsal;
+            $kdJabatanBaru = $this->cleanRefId($data['KD_JABATAN_BARU'] ?? null) ?? $this->cleanRefId($data['KD_JABATAN_TUJUAN'] ?? null) ?? $this->cleanRefId($data['KD_JABATAN'] ?? null) ?? $kdJabatanAsal;
+            $kdEkselonBaru = $this->cleanNonZeroRefId($data['KD_EKSELON_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_EKSELON'] ?? null) ?? $kdEkselonAsal;
+            $kdStatusBaru  = $this->cleanRefId($data['KD_STATUS_PEGAWAI_BARU'] ?? null) ?? $this->cleanRefId($data['KD_STATUS_PEGAWAI'] ?? null) ?? $kdStatusAsal;
+            $kdGolBaru     = $this->cleanNonZeroRefId($data['KD_GOLONGAN_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_GOLONGAN'] ?? null) ?? $kdGolAsal;
+            $kdPangkatBaru = $this->cleanNonZeroRefId($data['KD_PANGKAT_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_PANGKAT'] ?? null) ?? $kdPangkatAsal;
+            $kdJenisBaru   = $this->cleanNonZeroRefId($data['KD_JENIS_PEGAWAI_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_JENIS_PEGAWAI'] ?? null) ?? $kdJenisAsal;
+            $kdLokasiBaru  = $this->cleanNonZeroRefId($data['KD_LOKASI_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_LOKASI'] ?? null) ?? $kdLokasiAsal;
 
             $nipPimpinan   = !empty($data['NIP_PIMPINAN']) ? $data['NIP_PIMPINAN'] : '-';
             $namaPimpinan  = !empty($data['NAMA_PIMPINAN']) ? $data['NAMA_PIMPINAN'] : '-';
@@ -1018,22 +1033,24 @@ class MPegawai extends Model
                 }
             }
 
-            // Catat ke detail penempatan
-            $this->savePenempatan([
-                'ID_PEGAWAI'              => $idPegawai,
-                'KD_BAGIAN'               => $kdBagianBaru,
-                'KD_GOLONGAN'             => $kdGolBaru,
-                'KD_JABATAN'              => $kdJabatanBaru,
-                'KD_PANGKAT'              => $kdPangkatBaru,
-                'KD_EKSELON'              => $kdEkselonBaru,
-                'KD_JENIS_PEGAWAI'        => $kdJenisBaru,
-                'KD_STATUS_PEGAWAI'       => $kdStatusBaru,
-                'KD_LOKASI'               => $kdLokasiBaru,
-                'TANGGAL_MULAI'           => $tglMutasi,
-                'NO_SK_PENGANGKATAN'      => $noSurat,
-                'TANGGAL_SK_PENGANGKATAN' => $tglSurat,
-                'KETERANGAN'              => 'Mutasi: ' . $keterangan
-            ]);
+            if (!$isUpdate) {
+                // Catat ke detail penempatan hanya saat mutasi baru dicatat
+                $this->savePenempatan([
+                    'ID_PEGAWAI'              => $idPegawai,
+                    'KD_BAGIAN'               => $kdBagianBaru,
+                    'KD_GOLONGAN'             => $kdGolBaru,
+                    'KD_JABATAN'              => $kdJabatanBaru,
+                    'KD_PANGKAT'              => $kdPangkatBaru,
+                    'KD_EKSELON'              => $kdEkselonBaru,
+                    'KD_JENIS_PEGAWAI'        => $kdJenisBaru,
+                    'KD_STATUS_PEGAWAI'       => $kdStatusBaru,
+                    'KD_LOKASI'               => $kdLokasiBaru,
+                    'TANGGAL_MULAI'           => $tglMutasi,
+                    'NO_SK_PENGANGKATAN'      => $noSurat,
+                    'TANGGAL_SK_PENGANGKATAN' => $tglSurat,
+                    'KETERANGAN'              => 'Mutasi: ' . $keterangan
+                ]);
+            }
 
             $this->db->transCommit();
             return ['code' => 200, 'message' => $isUpdate ? 'Mutasi berhasil diperbarui' : 'Mutasi berhasil dicatat'];
@@ -1075,7 +1092,7 @@ class MPegawai extends Model
                        pm.NIP_PIMPINAN,
                        pm.NAMA_PIMPINAN,
                        pm.KETERANGAN,
-                       p.NAMA AS NAMA_PEGAWAI,
+                       COALESCE(p.NAMA, pd.NAMA) AS NAMA_PEGAWAI,
                        b_asal.BAGIAN AS BAGIAN_ASAL,
                        b_baru.BAGIAN AS BAGIAN_BARU,
                        j_asal.JABATAN AS JABATAN_ASAL,
@@ -1115,7 +1132,8 @@ class MPegawai extends Model
         $binds = [];
 
         if ($keyword !== '') {
-            $sql .= " AND (p.NAMA LIKE ? OR pd.NIP LIKE ? OR pd.NO_SURAT LIKE ?)";
+            $sql .= " AND (p.NAMA LIKE ? OR pd.NAMA LIKE ? OR pd.NIP LIKE ? OR pd.NO_SURAT LIKE ?)";
+            $binds[] = "%$keyword%";
             $binds[] = "%$keyword%";
             $binds[] = "%$keyword%";
             $binds[] = "%$keyword%";
@@ -1189,24 +1207,24 @@ class MPegawai extends Model
             $noSurat = !empty($data['NO_SURAT']) ? trim($data['NO_SURAT']) : ('SK-PROM/' . date('Ymd') . '/' . $idPegawai);
 
             // Asal
-            $kdBagianAsal  = !empty($data['KD_BAGIAN_ASAL']) ? (int)$data['KD_BAGIAN_ASAL'] : $snapshot['KD_BAGIAN'];
-            $kdJabatanAsal = isset($data['KD_JABATAN_ASAL']) && $data['KD_JABATAN_ASAL'] !== '' ? (int)$data['KD_JABATAN_ASAL'] : $snapshot['KD_JABATAN'];
-            $kdEkselonAsal = !empty($data['KD_EKSELON_ASAL']) ? (int)$data['KD_EKSELON_ASAL'] : $snapshot['KD_EKSELON'];
-            $kdStatusAsal  = isset($data['KD_STATUS_PEGAWAI_ASAL']) && $data['KD_STATUS_PEGAWAI_ASAL'] !== '' ? (int)$data['KD_STATUS_PEGAWAI_ASAL'] : $snapshot['KD_STATUS_PEGAWAI'];
-            $kdGolAsal     = !empty($data['KD_GOLONGAN_ASAL']) ? (int)$data['KD_GOLONGAN_ASAL'] : $snapshot['KD_GOLONGAN'];
-            $kdPangkatAsal = !empty($data['KD_PANGKAT_ASAL']) ? (int)$data['KD_PANGKAT_ASAL'] : $snapshot['KD_PANGKAT'];
-            $kdJenisAsal   = !empty($data['KD_JENIS_PEGAWAI_ASAL']) ? (int)$data['KD_JENIS_PEGAWAI_ASAL'] : $snapshot['KD_JENIS_PEGAWAI'];
-            $kdLokasiAsal  = !empty($data['KD_LOKASI_ASAL']) ? (int)$data['KD_LOKASI_ASAL'] : $snapshot['KD_LOKASI'];
+            $kdBagianAsal  = $this->cleanNonZeroRefId($data['KD_BAGIAN_ASAL'] ?? null) ?? $snapshot['KD_BAGIAN'];
+            $kdJabatanAsal = $this->cleanRefId($data['KD_JABATAN_ASAL'] ?? null) ?? $snapshot['KD_JABATAN'];
+            $kdEkselonAsal = $this->cleanNonZeroRefId($data['KD_EKSELON_ASAL'] ?? null) ?? $snapshot['KD_EKSELON'];
+            $kdStatusAsal  = $this->cleanRefId($data['KD_STATUS_PEGAWAI_ASAL'] ?? null) ?? $snapshot['KD_STATUS_PEGAWAI'];
+            $kdGolAsal     = $this->cleanNonZeroRefId($data['KD_GOLONGAN_ASAL'] ?? null) ?? $snapshot['KD_GOLONGAN'];
+            $kdPangkatAsal = $this->cleanNonZeroRefId($data['KD_PANGKAT_ASAL'] ?? null) ?? $snapshot['KD_PANGKAT'];
+            $kdJenisAsal   = $this->cleanNonZeroRefId($data['KD_JENIS_PEGAWAI_ASAL'] ?? null) ?? $snapshot['KD_JENIS_PEGAWAI'];
+            $kdLokasiAsal  = $this->cleanNonZeroRefId($data['KD_LOKASI_ASAL'] ?? null) ?? $snapshot['KD_LOKASI'];
 
             // Tujuan / Baru
-            $kdBagianBaru  = !empty($data['KD_BAGIAN_BARU']) ? (int)$data['KD_BAGIAN_BARU'] : (!empty($data['KD_BAGIAN']) ? (int)$data['KD_BAGIAN'] : $kdBagianAsal);
-            $kdJabatanBaru = isset($data['KD_JABATAN_BARU']) && $data['KD_JABATAN_BARU'] !== '' ? (int)$data['KD_JABATAN_BARU'] : (isset($data['KD_JABATAN']) && $data['KD_JABATAN'] !== '' ? (int)$data['KD_JABATAN'] : $kdJabatanAsal);
-            $kdEkselonBaru = !empty($data['KD_EKSELON_BARU']) ? (int)$data['KD_EKSELON_BARU'] : (!empty($data['KD_EKSELON']) ? (int)$data['KD_EKSELON'] : $kdEkselonAsal);
-            $kdStatusBaru  = isset($data['KD_STATUS_PEGAWAI_BARU']) && $data['KD_STATUS_PEGAWAI_BARU'] !== '' ? (int)$data['KD_STATUS_PEGAWAI_BARU'] : (isset($data['KD_STATUS_PEGAWAI']) && $data['KD_STATUS_PEGAWAI'] !== '' ? (int)$data['KD_STATUS_PEGAWAI'] : $kdStatusAsal);
-            $kdGolBaru     = !empty($data['KD_GOLONGAN_BARU']) ? (int)$data['KD_GOLONGAN_BARU'] : (!empty($data['KD_GOLONGAN']) ? (int)$data['KD_GOLONGAN'] : $kdGolAsal);
-            $kdPangkatBaru = !empty($data['KD_PANGKAT_BARU']) ? (int)$data['KD_PANGKAT_BARU'] : (!empty($data['KD_PANGKAT']) ? (int)$data['KD_PANGKAT'] : (!empty($data['KD_PANGKAT_TUJUAN']) ? (int)$data['KD_PANGKAT_TUJUAN'] : $kdPangkatAsal));
-            $kdJenisBaru   = !empty($data['KD_JENIS_PEGAWAI_BARU']) ? (int)$data['KD_JENIS_PEGAWAI_BARU'] : (!empty($data['KD_JENIS_PEGAWAI']) ? (int)$data['KD_JENIS_PEGAWAI'] : $kdJenisAsal);
-            $kdLokasiBaru  = !empty($data['KD_LOKASI_BARU']) ? (int)$data['KD_LOKASI_BARU'] : (!empty($data['KD_LOKASI']) ? (int)$data['KD_LOKASI'] : $kdLokasiAsal);
+            $kdBagianBaru  = $this->cleanNonZeroRefId($data['KD_BAGIAN_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_BAGIAN'] ?? null) ?? $kdBagianAsal;
+            $kdJabatanBaru = $this->cleanRefId($data['KD_JABATAN_BARU'] ?? null) ?? $this->cleanRefId($data['KD_JABATAN'] ?? null) ?? $kdJabatanAsal;
+            $kdEkselonBaru = $this->cleanNonZeroRefId($data['KD_EKSELON_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_EKSELON'] ?? null) ?? $kdEkselonAsal;
+            $kdStatusBaru  = $this->cleanRefId($data['KD_STATUS_PEGAWAI_BARU'] ?? null) ?? $this->cleanRefId($data['KD_STATUS_PEGAWAI'] ?? null) ?? $kdStatusAsal;
+            $kdGolBaru     = $this->cleanNonZeroRefId($data['KD_GOLONGAN_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_GOLONGAN'] ?? null) ?? $kdGolAsal;
+            $kdPangkatBaru = $this->cleanNonZeroRefId($data['KD_PANGKAT_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_PANGKAT'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_PANGKAT_TUJUAN'] ?? null) ?? $kdPangkatAsal;
+            $kdJenisBaru   = $this->cleanNonZeroRefId($data['KD_JENIS_PEGAWAI_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_JENIS_PEGAWAI'] ?? null) ?? $kdJenisAsal;
+            $kdLokasiBaru  = $this->cleanNonZeroRefId($data['KD_LOKASI_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_LOKASI'] ?? null) ?? $kdLokasiAsal;
 
             $nipPimpinan   = !empty($data['NIP_PIMPINAN']) ? $data['NIP_PIMPINAN'] : '-';
             $namaPimpinan  = !empty($data['NAMA_PIMPINAN']) ? $data['NAMA_PIMPINAN'] : '-';
@@ -1281,22 +1299,24 @@ class MPegawai extends Model
                 }
             }
 
-            // Catat ke detail penempatan
-            $this->savePenempatan([
-                'ID_PEGAWAI'              => $idPegawai,
-                'KD_BAGIAN'               => $kdBagianBaru,
-                'KD_GOLONGAN'             => $kdGolBaru,
-                'KD_JABATAN'              => $kdJabatanBaru,
-                'KD_PANGKAT'              => $kdPangkatBaru,
-                'KD_EKSELON'              => $kdEkselonBaru,
-                'KD_JENIS_PEGAWAI'        => $kdJenisBaru,
-                'KD_STATUS_PEGAWAI'       => $kdStatusBaru,
-                'KD_LOKASI'               => $kdLokasiBaru,
-                'TANGGAL_MULAI'           => $tglPromosi,
-                'NO_SK_PENGANGKATAN'      => $noSurat,
-                'TANGGAL_SK_PENGANGKATAN' => $tglSurat,
-                'KETERANGAN'              => 'Promosi: ' . $keterangan
-            ]);
+            if (!$isUpdate) {
+                // Catat ke detail penempatan hanya saat promosi baru dicatat
+                $this->savePenempatan([
+                    'ID_PEGAWAI'              => $idPegawai,
+                    'KD_BAGIAN'               => $kdBagianBaru,
+                    'KD_GOLONGAN'             => $kdGolBaru,
+                    'KD_JABATAN'              => $kdJabatanBaru,
+                    'KD_PANGKAT'              => $kdPangkatBaru,
+                    'KD_EKSELON'              => $kdEkselonBaru,
+                    'KD_JENIS_PEGAWAI'        => $kdJenisBaru,
+                    'KD_STATUS_PEGAWAI'       => $kdStatusBaru,
+                    'KD_LOKASI'               => $kdLokasiBaru,
+                    'TANGGAL_MULAI'           => $tglPromosi,
+                    'NO_SK_PENGANGKATAN'      => $noSurat,
+                    'TANGGAL_SK_PENGANGKATAN' => $tglSurat,
+                    'KETERANGAN'              => 'Promosi: ' . $keterangan
+                ]);
+            }
 
             $this->db->transCommit();
             return ['code' => 200, 'message' => $isUpdate ? 'Promosi berhasil diperbarui' : 'Promosi berhasil disimpan'];
@@ -1776,13 +1796,13 @@ class MPegawai extends Model
             $mulai = $this->normalizeDate($data['MULAI'] ?? $data['TGL_MULAI'] ?? $data['berlaku_mulai'] ?? $data['replacement_berlaku_mulai'] ?? null, date('Y-m-d'));
             $sampai = $this->normalizeDate($data['SAMPAI'] ?? $data['TGL_SELESAI'] ?? $data['berlaku_selesai'] ?? $data['replacement_berlaku_selesai'] ?? null, date('Y-m-d', strtotime('+1 month')));
             
-            $kdJenis = !empty($data['KD_JENIS_SANKSI']) ? (int)$data['KD_JENIS_SANKSI'] : (!empty($data['replacement_jenis_sanksi']) ? (int)$data['replacement_jenis_sanksi'] : 1);
-            $kdBagian = !empty($data['KD_BAGIAN']) ? (int)$data['KD_BAGIAN'] : (!empty($data['replacement_bagian']) ? (int)$data['replacement_bagian'] : $snapshot['KD_BAGIAN']);
-            $kdGolongan = !empty($data['KD_GOLONGAN']) ? (int)$data['KD_GOLONGAN'] : (!empty($data['replacement_golongan']) ? (int)$data['replacement_golongan'] : $snapshot['KD_GOLONGAN']);
-            $kdJabatan = isset($data['KD_JABATAN']) && $data['KD_JABATAN'] !== '' ? (int)$data['KD_JABATAN'] : (isset($data['replacement_jabatan']) && $data['replacement_jabatan'] !== '' ? (int)$data['replacement_jabatan'] : $snapshot['KD_JABATAN']);
-            $kdPangkat = !empty($data['KD_PANGKAT']) ? (int)$data['KD_PANGKAT'] : (!empty($data['replacement_pangkat']) ? (int)$data['replacement_pangkat'] : $snapshot['KD_PANGKAT']);
-            $kdStatusPegawai = isset($data['KD_STATUS_PEGAWAI']) && $data['KD_STATUS_PEGAWAI'] !== '' ? (int)$data['KD_STATUS_PEGAWAI'] : (isset($data['replacement_status_pegawai']) && $data['replacement_status_pegawai'] !== '' ? (int)$data['replacement_status_pegawai'] : $snapshot['KD_STATUS_PEGAWAI']);
-            $kdLokasi = !empty($data['KD_LOKASI']) ? (int)$data['KD_LOKASI'] : (!empty($data['replacement_lokasi']) ? (int)$data['replacement_lokasi'] : $snapshot['KD_LOKASI']);
+            $kdJenis = $this->cleanNonZeroRefId($data['KD_JENIS_SANKSI'] ?? null) ?? $this->cleanNonZeroRefId($data['replacement_jenis_sanksi'] ?? null) ?? 1;
+            $kdBagian = $this->cleanNonZeroRefId($data['KD_BAGIAN'] ?? null) ?? $this->cleanNonZeroRefId($data['replacement_bagian'] ?? null) ?? $snapshot['KD_BAGIAN'];
+            $kdGolongan = $this->cleanNonZeroRefId($data['KD_GOLONGAN'] ?? null) ?? $this->cleanNonZeroRefId($data['replacement_golongan'] ?? null) ?? $snapshot['KD_GOLONGAN'];
+            $kdJabatan = $this->cleanRefId($data['KD_JABATAN'] ?? null) ?? $this->cleanRefId($data['replacement_jabatan'] ?? null) ?? $snapshot['KD_JABATAN'];
+            $kdPangkat = $this->cleanNonZeroRefId($data['KD_PANGKAT'] ?? null) ?? $this->cleanNonZeroRefId($data['replacement_pangkat'] ?? null) ?? $snapshot['KD_PANGKAT'];
+            $kdStatusPegawai = $this->cleanRefId($data['KD_STATUS_PEGAWAI'] ?? null) ?? $this->cleanRefId($data['replacement_status_pegawai'] ?? null) ?? $snapshot['KD_STATUS_PEGAWAI'];
+            $kdLokasi = $this->cleanNonZeroRefId($data['KD_LOKASI'] ?? null) ?? $this->cleanNonZeroRefId($data['replacement_lokasi'] ?? null) ?? $snapshot['KD_LOKASI'];
             $keterangan = $data['KETERANGAN'] ?? $data['replacement_keterangan'] ?? '-';
 
             $record = [
@@ -1793,12 +1813,12 @@ class MPegawai extends Model
                 'NAMA'              => $data['NAMA'] ?? $data['replacement_nama'] ?? $snapshot['NAMA'],
                 'KD_BAGIAN'         => $kdBagian,
                 'KD_JABATAN'        => $kdJabatan,
-                'KD_EKSELON'        => !empty($data['KD_EKSELON']) ? (int)$data['KD_EKSELON'] : (!empty($data['replacement_ekselon']) ? (int)$data['replacement_ekselon'] : $snapshot['KD_EKSELON']),
+                'KD_EKSELON'        => $this->cleanNonZeroRefId($data['KD_EKSELON'] ?? null) ?? $this->cleanNonZeroRefId($data['replacement_ekselon'] ?? null) ?? $snapshot['KD_EKSELON'],
                 'KD_STATUS_PEGAWAI' => $kdStatusPegawai,
                 'KD_JENIS_SANKSI'   => $kdJenis,
                 'KD_GOLONGAN'       => $kdGolongan,
                 'KD_PANGKAT'        => $kdPangkat,
-                'KD_JENIS_PEGAWAI'  => !empty($data['KD_JENIS_PEGAWAI']) ? (int)$data['KD_JENIS_PEGAWAI'] : (!empty($data['replacement_jenis_pegawai']) ? (int)$data['replacement_jenis_pegawai'] : $snapshot['KD_JENIS_PEGAWAI']),
+                'KD_JENIS_PEGAWAI'  => $this->cleanNonZeroRefId($data['KD_JENIS_PEGAWAI'] ?? null) ?? $this->cleanNonZeroRefId($data['replacement_jenis_pegawai'] ?? null) ?? $snapshot['KD_JENIS_PEGAWAI'],
                 'KD_LOKASI'         => $kdLokasi,
                 'TGL_SANKSI'        => $tglSanksi,
                 'MULAI'             => $mulai,
@@ -2521,23 +2541,23 @@ class MPegawai extends Model
             $tglSurat = $this->normalizeDate($data['TGL_SURAT'] ?? null, $tglDemosi);
             $noSurat = !empty($data['NO_SURAT']) ? trim($data['NO_SURAT']) : ('SK-DMS/' . date('Ymd') . '/' . $idPegawai);
 
-            $kdBagianAsal  = !empty($data['KD_BAGIAN_ASAL']) ? (int)$data['KD_BAGIAN_ASAL'] : $snapshot['KD_BAGIAN'];
-            $kdJabatanAsal = isset($data['KD_JABATAN_ASAL']) && $data['KD_JABATAN_ASAL'] !== '' ? (int)$data['KD_JABATAN_ASAL'] : $snapshot['KD_JABATAN'];
-            $kdEkselonAsal = !empty($data['KD_EKSELON_ASAL']) ? (int)$data['KD_EKSELON_ASAL'] : $snapshot['KD_EKSELON'];
-            $kdStatusAsal  = isset($data['KD_STATUS_PEGAWAI_ASAL']) && $data['KD_STATUS_PEGAWAI_ASAL'] !== '' ? (int)$data['KD_STATUS_PEGAWAI_ASAL'] : $snapshot['KD_STATUS_PEGAWAI'];
-            $kdGolAsal     = !empty($data['KD_GOLONGAN_ASAL']) ? (int)$data['KD_GOLONGAN_ASAL'] : $snapshot['KD_GOLONGAN'];
-            $kdPangkatAsal = !empty($data['KD_PANGKAT_ASAL']) ? (int)$data['KD_PANGKAT_ASAL'] : $snapshot['KD_PANGKAT'];
-            $kdJenisAsal   = !empty($data['KD_JENIS_PEGAWAI_ASAL']) ? (int)$data['KD_JENIS_PEGAWAI_ASAL'] : $snapshot['KD_JENIS_PEGAWAI'];
-            $kdLokasiAsal  = !empty($data['KD_LOKASI_ASAL']) ? (int)$data['KD_LOKASI_ASAL'] : $snapshot['KD_LOKASI'];
+            $kdBagianAsal  = $this->cleanNonZeroRefId($data['KD_BAGIAN_ASAL'] ?? null) ?? $snapshot['KD_BAGIAN'];
+            $kdJabatanAsal = $this->cleanRefId($data['KD_JABATAN_ASAL'] ?? null) ?? $snapshot['KD_JABATAN'];
+            $kdEkselonAsal = $this->cleanNonZeroRefId($data['KD_EKSELON_ASAL'] ?? null) ?? $snapshot['KD_EKSELON'];
+            $kdStatusAsal  = $this->cleanRefId($data['KD_STATUS_PEGAWAI_ASAL'] ?? null) ?? $snapshot['KD_STATUS_PEGAWAI'];
+            $kdGolAsal     = $this->cleanNonZeroRefId($data['KD_GOLONGAN_ASAL'] ?? null) ?? $snapshot['KD_GOLONGAN'];
+            $kdPangkatAsal = $this->cleanNonZeroRefId($data['KD_PANGKAT_ASAL'] ?? null) ?? $snapshot['KD_PANGKAT'];
+            $kdJenisAsal   = $this->cleanNonZeroRefId($data['KD_JENIS_PEGAWAI_ASAL'] ?? null) ?? $snapshot['KD_JENIS_PEGAWAI'];
+            $kdLokasiAsal  = $this->cleanNonZeroRefId($data['KD_LOKASI_ASAL'] ?? null) ?? $snapshot['KD_LOKASI'];
 
-            $kdBagianBaru  = !empty($data['KD_BAGIAN_BARU']) ? (int)$data['KD_BAGIAN_BARU'] : (!empty($data['KD_BAGIAN']) ? (int)$data['KD_BAGIAN'] : $kdBagianAsal);
-            $kdJabatanBaru = isset($data['KD_JABATAN_BARU']) && $data['KD_JABATAN_BARU'] !== '' ? (int)$data['KD_JABATAN_BARU'] : (isset($data['KD_JABATAN']) && $data['KD_JABATAN'] !== '' ? (int)$data['KD_JABATAN'] : $kdJabatanAsal);
-            $kdEkselonBaru = !empty($data['KD_EKSELON_BARU']) ? (int)$data['KD_EKSELON_BARU'] : (!empty($data['KD_EKSELON']) ? (int)$data['KD_EKSELON'] : $kdEkselonAsal);
-            $kdStatusBaru  = isset($data['KD_STATUS_PEGAWAI_BARU']) && $data['KD_STATUS_PEGAWAI_BARU'] !== '' ? (int)$data['KD_STATUS_PEGAWAI_BARU'] : (isset($data['KD_STATUS_PEGAWAI']) && $data['KD_STATUS_PEGAWAI'] !== '' ? (int)$data['KD_STATUS_PEGAWAI'] : $kdStatusAsal);
-            $kdGolBaru     = !empty($data['KD_GOLONGAN_BARU']) ? (int)$data['KD_GOLONGAN_BARU'] : (!empty($data['KD_GOLONGAN']) ? (int)$data['KD_GOLONGAN'] : $kdGolAsal);
-            $kdPangkatBaru = !empty($data['KD_PANGKAT_BARU']) ? (int)$data['KD_PANGKAT_BARU'] : (!empty($data['KD_PANGKAT']) ? (int)$data['KD_PANGKAT'] : $kdPangkatAsal);
-            $kdJenisBaru   = !empty($data['KD_JENIS_PEGAWAI_BARU']) ? (int)$data['KD_JENIS_PEGAWAI_BARU'] : (!empty($data['KD_JENIS_PEGAWAI']) ? (int)$data['KD_JENIS_PEGAWAI'] : $kdJenisAsal);
-            $kdLokasiBaru  = !empty($data['KD_LOKASI_BARU']) ? (int)$data['KD_LOKASI_BARU'] : (!empty($data['KD_LOKASI']) ? (int)$data['KD_LOKASI'] : $kdLokasiAsal);
+            $kdBagianBaru  = $this->cleanNonZeroRefId($data['KD_BAGIAN_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_BAGIAN'] ?? null) ?? $kdBagianAsal;
+            $kdJabatanBaru = $this->cleanRefId($data['KD_JABATAN_BARU'] ?? null) ?? $this->cleanRefId($data['KD_JABATAN'] ?? null) ?? $kdJabatanAsal;
+            $kdEkselonBaru = $this->cleanNonZeroRefId($data['KD_EKSELON_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_EKSELON'] ?? null) ?? $kdEkselonAsal;
+            $kdStatusBaru  = $this->cleanRefId($data['KD_STATUS_PEGAWAI_BARU'] ?? null) ?? $this->cleanRefId($data['KD_STATUS_PEGAWAI'] ?? null) ?? $kdStatusAsal;
+            $kdGolBaru     = $this->cleanNonZeroRefId($data['KD_GOLONGAN_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_GOLONGAN'] ?? null) ?? $kdGolAsal;
+            $kdPangkatBaru = $this->cleanNonZeroRefId($data['KD_PANGKAT_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_PANGKAT'] ?? null) ?? $kdPangkatAsal;
+            $kdJenisBaru   = $this->cleanNonZeroRefId($data['KD_JENIS_PEGAWAI_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_JENIS_PEGAWAI'] ?? null) ?? $kdJenisAsal;
+            $kdLokasiBaru  = $this->cleanNonZeroRefId($data['KD_LOKASI_BARU'] ?? null) ?? $this->cleanNonZeroRefId($data['KD_LOKASI'] ?? null) ?? $kdLokasiAsal;
 
             $nipPimpinan   = $data['NIP_PIMPINAN'] ?? '';
             $namaPimpinan  = $data['NAMA_PIMPINAN'] ?? '';
@@ -2602,24 +2622,36 @@ class MPegawai extends Model
                     'KETERANGAN'        => $keterangan,
                     'ID_PEGAWAI'        => $idPegawai,
                 ];
-                $this->db->table('detail_demosi_menjadi_pegawai')->where('KD_DEMOSI_DARI', $kdDari)->update($dtMenjadi);
+                $exists = $this->db->table('detail_demosi_menjadi_pegawai')->where('KD_DEMOSI_DARI', $kdDari)->countAllResults();
+                if ($exists > 0) {
+                    $this->db->table('detail_demosi_menjadi_pegawai')->where('KD_DEMOSI_DARI', $kdDari)->update($dtMenjadi);
+                } else {
+                    $dtMenjadi['KD_DEMOSI_MENJADI'] = $this->getNextId('detail_demosi_menjadi_pegawai', 'KD_DEMOSI_MENJADI');
+                    $dtMenjadi['KD_DEMOSI_DARI'] = $kdDari;
+                    $this->db->table('detail_demosi_menjadi_pegawai')->insert($dtMenjadi);
+                }
             }
 
-            if (!empty($data['SYNC_PEGAWAI'])) {
-                $this->db->table('pegawai')->where('ID_PEGAWAI', $idPegawai)->update([
-                    'KD_BAGIAN'         => $kdBagianBaru,
-                    'KD_JABATAN'        => $kdJabatanBaru,
-                    'KD_EKSELON'        => $kdEkselonBaru,
-                    'KD_STATUS_PEGAWAI' => $kdStatusBaru,
-                    'KD_GOLONGAN'       => $kdGolBaru,
-                    'KD_PANGKAT'        => $kdPangkatBaru,
-                    'KD_JENIS_PEGAWAI'  => $kdJenisBaru,
-                    'KD_LOKASI'         => $kdLokasiBaru,
+            if (!$isUpdate) {
+                $this->savePenempatan([
+                    'ID_PEGAWAI'              => $idPegawai,
+                    'KD_BAGIAN'               => $kdBagianBaru,
+                    'KD_GOLONGAN'             => $kdGolBaru,
+                    'KD_JABATAN'              => $kdJabatanBaru,
+                    'KD_PANGKAT'              => $kdPangkatBaru,
+                    'KD_EKSELON'              => $kdEkselonBaru,
+                    'KD_JENIS_PEGAWAI'        => $kdJenisBaru,
+                    'KD_STATUS_PEGAWAI'       => $kdStatusBaru,
+                    'KD_LOKASI'               => $kdLokasiBaru,
+                    'TANGGAL_MULAI'           => $tglDemosi,
+                    'NO_SK_PENGANGKATAN'      => $noSurat,
+                    'TANGGAL_SK_PENGANGKATAN' => $tglSurat,
+                    'KETERANGAN'              => 'Demosi: ' . $keterangan
                 ]);
             }
 
             $this->db->transCommit();
-            return ['code' => 200, 'message' => 'Data demosi berhasil disimpan'];
+            return ['code' => 200, 'message' => $isUpdate ? 'Data demosi berhasil diperbarui' : 'Data demosi berhasil disimpan'];
         } catch (\Exception $e) {
             $this->db->transRollback();
             return ['code' => 500, 'message' => $e->getMessage()];
@@ -2703,16 +2735,17 @@ class MPegawai extends Model
             $noSurat = !empty($data['NO_SURAT']) ? trim($data['NO_SURAT']) : (!empty($data['no_surat']) ? trim($data['no_surat']) : (!empty($data['NO_SK']) ? trim($data['NO_SK']) : ('SK-CTT/' . date('Ymd') . '/' . $idPegawai)));
             $tglSurat = $this->normalizeDate($data['TGL_SURAT'] ?? $data['tgl_surat'] ?? $data['TGL_CATATAN'] ?? $data['tgl_catatan'] ?? null, date('Y-m-d'));
             $tglCatatan = $this->normalizeDate($data['TGL_CATATAN'] ?? $data['tgl_catatan'] ?? null, date('Y-m-d'));
-            $kdJenis = !empty($data['KD_JENIS_CATATAN']) ? (int)$data['KD_JENIS_CATATAN'] : (!empty($data['id_jenis_catatan']) ? (int)$data['id_jenis_catatan'] : (!empty($data['kd_jenis_catatan']) ? (int)$data['kd_jenis_catatan'] : 1));
+            $kdJenis = $this->cleanNonZeroRefId($data['KD_JENIS_CATATAN'] ?? null) ?? $this->cleanNonZeroRefId($data['id_jenis_catatan'] ?? null) ?? $this->cleanNonZeroRefId($data['kd_jenis_catatan'] ?? null) ?? 1;
 
-            $kdBagian = !empty($data['KD_BAGIAN']) ? (int)$data['KD_BAGIAN'] : (!empty($data['id_bagian']) ? (int)$data['id_bagian'] : (!empty($data['kd_bagian']) ? (int)$data['kd_bagian'] : $snapshot['KD_BAGIAN']));
-            $kdJabatan = isset($data['KD_JABATAN']) && $data['KD_JABATAN'] !== '' ? (int)$data['KD_JABATAN'] : (isset($data['id_jabatan']) && $data['id_jabatan'] !== '' ? (int)$data['id_jabatan'] : (isset($data['kd_jabatan']) && $data['kd_jabatan'] !== '' ? (int)$data['kd_jabatan'] : $snapshot['KD_JABATAN']));
-            $kdGolongan = !empty($data['KD_GOLONGAN']) ? (int)$data['KD_GOLONGAN'] : (!empty($data['id_golongan']) ? (int)$data['id_golongan'] : (!empty($data['kd_golongan']) ? (int)$data['kd_golongan'] : $snapshot['KD_GOLONGAN']));
-            $kdPangkat = !empty($data['KD_PANGKAT']) ? (int)$data['KD_PANGKAT'] : (!empty($data['id_pangkat']) ? (int)$data['id_pangkat'] : (!empty($data['kd_pangkat']) ? (int)$data['kd_pangkat'] : $snapshot['KD_PANGKAT']));
-            $kdEkselon = !empty($data['KD_EKSELON']) ? (int)$data['KD_EKSELON'] : (!empty($data['id_eselon']) ? (int)$data['id_eselon'] : (!empty($data['kd_ekselon']) ? (int)$data['kd_ekselon'] : $snapshot['KD_EKSELON']));
-            $kdJenisPegawai = !empty($data['KD_JENIS_PEGAWAI']) ? (int)$data['KD_JENIS_PEGAWAI'] : (!empty($data['id_jenis_pegawai']) ? (int)$data['id_jenis_pegawai'] : (!empty($data['kd_jenis_pegawai']) ? (int)$data['kd_jenis_pegawai'] : $snapshot['KD_JENIS_PEGAWAI']));
-            $kdStatusPegawai = isset($data['KD_STATUS_PEGAWAI']) && $data['KD_STATUS_PEGAWAI'] !== '' ? (int)$data['KD_STATUS_PEGAWAI'] : (isset($data['id_status_pegawai']) && $data['id_status_pegawai'] !== '' ? (int)$data['id_status_pegawai'] : (isset($data['kd_status_pegawai']) && $data['kd_status_pegawai'] !== '' ? (int)$data['kd_status_pegawai'] : $snapshot['KD_STATUS_PEGAWAI']));
-            $kdLokasi = !empty($data['KD_LOKASI']) ? (int)$data['KD_LOKASI'] : (!empty($data['id_lokasi']) ? (int)$data['id_lokasi'] : (!empty($data['kd_lokasi']) ? (int)$data['kd_lokasi'] : $snapshot['KD_LOKASI']));
+            $kdBagian        = $this->cleanNonZeroRefId($data['KD_BAGIAN'] ?? null) ?? $this->cleanNonZeroRefId($data['id_bagian'] ?? null) ?? $this->cleanNonZeroRefId($data['kd_bagian'] ?? null) ?? $snapshot['KD_BAGIAN'];
+            $kdJabatan       = $this->cleanRefId($data['KD_JABATAN'] ?? null) ?? $this->cleanRefId($data['id_jabatan'] ?? null) ?? $this->cleanRefId($data['kd_jabatan'] ?? null) ?? $snapshot['KD_JABATAN'];
+            $kdGolongan      = $this->cleanNonZeroRefId($data['KD_GOLONGAN'] ?? null) ?? $this->cleanNonZeroRefId($data['id_golongan'] ?? null) ?? $this->cleanNonZeroRefId($data['kd_golongan'] ?? null) ?? $snapshot['KD_GOLONGAN'];
+            $kdPangkat       = $this->cleanNonZeroRefId($data['KD_PANGKAT'] ?? null) ?? $this->cleanNonZeroRefId($data['id_pangkat'] ?? null) ?? $this->cleanNonZeroRefId($data['kd_pangkat'] ?? null) ?? $snapshot['KD_PANGKAT'];
+            $kdEkselon       = $this->cleanNonZeroRefId($data['KD_EKSELON'] ?? null) ?? $this->cleanNonZeroRefId($data['id_eselon'] ?? null) ?? $this->cleanNonZeroRefId($data['kd_ekselon'] ?? null) ?? $snapshot['KD_EKSELON'];
+            $kdJenisPegawai  = $this->cleanNonZeroRefId($data['KD_JENIS_PEGAWAI'] ?? null) ?? $this->cleanNonZeroRefId($data['id_jenis_pegawai'] ?? null) ?? $this->cleanNonZeroRefId($data['kd_jenis_pegawai'] ?? null) ?? $snapshot['KD_JENIS_PEGAWAI'];
+            $kdStatusPegawai = $this->cleanRefId($data['KD_STATUS_PEGAWAI'] ?? null) ?? $this->cleanRefId($data['id_status_pegawai'] ?? null) ?? $this->cleanRefId($data['kd_status_pegawai'] ?? null) ?? $snapshot['KD_STATUS_PEGAWAI'];
+            $kdLokasi        = $this->cleanNonZeroRefId($data['KD_LOKASI'] ?? null) ?? $this->cleanNonZeroRefId($data['id_lokasi'] ?? null) ?? $this->cleanNonZeroRefId($data['kd_lokasi'] ?? null) ?? $snapshot['KD_LOKASI'];
+            $fileVal         = trim((string)($data['FILE'] ?? $data['file'] ?? $data['EXISTING_FILE'] ?? $data['existing_file'] ?? ''));
 
             $record = [
                 'ID_PEGAWAI'        => $idPegawai,
@@ -2730,15 +2763,18 @@ class MPegawai extends Model
                 'KD_JENIS_PEGAWAI'  => $kdJenisPegawai,
                 'KD_LOKASI'         => $kdLokasi,
                 'TGL_CATATAN'       => $tglCatatan,
-                'KETERANGAN'        => $data['KETERANGAN'] ?? $data['keterangan'] ?? '-',
-                'FILE'              => $data['FILE'] ?? $data['file'] ?? ''
+                'KETERANGAN'        => $data['KETERANGAN'] ?? $data['keterangan'] ?? '-'
             ];
 
             if (empty($kd)) {
                 $record['KD_CATATAN'] = $this->getNextId('detail_catatan_pegawai', 'KD_CATATAN');
+                $record['FILE'] = $fileVal;
                 $this->db->table('detail_catatan_pegawai')->insert($record);
                 return ['code' => 200, 'message' => 'Data catatan berhasil disimpan'];
             } else {
+                if ($fileVal !== '') {
+                    $record['FILE'] = $fileVal;
+                }
                 $this->db->table('detail_catatan_pegawai')->where('KD_CATATAN', $kd)->update($record);
                 return ['code' => 200, 'message' => 'Data catatan berhasil diperbarui'];
             }

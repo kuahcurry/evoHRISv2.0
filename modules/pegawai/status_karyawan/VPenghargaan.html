@@ -103,8 +103,8 @@
             </h4>
             <nav aria-label="breadcrumb">
               <ol class="breadcrumb fs--1 mb-0">
-                <li class="breadcrumb-item"><a href="#!home">Kepegawaian</a></li>
-                <li class="breadcrumb-item"><a href="#!pegawai">Perubahan Status</a></li>
+                <li class="breadcrumb-item"><a href="javascript:void(0)">Kepegawaian</a></li>
+                <li class="breadcrumb-item"><a href="javascript:void(0)">Perubahan Status</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Penghargaan</li>
               </ol>
             </nav>
@@ -334,12 +334,12 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url) 
     ? config.api_url 
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : `${window.location.origin}/api`;
 
   // State Management
   let allPegawai = [];
@@ -667,17 +667,17 @@
     let html = '';
     pageRows.forEach((row, idx) => {
       const rowNum = startIdx + idx + 1;
-      const nip = row.NIP || '-';
-      const nama = row.NAMA_PEGAWAI || row.NAMA || '-';
-      const noSurat = row.NO_SURAT || '-';
-      const tglSurat = formatDate(row.TGL_SURAT);
-      const jenisPenghargaan = row.JENIS_PENGHARGAAN || '-';
-      const tglPenghargaan = formatDate(row.TGL_PENGHARGAAN);
-      const bagian = row.BAGIAN || '-';
-      const jabatan = row.JABATAN || '-';
-      const pangkat = row.PANGKAT || '-';
-      const keterangan = row.KETERANGAN || '-';
-      const kdPenghargaan = row.KD_PENGHARGAAN || '';
+      const nip = evoEscHtml(row.NIP || '-');
+      const nama = evoEscHtml(row.NAMA_PEGAWAI || row.NAMA || '-');
+      const noSurat = evoEscHtml(row.NO_SURAT || '-');
+      const tglSurat = evoEscHtml(formatDate(row.TGL_SURAT));
+      const jenisPenghargaan = evoEscHtml(row.JENIS_PENGHARGAAN || '-');
+      const tglPenghargaan = evoEscHtml(formatDate(row.TGL_PENGHARGAAN));
+      const bagian = evoEscHtml(row.BAGIAN || '-');
+      const jabatan = evoEscHtml(row.JABATAN || '-');
+      const pangkat = evoEscHtml(row.PANGKAT || '-');
+      const keterangan = evoEscHtml(row.KETERANGAN || '-');
+      const kdPenghargaan = evoEscHtml(row.KD_PENGHARGAAN || '');
 
       html += `
         <tr>
@@ -864,12 +864,12 @@
   // Hapus Penghargaan
   async function deletePenghargaan(kdPenghargaan, noSurat) {
     const msg = `Apakah Anda yakin ingin menghapus data penghargaan No. Surat "${noSurat}"?`;
-    const ok = await evoConfirm(msg, { title: 'Konfirmasi Hapus', confirmText: 'Ya, Hapus', type: 'warning' });
+    const ok = await evoConfirm(msg, { title: 'Konfirmasi Hapus', confirmLabel: 'Ya, Hapus', type: 'warning' });
     if (!ok) return;
 
     try {
       evoShowLoader();
-      const res = await httpPost(`${apiUrl}/pegawai/penghargaan/delete/${kdPenghargaan}`, {});
+      const res = await httpPost(`${apiUrl}/pegawai/penghargaan/delete/${kdPenghargaan}`, { id: kdPenghargaan, KD_PENGHARGAAN: kdPenghargaan });
       evoHideLoader();
       if (res && (res.code === 200 || res.status === true || res.status === 'ok')) {
         evoToast(res.message || 'Data penghargaan berhasil dihapus', 'success');

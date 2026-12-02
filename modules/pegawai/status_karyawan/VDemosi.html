@@ -115,7 +115,7 @@
         </h4>
         <nav aria-label="breadcrumb">
           <ol class="breadcrumb fs--1 mb-0">
-            <li class="breadcrumb-item"><a href="#dashboard">Home</a></li>
+            <li class="breadcrumb-item"><a href="javascript:void(0)">Home</a></li>
             <li class="breadcrumb-item">Perubahan Status Karyawan</li>
             <li class="breadcrumb-item active" aria-current="page">Demosi</li>
           </ol>
@@ -360,12 +360,20 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url) 
     ? config.api_url 
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : `${window.location.origin}/api`;
+
+  function toInputDate(dateStr) {
+    if (!dateStr || dateStr === '0000-00-00') return '';
+    return String(dateStr).substring(0, 10);
+  }
+
+  let activeLoadPromise = null;
+  let lastLoadedAt = 0;
 
   let allDemosi = [];
   let filteredDemosi = [];
@@ -537,39 +545,30 @@
   // Muat Master Referensi & Lookup Pegawai dari Database
   async function loadMasterData() {
     try {
-      let refRes = await httpGet(`${apiUrl}/cPegawai/master`);
-      if (!refRes || refRes.code !== 200 || !refRes.data) {
-        refRes = await httpGet(`${apiUrl}/pegawai/ref_data`);
-      }
-      const lookupRes = await httpGet(`${apiUrl}/pegawai/lookup`);
+      const [refRes, listRes] = await Promise.all([
+        httpGet(`${apiUrl}/pegawai/ref_data`),
+        httpGet(`${apiUrl}/pegawai/list?limit=1000`)
+      ]);
 
       if (refRes && refRes.code === 200 && refRes.data) {
         refData = { ...refData, ...refRes.data };
       }
-      if (lookupRes && lookupRes.code === 200 && Array.isArray(lookupRes.data)) {
-        lookupPegawai = lookupRes.data;
-      }
 
-      try {
-        const listRes = await httpGet(`${apiUrl}/pegawai/list?limit=1000`);
-        if (listRes && listRes.code === 200 && Array.isArray(listRes.data)) {
-          lookupPegawai = listRes.data;
-          const opts = [{ text: 'Pilih NIK / NIP Pegawai...', value: '-' }];
-          listRes.data.forEach(p => {
-            const nik = (p.NO_IDENTITAS || '').trim();
-            const nip = (p.NIP || '').trim();
-            const nama = (p.NAMA || '').trim();
-            let label = nik && nip ? `${nik} - ${nip} - ${nama}` : (nip ? `${nip} - ${nama}` : (nik ? `${nik} - ${nama}` : (nama || 'Pegawai')));
-            opts.push({
-              text: label,
-              value: nip || String(p.ID_PEGAWAI),
-              values: { id_pegawai: p.ID_PEGAWAI, nip: nip, nik: nik, nama: nama }
-            });
+      if (listRes && listRes.code === 200 && Array.isArray(listRes.data)) {
+        lookupPegawai = listRes.data;
+        const opts = [{ text: 'Pilih NIK / NIP Pegawai...', value: '-' }];
+        listRes.data.forEach(p => {
+          const nik = (p.NO_IDENTITAS || '').trim();
+          const nip = (p.NIP || '').trim();
+          const nama = (p.NAMA || '').trim();
+          let label = nik && nip ? `${nik} - ${nip} - ${nama}` : (nip ? `${nip} - ${nama}` : (nik ? `${nik} - ${nama}` : (nama || 'Pegawai')));
+          opts.push({
+            text: label,
+            value: nip || String(p.ID_PEGAWAI),
+            values: { id_pegawai: p.ID_PEGAWAI, nip: nip, nik: nik, nama: nama }
           });
-          if (selNip) selNip.addOptions(opts);
-        }
-      } catch (eList) {
-        console.warn('Gagal memuat list pegawai untuk selector:', eList);
+        });
+        if (selNip) selNip.addOptions(opts);
       }
 
       updateEvoSelectorOptions();
@@ -588,25 +587,22 @@
       const res = await httpGet(`${apiUrl}/pegawai/snapshot/${encodeURIComponent(nipOrId)}`);
       if (res && res.code === 200 && res.data) {
         const d = res.data;
-        document.querySelector('#replacement_id_pegawai').value = d.ID_PEGAWAI || '';
-        document.querySelector('#replacement_NIP').value = d.NIP || nipOrId;
-        document.querySelector('#replacement_nama').value = d.NAMA || '';
+        const idPegEl = document.querySelector('#replacement_id_pegawai');
+        const nipEl = document.querySelector('#replacement_NIP');
+        const namaEl = document.querySelector('#replacement_nama');
+        if (idPegEl) idPegEl.value = d.ID_PEGAWAI || '';
+        if (nipEl) nipEl.value = d.NIP || nipOrId;
+        if (namaEl) namaEl.value = d.NAMA || '';
 
         // Otomatis pilih nilai dropdown asal (Dari) via EvoSelector
         if (selDariBagian) selDariBagian.value = d.KD_BAGIAN || '';
         if (selDariGolongan) selDariGolongan.value = d.KD_GOLONGAN || '';
-        if (selDariJabatan) selDariJabatan.value = d.KD_JABATAN || '';
+        if (selDariJabatan) selDariJabatan.value = (d.KD_JABATAN !== undefined && d.KD_JABATAN !== null) ? d.KD_JABATAN : '';
         if (selDariPangkat) selDariPangkat.value = d.KD_PANGKAT || '';
         if (selDariEkselon) selDariEkselon.value = d.KD_EKSELON || '';
         if (selDariJenisPegawai) selDariJenisPegawai.value = d.KD_JENIS_PEGAWAI || '';
-        if (selDariStatusPegawai) selDariStatusPegawai.value = d.KD_STATUS_PEGAWAI || '';
+        if (selDariStatusPegawai) selDariStatusPegawai.value = (d.KD_STATUS_PEGAWAI !== undefined && d.KD_STATUS_PEGAWAI !== null) ? d.KD_STATUS_PEGAWAI : '';
         if (selDariLokasi) selDariLokasi.value = d.KD_LOKASI || '';
-
-        // Auto isi nama pimpinan bila masih kosong
-        const pimpinanNamaEl = document.querySelector('#replacement_nama_pimpinan');
-        if (pimpinanNamaEl && !pimpinanNamaEl.value) {
-          pimpinanNamaEl.value = d.NAMA || '';
-        }
 
         if (statusEl) statusEl.textContent = `Data pegawai [${d.NAMA}] berhasil dimuat.`;
         setTimeout(() => { if (statusEl) statusEl.textContent = ''; }, 3000);
@@ -620,20 +616,30 @@
   }
 
   // Muat Data Riwayat Demosi dari Database
-  async function loadData() {
-    try {
-      const res = await httpGet(`${apiUrl}/pegawai/demosi`);
-      if (res && res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
-        allDemosi = res.data;
-      } else {
-        allDemosi = [];
-      }
-    } catch (err) {
-      console.warn('Gagal mengambil data demosi:', err);
-      allDemosi = [];
-    }
+  async function loadData(force = false) {
+    const now = Date.now();
+    if (!force && activeLoadPromise) return activeLoadPromise;
+    if (!force && (now - lastLoadedAt) < 500) return;
 
-    applyFilter();
+    activeLoadPromise = (async () => {
+      try {
+        const res = await httpGet(`${apiUrl}/pegawai/demosi`);
+        if (res && res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
+          allDemosi = res.data;
+        } else {
+          allDemosi = [];
+        }
+      } catch (err) {
+        console.warn('Gagal mengambil data demosi:', err);
+        allDemosi = [];
+      } finally {
+        lastLoadedAt = Date.now();
+        activeLoadPromise = null;
+      }
+
+      applyFilter();
+    })();
+    return activeLoadPromise;
   }
 
   // Filter pencarian tabel
@@ -646,6 +652,7 @@
         return (
           (row.NIP && row.NIP.toLowerCase().includes(keyword)) ||
           (row.NAMA_PEGAWAI && row.NAMA_PEGAWAI.toLowerCase().includes(keyword)) ||
+          (row.NAMA && row.NAMA.toLowerCase().includes(keyword)) ||
           (row.NO_SURAT && row.NO_SURAT.toLowerCase().includes(keyword)) ||
           (row.BAGIAN_ASAL && row.BAGIAN_ASAL.toLowerCase().includes(keyword)) ||
           (row.BAGIAN_BARU && row.BAGIAN_BARU.toLowerCase().includes(keyword)) ||
@@ -685,20 +692,21 @@
     let html = '';
     pageRows.forEach((row, i) => {
       const no = startIdx + i + 1;
-      const nip = row.NIP || '-';
-      const nama = row.NAMA_PEGAWAI || row.NAMA || '-';
-      const bagianDari = row.BAGIAN_ASAL || '-';
-      const jabatanDari = row.JABATAN_ASAL || '-';
-      const pangkatDari = row.PANGKAT_ASAL || '-';
-      const ekselonDari = row.EKSELON_ASAL || '-';
-      const noSurat = row.NO_SURAT || '-';
+      const nip = evoEscHtml(row.NIP || '-');
+      const nama = evoEscHtml(row.NAMA_PEGAWAI || row.NAMA || '-');
+      const bagianDari = evoEscHtml(row.BAGIAN_ASAL || '-');
+      const jabatanDari = evoEscHtml(row.JABATAN_ASAL || '-');
+      const pangkatDari = evoEscHtml(row.PANGKAT_ASAL || '-');
+      const ekselonDari = evoEscHtml(row.EKSELON_ASAL || '-');
+      const noSurat = evoEscHtml(row.NO_SURAT || '-');
 
-      const bagianMenjadi = row.BAGIAN_BARU || '-';
-      const jabatanMenjadi = row.JABATAN_BARU || '-';
-      const pangkatMenjadi = row.PANGKAT_BARU || '-';
-      const ekselonMenjadi = row.EKSELON_BARU || '-';
-      const tglDemosi = row.TGL_DEMOSI ? row.TGL_DEMOSI.substring(0, 10) : '-';
-      const keterangan = row.KETERANGAN || '-';
+      const bagianMenjadi = evoEscHtml(row.BAGIAN_BARU || '-');
+      const jabatanMenjadi = evoEscHtml(row.JABATAN_BARU || '-');
+      const pangkatMenjadi = evoEscHtml(row.PANGKAT_BARU || '-');
+      const ekselonMenjadi = evoEscHtml(row.EKSELON_BARU || '-');
+      const tglDemosi = evoEscHtml(toInputDate(row.TGL_DEMOSI) || '-');
+      const keterangan = evoEscHtml(row.KETERANGAN || '-');
+      const kdDemosi = evoEscHtml(row.KD_DEMOSI_DARI || '');
 
       html += `
         <tr>
@@ -721,10 +729,10 @@
           <!-- Aksi -->
           <td class="text-center">
             <div class="btn-group btn-group-sm">
-              <button type="button" class="btn btn-link text-600 btn-edit-demosi p-1" data-id="${row.KD_DEMOSI_DARI || ''}" title="Edit Data">
+              <button type="button" class="btn btn-link text-600 btn-edit-demosi p-1" data-id="${kdDemosi}" title="Edit Data">
                 <i class="fas fa-edit text-warning"></i>
               </button>
-              <button type="button" class="btn btn-link text-600 btn-delete-demosi p-1" data-id="${row.KD_DEMOSI_DARI || ''}" data-nama="${nama}" title="Hapus Data">
+              <button type="button" class="btn btn-link text-600 btn-delete-demosi p-1" data-id="${kdDemosi}" data-nama="${nama}" title="Hapus Data">
                 <i class="fas fa-trash text-danger"></i>
               </button>
             </div>
@@ -811,18 +819,18 @@
 
         const konfirmasi = await evoConfirm(`Apakah Anda yakin ingin menghapus data demosi untuk [${nama}]?`, {
           title: 'Konfirmasi Hapus',
-          confirmText: 'Ya, Hapus',
+          confirmLabel: 'Ya, Hapus',
           type: 'warning'
         });
         if (!konfirmasi) return;
 
         try {
           evoShowLoader();
-          const res = await httpPost(`${apiUrl}/pegawai/demosi/delete/${id}`, {});
+          const res = await httpPost(`${apiUrl}/pegawai/demosi/delete/${id}`, { id });
           evoHideLoader();
           if (res && (res.code === 200 || res.status === 'ok')) {
             evoToast('Data demosi berhasil dihapus!', 'success');
-            loadData();
+            loadData(true);
           } else {
             evoAlert(res?.message || 'Gagal menghapus data demosi.', 'danger');
           }
@@ -846,30 +854,30 @@
     if (selNip) selNip.value = row.NIP || '-';
     document.querySelector('#replacement_nama').value = row.NAMA_PEGAWAI || row.NAMA || '';
     document.querySelector('#replacement_no_surat').value = row.NO_SURAT || '';
-    document.querySelector('#replacement_tanggal_surat').value = row.TGL_SURAT ? row.TGL_SURAT.substring(0, 10) : '';
+    document.querySelector('#replacement_tanggal_surat').value = toInputDate(row.TGL_SURAT);
 
     if (selDariBagian) selDariBagian.value = row.KD_BAGIAN || '';
     if (selDariGolongan) selDariGolongan.value = row.KD_GOLONGAN || '';
-    if (selDariJabatan) selDariJabatan.value = row.KD_JABATAN || '';
+    if (selDariJabatan) selDariJabatan.value = (row.KD_JABATAN !== undefined && row.KD_JABATAN !== null) ? row.KD_JABATAN : '';
     if (selDariPangkat) selDariPangkat.value = row.KD_PANGKAT || '';
     if (selDariEkselon) selDariEkselon.value = row.KD_EKSELON || '';
     if (selDariJenisPegawai) selDariJenisPegawai.value = row.KD_JENIS_PEGAWAI || '';
-    if (selDariStatusPegawai) selDariStatusPegawai.value = row.KD_STATUS_PEGAWAI || '';
+    if (selDariStatusPegawai) selDariStatusPegawai.value = (row.KD_STATUS_PEGAWAI !== undefined && row.KD_STATUS_PEGAWAI !== null) ? row.KD_STATUS_PEGAWAI : '';
     if (selDariLokasi) selDariLokasi.value = row.KD_LOKASI || '';
 
     // Sisi Menjadi
     document.querySelector('#replacement_NIP_pimpinan').value = row.NIP_PIMPINAN || '';
     document.querySelector('#replacement_nama_pimpinan').value = row.NAMA_PIMPINAN || '';
-    document.querySelector('#replacement_tanggal_demosi').value = row.TGL_DEMOSI ? row.TGL_DEMOSI.substring(0, 10) : '';
+    document.querySelector('#replacement_tanggal_demosi').value = toInputDate(row.TGL_DEMOSI);
     document.querySelector('#replacement_keterangan').value = row.KETERANGAN || '';
 
     if (selMenjadiBagian) selMenjadiBagian.value = row.KD_BAGIAN_BARU || '';
     if (selMenjadiGolongan) selMenjadiGolongan.value = row.KD_GOLONGAN_BARU || '';
-    if (selMenjadiJabatan) selMenjadiJabatan.value = row.KD_JABATAN_BARU || '';
+    if (selMenjadiJabatan) selMenjadiJabatan.value = (row.KD_JABATAN_BARU !== undefined && row.KD_JABATAN_BARU !== null) ? row.KD_JABATAN_BARU : '';
     if (selMenjadiPangkat) selMenjadiPangkat.value = row.KD_PANGKAT_BARU || '';
     if (selMenjadiEkselon) selMenjadiEkselon.value = row.KD_EKSELON_BARU || '';
     if (selMenjadiJenisPegawai) selMenjadiJenisPegawai.value = row.KD_JENIS_PEGAWAI_BARU || '';
-    if (selMenjadiStatusPegawai) selMenjadiStatusPegawai.value = row.KD_STATUS_PEGAWAI_BARU || '';
+    if (selMenjadiStatusPegawai) selMenjadiStatusPegawai.value = (row.KD_STATUS_PEGAWAI_BARU !== undefined && row.KD_STATUS_PEGAWAI_BARU !== null) ? row.KD_STATUS_PEGAWAI_BARU : '';
     if (selMenjadiLokasi) selMenjadiLokasi.value = row.KD_LOKASI_BARU || '';
 
     // Ubah label tombol Simpan menjadi Update
@@ -976,7 +984,7 @@
       if (res && (res.code === 200 || res.status === 'ok')) {
         evoToast('Data demosi berhasil disimpan!', 'success');
         resetForm();
-        await loadData();
+        await loadData(true);
       } else {
         evoAlert(res?.message || 'Gagal menyimpan data demosi.', 'danger');
       }
@@ -985,9 +993,12 @@
       console.error('Error saat simpan demosi:', err);
       evoAlert('Terjadi kesalahan koneksi saat menyimpan demosi.', 'danger');
     } finally {
+      const isStillEditing = !!(document.querySelector('#replacement_kd_demosi_dari')?.value);
       if (btnSave) {
         btnSave.disabled = false;
-        btnSave.innerHTML = '<i class="fas fa-save me-1"></i> Simpan';
+        btnSave.innerHTML = isStillEditing
+          ? '<i class="fas fa-edit me-1"></i> Update Demosi'
+          : '<i class="fas fa-save me-1"></i> Simpan';
       }
       if (statusEl) statusEl.textContent = '';
     }
@@ -1030,7 +1041,7 @@
     }
     if (btnRefresh) {
       btnRefresh.addEventListener('click', () => {
-        loadData();
+        loadData(true);
       });
     }
   }

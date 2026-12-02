@@ -57,7 +57,12 @@ class cPegawai extends BaseController
             'jenis_pengalaman'  => $this->db->table('jenis_pengalaman')->select('KD_JENIS_PENGALAMAN, JENIS_PENGALAMAN, JENIS_PENGALAMAN as NAMA_JENIS_PENGALAMAN')->get()->getResultArray(),
             'level_kemampuan'   => $this->db->table('level_kemampuan')->select('KD_LEVEL, LEVEL, LEVEL as NAMA_LEVEL')->get()->getResultArray(),
             'jenis_sip'         => $this->db->table('jenis_sip')->select('KD_JENIS_SIP, JENIS_SIP, JENIS_SIP as NAMA_JENIS_SIP')->get()->getResultArray(),
-            'jenis_cuti'        => $this->db->table('jenis_cuti')->select('KD_JENIS_CUTI, JENIS_CUTI, JENIS_CUTI as NAMA_JENIS_CUTI')->get()->getResultArray()
+            'jenis_cuti'        => $this->db->table('jenis_cuti')->select('KD_JENIS_CUTI, JENIS_CUTI, JENIS_CUTI as NAMA_JENIS_CUTI')->get()->getResultArray(),
+            'jenis_kontrak'     => $this->db->table('jenis_kontrak')->select('KD_JENIS_KONTRAK, JENIS_KONTRAK')->get()->getResultArray(),
+            'jenis_phk'         => $this->db->table('jenis_phk')->select('KD_JENIS_PHK, JENIS_PHK')->get()->getResultArray(),
+            'jenis_penghargaan' => $this->db->table('jenis_penghargaan')->select('KD_JENIS_PENGHARGAAN, JENIS_PENGHARGAAN')->get()->getResultArray(),
+            'jenis_sanksi'      => $this->db->table('jenis_sanksi')->select('KD_JENIS_SANKSI, JENIS_SANKSI')->get()->getResultArray(),
+            'jenis_catatan'     => $this->db->table('jenis_catatan')->select('KD_JENIS_CATATAN, JENIS_CATATAN')->get()->getResultArray()
         ];
 
         return sendResponse(200, $data, 'Data master referensi berhasil dimuat');

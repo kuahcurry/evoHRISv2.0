@@ -131,8 +131,8 @@
             </h4>
             <nav aria-label="breadcrumb">
               <ol class="breadcrumb fs--1 mb-0">
-                <li class="breadcrumb-item"><a href="#!home">Kepegawaian</a></li>
-                <li class="breadcrumb-item"><a href="#!pegawai">Perubahan Status</a></li>
+                <li class="breadcrumb-item"><a href="javascript:void(0)">Kepegawaian</a></li>
+                <li class="breadcrumb-item"><a href="javascript:void(0)">Perubahan Status</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Catatan</li>
               </ol>
             </nav>
@@ -420,12 +420,16 @@
 
 <script type="module" defer>
   import { httpGet, httpPost, httpPostFormData } from './assets/js/core/http.js';
-  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url) 
     ? config.api_url 
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : `${window.location.origin}/api`;
+  const appBaseUrl = apiUrl.replace(/\/api\/?$/, '');
+
+  let activeLoadPromise = null;
+  let lastLoadedAt = 0;
 
   let selNip = null;
   let selBagian = null;
@@ -569,11 +573,11 @@
 
         if (selBagian && snap.KD_BAGIAN) selBagian.value = String(snap.KD_BAGIAN);
         if (selGolongan && snap.KD_GOLONGAN) selGolongan.value = String(snap.KD_GOLONGAN);
-        if (selJabatan && snap.KD_JABATAN) selJabatan.value = String(snap.KD_JABATAN);
+        if (selJabatan && snap.KD_JABATAN !== undefined && snap.KD_JABATAN !== null && snap.KD_JABATAN !== '') selJabatan.value = String(snap.KD_JABATAN);
         if (selPangkat && snap.KD_PANGKAT) selPangkat.value = String(snap.KD_PANGKAT);
         if (selEkselon && snap.KD_EKSELON) selEkselon.value = String(snap.KD_EKSELON);
         if (selJenisPegawai && snap.KD_JENIS_PEGAWAI) selJenisPegawai.value = String(snap.KD_JENIS_PEGAWAI);
-        if (selStatusPegawai && snap.KD_STATUS_PEGAWAI) selStatusPegawai.value = String(snap.KD_STATUS_PEGAWAI);
+        if (selStatusPegawai && snap.KD_STATUS_PEGAWAI !== undefined && snap.KD_STATUS_PEGAWAI !== null && snap.KD_STATUS_PEGAWAI !== '') selStatusPegawai.value = String(snap.KD_STATUS_PEGAWAI);
         if (selLokasi && snap.KD_LOKASI) selLokasi.value = String(snap.KD_LOKASI);
       }
     } catch (err) {
@@ -665,7 +669,7 @@
     }
 
     const refreshBtn = document.querySelector('#btn-refresh-catatan');
-    if (refreshBtn) refreshBtn.addEventListener('click', loadCatatanTable);
+    if (refreshBtn) refreshBtn.addEventListener('click', () => loadCatatanTable(true));
 
     const exportBtn = document.querySelector('#btn-export-catatan');
     if (exportBtn) exportBtn.addEventListener('click', exportCSV);
@@ -769,7 +773,7 @@
       if (res && (res.code === 200 || res.status === true || res.status === 'ok')) {
         evoToast(res.message || 'Data catatan berhasil disimpan', 'success');
         resetForm();
-        loadCatatanTable();
+        loadCatatanTable(true);
       } else {
         evoAlert(res?.message || 'Gagal menyimpan data catatan', 'danger');
       }
@@ -785,7 +789,7 @@
     if (!id) return;
     const ok = await evoConfirm(`Yakin ingin menghapus catatan No. Surat "${surat || id}"?`, {
       title: 'Konfirmasi Hapus',
-      confirmText: 'Ya, Hapus',
+      confirmLabel: 'Ya, Hapus',
       type: 'warning'
     });
     if (!ok) return;
@@ -796,7 +800,7 @@
       evoHideLoader();
       if (res && (res.code === 200 || res.status === true || res.status === 'ok')) {
         evoToast(res.message || 'Data catatan berhasil dihapus', 'success');
-        loadCatatanTable();
+        loadCatatanTable(true);
       } else {
         evoAlert(res?.message || 'Gagal menghapus data catatan', 'danger');
       }
@@ -824,7 +828,8 @@
     const previewBadge = document.querySelector('#file_preview_badge');
     if (previewBadge) {
       if (item.FILE) {
-        previewBadge.innerHTML = `<span class="badge bg-soft-info text-info"><i class="fas fa-file me-1"></i>File tersimpan: ${item.FILE}</span>`;
+        const fileUrl = `${appBaseUrl}/uploads/${encodeURIComponent(item.FILE)}`;
+        previewBadge.innerHTML = `<a href="${evoEscHtml(fileUrl)}" target="_blank" rel="noopener noreferrer" class="badge bg-soft-info text-info text-decoration-none"><i class="fas fa-file me-1"></i>File tersimpan: ${evoEscHtml(item.FILE)}</a>`;
       } else {
         previewBadge.innerHTML = '';
       }
@@ -834,11 +839,11 @@
     if (selBagian) selBagian.value = item.KD_BAGIAN ? String(item.KD_BAGIAN) : '-';
     if (selGolongan) selGolongan.value = item.KD_GOLONGAN ? String(item.KD_GOLONGAN) : '-';
     if (selJenisCatatan) selJenisCatatan.value = item.KD_JENIS_CATATAN ? String(item.KD_JENIS_CATATAN) : '-';
-    if (selJabatan) selJabatan.value = item.KD_JABATAN ? String(item.KD_JABATAN) : '-';
+    if (selJabatan) selJabatan.value = (item.KD_JABATAN !== undefined && item.KD_JABATAN !== null && item.KD_JABATAN !== '') ? String(item.KD_JABATAN) : '-';
     if (selPangkat) selPangkat.value = item.KD_PANGKAT ? String(item.KD_PANGKAT) : '-';
     if (selEkselon) selEkselon.value = item.KD_EKSELON ? String(item.KD_EKSELON) : '-';
     if (selJenisPegawai) selJenisPegawai.value = item.KD_JENIS_PEGAWAI ? String(item.KD_JENIS_PEGAWAI) : '-';
-    if (selStatusPegawai) selStatusPegawai.value = item.KD_STATUS_PEGAWAI ? String(item.KD_STATUS_PEGAWAI) : '-';
+    if (selStatusPegawai) selStatusPegawai.value = (item.KD_STATUS_PEGAWAI !== undefined && item.KD_STATUS_PEGAWAI !== null && item.KD_STATUS_PEGAWAI !== '') ? String(item.KD_STATUS_PEGAWAI) : '-';
     if (selLokasi) selLokasi.value = item.KD_LOKASI ? String(item.KD_LOKASI) : '-';
 
     document.querySelector('#form-mode-badge').textContent = 'Mode Edit';
@@ -880,29 +885,39 @@
     if (selLokasi) selLokasi.value = '-';
   }
 
-  async function loadCatatanTable() {
-    const tbody = document.querySelector('#tb_catatan_body');
-    if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="13" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Memuat data riwayat catatan...</td></tr>`;
-    }
+  async function loadCatatanTable(force = false) {
+    const now = Date.now();
+    if (!force && activeLoadPromise) return activeLoadPromise;
+    if (!force && (now - lastLoadedAt) < 500) return;
 
-    try {
-      const res = await httpGet(`${apiUrl}/pegawai/catatan?limit=1000`);
-      if (res && res.code === 200 && Array.isArray(res.data)) {
-        allCatatan = res.data;
-        const searchInput = document.querySelector('#txtcari_catatan');
-        const q = searchInput ? searchInput.value.trim() : '';
-        applyFilter(q);
-      } else {
-        allCatatan = [];
-        filteredCatatan = [];
-        renderTable();
-      }
-    } catch (err) {
+    activeLoadPromise = (async () => {
+      const tbody = document.querySelector('#tb_catatan_body');
       if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="13" class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data: ${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="13" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Memuat data riwayat catatan...</td></tr>`;
       }
-    }
+
+      try {
+        const res = await httpGet(`${apiUrl}/pegawai/catatan?limit=1000`);
+        if (res && res.code === 200 && Array.isArray(res.data)) {
+          allCatatan = res.data;
+          const searchInput = document.querySelector('#txtcari_catatan');
+          const q = searchInput ? searchInput.value.trim() : '';
+          applyFilter(q);
+        } else {
+          allCatatan = [];
+          filteredCatatan = [];
+          renderTable();
+        }
+      } catch (err) {
+        if (tbody) {
+          tbody.innerHTML = `<tr><td colspan="13" class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data: ${evoEscHtml(err.message)}</td></tr>`;
+        }
+      } finally {
+        lastLoadedAt = Date.now();
+        activeLoadPromise = null;
+      }
+    })();
+    return activeLoadPromise;
   }
 
   function applyFilter(keyword) {
@@ -950,20 +965,22 @@
     let html = '';
     pageRows.forEach((row, i) => {
       const no = startIdx + i + 1;
-      const nip = row.NIP || '-';
-      const nama = row.NAMA_PEGAWAI || row.NAMA || '-';
-      const noSurat = row.NO_SURAT || '-';
-      const tglSurat = formatDate(row.TGL_SURAT);
-      const jenisCatatan = row.JENIS_CATATAN || '-';
-      const tglCatatan = formatDate(row.TGL_CATATAN);
-      const bagian = row.BAGIAN || '-';
-      const jabatan = row.JABATAN || '-';
-      const pangkat = row.PANGKAT || '-';
-      const keterangan = row.KETERANGAN || '-';
+      const nip = evoEscHtml(row.NIP || '-');
+      const nama = evoEscHtml(row.NAMA_PEGAWAI || row.NAMA || '-');
+      const noSurat = evoEscHtml(row.NO_SURAT || '-');
+      const tglSurat = evoEscHtml(formatDate(row.TGL_SURAT));
+      const jenisCatatan = evoEscHtml(row.JENIS_CATATAN || '-');
+      const tglCatatan = evoEscHtml(formatDate(row.TGL_CATATAN));
+      const bagian = evoEscHtml(row.BAGIAN || '-');
+      const jabatan = evoEscHtml(row.JABATAN || '-');
+      const pangkat = evoEscHtml(row.PANGKAT || '-');
+      const keterangan = evoEscHtml(row.KETERANGAN || '-');
+      const kdCatatan = evoEscHtml(row.KD_CATATAN || '');
       
       let fileCell = '<span class="text-muted fs--2">-</span>';
       if (row.FILE) {
-        fileCell = `<a href="uploads/${encodeURIComponent(row.FILE)}" target="_blank" class="badge bg-soft-info text-info text-decoration-none" title="Unduh / Lihat File"><i class="fas fa-file-download me-1"></i>Unduh</a>`;
+        const fileUrl = `${appBaseUrl}/uploads/${encodeURIComponent(row.FILE)}`;
+        fileCell = `<a href="${evoEscHtml(fileUrl)}" target="_blank" rel="noopener noreferrer" class="badge bg-soft-info text-info text-decoration-none" title="${evoEscHtml(row.FILE)}"><i class="fas fa-file-download me-1"></i>Unduh</a>`;
       }
 
       html += `
@@ -982,10 +999,10 @@
           <td class="text-center">${fileCell}</td>
           <td class="text-center">
             <div class="btn-group btn-group-sm">
-              <button class="btn btn-action-icon btn-outline-warning btn-edit-catatan" data-id="${row.KD_CATATAN}" title="Edit Catatan">
+              <button class="btn btn-action-icon btn-outline-warning btn-edit-catatan" data-id="${kdCatatan}" title="Edit Catatan">
                 <i class="fas fa-pencil-alt fs--2"></i>
               </button>
-              <button class="btn btn-action-icon btn-outline-danger btn-delete-catatan" data-id="${row.KD_CATATAN}" data-surat="${noSurat}" title="Hapus Catatan">
+              <button class="btn btn-action-icon btn-outline-danger btn-delete-catatan" data-id="${kdCatatan}" data-surat="${noSurat}" title="Hapus Catatan">
                 <i class="fas fa-trash-alt fs--2"></i>
               </button>
             </div>
@@ -1084,6 +1101,7 @@
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function init() {

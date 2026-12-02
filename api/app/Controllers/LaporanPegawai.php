@@ -71,7 +71,8 @@ class LaporanPegawai extends BaseController
                              LEFT JOIN pegawai p ON p.ID_PEGAWAI = phk.ID_PEGAWAI
                              LEFT JOIN bagian b ON b.KD_BAGIAN = phk.KD_BAGIAN
                              LEFT JOIN jenis_phk jp ON jp.KD_JENIS_PHK = phk.KD_JENIS_PHK
-                             WHERE phk.TGL_PHK IS NOT NULL";
+                             WHERE phk.TGL_PHK IS NOT NULL
+                               AND phk.TGL_PHK > '1900-01-01'";
             }
 
             // 3. Mutasi Internal (MUTASI)
@@ -91,7 +92,8 @@ class LaporanPegawai extends BaseController
                              LEFT JOIN bagian b_asal ON b_asal.KD_BAGIAN = md.KD_BAGIAN
                              LEFT JOIN bagian b_baru ON b_baru.KD_BAGIAN = mm.KD_BAGIAN
                              LEFT JOIN jabatan j_baru ON j_baru.KD_JABATAN = mm.KD_JABATAN
-                             WHERE COALESCE(mm.TGL_MUTASI, md.TGL_SURAT) IS NOT NULL";
+                             WHERE COALESCE(mm.TGL_MUTASI, md.TGL_SURAT) IS NOT NULL
+                               AND COALESCE(mm.TGL_MUTASI, md.TGL_SURAT) > '1900-01-01'";
             }
 
             $allSql = "SELECT * FROM (" . implode(" UNION ALL ", $unions) . ") t ORDER BY t.TGL_EFEKTIF DESC, t.NAMA ASC";
@@ -204,7 +206,18 @@ class LaporanPegawai extends BaseController
                 $cnt = (int)($row['CNT'] ?? 0);
                 $role = (string)($row['ROLE_TEXT'] ?? '');
 
-                if (strpos($role, 'dokter') !== false || strpos($role, 'spesialis') !== false || strpos($role, 'drg') !== false || strpos($role, 'medis') !== false && strpos($role, 'rekam medis') === false && strpos($role, 'non medis') === false) {
+                $isExplicitNonDokter = strpos($role, 'non medis') !== false
+                    || strpos($role, 'non-medis') !== false
+                    || strpos($role, 'nonmedis') !== false
+                    || strpos($role, 'rekam medis') !== false
+                    || strpos($role, 'penunjang medis') !== false;
+
+                if (!$isExplicitNonDokter && (
+                    strpos($role, 'dokter') !== false
+                    || strpos($role, 'spesialis') !== false
+                    || strpos($role, 'drg') !== false
+                    || preg_match('/\bdr\.?\b/', $role) === 1
+                )) {
                     $units[$unit]['dokter'] += $cnt;
                 } elseif (strpos($role, 'bidan') !== false || strpos($role, 'kebidanan') !== false) {
                     $units[$unit]['bidan'] += $cnt;
@@ -280,7 +293,8 @@ class LaporanPegawai extends BaseController
                      ) km ON k.ID_PEGAWAI = km.ID_PEGAWAI AND k.KD_KONTRAK = km.max_kd
                      INNER JOIN pegawai p ON p.ID_PEGAWAI = k.ID_PEGAWAI AND p.status_aktif = 1
                      LEFT JOIN jenis_kontrak jk ON jk.KD_JENIS_KONTRAK = k.KD_JENIS_KONTRAK
-                     WHERE k.TGL_KONTRAK_SAMPAI IS NOT NULL"
+                     WHERE k.TGL_KONTRAK_SAMPAI IS NOT NULL
+                       AND k.TGL_KONTRAK_SAMPAI > '1900-01-01'"
                 )->getResultArray();
                 foreach ($kRows as $k) {
                     $kontrakMap[(string)$k['ID_PEGAWAI']] = $k;
@@ -293,6 +307,7 @@ class LaporanPegawai extends BaseController
 
             // SIP & STR expiry
             $sipMap = [];
+            $strMap = [];
             $totalDocs = 0;
             $validDocs = 0;
             $strSip60 = 0;
@@ -302,7 +317,8 @@ class LaporanPegawai extends BaseController
                     "SELECT s.ID_PEGAWAI, s.SAMPAI, DATEDIFF(s.SAMPAI, CURDATE()) AS SISA_HARI
                      FROM detail_sip_pegawai s
                      INNER JOIN pegawai p ON p.ID_PEGAWAI = s.ID_PEGAWAI AND p.status_aktif = 1
-                     WHERE s.SAMPAI IS NOT NULL"
+                     WHERE s.SAMPAI IS NOT NULL
+                       AND s.SAMPAI > '1900-01-01'"
                 )->getResultArray();
                 foreach ($sRows as $s) {
                     $totalDocs++;
@@ -325,7 +341,8 @@ class LaporanPegawai extends BaseController
                     "SELECT r.ID_PEGAWAI, r.SAMPAI, DATEDIFF(r.SAMPAI, CURDATE()) AS SISA_HARI
                      FROM detail_str_pegawai r
                      INNER JOIN pegawai p ON p.ID_PEGAWAI = r.ID_PEGAWAI AND p.status_aktif = 1
-                     WHERE r.SAMPAI IS NOT NULL"
+                     WHERE r.SAMPAI IS NOT NULL
+                       AND r.SAMPAI > '1900-01-01'"
                 )->getResultArray();
                 foreach ($rRows as $r) {
                     $totalDocs++;
@@ -336,6 +353,10 @@ class LaporanPegawai extends BaseController
                     if ($sisa <= 60) {
                         $strSip60++;
                     }
+                    $pid = (string)$r['ID_PEGAWAI'];
+                    if (!isset($strMap[$pid]) || $sisa < (int)$strMap[$pid]['SISA_HARI']) {
+                        $strMap[$pid] = $r;
+                    }
                 }
             }
 
@@ -344,7 +365,10 @@ class LaporanPegawai extends BaseController
             // Active employees with placement + age
             $pegawaiList = $db->query(
                 "SELECT p.ID_PEGAWAI, p.NIP, p.NAMA, p.TANGGAL_LAHIR,
-                        TIMESTAMPDIFF(YEAR, p.TANGGAL_LAHIR, CURDATE()) AS UMUR,
+                        CASE WHEN p.TANGGAL_LAHIR IS NOT NULL AND p.TANGGAL_LAHIR > '1900-01-01'
+                             THEN TIMESTAMPDIFF(YEAR, p.TANGGAL_LAHIR, CURDATE())
+                             ELSE NULL
+                        END AS UMUR,
                         COALESCE(b.BAGIAN, '-') AS BAGIAN,
                         COALESCE(j.JABATAN, '-') AS JABATAN,
                         COALESCE(sp.STATUS_PEGAWAI, '-') AS STATUS_PEGAWAI
@@ -357,31 +381,50 @@ class LaporanPegawai extends BaseController
                  ORDER BY p.NAMA ASC"
             )->getResultArray();
 
+            $formatDateSafe = static function (?string $raw): string {
+                if (empty($raw)) {
+                    return '-';
+                }
+                $ts = strtotime($raw);
+                return ($ts && $ts > 0) ? date('d-m-Y', $ts) : '-';
+            };
+
             $rows = [];
             foreach ($pegawaiList as $p) {
                 $pid = (string)$p['ID_PEGAWAI'];
                 $kInfo = $kontrakMap[$pid] ?? null;
                 $sInfo = $sipMap[$pid] ?? null;
+                $rInfo = $strMap[$pid] ?? null;
                 $umur = $p['UMUR'] !== null ? (int)$p['UMUR'] : null;
 
                 $isKontrakSoon = $kInfo && (int)$kInfo['SISA_HARI'] <= 90;
                 $isSipSoon     = $sInfo && (int)$sInfo['SISA_HARI'] <= 180;
+                $isStrSoon     = $rInfo && (int)$rInfo['SISA_HARI'] <= 180;
+                $isStrSipSoon  = $isSipSoon || $isStrSoon;
                 $isPensiunSoon = $umur !== null && $umur >= 55;
 
-                if (!$isKontrakSoon && !$isSipSoon && !$isPensiunSoon) {
+                if (!$isKontrakSoon && !$isStrSipSoon && !$isPensiunSoon) {
                     continue;
                 }
 
-                $rowKategori = $isSipSoon ? 'sip' : ($isKontrakSoon ? 'kontrak' : 'pensiun');
-                if ($kategori !== '' && $kategori !== $rowKategori) {
-                    if (!(($kategori === 'kontrak' && $isKontrakSoon) || ($kategori === 'sip' && $isSipSoon) || ($kategori === 'pensiun' && $isPensiunSoon))) {
+                $rowKategori = $isStrSipSoon ? 'sip' : ($isKontrakSoon ? 'kontrak' : 'pensiun');
+                if ($kategori !== '') {
+                    $matchesKategori = ($kategori === 'kontrak' && $isKontrakSoon)
+                        || ($kategori === 'sip' && $isStrSipSoon)
+                        || ($kategori === 'pensiun' && $isPensiunSoon);
+                    if (!$matchesKategori) {
                         continue;
                     }
+                    $rowKategori = $kategori;
                 }
 
                 $rekomendasi = 'Pemantauan Berkala';
-                if ($isSipSoon) {
-                    $rekomendasi = (int)$sInfo['SISA_HARI'] < 0 ? 'Perpanjangan SIP Segera' : 'Pemberitahuan Perpanjangan SIP';
+                if ($isStrSipSoon) {
+                    $minDocSisa = min(
+                        $isSipSoon ? (int)$sInfo['SISA_HARI'] : 9999,
+                        $isStrSoon ? (int)$rInfo['SISA_HARI'] : 9999
+                    );
+                    $rekomendasi = $minDocSisa < 0 ? 'Perpanjangan STR / SIP Segera' : 'Pemberitahuan Perpanjangan STR / SIP';
                 } elseif ($isKontrakSoon) {
                     $rekomendasi = 'Evaluasi Perpanjangan Kontrak';
                 } elseif ($isPensiunSoon) {
@@ -394,9 +437,11 @@ class LaporanPegawai extends BaseController
                     'NAMA'               => $p['NAMA'] ?? '-',
                     'JABATAN_UNIT'       => trim(($p['JABATAN'] ?? '-') . ' - ' . ($p['BAGIAN'] ?? '-')),
                     'STATUS_PEGAWAI'     => $kInfo ? ($kInfo['JENIS_KONTRAK'] ?? $p['STATUS_PEGAWAI']) : ($p['STATUS_PEGAWAI'] ?? '-'),
-                    'TGL_AKHIR_KONTRAK'  => $kInfo ? date('d-m-Y', strtotime($kInfo['TGL_KONTRAK_SAMPAI'])) : '-',
+                    'TGL_AKHIR_KONTRAK'  => $kInfo ? $formatDateSafe($kInfo['TGL_KONTRAK_SAMPAI'] ?? null) : '-',
                     'KONTRAK_SISA_HARI'  => $kInfo ? (int)$kInfo['SISA_HARI'] : null,
-                    'SIP_SAMPAI'         => $sInfo ? date('d-m-Y', strtotime($sInfo['SAMPAI'])) : '-',
+                    'STR_SAMPAI'         => $rInfo ? $formatDateSafe($rInfo['SAMPAI'] ?? null) : '-',
+                    'STR_SISA_HARI'      => $rInfo ? (int)$rInfo['SISA_HARI'] : null,
+                    'SIP_SAMPAI'         => $sInfo ? $formatDateSafe($sInfo['SAMPAI'] ?? null) : '-',
                     'SIP_SISA_HARI'      => $sInfo ? (int)$sInfo['SISA_HARI'] : null,
                     'UMUR'               => $umur,
                     'KATEGORI'           => $rowKategori,
@@ -438,7 +483,7 @@ class LaporanPegawai extends BaseController
                  WHERE p.status_aktif = 1
                  GROUP BY UNIT_NAMA, PROFESI
                  ORDER BY EKSISTING DESC, UNIT_NAMA ASC
-                 LIMIT 150"
+                 LIMIT 500"
             )->getResultArray();
 
             $rows = [];
@@ -494,6 +539,8 @@ class LaporanPegawai extends BaseController
                 $tahunReq = (int)date('Y');
             }
 
+            $hasPhk = $db->tableExists('detail_phk_pegawai');
+
             // Collect available years from TANGGAL_MASUK and TGL_PHK
             $yearRows = $db->query(
                 "SELECT DISTINCT YEAR(TANGGAL_MASUK) AS thn FROM pegawai WHERE TANGGAL_MASUK IS NOT NULL AND TANGGAL_MASUK > '1990-01-01'"
@@ -505,11 +552,24 @@ class LaporanPegawai extends BaseController
                     $yearSet[$y] = true;
                 }
             }
+            if ($hasPhk) {
+                $phkYears = $db->query(
+                    "SELECT DISTINCT YEAR(TGL_PHK) AS thn FROM detail_phk_pegawai WHERE TGL_PHK IS NOT NULL AND TGL_PHK > '1990-01-01'"
+                )->getResultArray();
+                foreach ($phkYears as $yr) {
+                    $y = (int)($yr['thn'] ?? 0);
+                    if ($y >= 2000 && $y <= 2100) {
+                        $yearSet[$y] = true;
+                    }
+                }
+            }
             $years = array_keys($yearSet);
             rsort($years);
 
             $totalAktifNow = (int)($db->query("SELECT COUNT(*) AS n FROM pegawai WHERE status_aktif = 1")->getRow()->n ?? 0);
-            $hasPhk = $db->tableExists('detail_phk_pegawai');
+            $undatedActiveBaseline = (int)($db->query(
+                "SELECT COUNT(*) AS n FROM pegawai WHERE status_aktif = 1 AND (TANGGAL_MASUK IS NULL OR TANGGAL_MASUK <= '1900-01-01')"
+            )->getRow()->n ?? 0);
 
             $bulanNama = [
                 1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
@@ -525,32 +585,33 @@ class LaporanPegawai extends BaseController
             for ($m = 1; $m <= $maxMonth; $m++) {
                 $startDate = sprintf('%04d-%02d-01', $tahunReq, $m);
                 $inPeriod  = (int)($db->query(
-                    "SELECT COUNT(*) AS n FROM pegawai WHERE TANGGAL_MASUK IS NOT NULL AND YEAR(TANGGAL_MASUK) = ? AND MONTH(TANGGAL_MASUK) = ?",
+                    "SELECT COUNT(*) AS n FROM pegawai WHERE TANGGAL_MASUK IS NOT NULL AND TANGGAL_MASUK > '1900-01-01' AND YEAR(TANGGAL_MASUK) = ? AND MONTH(TANGGAL_MASUK) = ?",
                     [$tahunReq, $m]
                 )->getRow()->n ?? 0);
 
                 $outPeriod = 0;
                 if ($hasPhk) {
                     $outPeriod = (int)($db->query(
-                        "SELECT COUNT(*) AS n FROM detail_phk_pegawai WHERE TGL_PHK IS NOT NULL AND YEAR(TGL_PHK) = ? AND MONTH(TGL_PHK) = ?",
+                        "SELECT COUNT(*) AS n FROM detail_phk_pegawai WHERE TGL_PHK IS NOT NULL AND TGL_PHK > '1900-01-01' AND YEAR(TGL_PHK) = ? AND MONTH(TGL_PHK) = ?",
                         [$tahunReq, $m]
                     )->getRow()->n ?? 0);
                 }
 
                 $inBefore = (int)($db->query(
-                    "SELECT COUNT(*) AS n FROM pegawai WHERE TANGGAL_MASUK IS NOT NULL AND TANGGAL_MASUK < ?",
+                    "SELECT COUNT(*) AS n FROM pegawai WHERE TANGGAL_MASUK IS NOT NULL AND TANGGAL_MASUK > '1900-01-01' AND TANGGAL_MASUK < ?",
                     [$startDate]
                 )->getRow()->n ?? 0);
 
                 $outBefore = 0;
                 if ($hasPhk) {
                     $outBefore = (int)($db->query(
-                        "SELECT COUNT(*) AS n FROM detail_phk_pegawai WHERE TGL_PHK IS NOT NULL AND TGL_PHK < ?",
+                        "SELECT COUNT(*) AS n FROM detail_phk_pegawai WHERE TGL_PHK IS NOT NULL AND TGL_PHK > '1900-01-01' AND TGL_PHK < ?",
                         [$startDate]
                     )->getRow()->n ?? 0);
                 }
 
-                $awal = $inBefore > 0 ? max(0, $inBefore - $outBefore) : $totalAktifNow;
+                $baseDated = $inBefore + $undatedActiveBaseline;
+                $awal = $baseDated > 0 ? max(0, $baseDated - $outBefore) : $totalAktifNow;
                 $akhir = max(0, $awal + $inPeriod - $outPeriod);
                 $rata = round(($awal + $akhir) / 2, 1);
                 $tor = $rata > 0 ? round(($outPeriod / $rata) * 100, 2) : 0.0;
@@ -605,10 +666,10 @@ class LaporanPegawai extends BaseController
             $rowsRaw = $db->query(
                 "SELECT
                     COALESCE(NULLIF(TRIM(b.BAGIAN), ''), 'Belum Ditempatkan') AS BAGIAN,
-                    SUM(CASE WHEN p.JENIS_KELAMIN = 1 THEN 1 ELSE 0 END) AS LAKI,
-                    SUM(CASE WHEN p.JENIS_KELAMIN = 2 THEN 1 ELSE 0 END) AS PEREMPUAN,
+                    COUNT(DISTINCT CASE WHEN p.JENIS_KELAMIN IN (1, '1', 'L', 'Laki-laki') THEN p.ID_PEGAWAI END) AS LAKI,
+                    COUNT(DISTINCT CASE WHEN p.JENIS_KELAMIN IN (2, '2', 'P', 'Perempuan') THEN p.ID_PEGAWAI END) AS PEREMPUAN,
                     COUNT(DISTINCT p.ID_PEGAWAI) AS TOTAL,
-                    SUM(CASE WHEN LOWER(COALESCE(sp.STATUS_PEGAWAI, '')) LIKE '%tetap%' OR LOWER(COALESCE(sp.STATUS_PEGAWAI, '')) LIKE '%pns%' OR LOWER(COALESCE(sp.STATUS_PEGAWAI, '')) LIKE '%kartap%' THEN 1 ELSE 0 END) AS TETAP
+                    COUNT(DISTINCT CASE WHEN LOWER(COALESCE(sp.STATUS_PEGAWAI, '')) LIKE '%tetap%' OR LOWER(COALESCE(sp.STATUS_PEGAWAI, '')) LIKE '%pns%' OR LOWER(COALESCE(sp.STATUS_PEGAWAI, '')) LIKE '%kartap%' THEN p.ID_PEGAWAI END) AS TETAP
                  FROM pegawai p
                  LEFT JOIN ({$this->latestPenempatanSql()}) dp ON dp.ID_PEGAWAI = p.ID_PEGAWAI
                  LEFT JOIN bagian b ON b.KD_BAGIAN = dp.KD_BAGIAN

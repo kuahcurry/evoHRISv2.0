@@ -121,8 +121,8 @@
             </h4>
             <nav aria-label="breadcrumb">
               <ol class="breadcrumb fs--1 mb-0">
-                <li class="breadcrumb-item"><a href="#!home">Kepegawaian</a></li>
-                <li class="breadcrumb-item"><a href="#!pegawai">Perubahan Status</a></li>
+                <li class="breadcrumb-item"><a href="javascript:void(0)">Kepegawaian</a></li>
+                <li class="breadcrumb-item"><a href="javascript:void(0)">Perubahan Status</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Kontrak</li>
               </ol>
             </nav>
@@ -366,12 +366,12 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url) 
     ? config.api_url 
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : `${window.location.origin}/api`;
 
   // State Management
   let allPegawai = [];
@@ -711,15 +711,15 @@
     let html = '';
     pageRows.forEach((row, idx) => {
       const rowNum = startIdx + idx + 1;
-      const nip = row.NIP || '-';
-      const nama = row.NAMA_PEGAWAI || row.NAMA || '-';
-      const noSurat = row.NO_SURAT || '-';
-      const tglSurat = formatDate(row.TGL_SURAT);
-      const jenisKontrak = row.JENIS_KONTRAK || '-';
-      const bagian = row.BAGIAN || '-';
-      const jabatan = row.JABATAN || '-';
-      const pangkat = row.PANGKAT || '-';
-      const kdKontrak = row.KD_KONTRAK || row.id_detail_kontrak || '';
+      const nip = evoEscHtml(row.NIP || '-');
+      const nama = evoEscHtml(row.NAMA_PEGAWAI || row.NAMA || '-');
+      const noSurat = evoEscHtml(row.NO_SURAT || '-');
+      const tglSurat = evoEscHtml(formatDate(row.TGL_SURAT));
+      const jenisKontrak = evoEscHtml(row.JENIS_KONTRAK || '-');
+      const bagian = evoEscHtml(row.BAGIAN || '-');
+      const jabatan = evoEscHtml(row.JABATAN || '-');
+      const pangkat = evoEscHtml(row.PANGKAT || '-');
+      const kdKontrak = evoEscHtml(row.KD_KONTRAK || row.id_detail_kontrak || '');
 
       html += `
         <tr>
@@ -908,12 +908,12 @@
   // Hapus Kontrak
   async function deleteKontrak(kdKontrak, noSurat) {
     const msg = `Apakah Anda yakin ingin menghapus data kontrak No. Surat "${noSurat}"?`;
-    const ok = await evoConfirm(msg, { title: 'Konfirmasi Hapus', confirmText: 'Ya, Hapus', type: 'warning' });
+    const ok = await evoConfirm(msg, { title: 'Konfirmasi Hapus', confirmLabel: 'Ya, Hapus', type: 'warning' });
     if (!ok) return;
 
     try {
       evoShowLoader();
-      const res = await httpPost(`${apiUrl}/pegawai/kontrak/delete/${kdKontrak}`, {});
+      const res = await httpPost(`${apiUrl}/pegawai/kontrak/delete/${kdKontrak}`, { id: kdKontrak, KD_KONTRAK: kdKontrak });
       evoHideLoader();
       if (res && (res.code === 200 || res.status === true || res.status === 'ok')) {
         evoToast(res.message || 'Kontrak kerja berhasil dihapus', 'success');
@@ -962,6 +962,11 @@
     }
     if (!kdJenisKontrak) {
       evoAlert('Jenis Kontrak wajib dipilih', 'warning');
+      return;
+    }
+    if (tglMulai && tglSampai && tglSampai < tglMulai) {
+      evoAlert('Tanggal Selesai Kontrak tidak boleh lebih awal dari Tanggal Mulai Kontrak', 'warning');
+      document.querySelector('#replacement_tgl_kontrak_sampai')?.focus();
       return;
     }
 

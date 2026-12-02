@@ -76,7 +76,7 @@
         <div class="row g-2 align-items-end">
           <div class="col-lg-2 col-md-3 col-sm-6">
             <label class="form-label small fw-bold mb-1">Periode Tahun</label>
-            <select class="form-select form-select-sm" id="filter-tahun">
+            <select class="form-select form-select-sm" id="filter-tahun" clearable="false">
               <option value="all">Semua Periode</option>
             </select>
           </div>
@@ -141,7 +141,7 @@
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : `${window.location.origin}/api`;
 
   let currentRows = [];
   let selTahun = null;
@@ -219,9 +219,9 @@
     tbody.innerHTML = currentRows.map((row, i) => {
       let badge = '';
       if (row.STATUS === 'IN') {
-        badge = '<span class="badge bg-success"><i class="fas fa-arrow-down me-1"></i>IN (Masuk)</span>';
+        badge = '<span class="badge bg-success"><i class="fas fa-arrow-up me-1"></i>IN (Masuk)</span>';
       } else if (row.STATUS === 'OUT') {
-        badge = '<span class="badge bg-danger"><i class="fas fa-arrow-up me-1"></i>OUT (Keluar)</span>';
+        badge = '<span class="badge bg-danger"><i class="fas fa-arrow-down me-1"></i>OUT (Keluar)</span>';
       } else {
         badge = '<span class="badge bg-info text-dark"><i class="fas fa-exchange-alt me-1"></i>MUTASI</span>';
       }
@@ -263,9 +263,17 @@
     document.getElementById('filter-tahun')?.addEventListener('change', loadReport);
     document.getElementById('filter-status')?.addEventListener('change', loadReport);
     let t = null;
-    document.getElementById('filter-search')?.addEventListener('input', () => {
+    const searchInput = document.getElementById('filter-search');
+    searchInput?.addEventListener('input', () => {
       clearTimeout(t);
       t = setTimeout(loadReport, 350);
+    });
+    searchInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        clearTimeout(t);
+        loadReport();
+      }
     });
     document.getElementById('btn-print-inout')?.addEventListener('click', () => window.print());
     document.getElementById('btn-excel-inout')?.addEventListener('click', handleExportExcel);

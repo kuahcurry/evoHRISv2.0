@@ -161,9 +161,46 @@ export const evoConfirm = (message, opts = {}) => new Promise((resolve) => {
 });
 
 /**
- * Exports an HTML table string as an Excel (.xls) download.
+ * Exports either a pre-built HTML table string or structured (filename, headers, rows, options) data as an Excel (.xls) download.
  */
-export const evoExportExcel = (tableHtml, filename = 'Laporan.xls', sheetName = 'Laporan') => {
+export const evoExportExcel = (arg1, arg2 = 'Laporan.xls', arg3 = 'Laporan', arg4 = {}) => {
+  let tableHtml = '';
+  let filename = 'Laporan.xls';
+  let sheetName = 'Laporan';
+
+  if (Array.isArray(arg2)) {
+    filename = String(arg1 || 'Laporan.xls');
+    if (!filename.toLowerCase().endsWith('.xls')) {
+      filename += '.xls';
+    }
+    const headers = arg2;
+    const rows = Array.isArray(arg3) ? arg3 : [];
+    const options = (arg4 && typeof arg4 === 'object') ? arg4 : {};
+    sheetName = String(options.sheetName || 'Laporan');
+
+    const titleRow = options.title && headers.length > 0
+      ? `<tr><th colspan="${headers.length}" style="font-size: 13pt; background-color: #e2e8f0; color: #0f172a; text-align: center;">${evoEscHtml(options.title)}</th></tr>`
+      : '';
+    const headerRow = `<tr>${headers.map(h => `<th style="background-color: #1e293b; color: #ffffff; font-weight: bold; text-align: center;">${evoEscHtml(h)}</th>`).join('')}</tr>`;
+    const bodyRows = rows.map(row => {
+      const cells = Array.isArray(row) ? row : [];
+      return `<tr>${cells.map(cell => {
+        const str = String(cell ?? '-');
+        const isTextNum = /^\d{8,}$/.test(str) || /^0\d{2,}$/.test(str);
+        return `<td${isTextNum ? ' class="text"' : ''}>${evoEscHtml(str)}</td>`;
+      }).join('')}</tr>`;
+    }).join('');
+    const footerHtml = Array.isArray(options.footerRow) && options.footerRow.length > 0
+      ? `<tfoot><tr>${options.footerRow.map(c => `<td style="font-weight: bold; background-color: #f1f5f9;">${evoEscHtml(c)}</td>`).join('')}</tr></tfoot>`
+      : '';
+
+    tableHtml = `<table border="1"><thead>${titleRow}${headerRow}</thead><tbody>${bodyRows}</tbody>${footerHtml}</table>`;
+  } else {
+    tableHtml = String(arg1 ?? '');
+    filename = String(arg2 || 'Laporan.xls');
+    sheetName = String(arg3 || 'Laporan');
+  }
+
   const safeSheet = evoEscHtml(sheetName);
   const excelTemplate = `
     <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">

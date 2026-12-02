@@ -115,10 +115,24 @@
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : `${window.location.origin}/api`;
 
   let allRows = [];
   let filteredRows = [];
+  let grandTotalSdm = 0;
+  let currentTotals = { laki: 0, perempuan: 0, total: 0, pctStr: '0%' };
+
+  function resetMetrics() {
+    document.getElementById('val-sdm-total').textContent = 0;
+    document.getElementById('val-sdm-l').textContent = 0;
+    document.getElementById('val-sdm-persen-l').textContent = '0%';
+    document.getElementById('val-sdm-p').textContent = 0;
+    document.getElementById('val-sdm-persen-p').textContent = '0%';
+    document.getElementById('val-sdm-tetap').textContent = 0;
+    document.getElementById('val-sdm-persen-tetap').textContent = '0%';
+    document.getElementById('badge-sdm-periode').textContent = 'Data Live';
+    grandTotalSdm = 0;
+  }
 
   async function loadData() {
     try {
@@ -139,14 +153,19 @@
         document.getElementById('badge-sdm-periode').textContent = `Data Per ${d.periode || '-'}`;
 
         allRows = Array.isArray(d.rows) ? d.rows : [];
+        grandTotalSdm = Number(s.total_sdm ?? allRows.reduce((acc, r) => acc + Number(r.total || 0), 0));
         applyFilter();
       } else {
+        resetMetrics();
         allRows = [];
         applyFilter();
         evoAlert(res?.message || 'Gagal memuat laporan Jumlah SDM.', 'warning');
       }
     } catch (err) {
       evoHideLoader();
+      resetMetrics();
+      allRows = [];
+      applyFilter();
       console.error('Error load jumlah sdm:', err);
       evoAlert('Terjadi kesalahan saat menghubungi server.', 'danger');
     }
@@ -157,13 +176,15 @@
     filteredRows = !q
       ? [...allRows]
       : allRows.filter(r => r.bagian && r.bagian.toLowerCase().includes(q));
-    renderTable();
+    renderTable(q !== '');
   }
 
-  function renderTable() {
+  function renderTable(isFiltered = false) {
     const tbody = document.getElementById('tbody-jumlah-sdm');
     const tfoot = document.getElementById('tfoot-jumlah-sdm');
     if (!tbody) return;
+
+    currentTotals = { laki: 0, perempuan: 0, total: 0, pctStr: '0%' };
 
     if (!filteredRows.length) {
       tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Tidak ada data jumlah SDM</td></tr>';
@@ -171,14 +192,10 @@
       return;
     }
 
-    let totL = 0;
-    let totP = 0;
-    let totAll = 0;
-
     tbody.innerHTML = filteredRows.map((r, i) => {
-      totL += Number(r.laki_laki || 0);
-      totP += Number(r.perempuan || 0);
-      totAll += Number(r.total || 0);
+      currentTotals.laki += Number(r.laki_laki || 0);
+      currentTotals.perempuan += Number(r.perempuan || 0);
+      currentTotals.total += Number(r.total || 0);
 
       return `
         <tr>
@@ -192,14 +209,19 @@
       `;
     }).join('');
 
+    const pctTotal = isFiltered
+      ? (grandTotalSdm > 0 ? ((currentTotals.total / grandTotalSdm) * 100).toFixed(2) : '0.00')
+      : '100.0';
+    currentTotals.pctStr = `${pctTotal}%`;
+
     if (tfoot) {
       tfoot.innerHTML = `
         <tr>
-          <td colspan="2" class="text-end">Jumlah Total SDM RS:</td>
-          <td>${totL}</td>
-          <td>${totP}</td>
-          <td><span class="badge bg-primary fs-6">${totAll}</span></td>
-          <td>100.0%</td>
+          <td colspan="2" class="text-end">${isFiltered ? 'Jumlah Total (Filter):' : 'Jumlah Total SDM RS:'}</td>
+          <td>${currentTotals.laki}</td>
+          <td>${currentTotals.perempuan}</td>
+          <td><span class="badge bg-primary fs-6">${currentTotals.total}</span></td>
+          <td>${currentTotals.pctStr}</td>
         </tr>
       `;
     }
@@ -214,7 +236,11 @@
       `Laporan_Jumlah_SDM_RS_${new Date().toISOString().slice(0, 10)}.xls`,
       ['No', 'Bagian / Instalasi', 'Laki-Laki (L)', 'Perempuan (P)', 'Total Pegawai', 'Persentase (%)'],
       filteredRows.map((r, i) => [i + 1, r.bagian || '-', r.laki_laki ?? 0, r.perempuan ?? 0, r.total ?? 0, `${r.persentase ?? 0}%`]),
-      { title: 'Laporan Jumlah SDM RS', sheetName: 'Jumlah SDM RS' }
+      {
+        title: 'Laporan Jumlah SDM RS',
+        sheetName: 'Jumlah SDM RS',
+        footerRow: ['', 'Jumlah Total', currentTotals.laki, currentTotals.perempuan, currentTotals.total, currentTotals.pctStr]
+      }
     );
   }
 

@@ -76,13 +76,16 @@
           <h6 class="fw-bold text-dark mb-0">Daftar Pemantauan Pengelolaan Masa Tugas Pegawai</h6>
         </div>
 
-        <div class="no-print" style="min-width: 220px;">
-          <select class="form-select form-select-sm bg-white" id="filter-kategori-masa-tugas">
-            <option value="">Semua Kategori</option>
-            <option value="kontrak">Kontrak PKWT</option>
-            <option value="sip">SIP Expired / Segera Habis</option>
-            <option value="pensiun">Persiapan MPP / Pensiun</option>
-          </select>
+        <div class="d-flex flex-wrap align-items-center gap-2 no-print">
+          <input type="text" class="form-control form-control-sm" id="filter-pengelolaan-search" placeholder="Cari NIP, nama, atau unit..." style="width: 220px;">
+          <div style="min-width: 230px;">
+            <select class="form-select form-select-sm bg-white" id="filter-kategori-masa-tugas">
+              <option value="">Semua Kategori</option>
+              <option value="kontrak">Kontrak PKWT</option>
+              <option value="sip">STR / SIP Expired / Segera Habis</option>
+              <option value="pensiun">Persiapan MPP / Pensiun</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -111,6 +114,9 @@
           </table>
         </div>
       </div>
+      <div class="card-footer d-flex justify-content-between align-items-center py-2 bg-light border-top">
+        <span class="fs--1 text-muted" id="pengelolaan-pagination-info">Menampilkan 0 data</span>
+      </div>
     </div>
   </div>
 </template>
@@ -122,12 +128,19 @@
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : `${window.location.origin}/api`;
 
-  let currentRows = [];
+  let allRows = [];
+  let filteredRows = [];
 
   if (document.getElementById('filter-kategori-masa-tugas')) {
     new EvoSelector('filter-kategori-masa-tugas');
+  }
+
+  function resetMetrics() {
+    document.getElementById('val-kontrak-30').textContent = 0;
+    document.getElementById('val-str-sip-60').textContent = 0;
+    document.getElementById('val-kredensial-pct').textContent = '100%';
   }
 
   async function loadData() {
@@ -143,42 +156,70 @@
         document.getElementById('val-str-sip-60').textContent = s.str_sip_60 ?? 0;
         document.getElementById('val-kredensial-pct').textContent = `${s.kredensial_pct ?? 100}%`;
 
-        currentRows = Array.isArray(res.data.rows) ? res.data.rows : [];
-        renderTable();
+        allRows = Array.isArray(res.data.rows) ? res.data.rows : [];
+        applyFilter();
       } else {
-        currentRows = [];
-        renderTable();
+        resetMetrics();
+        allRows = [];
+        applyFilter();
         evoAlert(res?.message || 'Gagal memuat laporan pengelolaan ketenagaan.', 'warning');
       }
     } catch (err) {
       evoHideLoader();
+      resetMetrics();
+      allRows = [];
+      applyFilter();
       console.error('Error load pengelolaan:', err);
       evoAlert('Terjadi kesalahan saat menghubungi server.', 'danger');
     }
   }
 
+  function applyFilter() {
+    const q = (document.getElementById('filter-pengelolaan-search')?.value || '').trim().toLowerCase();
+    filteredRows = !q
+      ? [...allRows]
+      : allRows.filter(r =>
+          (r.NIP && r.NIP.toLowerCase().includes(q)) ||
+          (r.NAMA && r.NAMA.toLowerCase().includes(q)) ||
+          (r.JABATAN_UNIT && r.JABATAN_UNIT.toLowerCase().includes(q)) ||
+          (r.STATUS_PEGAWAI && r.STATUS_PEGAWAI.toLowerCase().includes(q)) ||
+          (r.REKOMENDASI && r.REKOMENDASI.toLowerCase().includes(q))
+        );
+    renderTable();
+  }
+
+  function formatDocBadge(prefix, dateStr, sisaHari) {
+    if (!dateStr || dateStr === '-') return '';
+    const sisa = Number(sisaHari ?? 999);
+    const cls = sisa < 0 ? 'bg-danger' : (sisa <= 60 ? 'bg-warning text-dark' : 'bg-success');
+    const label = sisa < 0 ? `${prefix} Expired ${evoEscHtml(dateStr)}` : `${prefix} s/d ${evoEscHtml(dateStr)}`;
+    return `<span class="badge ${cls} px-2 py-1">${label}</span>`;
+  }
+
   function renderTable() {
     const tbody = document.getElementById('tbody-pengelolaan');
+    const infoEl = document.getElementById('pengelolaan-pagination-info');
     if (!tbody) return;
 
-    if (!currentRows.length) {
+    if (!filteredRows.length) {
       tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">Tidak ada pegawai yang memerlukan tindak lanjut masa tugas pada kategori ini</td></tr>';
+      if (infoEl) infoEl.textContent = 'Menampilkan 0 data';
       return;
     }
 
-    tbody.innerHTML = currentRows.map((r, i) => {
+    tbody.innerHTML = filteredRows.map((r, i) => {
       const kontrakInfo = r.TGL_AKHIR_KONTRAK && r.TGL_AKHIR_KONTRAK !== '-'
         ? `<span class="${(r.KONTRAK_SISA_HARI ?? 999) <= 30 ? 'text-danger fw-bold' : 'text-dark fw-semibold'}">${evoEscHtml(r.TGL_AKHIR_KONTRAK)}</span>
            <span class="text-muted">(${r.KONTRAK_SISA_HARI} hari)</span>`
         : '<span class="text-muted">-</span>';
 
-      let sipBadge = '<span class="text-muted">-</span>';
-      if (r.SIP_SAMPAI && r.SIP_SAMPAI !== '-') {
-        const sisa = Number(r.SIP_SISA_HARI ?? 999);
-        const cls = sisa < 0 ? 'bg-danger' : (sisa <= 60 ? 'bg-warning text-dark' : 'bg-success');
-        const label = sisa < 0 ? `SIP Expired ${evoEscHtml(r.SIP_SAMPAI)}` : `Aktif s/d ${evoEscHtml(r.SIP_SAMPAI)}`;
-        sipBadge = `<span class="badge ${cls} px-2 py-1">${label}</span>`;
-      }
+      const docBadges = [
+        formatDocBadge('STR', r.STR_SAMPAI, r.STR_SISA_HARI),
+        formatDocBadge('SIP', r.SIP_SAMPAI, r.SIP_SISA_HARI)
+      ].filter(Boolean);
+      const sipBadge = docBadges.length
+        ? `<div class="d-flex flex-wrap gap-1">${docBadges.join('')}</div>`
+        : '<span class="text-muted">-</span>';
 
       const rekCls = r.KATEGORI === 'sip'
         ? 'border-danger text-danger bg-danger-subtle'
@@ -197,21 +238,26 @@
         </tr>
       `;
     }).join('');
+
+    if (infoEl) {
+      infoEl.textContent = `Menampilkan total ${filteredRows.length} pegawai perlu pemantauan`;
+    }
   }
 
   function handleExportExcel() {
-    if (!currentRows.length) {
+    if (!filteredRows.length) {
       evoAlert('Tidak ada data untuk diekspor.', 'info');
       return;
     }
     evoExportExcel(
       `Laporan_Pengelolaan_Ketenagaan_${new Date().toISOString().slice(0, 10)}.xls`,
-      ['No', 'NIP', 'Nama Pegawai', 'Jabatan & Unit', 'Status Kerja', 'Akhir Kontrak', 'SIP Sampai', 'Rekomendasi'],
-      currentRows.map((r, i) => [i + 1, r.NIP || '-', r.NAMA || '-', r.JABATAN_UNIT || '-', r.STATUS_PEGAWAI || '-', r.TGL_AKHIR_KONTRAK || '-', r.SIP_SAMPAI || '-', r.REKOMENDASI || '-']),
+      ['No', 'NIP', 'Nama Pegawai', 'Jabatan & Unit', 'Status Kerja', 'Akhir Kontrak', 'STR Sampai', 'SIP Sampai', 'Rekomendasi'],
+      filteredRows.map((r, i) => [i + 1, r.NIP || '-', r.NAMA || '-', r.JABATAN_UNIT || '-', r.STATUS_PEGAWAI || '-', r.TGL_AKHIR_KONTRAK || '-', r.STR_SAMPAI || '-', r.SIP_SAMPAI || '-', r.REKOMENDASI || '-']),
       { title: 'Laporan Pengelolaan Ketenagaan', sheetName: 'Pengelolaan SDM' }
     );
   }
 
+  document.getElementById('filter-pengelolaan-search')?.addEventListener('input', applyFilter);
   document.getElementById('filter-kategori-masa-tugas')?.addEventListener('change', loadData);
   document.getElementById('btn-print-pengelolaan')?.addEventListener('click', () => window.print());
   document.getElementById('btn-excel-pengelolaan')?.addEventListener('click', handleExportExcel);

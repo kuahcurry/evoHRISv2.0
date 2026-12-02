@@ -9,7 +9,7 @@ const options = (method, key, token, params = {}) => {
             let tmpKey = environment == 'production' && (config.debug == undefined || config.debug == false) ? btoa(oKeys[i]) : oKeys[i];
             let tmpValue = environment == 'production' && (config.debug == undefined || config.debug == false) ? btoa(oValues[i]) : oValues[i];
             if (typeof oValues[i] == 'object' || typeof oValues[i] == 'boolean' || typeof oValues[i] == 'number') tmpValue = environment == 'production' && (config.debug == undefined || config.debug == false) ? btoa(JSON.stringify(oValues[i])) : JSON.stringify(oValues[i]);
-            frmData.push(`${tmpKey}=${tmpValue}`);
+            frmData.push(`${encodeURIComponent(tmpKey)}=${encodeURIComponent(tmpValue ?? '')}`);
         }
         opts = {
             method: 'POST',
@@ -27,6 +27,17 @@ const options = (method, key, token, params = {}) => {
                 method: 'GET',
                 headers: {
                     'Accept': 'application/json',
+                    'Authorization-Key': environment == 'production' && (config.debug == undefined || config.debug == false) ? btoa(key) : key,
+                    'X-Token': token
+                }
+            }
+        } else if (method == 'post') {
+            opts = {
+                method: 'POST',
+                body: '',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/x-www-form-urlencoded',
                     'Authorization-Key': environment == 'production' && (config.debug == undefined || config.debug == false) ? btoa(key) : key,
                     'X-Token': token
                 }

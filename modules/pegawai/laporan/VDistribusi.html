@@ -123,9 +123,17 @@
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : `${window.location.origin}/api`;
 
   let currentRows = [];
+  let currentTotals = { dokter: 0, perawat: 0, bidan: 0, farmasi: 0, laboratorium: 0, radiologi: 0, non_medis: 0, total: 0 };
+
+  function resetMetrics() {
+    document.getElementById('val-medis').textContent = 0;
+    document.getElementById('val-keperawatan').textContent = 0;
+    document.getElementById('val-penunjang').textContent = 0;
+    document.getElementById('val-non-medis').textContent = 0;
+  }
 
   async function loadData() {
     const search = (document.getElementById('filter-unit-distribusi')?.value || '').trim();
@@ -144,12 +152,16 @@
         currentRows = Array.isArray(res.data.rows) ? res.data.rows : [];
         renderTable();
       } else {
+        resetMetrics();
         currentRows = [];
         renderTable();
         evoAlert(res?.message || 'Gagal memuat laporan distribusi ketenagaan.', 'warning');
       }
     } catch (err) {
       evoHideLoader();
+      resetMetrics();
+      currentRows = [];
+      renderTable();
       console.error('Error load distribusi:', err);
       evoAlert('Terjadi kesalahan saat menghubungi server.', 'danger');
     }
@@ -160,23 +172,23 @@
     const tfoot = document.getElementById('tfoot-distribusi');
     if (!tbody) return;
 
+    currentTotals = { dokter: 0, perawat: 0, bidan: 0, farmasi: 0, laboratorium: 0, radiologi: 0, non_medis: 0, total: 0 };
+
     if (!currentRows.length) {
       tbody.innerHTML = '<tr><td colspan="10" class="text-center py-4 text-muted">Tidak ada data distribusi tenaga kerja</td></tr>';
       if (tfoot) tfoot.innerHTML = '';
       return;
     }
 
-    const totals = { dokter: 0, perawat: 0, bidan: 0, farmasi: 0, laboratorium: 0, radiologi: 0, non_medis: 0, total: 0 };
-
     tbody.innerHTML = currentRows.map((r, i) => {
-      totals.dokter += Number(r.dokter || 0);
-      totals.perawat += Number(r.perawat || 0);
-      totals.bidan += Number(r.bidan || 0);
-      totals.farmasi += Number(r.farmasi || 0);
-      totals.laboratorium += Number(r.laboratorium || 0);
-      totals.radiologi += Number(r.radiologi || 0);
-      totals.non_medis += Number(r.non_medis || 0);
-      totals.total += Number(r.total || 0);
+      currentTotals.dokter += Number(r.dokter || 0);
+      currentTotals.perawat += Number(r.perawat || 0);
+      currentTotals.bidan += Number(r.bidan || 0);
+      currentTotals.farmasi += Number(r.farmasi || 0);
+      currentTotals.laboratorium += Number(r.laboratorium || 0);
+      currentTotals.radiologi += Number(r.radiologi || 0);
+      currentTotals.non_medis += Number(r.non_medis || 0);
+      currentTotals.total += Number(r.total || 0);
 
       return `
         <tr>
@@ -198,14 +210,14 @@
       tfoot.innerHTML = `
         <tr>
           <td colspan="2" class="text-end">Jumlah Total:</td>
-          <td>${totals.dokter}</td>
-          <td>${totals.perawat}</td>
-          <td>${totals.bidan}</td>
-          <td>${totals.farmasi}</td>
-          <td>${totals.laboratorium}</td>
-          <td>${totals.radiologi}</td>
-          <td>${totals.non_medis}</td>
-          <td><span class="badge bg-primary fs-6">${totals.total}</span></td>
+          <td>${currentTotals.dokter}</td>
+          <td>${currentTotals.perawat}</td>
+          <td>${currentTotals.bidan}</td>
+          <td>${currentTotals.farmasi}</td>
+          <td>${currentTotals.laboratorium}</td>
+          <td>${currentTotals.radiologi}</td>
+          <td>${currentTotals.non_medis}</td>
+          <td><span class="badge bg-primary fs-6">${currentTotals.total}</span></td>
         </tr>
       `;
     }
@@ -220,7 +232,11 @@
       `Laporan_Distribusi_Ketenagaan_${new Date().toISOString().slice(0, 10)}.xls`,
       ['No', 'Unit / Instalasi', 'Dokter', 'Perawat', 'Bidan', 'Farmasi', 'Laboratorium', 'Radiologi', 'Non Medis', 'Total SDM'],
       currentRows.map((r, i) => [i + 1, r.unit || '-', r.dokter ?? 0, r.perawat ?? 0, r.bidan ?? 0, r.farmasi ?? 0, r.laboratorium ?? 0, r.radiologi ?? 0, r.non_medis ?? 0, r.total ?? 0]),
-      { title: 'Laporan Distribusi Ketenagaan', sheetName: 'Distribusi' }
+      {
+        title: 'Laporan Distribusi Ketenagaan',
+        sheetName: 'Distribusi',
+        footerRow: ['', 'Jumlah Total', currentTotals.dokter, currentTotals.perawat, currentTotals.bidan, currentTotals.farmasi, currentTotals.laboratorium, currentTotals.radiologi, currentTotals.non_medis, currentTotals.total]
+      }
     );
   }
 

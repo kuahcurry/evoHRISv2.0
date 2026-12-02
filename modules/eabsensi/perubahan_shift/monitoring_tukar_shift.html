@@ -182,6 +182,7 @@
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
   import EvoPopup from './components/EvoPopup.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
 
   const apiBase = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -194,20 +195,10 @@
     const localDialog = new EvoDialog('monLocalDialog');
     const localPopup = new EvoPopup('monLocalPopup');
 
-    const startLoader = (label = 'Memuat data monitoring...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-    const showMsg = async (label, type = 'warning') => {
-      if (typeof window.showDialog === 'function') {
-        return await window.showDialog({ ui: 'interactive', type, label });
-      }
-      return await localDialog.open({ ui: 'interactive', type }, { label, buttons: [{ label: 'OK' }] });
-    };
+    const startLoader = (label = 'Memuat data monitoring...') => evoShowLoader(label);
+    const stopLoader = () => evoHideLoader();
+    const showMsg = (label, type = 'warning') => evoAlert(label, type);
+    const esc = evoEscHtml;
 
     const bulanList = [
       { text: '--Pilih Bulan--', value: '-' },
@@ -277,7 +268,8 @@
         const q = new URLSearchParams({ kd_bagian: String(kdBagian), tahun: String(tahun), bulan: String(bulan) });
         const res = await httpGet(`${apiBase}/cmonitoring_tukarshift/tampil_detail?${q.toString()}`);
         stopLoader();
-        const rows = Array.isArray(res?.data) ? res.data : [];
+        if (!res || Number(res.code) !== 200) throw new Error(res?.message || 'Gagal memuat rincian.');
+        const rows = Array.isArray(res?.data?.data) ? res.data.data : (Array.isArray(res?.data) ? res.data : []);
 
         const tableRows = rows.length === 0
           ? `<tr><td colspan="7" class="text-center py-3 text-muted">Tidak ada pengajuan tukar shift pada bagian ini.</td></tr>`
@@ -285,15 +277,15 @@
               const st = String(r.STATUS ?? '0');
               const badge = st === '1'
                 ? '<span class="badge bg-success">Sudah</span>'
-                : (st === '2' ? '<span class="badge bg-danger">DiTolak</span>' : '<span class="badge bg-warning text-dark">Belum</span>');
+                : (st === '2' ? '<span class="badge bg-danger">Ditolak</span>' : '<span class="badge bg-warning text-dark">Belum</span>');
               return `
                 <tr>
                   <td class="text-center">${i + 1}</td>
-                  <td><strong>${r.NIP || '-'}</strong><br><small>${r.NAMA || '-'}</small></td>
-                  <td><strong>${r.NIP_PENGGANTI || '-'}</strong><br><small>${r.NAMA_PENGGANTI || '-'}</small></td>
-                  <td class="text-center">${r.TGL_JADWAL || '-'}</td>
-                  <td class="text-center">${r.TGL_JADWAL_PENGGANTI || '-'}</td>
-                  <td>${r.KETERANGAN || '-'}</td>
+                  <td><strong>${esc(r.NIP || '-')}</strong><br><small>${esc(r.NAMA || '-')}</small></td>
+                  <td><strong>${esc(r.NIP_PENGGANTI || '-')}</strong><br><small>${esc(r.NAMA_PENGGANTI || '-')}</small></td>
+                  <td class="text-center">${esc(r.TGL_JADWAL || '-')}</td>
+                  <td class="text-center">${esc(r.TGL_JADWAL_PENGGANTI || '-')}</td>
+                  <td>${esc(r.KETERANGAN || '-')}</td>
                   <td class="text-center">${badge}</td>
                 </tr>`;
             }).join('');
@@ -322,8 +314,8 @@
           let p = null;
           p = window.showPopup({
             options: { size: 'xl', draggable: true },
-            title: `<span class="fw-bold">Rincian Tukar Shift - ${namaBagian} (${bulan}/${tahun})</span>`,
-            content: { type: 'html', text: html },
+            title: `<span class="fw-bold">Rincian Tukar Shift - ${esc(namaBagian)} (${esc(bulan)}/${esc(tahun)})</span>`,
+            content: html,
             buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => p.close() }]
           });
         } else {
@@ -365,13 +357,14 @@
       try {
         const q = new URLSearchParams({ tahun, bulan, kd_bagian: kdBagian });
         const res = await httpGet(`${apiBase}/absensi/monitoring-tukar-shift?${q.toString()}`);
+        if (!res || Number(res.code) !== 200) throw new Error(res?.message || 'Gagal memuat rekap.');
         const payload = res?.data || {};
         const rows = Array.isArray(payload.data) ? payload.data : [];
         const summary = payload.summary || { sudah: 0, belum: 0, ditolak: 0, total: 0 };
 
         if (elSumSudah) elSumSudah.textContent = `Sudah: ${summary.sudah ?? 0}`;
         if (elSumBelum) elSumBelum.textContent = `Belum: ${summary.belum ?? 0}`;
-        if (elSumDitolak) elSumDitolak.textContent = `DiTolak: ${summary.ditolak ?? 0}`;
+        if (elSumDitolak) elSumDitolak.textContent = `Ditolak: ${summary.ditolak ?? 0}`;
         if (elSumTotal) elSumTotal.textContent = `Total: ${summary.total ?? 0}`;
 
         if (rows.length === 0) {
@@ -388,22 +381,22 @@
           const total = Number(r.total || 0);
           return `
             <tr>
-              <td class="text-center fw-semibold text-muted">${r.no}</td>
-              <td class="fw-semibold text-dark">${r.nama_bagian || '-'}</td>
+              <td class="text-center fw-semibold text-muted">${esc(r.no)}</td>
+              <td class="fw-semibold text-dark">${esc(r.nama_bagian || '-')}</td>
               <td class="text-center">
-                <span class="badge ${Number(r.sudah) > 0 ? 'bg-success' : 'bg-soft-secondary text-muted'} rounded-pill px-3">${r.sudah}</span>
+                <span class="badge ${Number(r.sudah) > 0 ? 'bg-success' : 'bg-soft-secondary text-muted'} rounded-pill px-3">${Number(r.sudah || 0)}</span>
               </td>
               <td class="text-center">
-                <span class="badge ${Number(r.belum) > 0 ? 'bg-warning text-dark' : 'bg-soft-secondary text-muted'} rounded-pill px-3">${r.belum}</span>
+                <span class="badge ${Number(r.belum) > 0 ? 'bg-warning text-dark' : 'bg-soft-secondary text-muted'} rounded-pill px-3">${Number(r.belum || 0)}</span>
               </td>
               <td class="text-center">
-                <span class="badge ${Number(r.ditolak) > 0 ? 'bg-danger' : 'bg-soft-secondary text-muted'} rounded-pill px-3">${r.ditolak}</span>
+                <span class="badge ${Number(r.ditolak) > 0 ? 'bg-danger' : 'bg-soft-secondary text-muted'} rounded-pill px-3">${Number(r.ditolak || 0)}</span>
               </td>
               <td class="text-center fw-bold text-primary">${total}</td>
               <td>
                 <div class="d-flex justify-content-between align-items-center gap-2">
-                  <span>${r.keterangan || '-'}</span>
-                  ${total > 0 ? `<button type="button" class="btn btn-sm btn-falcon-default py-0 px-2 fs--2 btn-mon-detail" data-bagian="${r.kd_bagian}" data-nama="${r.nama_bagian}"><i class="fas fa-list-ul me-1"></i>Detail</button>` : ''}
+                  <span>${esc(r.keterangan || '-')}</span>
+                  ${total > 0 ? `<button type="button" class="btn btn-sm btn-falcon-default py-0 px-2 fs--2 btn-mon-detail" data-bagian="${esc(r.kd_bagian)}" data-nama="${esc(r.nama_bagian)}"><i class="fas fa-list-ul me-1"></i>Detail</button>` : ''}
                 </div>
               </td>
             </tr>`;

@@ -272,6 +272,7 @@
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
   import EvoPopup from './components/EvoPopup.js';
+  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
 
   const apiBase = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -291,42 +292,12 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-    const showMsg = async (label, type = 'warning') => {
-      if (typeof window.showDialog === 'function') {
-        return await window.showDialog({ ui: 'interactive', type, label });
-      }
-      return await localDialog.open({ ui: 'interactive', type }, { label, buttons: [{ label: 'OK' }] });
-    };
+    const startLoader = (label = 'Memuat data...') => evoShowLoader(label);
+    const stopLoader = () => evoHideLoader();
+    const showMsg = (label, type = 'warning') => evoAlert(label, type);
     const showConfirm = async (label) => {
-      if (typeof window.showDialog === 'function') {
-        return await window.showDialog({
-          ui: 'choice',
-          type: 'question',
-          label,
-          buttons: [
-            { label: 'Ya, Lanjutkan', class: 'btn-danger' },
-            { label: 'Batal', class: 'btn-secondary' }
-          ]
-        });
-      }
-      return await localDialog.open(
-        { ui: 'choice', type: 'question' },
-        {
-          label,
-          buttons: [
-            { label: 'Ya, Lanjutkan', class: 'btn-danger' },
-            { label: 'Batal', class: 'btn-secondary' }
-          ]
-        }
-      );
+      const ok = await evoConfirm(label, { confirmLabel: 'Ya, Hapus', confirmClass: 'btn-danger' });
+      return { index: ok ? 0 : 1 };
     };
 
     let masterBagian = [];
@@ -358,7 +329,8 @@
     const elCardForm = document.getElementById('cardFormTukarShift');
     const elForm = document.getElementById('formTukarShift');
 
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const _now = new Date();
+    const todayStr = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}-${String(_now.getDate()).padStart(2, '0')}`;
     if (elTglJadwal) elTglJadwal.value = todayStr;
     if (elTglJadwalPengganti) elTglJadwalPengganti.value = todayStr;
 
@@ -584,7 +556,7 @@
         popupInstance = window.showPopup({
           options: { size: 'large', draggable: true },
           title: `<span class="fw-bold">Detail Tukar Shift #${escHtml(item.ID_APPROVAL)}</span>`,
-          content: { type: 'html', text: htmlContent },
+          content: htmlContent,
           buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => popupInstance.close() }]
         });
       } else {
@@ -646,23 +618,36 @@
       });
 
       elTableBody.querySelectorAll('.btn-edit-ts').forEach(btn => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
           const item = currentRows.find(x => String(x.ID_APPROVAL) === String(btn.dataset.id));
           if (!item) return;
 
+          const toOpts = (list) => list.map(p => ({ text: `${p.NAMA} (${p.NIP || '-'})`, value: String(p.ID_PEGAWAI) }));
+          const kdBagPemohon = String(item.KD_BAGIAN || '-');
+          const kdBagPengganti = String(item.KD_BAGIAN_PENGGANTI || item.KD_BAGIAN || '-');
+
+          // Bangun ulang opsi pegawai sesuai bagian baris yang diedit agar nilai bisa terpilih
+          pegawaiPemohonList = await fetchPegawaiByBagian(kdBagPemohon);
+          pegawaiPenggantiList = await fetchPegawaiByBagian(kdBagPengganti);
+          rebuildSelectorOptions(selPegawaiPemohon, 'Pilih Pegawai Pemohon', toOpts(pegawaiPemohonList));
+          rebuildSelectorOptions(selPegawaiPengganti, 'Pilih Pegawai Pengganti', toOpts(pegawaiPenggantiList));
+
           elIdApproval.value = String(item.ID_APPROVAL || '');
-          selBagianPemohon.value = String(item.KD_BAGIAN || '-');
+          selBagianPemohon.value = kdBagPemohon;
           selPegawaiPemohon.value = String(item.ID_PEGAWAI || '-');
           elNip.value = item.NIP || '';
-          elTglJadwal.value = item.TGL_JADWAL || todayStr;
+          elTglJadwal.value = String(item.TGL_JADWAL || todayStr).substring(0, 10);
 
-          selBagianPengganti.value = String(item.KD_BAGIAN_PENGGANTI || item.KD_BAGIAN || '-');
+          selBagianPengganti.value = kdBagPengganti;
           selPegawaiPengganti.value = String(item.ID_PEGAWAI_PENGGANTI || '-');
           elNipPengganti.value = item.NIP_PENGGANTI || '';
-          elTglJadwalPengganti.value = item.TGL_JADWAL_PENGGANTI || todayStr;
+          elTglJadwalPengganti.value = String(item.TGL_JADWAL_PENGGANTI || todayStr).substring(0, 10);
           elKeperluan.value = item.KETERANGAN || '';
 
-          document.getElementById('formTukarTitle').innerHTML = `<i class="fas fa-edit text-primary me-2"></i>Edit Pengajuan Tukar Shift (#${item.ID_APPROVAL})`;
+          checkJadwalShift(item.ID_PEGAWAI, elTglJadwal.value, elInfoShiftPemohon);
+          checkJadwalShift(item.ID_PEGAWAI_PENGGANTI, elTglJadwalPengganti.value, elInfoShiftPengganti);
+
+          document.getElementById('formTukarTitle').innerHTML = `<i class="fas fa-edit text-primary me-2"></i>Edit Pengajuan Tukar Shift (#${escHtml(item.ID_APPROVAL)})`;
           elCardForm.classList.remove('d-none');
           elCardForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });

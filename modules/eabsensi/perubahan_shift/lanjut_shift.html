@@ -241,7 +241,7 @@
   import EvoSelector from './components/EvoSelector.js';
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
-  import EvoPopup from './components/EvoPopup.js';
+  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
 
   const apiBase = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -250,10 +250,6 @@
         : `${window.location.origin}/api`);
 
   (async function initLanjutShiftModule() {
-    const localLoader = new EvoLoader('lsLocalLoader');
-    const localDialog = new EvoDialog('lsLocalDialog');
-    const localPopup = new EvoPopup('lsLocalPopup');
-
     const escHtml = (str) => String(str ?? '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
@@ -261,42 +257,12 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
-    const startLoader = (label = 'Memproses data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-    const showMsg = async (label, type = 'warning') => {
-      if (typeof window.showDialog === 'function') {
-        return await window.showDialog({ ui: 'interactive', type, label });
-      }
-      return await localDialog.open({ ui: 'interactive', type }, { label, buttons: [{ label: 'OK' }] });
-    };
+    const startLoader = (label = 'Memproses data...') => evoShowLoader(label);
+    const stopLoader = () => evoHideLoader();
+    const showMsg = (label, type = 'warning') => evoAlert(label, type);
     const showConfirm = async (label) => {
-      if (typeof window.showDialog === 'function') {
-        return await window.showDialog({
-          ui: 'choice',
-          type: 'question',
-          label,
-          buttons: [
-            { label: 'Ya, Hapus', class: 'btn-danger' },
-            { label: 'Batal', class: 'btn-secondary' }
-          ]
-        });
-      }
-      return await localDialog.open(
-        { ui: 'choice', type: 'question' },
-        {
-          label,
-          buttons: [
-            { label: 'Ya, Hapus', class: 'btn-danger' },
-            { label: 'Batal', class: 'btn-secondary' }
-          ]
-        }
-      );
+      const ok = await evoConfirm(label, { confirmLabel: 'Ya, Hapus', confirmClass: 'btn-danger' });
+      return { index: ok ? 0 : 1 };
     };
 
     let masterBagian = [];
@@ -324,7 +290,8 @@
     const rdNerus0 = document.getElementById('rd_nerus_0');
     const rdNerus1 = document.getElementById('rd_nerus_1');
 
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const _now = new Date();
+    const todayStr = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}-${String(_now.getDate()).padStart(2, '0')}`;
     if (elTanggal) elTanggal.value = todayStr;
 
     function rebuildSelector(sel, defaultLabel, items) {
@@ -347,7 +314,11 @@
       }
     }
 
-    rdNerus0?.addEventListener('change', updateModeUI);
+    rdNerus0?.addEventListener('change', () => {
+      // Kembali ke mode Nerus (insert baru): jangan bawa ID baris yang sedang diedit
+      if (elIdPerencanaan) elIdPerencanaan.value = '';
+      updateModeUI();
+    });
     rdNerus1?.addEventListener('change', updateModeUI);
 
     async function loadMasterData() {
@@ -541,6 +512,16 @@
           if (elIdPerencanaan) elIdPerencanaan.value = item.ID_PERENCANAAN;
           if (rdNerus1) rdNerus1.checked = true;
           updateModeUI();
+
+          // Pastikan opsi pegawai mencakup pegawai pada baris ini (selector bisa sudah difilter bagian lain)
+          const pegList = item.KD_BAGIAN
+            ? masterPegawai.filter(p => String(p.KD_BAGIAN) === String(item.KD_BAGIAN))
+            : [];
+          currentPegawaiBagian = pegList.some(p => String(p.ID_PEGAWAI) === String(item.ID_PEGAWAI)) ? pegList : masterPegawai;
+          rebuildSelector(selPegawai, 'Pilih Pegawai', currentPegawaiBagian.map(p => ({
+            text: `${p.NAMA} (${p.NIP || '-'})`,
+            value: String(p.ID_PEGAWAI)
+          })));
 
           if (item.KD_BAGIAN) selBagian.value = String(item.KD_BAGIAN);
           if (item.ID_PEGAWAI) selPegawai.value = String(item.ID_PEGAWAI);

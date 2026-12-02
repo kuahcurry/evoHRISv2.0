@@ -186,6 +186,7 @@
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
   import EvoPopup from './components/EvoPopup.js';
+  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
 
   const apiBase = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -205,42 +206,12 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
-    const startLoader = (label = 'Memproses approval...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-    const showMsg = async (label, type = 'info') => {
-      if (typeof window.showDialog === 'function') {
-        return await window.showDialog({ ui: 'interactive', type, label });
-      }
-      return await localDialog.open({ ui: 'interactive', type }, { label, buttons: [{ label: 'OK' }] });
-    };
-    const showConfirm = async (label) => {
-      if (typeof window.showDialog === 'function') {
-        return await window.showDialog({
-          ui: 'choice',
-          type: 'question',
-          label,
-          buttons: [
-            { label: 'Ya, Proses', class: 'btn-primary' },
-            { label: 'Batal', class: 'btn-secondary' }
-          ]
-        });
-      }
-      return await localDialog.open(
-        { ui: 'choice', type: 'question' },
-        {
-          label,
-          buttons: [
-            { label: 'Ya, Proses', class: 'btn-primary' },
-            { label: 'Batal', class: 'btn-secondary' }
-          ]
-        }
-      );
+    const startLoader = (label = 'Memproses approval...') => evoShowLoader(label);
+    const stopLoader = () => evoHideLoader();
+    const showMsg = (label, type = 'info') => evoAlert(label, type);
+    const showConfirm = async (label, confirmClass = 'btn-primary') => {
+      const ok = await evoConfirm(label, { confirmLabel: 'Ya, Proses', confirmClass });
+      return { index: ok ? 0 : 1 };
     };
 
     const selBagian = new EvoSelector('sel_ats_bagian', [{ text: 'Semua Ruang / Bagian', value: '-' }]);
@@ -327,7 +298,7 @@
         p = window.showPopup({
           options: { size: 'large', draggable: true },
           title: `<span class="fw-bold">Detail Approval Tukar Shift #${escHtml(item.ID_APPROVAL)}</span>`,
-          content: { type: 'html', text: html },
+          content: html,
           buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => p.close() }]
         });
       } else {
@@ -358,6 +329,7 @@
       try {
         const q = new URLSearchParams({ limit: '100', cari, status, kd_bagian: kdBagian });
         const res = await httpGet(`${apiBase}/absensi/tukar-shift?${q.toString()}`);
+        if (!res || Number(res.code) !== 200) throw new Error(res?.message || 'Gagal memuat data');
         const payload = res?.data || {};
         currentRows = Array.isArray(payload.data) ? payload.data : (Array.isArray(payload) ? payload : []);
         const total = payload.total ?? currentRows.length;
@@ -416,10 +388,10 @@
               <div class="d-flex align-items-center justify-content-center gap-1 flex-wrap">
                 ${statusBadgeHtml(curStatus)}
                 <div class="btn-group btn-group-sm ms-1">
-                  <button type="button" class="btn ${curStatus === '1' ? 'btn-success' : 'btn-outline-success'} btn-act-approve" data-id="${escHtml(r.ID_APPROVAL)}" data-status="1" title="Setujui Tukar Shift">
+                  <button type="button" class="btn ${curStatus === '1' ? 'btn-success' : 'btn-outline-success'} btn-act-approve" data-id="${escHtml(r.ID_APPROVAL)}" data-status="1" title="Setujui Tukar Shift" ${curStatus === '1' ? 'disabled' : ''}>
                     <i class="fas fa-check"></i>
                   </button>
-                  <button type="button" class="btn ${curStatus === '2' ? 'btn-danger' : 'btn-outline-danger'} btn-act-approve" data-id="${escHtml(r.ID_APPROVAL)}" data-status="2" title="Tolak Tukar Shift">
+                  <button type="button" class="btn ${curStatus === '2' ? 'btn-danger' : 'btn-outline-danger'} btn-act-approve" data-id="${escHtml(r.ID_APPROVAL)}" data-status="2" title="Tolak Tukar Shift" ${curStatus === '2' ? 'disabled' : ''}>
                     <i class="fas fa-times"></i>
                   </button>
                   <button type="button" class="btn btn-outline-secondary btn-act-detail" data-id="${escHtml(r.ID_APPROVAL)}" title="Detail">

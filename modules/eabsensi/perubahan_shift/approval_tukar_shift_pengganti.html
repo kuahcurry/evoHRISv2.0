@@ -171,6 +171,7 @@
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
   import EvoPopup from './components/EvoPopup.js';
+  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
 
   const apiBase = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -183,20 +184,9 @@
     const localDialog = new EvoDialog('atspLocalDialog');
     const localPopup = new EvoPopup('atspLocalPopup');
 
-    const startLoader = (label = 'Memproses konfirmasi...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-    const showMsg = async (label, type = 'info') => {
-      if (typeof window.showDialog === 'function') {
-        return await window.showDialog({ ui: 'interactive', type, label });
-      }
-      return await localDialog.open({ ui: 'interactive', type }, { label, buttons: [{ label: 'OK' }] });
-    };
+    const startLoader = (label = 'Memproses konfirmasi...') => evoShowLoader(label);
+    const stopLoader = () => evoHideLoader();
+    const showMsg = (label, type = 'info') => evoAlert(label, type);
     const escHtml = (str) => String(str ?? '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
@@ -204,28 +194,9 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
-    const showConfirm = async (label) => {
-      if (typeof window.showDialog === 'function') {
-        return await window.showDialog({
-          ui: 'choice',
-          type: 'question',
-          label,
-          buttons: [
-            { label: 'Ya, Konfirmasi', class: 'btn-primary' },
-            { label: 'Batal', class: 'btn-secondary' }
-          ]
-        });
-      }
-      return await localDialog.open(
-        { ui: 'choice', type: 'question' },
-        {
-          label,
-          buttons: [
-            { label: 'Ya, Konfirmasi', class: 'btn-primary' },
-            { label: 'Batal', class: 'btn-secondary' }
-          ]
-        }
-      );
+    const showConfirm = async (label, confirmClass = 'btn-primary') => {
+      const ok = await evoConfirm(label, { confirmLabel: 'Ya, Konfirmasi', confirmClass });
+      return { index: ok ? 0 : 1 };
     };
 
     const selBagian = new EvoSelector('sel_atsp_bagian', [{ text: 'Semua Ruang / Bagian', value: '-' }]);
@@ -312,7 +283,7 @@
         p = window.showPopup({
           options: { size: 'large', draggable: true },
           title: `<span class="fw-bold">Detail Tukar Shift Pengganti #${escHtml(item.ID_APPROVAL)}</span>`,
-          content: { type: 'html', text: html },
+          content: html,
           buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => p.close() }]
         });
       } else {
@@ -343,6 +314,7 @@
       try {
         const q = new URLSearchParams({ limit: '100', cari, status_pengganti: statusPengganti, kd_bagian: kdBagian });
         const res = await httpGet(`${apiBase}/absensi/tukar-shift?${q.toString()}`);
+        if (!res || Number(res.code) !== 200) throw new Error(res?.message || 'Gagal memuat data');
         const payload = res?.data || {};
         currentRows = Array.isArray(payload.data) ? payload.data : (Array.isArray(payload) ? payload : []);
         const total = payload.total ?? currentRows.length;
@@ -456,6 +428,8 @@
 
     selBagian.on('selected', loadData);
     selStatus.on('selected', loadData);
+    selBagian.on('cleared', loadData);
+    selStatus.on('cleared', loadData);
     elSearch?.addEventListener('input', () => {
       clearTimeout(searchTimer);
       searchTimer = setTimeout(loadData, 300);

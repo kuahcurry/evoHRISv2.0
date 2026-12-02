@@ -36,7 +36,7 @@
       </div>
       <div class="d-flex gap-2 align-items-center no-print">
         <div style="width: 130px;">
-          <select class="form-select form-select-sm" id="filter-tahun-tor"></select>
+          <select class="form-select form-select-sm" id="filter-tahun-tor" clearable="false"></select>
         </div>
         <button class="btn btn-outline-secondary btn-sm" id="btn-print-tor">
           <i class="fas fa-print me-1"></i> Cetak
@@ -118,7 +118,7 @@
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : `${window.location.origin}/api`;
 
   let currentRows = [];
   let selTahun = null;
@@ -128,6 +128,31 @@
   if (document.getElementById('filter-tahun-tor')) {
     selTahun = new EvoSelector('filter-tahun-tor', [{ text: curYear, value: curYear }]);
     selTahun.value = curYear;
+  }
+
+  function updateTorNote(torVal) {
+    const noteEl = document.getElementById('val-tor-note');
+    if (!noteEl) return;
+    const tor = Number(torVal || 0);
+    if (tor < 5) {
+      noteEl.className = 'small text-success mt-1';
+      noteEl.innerHTML = '<i class="fas fa-check-circle me-1"></i>Batas ideal (&lt; 5%)';
+    } else if (tor <= 10) {
+      noteEl.className = 'small text-warning mt-1';
+      noteEl.innerHTML = '<i class="fas fa-exclamation-circle me-1"></i>Perlu pemantauan (5% - 10%)';
+    } else {
+      noteEl.className = 'small text-danger mt-1';
+      noteEl.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i>Di atas batas ideal (&gt; 10%)';
+    }
+  }
+
+  function resetMetrics() {
+    document.getElementById('val-tor-tahunan').textContent = '0%';
+    document.getElementById('val-tor-rata').textContent = 0;
+    document.getElementById('val-tor-keluar').textContent = 0;
+    document.getElementById('val-tor-retensi').textContent = '100%';
+    document.getElementById('lbl-tor-tahun').textContent = '-';
+    updateTorNote(0);
   }
 
   async function loadData() {
@@ -151,16 +176,21 @@
         document.getElementById('val-tor-keluar').textContent = s.total_keluar ?? 0;
         document.getElementById('val-tor-retensi').textContent = `${s.retensi ?? 100}%`;
         document.getElementById('lbl-tor-tahun').textContent = `Tahun ${d.tahun || tahun}`;
+        updateTorNote(s.tor_tahunan ?? 0);
 
         currentRows = Array.isArray(d.rows) ? d.rows : [];
         renderTable();
       } else {
+        resetMetrics();
         currentRows = [];
         renderTable();
         evoAlert(res?.message || 'Gagal memuat laporan Turn Over Rate.', 'warning');
       }
     } catch (err) {
       evoHideLoader();
+      resetMetrics();
+      currentRows = [];
+      renderTable();
       console.error('Error load turnover:', err);
       evoAlert('Terjadi kesalahan saat menghubungi server.', 'danger');
     }

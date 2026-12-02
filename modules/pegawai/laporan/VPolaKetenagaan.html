@@ -97,7 +97,11 @@
               </td>
             </tr>
           </tbody>
+          <tfoot class="table-light fw-bold" id="tfoot-pola"></tfoot>
         </table>
+      </div>
+      <div class="card-footer d-flex justify-content-between align-items-center py-2 bg-light border-top">
+        <span class="fs--1 text-muted" id="pola-pagination-info">Menampilkan 0 formasi</span>
       </div>
     </div>
   </div>
@@ -109,10 +113,20 @@
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
-    : `${window.location.origin}/evoHRIS_v2.1/api`;
+    : `${window.location.origin}/api`;
 
   let allRows = [];
   let filteredRows = [];
+  let currentTotals = { kebutuhan: 0, eksisting: 0, selisih: 0 };
+
+  function resetMetrics() {
+    document.getElementById('val-pola-kebutuhan').textContent = 0;
+    document.getElementById('val-pola-eksisting').textContent = 0;
+    const selEl = document.getElementById('val-pola-selisih');
+    if (selEl) selEl.textContent = '0';
+    const badgeEl = document.getElementById('badge-pola-tahun');
+    if (badgeEl) badgeEl.textContent = 'Tahun Analisis: -';
+  }
 
   async function loadData() {
     try {
@@ -135,12 +149,16 @@
         allRows = Array.isArray(d.rows) ? d.rows : [];
         applyFilter();
       } else {
+        resetMetrics();
         allRows = [];
         applyFilter();
         evoAlert(res?.message || 'Gagal memuat laporan pola ketenagaan.', 'warning');
       }
     } catch (err) {
       evoHideLoader();
+      resetMetrics();
+      allRows = [];
+      applyFilter();
       console.error('Error load pola ketenagaan:', err);
       evoAlert('Terjadi kesalahan saat menghubungi server.', 'danger');
     }
@@ -159,15 +177,27 @@
 
   function renderTable() {
     const tbody = document.getElementById('tbody-pola');
+    const tfoot = document.getElementById('tfoot-pola');
+    const infoEl = document.getElementById('pola-pagination-info');
     if (!tbody) return;
+
+    currentTotals = { kebutuhan: 0, eksisting: 0, selisih: 0 };
 
     if (!filteredRows.length) {
       tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">Tidak ada data pola ketenagaan</td></tr>';
+      if (tfoot) tfoot.innerHTML = '';
+      if (infoEl) infoEl.textContent = 'Menampilkan 0 formasi';
       return;
     }
 
     tbody.innerHTML = filteredRows.map((r, i) => {
+      const keb = Number(r.kebutuhan ?? 0);
+      const eks = Number(r.eksisting ?? 0);
       const sel = Number(r.selisih ?? 0);
+      currentTotals.kebutuhan += keb;
+      currentTotals.eksisting += eks;
+      currentTotals.selisih += sel;
+
       const selCls = sel < 0 ? 'text-danger' : 'text-success';
       const pct = Number(r.persentase ?? 100);
       const badgeCls = pct >= 100 ? 'bg-success' : (pct >= 80 ? 'bg-warning text-dark' : 'bg-danger');
@@ -177,14 +207,31 @@
           <td class="text-center">${i + 1}</td>
           <td class="fw-bold">${evoEscHtml(r.unit || '-')}</td>
           <td>${evoEscHtml(r.profesi || '-')}</td>
-          <td class="text-center fw-bold">${r.kebutuhan ?? 0}</td>
-          <td class="text-center">${r.eksisting ?? 0}</td>
+          <td class="text-center fw-bold">${keb}</td>
+          <td class="text-center">${eks}</td>
           <td class="text-center ${selCls} fw-bold">${sel > 0 ? '+' + sel : sel}</td>
           <td><span class="badge ${badgeCls}">${evoEscHtml(r.status_pemenuhan || 'Optimal')} (${pct}%)</span></td>
           <td>${evoEscHtml(r.rekomendasi || '-')}</td>
         </tr>
       `;
     }).join('');
+
+    if (tfoot) {
+      const totSel = currentTotals.selisih;
+      tfoot.innerHTML = `
+        <tr>
+          <td colspan="3" class="text-end">Jumlah Total:</td>
+          <td class="text-center">${currentTotals.kebutuhan}</td>
+          <td class="text-center">${currentTotals.eksisting}</td>
+          <td class="text-center ${totSel < 0 ? 'text-danger' : 'text-success'}">${totSel > 0 ? '+' + totSel : totSel}</td>
+          <td colspan="2"></td>
+        </tr>
+      `;
+    }
+
+    if (infoEl) {
+      infoEl.textContent = `Menampilkan total ${filteredRows.length} formasi unit & profesi`;
+    }
   }
 
   function handleExportExcel() {
@@ -192,11 +239,16 @@
       evoAlert('Tidak ada data untuk diekspor.', 'info');
       return;
     }
+    const totSel = currentTotals.selisih > 0 ? `+${currentTotals.selisih}` : String(currentTotals.selisih);
     evoExportExcel(
       `Laporan_Pola_Ketenagaan_${new Date().toISOString().slice(0, 10)}.xls`,
       ['No', 'Unit / Instalasi', 'Profesi / Formasi', 'Kebutuhan', 'Eksisting', 'Selisih', 'Status Pemenuhan', 'Rekomendasi'],
       filteredRows.map((r, i) => [i + 1, r.unit || '-', r.profesi || '-', r.kebutuhan ?? 0, r.eksisting ?? 0, r.selisih ?? 0, `${r.status_pemenuhan || ''} (${r.persentase ?? 100}%)`, r.rekomendasi || '-']),
-      { title: 'Laporan Pola Ketenagaan', sheetName: 'Pola Ketenagaan' }
+      {
+        title: 'Laporan Pola Ketenagaan',
+        sheetName: 'Pola Ketenagaan',
+        footerRow: ['', '', 'Jumlah Total', currentTotals.kebutuhan, currentTotals.eksisting, totSel, '', '']
+      }
     );
   }
 
