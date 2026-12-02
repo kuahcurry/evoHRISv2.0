@@ -40,18 +40,38 @@
     height: 100%;
     object-fit: cover;
   }
+  #form-tambah-pegawai .biodata-row {
+    margin-bottom: 0.5rem;
+  }
+  #form-tambah-pegawai .biodata-label {
+    margin-bottom: 0;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #475569;
+  }
+  #form-tambah-pegawai .form-control-sm,
+  #form-tambah-pegawai .form-select-sm {
+    min-height: 34px;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.83rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.375rem;
+    color: #0f172a;
+  }
 </style>
 
 <template>
   <div class="container-fluid px-3 py-3">
     <!-- Header Page -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div id="vadd-page-header" class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
       <div>
         <h4 class="mb-1 text-primary fw-bold">
           <i class="fas fa-user-plus me-2"></i>Tambah Pegawai Baru
         </h4>
         <p class="text-muted mb-0 small">
-          Pendaftaran identitas, data kepegawaian, kontak domisili, dan pembuatan akun pegawai RS.
+          Pendaftaran biodata, penempatan kerja, riwayat pendidikan, pengalaman, keahlian, dan data keluarga pegawai RS.
         </p>
       </div>
       <div>
@@ -68,10 +88,10 @@
         <div class="card card-form-pegawai mb-3">
           <div class="card-header bg-light py-2">
             <div class="form-section-title mb-0">
-              <i class="fas fa-id-card text-primary"></i> Informasi Identitas & Biodata
+              <i class="fas fa-id-card text-primary"></i> Informasi Identitas &amp; Biodata
             </div>
           </div>
-          <div class="card-body text-center">
+          <div class="card-body text-center pb-2">
             <label class="form-label small fw-bold text-muted d-block mb-2">Foto Profil Pegawai</label>
             <div class="d-flex justify-content-center mb-2">
               <div class="avatar-upload-box" id="box-foto-profil" title="Klik untuk mengunggah foto profil">
@@ -86,139 +106,192 @@
             <input type="file" id="input-file-foto" class="d-none" accept="image/jpeg,image/png,image/jpg">
             <small class="text-muted d-block">Format didukung: JPG, PNG, JPEG</small>
           </div>
-          <div class="card-body">
-            <div class="row g-2 mb-2">
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">NIP Pegawai</label>
-                <input type="text" class="form-control form-control-sm" id="add-nip" placeholder="Nomor Induk Pegawai">
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Agama</label>
-                <select class="form-select form-select-sm" id="add-agama">
-                  <option value="">Pilih Agama</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="row g-2 mb-2">
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Nama Lengkap <span class="text-danger">*</span></label>
-                <input type="text" class="form-control form-control-sm" id="add-nama" required placeholder="Nama lengkap tanpa gelar">
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Gol. Darah</label>
-                <select class="form-select form-select-sm" id="add-goldar">
-                  <option value="">Pilih Golongan Darah</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="row g-2 mb-2">
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Tempat Lahir</label>
-                <input type="text" class="form-control form-control-sm" id="add-tempat-lahir" placeholder="Kota / Kabupaten Lahir">
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">No. Handphone / WhatsApp</label>
-                <div class="input-group input-group-sm">
-                  <span class="input-group-text"><i class="fas fa-phone text-muted"></i></span>
-                  <input type="text" class="form-control" id="add-hp" placeholder="Contoh: 081234567890">
+          <div class="card-body pt-2">
+            <div class="row g-4">
+              <!-- Kolom Kiri -->
+              <div class="col-lg-6">
+                <div class="row biodata-row align-items-center">
+                  <label for="add-nip" class="col-sm-4 col-form-label col-form-label-sm biodata-label">NIP <span class="text-danger">*</span></label>
+                  <div class="col-sm-8">
+                    <input type="text" class="form-control form-control-sm" id="add-nip" required placeholder="Nomor Induk Pegawai">
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-nama" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Nama <span class="text-danger">*</span></label>
+                  <div class="col-sm-8">
+                    <input type="text" class="form-control form-control-sm" id="add-nama" required placeholder="Nama lengkap pegawai">
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-tempat-lahir" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Tempat Lahir</label>
+                  <div class="col-sm-8">
+                    <input type="text" class="form-control form-control-sm" id="add-tempat-lahir" placeholder="Kota / Kabupaten Lahir">
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-tgl-lahir" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Tgl Lahir</label>
+                  <div class="col-sm-8">
+                    <input type="date" class="form-control form-control-sm" id="add-tgl-lahir">
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-jk" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Jenis Kelamin</label>
+                  <div class="col-sm-8">
+                    <select class="form-select form-select-sm" id="add-jk">
+                      <option value="1">Laki-laki</option>
+                      <option value="2">Perempuan</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-alamat" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Alamat Sesuai KTP</label>
+                  <div class="col-sm-8">
+                    <input type="text" class="form-control form-control-sm" id="add-alamat" placeholder="Alamat sesuai KTP">
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-alamat-domisili" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Alamat Domisili</label>
+                  <div class="col-sm-8">
+                    <input type="text" class="form-control form-control-sm" id="add-alamat-domisili" placeholder="Alamat tempat tinggal saat ini">
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-provinsi" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Provinsi</label>
+                  <div class="col-sm-8">
+                    <select class="form-select form-select-sm" id="add-provinsi" readonly="false">
+                      <option value="">Pilih Provinsi</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-kabupaten" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Kabupaten</label>
+                  <div class="col-sm-8">
+                    <select class="form-select form-select-sm" id="add-kabupaten" readonly="false">
+                      <option value="">Pilih Provinsi Dahulu</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-kecamatan" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Kecamatan</label>
+                  <div class="col-sm-8">
+                    <select class="form-select form-select-sm" id="add-kecamatan" readonly="false">
+                      <option value="">Pilih Kabupaten Dahulu</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-kelurahan" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Desa/Kelurahan</label>
+                  <div class="col-sm-8">
+                    <select class="form-select form-select-sm" id="add-kelurahan" readonly="false">
+                      <option value="">Pilih Kecamatan Dahulu</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-status-nikah" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Status Perkawinan</label>
+                  <div class="col-sm-8">
+                    <select class="form-select form-select-sm" id="add-status-nikah">
+                      <option value="">Pilih Status Pernikahan</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-jumlah-anak" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Jumlah Anak</label>
+                  <div class="col-sm-8">
+                    <input type="number" min="0" class="form-control form-control-sm" id="add-jumlah-anak" placeholder="0">
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div class="row g-2 mb-2">
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Tanggal Lahir</label>
-                <input type="date" class="form-control form-control-sm" id="add-tgl-lahir">
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Status Nikah</label>
-                <select class="form-select form-select-sm" id="add-status-nikah">
-                  <option value="">Pilih Status Pernikahan</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="row g-3 mb-2">
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Jenis Kelamin</label>
-                <select class="form-select form-select-sm" id="add-jk">
-                  <option value="1">Laki-laki</option>
-                  <option value="2">Perempuan</option>
-                </select>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Email Aktif</label>
-                <div class="input-group input-group-sm">
-                  <span class="input-group-text"><i class="fas fa-envelope text-muted"></i></span>
-                  <input type="email" class="form-control" id="add-email" placeholder="nama@email.com">
+              <!-- Kolom Kanan -->
+              <div class="col-lg-6">
+                <div class="row biodata-row align-items-center">
+                  <label for="add-agama" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Agama</label>
+                  <div class="col-sm-8">
+                    <select class="form-select form-select-sm" id="add-agama">
+                      <option value="">Pilih Agama</option>
+                    </select>
+                  </div>
                 </div>
-              </div>
-            </div>
-
-            <div class="row g-2 mb-2">
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Provinsi</label>
-                <select class="form-select form-select-sm" id="add-provinsi" readonly="false">
-                  <option value="">Pilih Provinsi</option>
-                </select>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Kabupaten / Kota</label>
-                <select class="form-select form-select-sm" id="add-kabupaten" readonly="false">
-                  <option value="">Pilih Provinsi Dahulu</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="row g-2 mb-2">
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Kecamatan</label>
-                <select class="form-select form-select-sm" id="add-kecamatan" readonly="false">
-                  <option value="">Pilih Kabupaten Dahulu</option>
-                </select>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Kelurahan / Desa</label>
-                <select class="form-select form-select-sm" id="add-kelurahan" readonly="false">
-                  <option value="">Pilih Kecamatan Dahulu</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="row g-2 mb-2">
-              <div class="col-md-6 mb-2">
-                <label class="form-label small fw-semibold text-muted mb-1">Alamat Domisili Lengkap (Jalan, RT/RW)</label>
-                <textarea class="form-control form-control-sm" id="add-alamat" rows="2" placeholder="Nama Jalan, No. Rumah, RT/RW"></textarea>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Kode Pos</label>
-                <input type="text" class="form-control form-control-sm" id="add-kodepos" placeholder="Kode Pos">
-              </div>
-            </div>
-
-            <div class="row g-2 mb-2">
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Jenis Identitas</label>
-                <select class="form-select form-select-sm" id="add-identitas">
-                  <option value="">Pilih Jenis Identitas</option>
-                </select>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">NPWP</label>
-                <input type="text" class="form-control form-control-sm" id="add-npwp" placeholder="Nomor Pokok Wajib Pajak">
-              </div>
-            </div>
-
-            <div class="row g-2">
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Nomor Identitas</label>
-                <input type="text" class="form-control form-control-sm" id="add-nik" placeholder="Masukkan digit Nomor Identitas...">
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-muted mb-1">Tanggal Masuk</label>
-                <input type="date" class="form-control form-control-sm" id="add-tgl-masuk">
+                <div class="row biodata-row align-items-center">
+                  <label for="add-goldar" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Gol. Darah</label>
+                  <div class="col-sm-8">
+                    <select class="form-select form-select-sm" id="add-goldar">
+                      <option value="">Pilih Golongan Darah</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-telp" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Telp</label>
+                  <div class="col-sm-8">
+                    <input type="text" class="form-control form-control-sm" id="add-telp" placeholder="Nomor telepon rumah">
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-hp" class="col-sm-4 col-form-label col-form-label-sm biodata-label">HP</label>
+                  <div class="col-sm-8">
+                    <input type="text" class="form-control form-control-sm" id="add-hp" placeholder="Contoh: 081234567890">
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-email" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Email</label>
+                  <div class="col-sm-8">
+                    <input type="email" class="form-control form-control-sm" id="add-email" placeholder="nama@email.com">
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-kodepos" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Kode Pos</label>
+                  <div class="col-sm-8">
+                    <input type="text" class="form-control form-control-sm" id="add-kodepos" placeholder="Kode Pos">
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-npwp" class="col-sm-4 col-form-label col-form-label-sm biodata-label">NPWP</label>
+                  <div class="col-sm-8">
+                    <input type="text" class="form-control form-control-sm" id="add-npwp" placeholder="Nomor Pokok Wajib Pajak">
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-identitas" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Identitas</label>
+                  <div class="col-sm-8">
+                    <select class="form-select form-select-sm" id="add-identitas">
+                      <option value="">Pilih Jenis Identitas</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-nik" class="col-sm-4 col-form-label col-form-label-sm biodata-label">No. Identitas</label>
+                  <div class="col-sm-8">
+                    <input type="text" class="form-control form-control-sm" id="add-nik" placeholder="Masukkan Nomor Identitas...">
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-no-rekening" class="col-sm-4 col-form-label col-form-label-sm biodata-label">No. Rekening</label>
+                  <div class="col-sm-8">
+                    <input type="text" class="form-control form-control-sm" id="add-no-rekening" placeholder="Nomor Rekening Bank">
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-nama-bank" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Nama Bank</label>
+                  <div class="col-sm-8">
+                    <input type="text" class="form-control form-control-sm" id="add-nama-bank" placeholder="Contoh: BRI, BNI, Mandiri">
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-status-aktif" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Status Aktif Peg.</label>
+                  <div class="col-sm-8">
+                    <select class="form-select form-select-sm" id="add-status-aktif">
+                      <option value="1">Aktif</option>
+                      <option value="0">Non-Aktif</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="row biodata-row align-items-center">
+                  <label for="add-upload-ktp" class="col-sm-4 col-form-label col-form-label-sm biodata-label">Upload KTP</label>
+                  <div class="col-sm-8">
+                    <input type="file" class="form-control form-control-sm" id="add-upload-ktp" accept="image/jpeg,image/png,image/webp,application/pdf">
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -296,9 +369,9 @@
               <div class="col-md-6">
                 <label class="form-label small fw-semibold text-muted mb-1">Jenis Penempatan</label>
                 <select class="form-select form-select-sm" id="add-jenis-penempatan">
-                  <option value="Tetap">Tetap</option>
-                  <option value="Kontrak">Kontrak</option>
-                  <option value="Mutasi">Mutasi</option>
+                  <option value="1">Tetap</option>
+                  <option value="2">Kontrak</option>
+                  <option value="3">Mutasi</option>
                 </select>
               </div>
               <div class="col-md-6">
@@ -310,7 +383,11 @@
             </div>
 
             <div class="row g-2 mb-2">
-              <div class="col-md-12">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Tanggal Masuk</label>
+                <input type="date" class="form-control form-control-sm" id="add-tgl-masuk">
+              </div>
+              <div class="col-md-6">
                 <label class="form-label small fw-semibold text-muted mb-1">Upload Dokumen</label>
                 <input type="file" class="form-control form-control-sm" id="add-upload-dokumen">
               </div>
@@ -496,10 +573,6 @@
                 <label class="form-label small fw-semibold text-muted mb-1">Gol. Darah</label>
                 <select class="form-select form-select-sm" id="add-keluarga-goldar">
                   <option value="">Pilih Gol. Darah</option>
-                  <option value="A">A</option>
-                  <option value="B">B</option>
-                  <option value="AB">AB</option>
-                  <option value="O">O</option>
                 </select>
               </div>
             </div>
@@ -560,7 +633,7 @@
   let rowSeq = 0;
 
   const STATIC_SELECT_IDS = [
-    'add-agama', 'add-identitas', 'add-goldar', 'add-status-nikah', 'add-jk',
+    'add-agama', 'add-identitas', 'add-goldar', 'add-status-nikah', 'add-jk', 'add-status-aktif',
     'add-provinsi', 'add-kabupaten', 'add-kecamatan', 'add-kelurahan',
     'add-bagian', 'add-sub-bagian', 'add-jabatan', 'add-pangkat', 'add-golongan',
     'add-eselon', 'add-status-pegawai', 'add-jenis-pegawai', 'add-jenis-penempatan', 'add-lokasi',
@@ -668,10 +741,10 @@
 
     provEl?.addEventListener('change', async (e) => {
       const kd = e.target.value;
+      clearDropdown(kecEl, 'Pilih Kecamatan');
+      clearDropdown(kelEl, 'Pilih Kelurahan');
       if (!kd) {
         clearDropdown(kabEl, 'Pilih Kabupaten');
-        clearDropdown(kecEl, 'Pilih Kecamatan');
-        clearDropdown(kelEl, 'Pilih Kelurahan');
         return;
       }
       try {
@@ -685,9 +758,9 @@
 
     kabEl?.addEventListener('change', async (e) => {
       const kd = e.target.value;
+      clearDropdown(kelEl, 'Pilih Kelurahan');
       if (!kd) {
         clearDropdown(kecEl, 'Pilih Kecamatan');
-        clearDropdown(kelEl, 'Pilih Kelurahan');
         return;
       }
       try {
@@ -725,9 +798,28 @@
       try {
         const res = await httpGet(`${apiUrl}/cPegawai/get_sub_bagian?kd_bagian=${encodeURIComponent(kd)}`);
         const list = Array.isArray(res?.data) ? res.data : [];
-        fillDropdown('add-sub-bagian', list, 'KD_SUB_BAGIAN', 'SUB_BAGIAN', 'Pilih Sub Bagian');
+        fillDropdown('add-sub-bagian', list, 'KD_SUBBAGIAN', 'SUBBAGIAN', 'Pilih Sub Bagian');
       } catch (err) {
         console.error('Error loading sub bagian:', err);
+      }
+    });
+
+    const jenjangEl = document.getElementById('add-jenjang-pendidikan');
+    jenjangEl?.addEventListener('change', async (e) => {
+      const kd = e.target.value;
+      try {
+        const url = kd
+          ? `${apiUrl}/cPegawai/get_jurusan?kd_jenjang=${encodeURIComponent(kd)}`
+          : `${apiUrl}/cPegawai/get_jurusan`;
+        const res = await httpGet(url);
+        let list = Array.isArray(res?.data) ? res.data : (Array.isArray(res?.data?.data) ? res.data.data : []);
+        if (kd && list.length === 0) {
+          const allRes = await httpGet(`${apiUrl}/cPegawai/get_jurusan`);
+          list = Array.isArray(allRes?.data) ? allRes.data : (Array.isArray(allRes?.data?.data) ? allRes.data.data : []);
+        }
+        fillDropdown('add-jurusan', list, 'KD_JURUSAN', 'JURUSAN', 'Pilih Jurusan');
+      } catch (err) {
+        console.error('Error loading jurusan:', err);
       }
     });
   }
@@ -901,10 +993,10 @@
 
     provEl?.addEventListener('change', async (e) => {
       const kd = e.target.value;
+      clearDropdown(kecEl, 'Pilih Kecamatan');
+      clearDropdown(kelEl, 'Pilih Kelurahan');
       if (!kd) {
         clearDropdown(kabEl, 'Pilih Kabupaten');
-        clearDropdown(kecEl, 'Pilih Kecamatan');
-        clearDropdown(kelEl, 'Pilih Kelurahan');
         return;
       }
       try {
@@ -918,9 +1010,9 @@
 
     kabEl?.addEventListener('change', async (e) => {
       const kd = e.target.value;
+      clearDropdown(kelEl, 'Pilih Kelurahan');
       if (!kd) {
         clearDropdown(kecEl, 'Pilih Kecamatan');
-        clearDropdown(kelEl, 'Pilih Kelurahan');
         return;
       }
       try {
@@ -1140,30 +1232,32 @@
 
     formData.append('nip', nip);
     formData.append('nama', nama);
-    formData.append('gelar_depan', document.getElementById('add-gelar-depan')?.value.trim() || '');
-    formData.append('gelar_belakang', document.getElementById('add-gelar-belakang')?.value.trim() || '');
-    formData.append('no_identitas', document.getElementById('add-nik')?.value.trim() || '');
-    formData.append('kd_identitas', document.getElementById('add-identitas')?.value || '1');
-    formData.append('no_kk', document.getElementById('add-kk')?.value.trim() || '');
-    formData.append('jenis_kelamin', document.getElementById('add-jk')?.value || '1');
     formData.append('tempat_lahir', document.getElementById('add-tempat-lahir')?.value.trim() || '');
     formData.append('tgl_lahir', document.getElementById('add-tgl-lahir')?.value || '');
-    formData.append('kd_agama', document.getElementById('add-agama')?.value || '1');
-    formData.append('kd_golda', document.getElementById('add-goldar')?.value || '1');
-    formData.append('rhesus', document.getElementById('add-rhesus')?.value || '+');
-    formData.append('kd_status_perkawinan', document.getElementById('add-status-nikah')?.value || '1');
-
-    formData.append('handphone', document.getElementById('add-hp')?.value.trim() || '');
-    formData.append('email', document.getElementById('add-email')?.value.trim() || '');
+    formData.append('jenis_kelamin', document.getElementById('add-jk')?.value || '1');
     formData.append('alamat', document.getElementById('add-alamat')?.value.trim() || '');
+    formData.append('alamat_domisili', document.getElementById('add-alamat-domisili')?.value.trim() || '');
     formData.append('kd_provinsi', document.getElementById('add-provinsi')?.value || '');
     formData.append('kd_kabupaten', document.getElementById('add-kabupaten')?.value || '');
     formData.append('kd_kecamatan', document.getElementById('add-kecamatan')?.value || '');
     formData.append('kd_kelurahan', document.getElementById('add-kelurahan')?.value || '');
+    formData.append('kd_status_perkawinan', document.getElementById('add-status-nikah')?.value || '');
+    formData.append('jumlah_anak', document.getElementById('add-jumlah-anak')?.value.trim() ?? '');
+
+    formData.append('kd_agama', document.getElementById('add-agama')?.value || '');
+    formData.append('kd_golda', document.getElementById('add-goldar')?.value || '');
+    formData.append('telephone', document.getElementById('add-telp')?.value.trim() || '');
+    formData.append('handphone', document.getElementById('add-hp')?.value.trim() || '');
+    formData.append('email', document.getElementById('add-email')?.value.trim() || '');
     formData.append('kodepos', document.getElementById('add-kodepos')?.value.trim() || '');
-    formData.append('npwp', document.getElementById('add-npwp')?.value.trim() || '');
-    formData.append('bpjs_kes', document.getElementById('add-bpjs-kes')?.value.trim() || '');
-    formData.append('bpjs_tk', document.getElementById('add-bpjs-tk')?.value.trim() || '');
+    formData.append('no_npwp', document.getElementById('add-npwp')?.value.trim() || '');
+    formData.append('kd_identitas', document.getElementById('add-identitas')?.value || '');
+    formData.append('no_identitas', document.getElementById('add-nik')?.value.trim() || '');
+    formData.append('no_rekening', document.getElementById('add-no-rekening')?.value.trim() || '');
+    formData.append('nama_bank', document.getElementById('add-nama-bank')?.value.trim() || '');
+    formData.append('status_aktif', document.getElementById('add-status-aktif')?.value || '1');
+    const fileKtp = document.getElementById('add-upload-ktp')?.files?.[0];
+    if (fileKtp) formData.append('file_ktp', fileKtp);
 
     formData.append('kd_bagian', document.getElementById('add-bagian')?.value || '');
     formData.append('kd_subbagian', document.getElementById('add-sub-bagian')?.value || '');
@@ -1174,23 +1268,27 @@
     formData.append('kd_status_pegawai', document.getElementById('add-status-pegawai')?.value || '');
     formData.append('kd_jenis_pegawai', document.getElementById('add-jenis-pegawai')?.value || '');
     formData.append('kd_lokasi', document.getElementById('add-lokasi')?.value || '');
-    formData.append('jenis_penempatan', document.getElementById('add-jenis-penempatan')?.value || 'Tetap');
+    formData.append('jenis_penempatan', document.getElementById('add-jenis-penempatan')?.value || '1');
     formData.append('tgl_masuk', document.getElementById('add-tgl-masuk')?.value || '');
-    const fileSk = (document.getElementById('add-file-sk') || document.getElementById('add-upload-dokumen'))?.files?.[0];
+    const fileSk = document.getElementById('add-upload-dokumen')?.files?.[0];
     if (fileSk) formData.append('file_penempatan', fileSk);
 
     formData.append('nama_lembaga', document.getElementById('add-pendidikan')?.value.trim() || '');
     formData.append('kd_jenjang', document.getElementById('add-jenjang-pendidikan')?.value || '');
     formData.append('kd_jenis_pendidikan', document.getElementById('add-jenis-pendidikan')?.value || '');
     formData.append('kd_status_lulus', document.getElementById('add-status-lulus')?.value || '');
-    formData.append('kd_jurusan', document.getElementById('add-jurusan')?.value || '');
+    const jurEl = document.getElementById('add-jurusan');
+    const kdJur = jurEl?.value || '';
+    const jurText = (jurEl && kdJur && jurEl.selectedIndex > 0) ? (jurEl.options[jurEl.selectedIndex]?.text || '') : '';
+    formData.append('kd_jurusan', kdJur);
+    formData.append('jurusan', jurText);
     formData.append('ipk', document.getElementById('add-ipk')?.value.trim() || '');
-    formData.append('periode_mulai', (document.getElementById('add-pendidikan-mulai') || document.getElementById('add-tgl-periode'))?.value || '');
-    formData.append('periode_sampai', (document.getElementById('add-pendidikan-sampai') || document.getElementById('add-sampai-dengan'))?.value || '');
+    formData.append('periode_mulai', document.getElementById('add-tgl-periode')?.value || '');
+    formData.append('periode_sampai', document.getElementById('add-sampai-dengan')?.value || '');
     formData.append('alamat_lembaga', document.getElementById('add-alamat-lembaga')?.value.trim() || '');
     formData.append('nama_pejabat', document.getElementById('add-nama-pejabat')?.value.trim() || '');
     formData.append('no_ijazah', document.getElementById('add-no-ijazah')?.value.trim() || '');
-    const filePdk = (document.getElementById('add-pendidikan-upload') || document.getElementById('add-upload-ijazah'))?.files?.[0];
+    const filePdk = document.getElementById('add-upload-ijazah')?.files?.[0];
     if (filePdk) formData.append('file_pendidikan', filePdk);
 
     const listPengalaman = [];
@@ -1253,7 +1351,7 @@
     const itemKhlEls = document.querySelectorAll('#container-keahlian-list .item-keahlian');
     itemKhlEls.forEach((el) => {
       const namaKhl = el.querySelector('.field-keahlian-nama')?.value.trim() || '';
-      const kdStatus = el.querySelector('.field-keahlian-status')?.value || '1';
+      const kdStatus = el.querySelector('.field-keahlian-status')?.value || '';
       const ket = el.querySelector('.field-keahlian-keterangan')?.value.trim() || '';
       const fileInput = el.querySelector('.field-keahlian-upload');
       const fileKhl = fileInput?.files?.[0];
@@ -1281,15 +1379,15 @@
     }
 
     formData.append('nama_keluarga', document.getElementById('add-keluarga-nama')?.value.trim() || '');
-    formData.append('keluarga_hubungan', document.getElementById('add-keluarga-hubungan')?.value || '1');
+    formData.append('keluarga_hubungan', document.getElementById('add-keluarga-hubungan')?.value || '');
     formData.append('keluarga_tempat_lahir', document.getElementById('add-keluarga-tempat-lahir')?.value.trim() || '');
     formData.append('keluarga_tgl_lahir', document.getElementById('add-keluarga-tgl-lahir')?.value || '');
-    formData.append('keluarga_jk', document.getElementById('add-keluarga-jk')?.value || '1');
-    formData.append('keluarga_pekerjaan', document.getElementById('add-keluarga-pekerjaan')?.value || '1');
-    formData.append('keluarga_pendidikan', document.getElementById('add-keluarga-pendidikan')?.value || '1');
-    formData.append('keluarga_goldar', document.getElementById('add-keluarga-goldar')?.value || '1');
-    formData.append('keluarga_status_asuransi', document.getElementById('add-keluarga-status-asuransi')?.value || '1');
-    formData.append('keluarga_nama_asuransi', document.getElementById('add-keluarga-nama-asuransi')?.value || '1');
+    formData.append('keluarga_jk', document.getElementById('add-keluarga-jk')?.value || '');
+    formData.append('keluarga_pekerjaan', document.getElementById('add-keluarga-pekerjaan')?.value || '');
+    formData.append('keluarga_pendidikan', document.getElementById('add-keluarga-pendidikan')?.value || '');
+    formData.append('keluarga_goldar', document.getElementById('add-keluarga-goldar')?.value || '');
+    formData.append('keluarga_status_asuransi', document.getElementById('add-keluarga-status-asuransi')?.value || '');
+    formData.append('keluarga_nama_asuransi', document.getElementById('add-keluarga-nama-asuransi')?.value || '');
     const fileKel = document.getElementById('add-keluarga-upload')?.files?.[0];
     if (fileKel) formData.append('file_keluarga', fileKel);
 
@@ -1344,8 +1442,10 @@
     if (form) form.reset();
 
     selectedFotoFile = null;
-    const fileFotoInput = document.getElementById('input-file-foto');
-    if (fileFotoInput) fileFotoInput.value = '';
+    ['input-file-foto', 'add-upload-ktp', 'add-upload-dokumen', 'add-upload-ijazah', 'add-keluarga-upload'].forEach(fileId => {
+      const fInput = document.getElementById(fileId);
+      if (fInput) fInput.value = '';
+    });
     const imgPreview = document.getElementById('img-preview-foto');
     if (imgPreview) {
       imgPreview.src = '';
@@ -1358,7 +1458,12 @@
 
     STATIC_SELECT_IDS.forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.value = (id === 'add-jk' ? '1' : (id === 'add-jenis-penempatan' ? 'Tetap' : ''));
+      if (!el) return;
+      if (id === 'add-jk' || id === 'add-status-aktif' || id === 'add-jenis-penempatan') {
+        el.value = '1';
+      } else {
+        el.value = '';
+      }
     });
 
     clearDropdown('add-kabupaten', 'Pilih Kabupaten');
@@ -1386,6 +1491,11 @@
   }
 
   function bindEvents() {
+    const formEl = document.getElementById('form-tambah-pegawai');
+    if (formEl && formEl.closest('.modal-body')) {
+      document.getElementById('vadd-page-header')?.classList.add('d-none');
+    }
+
     document.getElementById('btn-kembali-direktori')?.addEventListener('click', handleTutupForm);
     document.getElementById('btn-batal-add')?.addEventListener('click', handleTutupForm);
 
@@ -1416,16 +1526,10 @@
       });
     }
 
-    document.getElementById('form-tambah-pegawai')?.addEventListener('submit', submitFormPegawai);
-    document.getElementById('btn-simpan-add-pegawai')?.addEventListener('click', (e) => {
-      const form = document.getElementById('form-tambah-pegawai');
-      if (form && !form.checkValidity()) {
-        form.reportValidity();
-        return;
-      }
-      e.preventDefault();
-      submitFormPegawai(e);
-    });
+    if (formEl && !formEl._hasSubmitListener) {
+      formEl._hasSubmitListener = true;
+      formEl.addEventListener('submit', submitFormPegawai);
+    }
   }
 
   window.vaddpegawai = {

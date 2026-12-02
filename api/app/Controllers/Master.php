@@ -90,12 +90,16 @@ class Master extends BaseController
             return sendResponse(400, 'Data input tidak valid atau kosong');
         }
 
-        $success = $this->model->saveData($tableConf, $saveData, $id);
-        if ($success) {
-            return sendResponse(200, ['status' => true, 'message' => 'Data berhasil disimpan']);
-        }
+        try {
+            $success = $this->model->saveData($tableConf, $saveData, $id);
+            if ($success) {
+                return sendResponse(200, ['status' => true, 'message' => 'Data berhasil disimpan']);
+            }
 
-        return sendResponse(304, 'Gagal menyimpan data');
+            return sendResponse(304, 'Gagal menyimpan data');
+        } catch (\Throwable $e) {
+            return sendResponse(500, ['status' => false, 'message' => $e->getMessage()], $e->getMessage());
+        }
     }
 
     /**
@@ -123,11 +127,15 @@ class Master extends BaseController
             return sendResponse(400, 'Parameter ID tidak ditemukan');
         }
 
-        $success = $this->model->deleteData($tableConf, $id);
-        if ($success) {
-            return sendResponse(200, ['status' => true, 'message' => 'Data berhasil dihapus']);
-        }
+        try {
+            $success = $this->model->deleteData($tableConf, $id);
+            if ($success) {
+                return sendResponse(200, ['status' => true, 'message' => 'Data berhasil dihapus']);
+            }
 
-        return sendResponse(305, 'Gagal menghapus data');
+            return sendResponse(305, 'Gagal menghapus data');
+        } catch (\Throwable $e) {
+            return sendResponse(500, ['status' => false, 'message' => $e->getMessage()], $e->getMessage());
+        }
     }
 }

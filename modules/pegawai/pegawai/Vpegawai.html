@@ -1,8 +1,4 @@
 <style>
-  body {
-    overflow: hidden !important;
-  }
-
   .card-pegawai {
     border-radius: 0.5rem;
     box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
@@ -80,11 +76,10 @@
 </style>
 
 <template>
-  <!-- 1. Jarak aman diubah ke 115px untuk menyerap bug pembulatan pixel di Chrome saat zoom 67% -->
-  <div class="container-fluid px-3 py-3 d-flex flex-column" style="height: calc(100vh - 115px) !important; max-height: calc(100vh - 115px) !important; overflow: visible !important;">
+  <div class="container-fluid px-3 py-3">
 
     <!-- SECTION 1: DIREKTORI LIST PEGAWAI -->
-    <div id="section-list-pegawai" class="d-flex flex-column flex-grow-1" style="min-height: 0 !important; max-height: 100% !important; overflow: visible !important;">
+    <div id="section-list-pegawai" class="d-flex flex-column" style="overflow: visible !important;">
 
       <!-- Header Page Utama -->
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2 flex-shrink-0">
@@ -165,7 +160,7 @@
         </div>
 
         <!-- Table Responsive (HANYA AREA INI YANG AKAN ADA SCROLL BAR) -->
-        <div class="table-responsive bg-white mb-0 flex-grow-1" style="min-height: 0 !important; overflow-y: auto !important; overflow-x: auto !important;">
+        <div class="table-responsive bg-white mb-0" style="max-height: calc(100vh - 330px); overflow-y: auto; overflow-x: auto;">
           <table class="table table-hover table-striped align-middle table-pegawai mb-0 text-nowrap">
             <thead class="table-light sticky-top" style="z-index: 1;">
               <tr>
@@ -226,7 +221,7 @@
     </div>
 
     <!-- SECTION 2: EXPANDABLE DETAIL / EDIT PEGAWAI INLINE -->
-    <div id="section-detail-pegawai" class="d-none flex-column flex-grow-1" style="min-height: 0; overflow: hidden;">
+    <div id="section-detail-pegawai" class="d-none pb-4">
       <div class="card border-0 shadow-sm mb-3 flex-shrink-0">
         <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2 bg-white rounded-3 border">
           <div class="d-flex align-items-center">
@@ -246,7 +241,7 @@
         </div>
       </div>
 
-      <div id="container-detail-inline" class="flex-grow-1" style="min-height: 0; overflow-y: auto;">
+      <div id="container-detail-inline">
         <!-- VdetailPegawai will be injected here -->
       </div>
     </div>
@@ -594,6 +589,8 @@
   function expandEditPegawai(id, nama) {
     if (!id) return;
     sessionStorage.setItem('selected_pegawai_id', id);
+    sessionStorage.setItem('vpegawai_editing_id', String(id));
+    sessionStorage.setItem('vpegawai_editing_nama', nama || '');
     window.selected_pegawai_id = id;
 
     const sectionList = document.getElementById('section-list-pegawai');
@@ -610,11 +607,13 @@
       if (typeof loadModule === 'function') {
         loadModule('modules/pegawai/pegawai/VdetailPegawai', '#container-detail-inline');
       }
-      sectionDetail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
 
   function collapseDetailPegawai() {
+    sessionStorage.removeItem('vpegawai_editing_id');
+    sessionStorage.removeItem('vpegawai_editing_nama');
     const sectionList = document.getElementById('section-list-pegawai');
     const sectionDetail = document.getElementById('section-detail-pegawai');
     const container = document.getElementById('container-detail-inline');
@@ -624,7 +623,7 @@
     if (sectionList) {
       sectionList.classList.remove('d-none');
       loadData(state.page);
-      sectionList.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
 
@@ -632,7 +631,7 @@
     if (!id) return;
     try {
       evoShowLoader();
-      const rs = await httpPost(`${config.api_url}/cTambahPegawai/print/${id}`, { id: id });
+      const rs = await httpPost(`${apiUrl}/cTambahPegawai/print/${id}`, { id: id });
       evoHideLoader();
       if (rs && rs.code === 200 && rs.data && rs.data.length > 0 && rs.data[0].file) {
         let fileUrl = rs.data[0].file;
@@ -640,6 +639,7 @@
           const parsed = new URL(fileUrl);
           fileUrl = `${window.location.origin}${parsed.pathname}${parsed.search}`;
         } catch (e) {}
+        fileUrl += `${fileUrl.includes('?') ? '&' : '?'}v=${Date.now()}`;
         window.open(fileUrl, '_blank');
       } else {
         const msg = (rs && rs.message) ? rs.message : 'Gagal mencetak riwayat pegawai.';
@@ -648,7 +648,7 @@
     } catch (err) {
       evoHideLoader();
       console.error('Error saat mencetak riwayat:', err);
-      window.open(`${config.api_url}/cTambahPegawai/print/${id}`, '_blank');
+      window.open(`${apiUrl}/cTambahPegawai/print/${id}`, '_blank');
     }
   }
 
@@ -973,4 +973,9 @@
   bindEvents();
   initMasterFilters();
   loadData(1);
+
+  const editingId = sessionStorage.getItem('vpegawai_editing_id');
+  if (editingId) {
+    expandEditPegawai(editingId, sessionStorage.getItem('vpegawai_editing_nama') || '');
+  }
 </script>

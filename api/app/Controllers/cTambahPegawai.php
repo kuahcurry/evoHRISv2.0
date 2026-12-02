@@ -376,323 +376,92 @@ class cTambahPegawai extends BaseController
     }
 
     /**
-     * Engine Cetak Laporan Riwayat Pegawai Bawaan Evotek (Helper printing)
+     * Cetak Laporan Riwayat Pegawai dalam format PDF A4 (Pure-PHP via RiwayatPdfBuilder)
      */
     public function print($param_id = null)
     {
-        helper('printing');
+        try {
+            helper('printing');
 
-        $id = $param_id ?: $this->request->getPost('id') ?: $this->request->getGet('id') ?: $this->request->getPost('no_auto') ?: $this->request->getGet('no_auto');
-        if (empty($id)) {
-            return sendResponse(400, null, 'ID atau No Auto Pegawai tidak ditentukan');
-        }
+            $id = $param_id
+                ?: $this->request->getPost('id')
+                ?: $this->request->getGet('id')
+                ?: $this->request->getPost('no_auto')
+                ?: $this->request->getGet('no_auto');
 
-        $payload = $this->getRiwayatData($id);
-        if (empty($payload)) {
-            return sendResponse(404, null, 'Data pegawai tidak ditemukan');
-        }
+            if (empty($id)) {
+                return sendResponse(400, null, 'ID atau No Auto Pegawai tidak ditentukan');
+            }
 
-        $p = $payload['pegawai'];
-        $idPeg = $p['ID_PEGAWAI'] ?? $p['NO_AUTO'] ?? $id;
+            $payload = $this->getRiwayatData($id);
+            if (empty($payload)) {
+                return sendResponse(404, null, 'Data pegawai tidak ditemukan');
+            }
 
-        // Helpers format tanggal
-        $formatTgl = function ($tgl) {
-            if (empty($tgl) || $tgl == '0000-00-00' || $tgl == '1970-01-01') return '-';
-            $ts = strtotime($tgl);
-            return $ts ? date('d-m-Y', $ts) : $tgl;
-        };
+            $p = $payload['pegawai'];
+            $idPeg = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($p['ID_PEGAWAI'] ?? $p['NO_AUTO'] ?? $id));
+            if ($idPeg === '') {
+                $idPeg = 'pegawai';
+            }
 
-        $formatTglIndo = function ($tgl) {
-            if (empty($tgl) || $tgl == '0000-00-00') return '-';
-            $bulan = [
-                1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-                'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+            $root = getenv('app.root');
+            if (empty($root) || !is_dir($root)) {
+                $root = realpath(dirname(__DIR__, 2)) ?: rtrim(ROOTPATH, '\\/');
+            }
+            $root = rtrim(str_replace('\\', '/', $root), '/');
+
+            $instansi = [
+                'nama_rs_pemerintah'    => env('app.nama_rs_pemerintah') ?: 'PEMERINTAH KABUPATEN PULAU TALIABU',
+                'nama_rs'               => env('app.nama_rs') ?: 'UOBK RUMAH SAKIT UMUM DAERAH',
+                'alamat_rs'             => env('app.alamat_rs') ?: 'Jl. Lintas Selatan, Desa Ratahaya, Maluku Utara',
+                'telp_rs'               => env('app.telp_rs') ?: '085211917591',
+                'email_rs'              => env('app.email_rs') ?: 'rsud.pulautaliabu@gmail.com',
+                'kota_rs'               => env('app.kota_rs') ?: 'PULAU TALIABU',
+                'logo_path'             => $root . '/assets/logo_bobong.png',
+                'pejabat_penandatangan' => env('app.pejabat_sdm') ?: 'Drs. H. M. Ridwan, M.Si',
+                'nip_penandatangan'     => env('app.nip_sdm') ?: '19750815 199903 1 004',
             ];
-            $ts = strtotime($tgl);
-            if (!$ts) return $tgl;
-            $d = date('j', $ts);
-            $m = (int)date('n', $ts);
-            $y = date('Y', $ts);
-            return "{$d} " . ($bulan[$m] ?? '') . " {$y}";
-        };
 
-        // Identitas Instansi
-        $nama_rs_pemerintah = env('app.nama_rs_pemerintah') ?: 'PEMERINTAH KABUPATEN PULAU TALIABU';
-        $nama_rs = env('app.nama_rs') ?: 'UOBK RUMAH SAKIT UMUM DAERAH';
-        $alamat_rs = env('app.alamat_rs') ?: 'Jl. Lintas Selatan, Desa Ratahaya, Maluku Utara';
-        $telp_rs = env('app.telp_rs') ?: '085211917591';
-        $email_rs = env('app.email_rs') ?: 'rsud.pulautaliabu@gmail.com';
-        $kota_rs = env('app.kota_rs') ?: 'PULAU TALIABU';
-        $logo_rs = env('app.logo_rs') ?: 'http://127.0.0.1:8099/evoHRIS_v2.1/api/assets/logo_bobong.png';
-        $tgl_cetak = date('d-m-Y H:i') . ' WIB';
-        $tgl_cetak_short = $formatTglIndo(date('Y-m-d'));
+            $builder = new \App\Libraries\RiwayatPdfBuilder();
+            $pdfBinary = $builder->build($payload, $instansi);
 
-        // Nama & Gelar Lengkap
-        $gelarDepan = !empty($p['GELAR_DEPAN']) ? trim($p['GELAR_DEPAN']) . ' ' : '';
-        $gelarBelakang = !empty($p['GELAR_BELAKANG']) ? ', ' . trim($p['GELAR_BELAKANG']) : '';
-        $namaPegawaiLengkap = $gelarDepan . ($p['NAMA'] ?? '-') . $gelarBelakang;
-
-        // TTL & JK
-        $tglLahirIndo = $formatTglIndo($p['TGL_LAHIR'] ?? '');
-        $ttl = ($p['TEMPAT_LAHIR'] ?? '-') . ', ' . $tglLahirIndo;
-        $jk = ($p['JENIS_KELAMIN'] == 'L' || $p['JENIS_KELAMIN'] == '1') ? 'Laki-laki' : 'Perempuan';
-        $ttl_jk = "{$ttl} / {$jk}";
-        $jk_agama = "{$jk} / " . ($p['AGAMA'] ?? '-');
-
-        // Masa Kerja
-        $tglMasuk = $p['TMT_MASUK'] ?? $p['TGL_MASUK'] ?? '';
-        $tmt_masuk_str = $formatTglIndo($tglMasuk);
-        $masaKerja = '-';
-        if (!empty($tglMasuk) && $tglMasuk != '0000-00-00') {
-            try {
-                $d1 = new \DateTime($tglMasuk);
-                $d2 = new \DateTime();
-                $diff = $d1->diff($d2);
-                $masaKerja = "{$diff->y} thn {$diff->m} bln";
-            } catch (\Exception $e) {
-                $masaKerja = '-';
+            $cetakDir = $root . '/cetak';
+            if (!is_dir($cetakDir)) {
+                @mkdir($cetakDir, 0777, true);
             }
-        }
 
-        // Jabatan & Penempatan Terakhir
-        $firstPenempatan = !empty($payload['penempatan'][0]) ? $payload['penempatan'][0] : [];
-        $bagian = $firstPenempatan['BAGIAN'] ?? $p['BAGIAN'] ?? '-';
-        $subbagian = $firstPenempatan['SUBBAGIAN'] ?? $p['SUBBAGIAN'] ?? '-';
-        $jabatan = $firstPenempatan['JABATAN'] ?? $p['JABATAN'] ?? '-';
-        $golongan = $firstPenempatan['GOLONGAN'] ?? $p['GOLONGAN'] ?? '-';
-        $pangkat = $firstPenempatan['PANGKAT'] ?? $p['PANGKAT'] ?? '-';
-        $golongan_pangkat = trim("{$pangkat} / {$golongan}", ' /');
-        if (empty($golongan_pangkat)) $golongan_pangkat = '-';
-        $status_pegawai = $firstPenempatan['STATUS_PEGAWAI'] ?? $p['STATUS_PEGAWAI'] ?? '-';
-
-        // Alamat Lengkap
-        $alamatArray = array_filter([
-            $p['ALAMAT'] ?? '',
-            !empty($p['KELURAHAN']) ? 'Kel. ' . $p['KELURAHAN'] : '',
-            !empty($p['KECAMATAN']) ? 'Kec. ' . $p['KECAMATAN'] : '',
-            $p['KABUPATEN'] ?? '',
-            $p['PROVINSI'] ?? ''
-        ]);
-        $alamatLengkap = !empty($alamatArray) ? implode(', ', $alamatArray) : '-';
-
-        // BPJS
-        $bpjs_info = 'TK: ' . ($p['NO_BPJS_TK'] ?? '-') . ' | Kes: ' . ($p['NO_BPJS_KES'] ?? '-');
-
-        // Pendidikan Terakhir
-        $firstPendidikan = !empty($payload['pendidikan'][0]) ? $payload['pendidikan'][0] : [];
-        $pendidikanTerakhir = !empty($firstPendidikan) 
-            ? ($firstPendidikan['JENJANG_PENDIDIKAN'] ?? '') . ' - ' . ($firstPendidikan['JURUSAN'] ?? $firstPendidikan['NAMA_SEKOLAH'] ?? '')
-            : ($p['PENDIDIKAN_TERAKHIR'] ?? '-');
-
-        // Pejabat Penandatangan
-        $pejabatPenandatangan = env('app.pejabat_sdm') ?: 'Drs. H. M. Ridwan, M.Si';
-        $nipPenandatangan = env('app.nip_sdm') ?: '19750815 199903 1 004';
-
-        // 1. Tabel Penempatan
-        $rowsPenempatan = '';
-        if (!empty($payload['penempatan'])) {
-            $no = 1;
-            foreach ($payload['penempatan'] as $r) {
-                $tglSK = $formatTgl($r['TGL_SK'] ?? '');
-                $noSK = $r['NO_SK'] ?? '-';
-                $pangkatGol = trim(($r['PANGKAT'] ?? '') . ' / ' . ($r['GOLONGAN'] ?? ''), ' /');
-                $rowsPenempatan .= '<tr>'
-                    . '<td class="text-center">' . $no++ . '</td>'
-                    . '<td>' . htmlspecialchars($r['BAGIAN'] ?? '-') . '</td>'
-                    . '<td>' . htmlspecialchars($r['SUBBAGIAN'] ?? '-') . '</td>'
-                    . '<td>' . htmlspecialchars($r['JABATAN'] ?? '-') . '</td>'
-                    . '<td class="text-center">' . htmlspecialchars(!empty($pangkatGol) ? $pangkatGol : '-') . '</td>'
-                    . '<td class="text-center">' . htmlspecialchars($r['STATUS_PEGAWAI'] ?? '-') . '</td>'
-                    . '<td>' . htmlspecialchars("{$tglSK} (SK: {$noSK})") . '</td>'
-                    . '</tr>';
+            $outputName = "laporan_riwayat_pegawai_{$idPeg}";
+            $pdfFilePath = "{$cetakDir}/{$outputName}.pdf";
+            $staleHtmlPath = "{$cetakDir}/{$outputName}.html";
+            if (is_file($staleHtmlPath)) {
+                @unlink($staleHtmlPath);
             }
-        } else {
-            $rowsPenempatan = '<tr><td colspan="7" class="text-center text-muted" style="padding: 10px;">- Belum ada data riwayat penempatan -</td></tr>';
-        }
+            file_put_contents($pdfFilePath, $pdfBinary);
 
-        // 2. Tabel Pendidikan
-        $rowsPendidikan = '';
-        if (!empty($payload['pendidikan'])) {
-            $no = 1;
-            foreach ($payload['pendidikan'] as $r) {
-                $rowsPendidikan .= '<tr>'
-                    . '<td class="text-center">' . $no++ . '</td>'
-                    . '<td class="text-center">' . htmlspecialchars($r['JENJANG_PENDIDIKAN'] ?? '-') . '</td>'
-                    . '<td>' . htmlspecialchars($r['NAMA_SEKOLAH'] ?? '-') . '</td>'
-                    . '<td>' . htmlspecialchars($r['JURUSAN'] ?? '-') . '</td>'
-                    . '<td class="text-center">' . htmlspecialchars($r['THN_LULUS'] ?? '-') . '</td>'
-                    . '<td class="text-center">' . htmlspecialchars($r['STATUS_LULUS'] ?? '-') . '</td>'
-                    . '<td>' . htmlspecialchars($r['NO_IJAZAH'] ?? '-') . '</td>'
-                    . '</tr>';
+            $baseUrl = resolve_api_base_url($root);
+            $pdfUrl = "{$baseUrl}/cetak/{$outputName}.pdf";
+            $streamUrl = "{$baseUrl}/cTambahPegawai/print/{$idPeg}";
+
+            $isJson = $this->request->isAJAX()
+                || strpos($this->request->getHeaderLine('Accept'), 'application/json') !== false
+                || strtolower($this->request->getMethod()) === 'post';
+
+            if (!$isJson) {
+                return $this->response
+                    ->setHeader('Content-Type', 'application/pdf')
+                    ->setHeader('Content-Disposition', 'inline; filename="' . $outputName . '.pdf"')
+                    ->setHeader('Content-Length', (string) strlen($pdfBinary))
+                    ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
+                    ->setBody($pdfBinary);
             }
-        } else {
-            $rowsPendidikan = '<tr><td colspan="7" class="text-center text-muted" style="padding: 10px;">- Belum ada data riwayat pendidikan formal -</td></tr>';
-        }
 
-        // 3. Tabel Pelatihan
-        $rowsPelatihan = '';
-        if (!empty($payload['pelatihan'])) {
-            $no = 1;
-            foreach ($payload['pelatihan'] as $r) {
-                $tglAwal = $formatTgl($r['TGL_PELATIHAN'] ?? $r['TGL_AWAL'] ?? '');
-                $durasi = (!empty($r['JUMLAH_JAM']) ? $r['JUMLAH_JAM'] . ' Jam' : '-');
-                $rowsPelatihan .= '<tr>'
-                    . '<td class="text-center">' . $no++ . '</td>'
-                    . '<td>' . htmlspecialchars($r['NAMA_PELATIHAN'] ?? '-') . '</td>'
-                    . '<td>' . htmlspecialchars($r['LEMBAGA'] ?? $r['PENYELENGGARA'] ?? '-') . '</td>'
-                    . '<td class="text-center">' . htmlspecialchars($tglAwal) . '</td>'
-                    . '<td class="text-center">' . htmlspecialchars($durasi) . '</td>'
-                    . '<td>' . htmlspecialchars($r['NO_SERTIFIKAT'] ?? '-') . '</td>'
-                    . '</tr>';
-            }
-        } else {
-            $rowsPelatihan = '<tr><td colspan="6" class="text-center text-muted" style="padding: 10px;">- Belum ada riwayat pelatihan atau kursus -</td></tr>';
+            return sendResponse(200, [[
+                'file'       => $pdfUrl,
+                'stream_url' => $streamUrl,
+                'filename'   => "{$outputName}.pdf",
+            ]], 'PDF riwayat pegawai berhasil dibuat');
+        } catch (\Throwable $e) {
+            return sendResponse(500, ['message' => $e->getMessage()], 'Gagal membuat PDF riwayat pegawai: ' . $e->getMessage());
         }
-
-        // 4. Tabel Keluarga
-        $rowsKeluarga = '';
-        if (!empty($payload['keluarga'])) {
-            $no = 1;
-            foreach ($payload['keluarga'] as $r) {
-                $tglLahir = $formatTgl($r['TGL_LAHIR'] ?? '');
-                $statusTunjangan = (isset($r['STATUS_TUNJANGAN']) && $r['STATUS_TUNJANGAN'] == 1) ? 'Dapat' : 'Tidak';
-                $rowsKeluarga .= '<tr>'
-                    . '<td class="text-center">' . $no++ . '</td>'
-                    . '<td>' . htmlspecialchars($r['NAMA'] ?? '-') . '</td>'
-                    . '<td>' . htmlspecialchars($r['HUBUNGAN'] ?? '-') . '</td>'
-                    . '<td class="text-center">' . htmlspecialchars($tglLahir) . '</td>'
-                    . '<td>' . htmlspecialchars($r['PEKERJAAN'] ?? '-') . '</td>'
-                    . '<td class="text-center">' . $statusTunjangan . '</td>'
-                    . '</tr>';
-            }
-        } else {
-            $rowsKeluarga = '<tr><td colspan="6" class="text-center text-muted" style="padding: 10px;">- Belum ada data susunan keluarga -</td></tr>';
-        }
-
-        // 5. Tabel Mutasi, Promosi, Sanksi & Penghargaan
-        $listMutasi = [];
-        if (!empty($payload['promosi'])) {
-            foreach ($payload['promosi'] as $pr) {
-                $listMutasi[] = [
-                    'kategori' => 'Promosi',
-                    'ket' => ($pr['JABATAN_DARI'] ?? '-') . ' &rarr; ' . ($pr['JABATAN_MENJADI'] ?? '-') . (!empty($pr['KET_PROMOSI']) ? ' (' . $pr['KET_PROMOSI'] . ')' : ''),
-                    'sk' => $pr['NO_SK'] ?? '-',
-                    'tgl' => $formatTgl($pr['TGL_PROMOSI'] ?? $pr['TGL_SK'] ?? ''),
-                    'pejabat' => $pr['PEJABAT_PENETAP'] ?? '-'
-                ];
-            }
-        }
-        if (!empty($payload['mutasi'])) {
-            foreach ($payload['mutasi'] as $mu) {
-                $listMutasi[] = [
-                    'kategori' => 'Mutasi',
-                    'ket' => ($mu['BAGIAN_DARI'] ?? '-') . ' &rarr; ' . ($mu['BAGIAN_MENJADI'] ?? '-') . (!empty($mu['KET_MUTASI']) ? ' (' . $mu['KET_MUTASI'] . ')' : ''),
-                    'sk' => $mu['NO_SK'] ?? '-',
-                    'tgl' => $formatTgl($mu['TGL_MUTASI'] ?? $mu['TGL_SK'] ?? ''),
-                    'pejabat' => $mu['PEJABAT_PENETAP'] ?? '-'
-                ];
-            }
-        }
-        if (!empty($payload['sanksi'])) {
-            foreach ($payload['sanksi'] as $sk) {
-                $listMutasi[] = [
-                    'kategori' => 'Sanksi',
-                    'ket' => $sk['KETERANGAN'] ?? $sk['NAMA_SANKSI'] ?? '-',
-                    'sk' => $sk['NO_SK'] ?? '-',
-                    'tgl' => $formatTgl($sk['TGL_SANKSI'] ?? ''),
-                    'pejabat' => $sk['PEJABAT_PENETAP'] ?? '-'
-                ];
-            }
-        }
-        if (!empty($payload['penghargaan'])) {
-            foreach ($payload['penghargaan'] as $ph) {
-                $listMutasi[] = [
-                    'kategori' => 'Penghargaan',
-                    'ket' => $ph['NAMA_PENGHARGAAN'] ?? '-',
-                    'sk' => $ph['NO_PIAGAM'] ?? $ph['NO_SK'] ?? '-',
-                    'tgl' => $formatTgl($ph['TGL_PENGHARGAAN'] ?? ''),
-                    'pejabat' => $ph['INSTANSI_PEMBERI'] ?? '-'
-                ];
-            }
-        }
-
-        $rowsMutasi = '';
-        if (!empty($listMutasi)) {
-            $no = 1;
-            foreach ($listMutasi as $lm) {
-                $rowsMutasi .= '<tr>'
-                    . '<td class="text-center">' . $no++ . '</td>'
-                    . '<td><span class="text-bold">' . htmlspecialchars($lm['kategori']) . '</span></td>'
-                    . '<td>' . $lm['ket'] . '</td>'
-                    . '<td>' . htmlspecialchars($lm['sk']) . '</td>'
-                    . '<td class="text-center">' . htmlspecialchars($lm['tgl']) . '</td>'
-                    . '<td>' . htmlspecialchars($lm['pejabat']) . '</td>'
-                    . '</tr>';
-            }
-        } else {
-            $rowsMutasi = '<tr><td colspan="6" class="text-center text-muted" style="padding: 10px;">- Belum ada catatan promosi, mutasi, penghargaan atau sanksi -</td></tr>';
-        }
-
-        // Mapping Tags Template Evotek
-        $dataMap = [
-            'nama_rs_pemerintah'  => $nama_rs_pemerintah,
-            'nama_rs'             => $nama_rs,
-            'alamat_rs'           => $alamat_rs,
-            'telp_rs'             => $telp_rs,
-            'email_rs'            => $email_rs,
-            'kota_rs'             => $kota_rs,
-            'logo_rs'             => $logo_rs,
-            'tgl_cetak'           => $tgl_cetak,
-            'tgl_cetak_short'     => $tgl_cetak_short,
-            'nip'                 => $p['NIP'] ?? '-',
-            'nama_pegawai'        => $namaPegawaiLengkap,
-            'nik'                 => $p['NO_IDENTITAS'] ?? $p['NIK'] ?? '-',
-            'ttl_jk'              => $ttl_jk,
-            'tempat_tgl_lahir'    => $ttl,
-            'jk_agama'            => $jk_agama,
-            'status_pegawai'      => $status_pegawai,
-            'bagian'              => $bagian,
-            'subbagian'           => $subbagian,
-            'jabatan'             => $jabatan,
-            'golongan_pangkat'    => $golongan_pangkat,
-            'status_nikah'        => $p['STATUS_PERKAWINAN'] ?? '-',
-            'gol_darah'           => $p['GOLONGAN_DARAH'] ?? '-',
-            'pendidikan_terakhir' => $pendidikanTerakhir,
-            'tmt_masuk'           => $tmt_masuk_str,
-            'masa_kerja'          => $masaKerja,
-            'alamat_lengkap'      => $alamatLengkap,
-            'hp'                  => $p['NO_HP'] ?? $p['TELEPON'] ?? '-',
-            'email'               => $p['EMAIL'] ?? '-',
-            'npwp'                => $p['NPWP'] ?? '-',
-            'bpjs_info'           => $bpjs_info,
-            'tabel_penempatan'    => $rowsPenempatan,
-            'tabel_pendidikan'    => $rowsPendidikan,
-            'tabel_pelatihan'     => $rowsPelatihan,
-            'tabel_keluarga'      => $rowsKeluarga,
-            'tabel_mutasi_promosi'=> $rowsMutasi,
-            'pejabat_penandatangan'=> $pejabatPenandatangan,
-            'nip_penandatangan'   => $nipPenandatangan
-        ];
-
-        $tags = [];
-        $dataset = [];
-        foreach ($dataMap as $k => $v) {
-            $tags[] = "{{{$k}}}";
-            $dataset[] = $v;
-        }
-
-        $outputName = "laporan_riwayat_pegawai_{$idPeg}";
-        $printed = printing('pegawai/laporan_riwayat_pegawai', $tags, $dataset, $outputName, 'pdf', 'portrait', 'file');
-
-        $code = $printed['code'] ?? 200;
-        $results = $printed['results'] ?? [];
-
-        // Direct browser navigation redirect
-        $isJson = $this->request->isAJAX() || strpos($this->request->getHeaderLine('Accept'), 'application/json') !== false || $this->request->getMethod() === 'post';
-        if (!$isJson && isset($results[0]['file'])) {
-            return redirect()->to($results[0]['file']);
-        }
-
-        return sendResponse($code, $results);
     }
 }

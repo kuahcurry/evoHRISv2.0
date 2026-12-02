@@ -21,14 +21,24 @@ class cPegawai extends BaseController
      */
     public function master()
     {
+        $goldaBuilder = $this->db->table('golongan_darah')->select('KD_GOLDA, GOLONGAN_DARAH, GOLONGAN_DARAH as NAMA_GOLDA');
+        if (in_array('status_hapus', $this->db->getFieldNames('golongan_darah'), true)) {
+            $goldaBuilder->where('status_hapus', 0);
+        }
+
+        $subBagianBuilder = $this->db->table('sub_bagian')->select('kd_sub_bagian as KD_SUBBAGIAN, sub_bagian as SUBBAGIAN, kd_bagian as KD_BAGIAN');
+        if (in_array('status_hapus', $this->db->getFieldNames('sub_bagian'), true)) {
+            $subBagianBuilder->where('status_hapus', 0);
+        }
+
         $data = [
             'agama'             => $this->db->table('agama')->select('KD_AGAMA, AGAMA')->get()->getResultArray(),
             'identitas'         => $this->db->table('identitas')->select('KD_IDENTITAS, IDENTITAS, IDENTITAS as NAMA_IDENTITAS')->get()->getResultArray(),
-            'golda'             => $this->db->table('golongan_darah')->select('KD_GOLDA, GOLONGAN_DARAH, GOLONGAN_DARAH as NAMA_GOLDA')->get()->getResultArray(),
+            'golda'             => $goldaBuilder->get()->getResultArray(),
             'status_perkawinan' => $this->db->table('status_perkawinan')->select('KD_STATUS_PERKAWINAN, STATUS_PERKAWINAN, STATUS_PERKAWINAN as NAMA_STATUS_PERKAWINAN')->get()->getResultArray(),
             'provinsi'          => $this->db->table('provinsi')->select('KD_PROVINSI, PROVINSI, PROVINSI as NAMA_PROVINSI')->get()->getResultArray(),
             'bagian'            => $this->db->table('bagian')->select('KD_BAGIAN, BAGIAN')->get()->getResultArray(),
-            'sub_bagian'        => $this->db->table('sub_bagian')->select('kd_sub_bagian as KD_SUBBAGIAN, sub_bagian as SUBBAGIAN, kd_bagian as KD_BAGIAN')->get()->getResultArray(),
+            'sub_bagian'        => $subBagianBuilder->get()->getResultArray(),
             'jabatan'           => $this->db->table('jabatan')->select('KD_JABATAN, JABATAN')->get()->getResultArray(),
             'ekselon'           => $this->db->table('ekselon')->select('KD_EKSELON, EKSELON, EKSELON as NAMA_EKSELON')->get()->getResultArray(),
             'status_pegawai'    => $this->db->table('status_pegawai')->select('KD_STATUS_PEGAWAI, STATUS_PEGAWAI, STATUS_PEGAWAI as NAMA_STATUS_PEGAWAI')->get()->getResultArray(),
@@ -97,6 +107,9 @@ class cPegawai extends BaseController
     {
         $kd = $kd_bagian ?? $this->request->getGet('kd_bagian') ?? $this->request->getPost('kd_bagian');
         $builder = $this->db->table('sub_bagian')->select('kd_sub_bagian as KD_SUBBAGIAN, sub_bagian as SUBBAGIAN, kd_bagian as KD_BAGIAN');
+        if (in_array('status_hapus', $this->db->getFieldNames('sub_bagian'), true)) {
+            $builder->where('status_hapus', 0);
+        }
         if (!empty($kd)) {
             $builder->where('kd_bagian', $kd);
         }
@@ -199,370 +212,48 @@ class cPegawai extends BaseController
         }
     }
 
+    private function filterTableData(string $table, array $data): array
+    {
+        $colMap = [];
+        foreach ($this->db->getFieldNames($table) as $col) {
+            $colMap[strtoupper($col)] = $col;
+        }
+        $filtered = [];
+        foreach ($data as $key => $val) {
+            $upper = strtoupper((string)$key);
+            if (isset($colMap[$upper])) {
+                $filtered[$colMap[$upper]] = $val;
+            }
+        }
+        return $filtered;
+    }
+
+    private function firstMasterId(string $table, string $pk): ?int
+    {
+        try {
+            $row = $this->db->query("SELECT MIN(`{$pk}`) AS first_id FROM `{$table}`")->getRowArray();
+            if ($row && $row['first_id'] !== null && is_numeric($row['first_id'])) {
+                return (int)$row['first_id'];
+            }
+        } catch (\Throwable $e) {
+            // ignore missing table/column fallback
+        }
+        return null;
+    }
+
     /**
      * Simpan Pegawai Baru Lengkap (Multipart FormData & JSON)
      */
     public function save_data()
     {
-        // Support both JSON payload and multipart FormData
-        $req = $this->request->getJSON(true) ?: $this->request->getPost();
-        if (empty($req)) {
-            $req = $_POST;
-        }
-
-        // Helper to get string / int / null safely
-        $val = function($keys, $default = null) use ($req) {
-            if (!is_array($keys)) $keys = [$keys];
-            foreach ($keys as $k) {
-                if (isset($req[$k]) && $req[$k] !== '') {
-                    return trim((string)$req[$k]);
-                }
-            }
-            return $default;
-        };
-
-        $valInt = function($keys, $default = null) use ($req) {
-            if (!is_array($keys)) $keys = [$keys];
-            foreach ($keys as $k) {
-                if (isset($req[$k]) && $req[$k] !== '' && is_numeric($req[$k])) {
-                    return (int)$req[$k];
-                }
-            }
-            return $default;
-        };
-
-        $nip  = $val(['nip', 'NIP', 'txt_nip', 'add-nip']);
-        $nama = $val(['nama', 'NAMA', 'txt_nama', 'add-nama']);
-
-        if (empty($nip) || empty($nama)) {
-            return sendResponse(400, null, 'NIP dan Nama Pegawai wajib diisi');
-        }
-
-        // Cek duplikasi NIP
-        $cek = $this->db->table('pegawai')->where('NIP', $nip)->get()->getRowArray();
-        if ($cek) {
-            return sendResponse(400, null, 'NIP sudah terdaftar dalam sistem');
-        }
-
-        // Upload Helper
         $uploadDir = ROOTPATH . '../assets/user/';
         if (!is_dir($uploadDir)) {
             @mkdir($uploadDir, 0777, true);
         }
         $uploadedFiles = [];
 
-        $handleUpload = function($fileKey) use ($uploadDir, &$uploadedFiles) {
-            try {
-                $file = $this->request->getFile($fileKey);
-                if ($file && $file->isValid() && !$file->hasMoved()) {
-                    $ext = $file->getClientExtension();
-                    $newName = time() . '_' . bin2hex(random_bytes(6)) . ($ext ? '.' . $ext : '');
-                    $file->move($uploadDir, $newName);
-                    $uploadedFiles[] = $uploadDir . $newName;
-                    return $newName;
-                }
-            } catch (\Exception $e) {
-                log_message('error', 'File upload error: ' . $e->getMessage());
-            }
-            return '';
-        };
-
-        // Handle uploaded files
-        $fotoProfile    = $handleUpload('foto') ?: $handleUpload('imgprofile') ?: $handleUpload('input-file-foto') ?: $val(['FOTO', 'foto', 'txt_foto'], '');
-        $filePenempatan = $handleUpload('file_penempatan') ?: $handleUpload('dokumen_penempatan') ?: $handleUpload('add-upload-dokumen');
-        $filePendidikan = $handleUpload('file_pendidikan') ?: $handleUpload('upload_ijazah') ?: $handleUpload('add-upload-ijazah');
-        $filePengalaman = $handleUpload('file_pengalaman') ?: $handleUpload('upload_sk') ?: $handleUpload('add-pengalaman-sk');
-        $fileKeahlian   = $handleUpload('file_keahlian') ?: $handleUpload('upload_keahlian') ?: $handleUpload('add-keahlian-upload');
-        $fileKeluarga   = $handleUpload('file_keluarga') ?: $handleUpload('upload_keluarga') ?: $handleUpload('add-keluarga-upload');
-
-        // Hitung ID_PEGAWAI baru
-        $resId = $this->db->query("SELECT COALESCE(MAX(CAST(ID_PEGAWAI AS UNSIGNED)), 0) + 1 AS new_id FROM pegawai")->getRowArray();
-        $idPegawai = (string)($resId['new_id'] ?? 1);
-
-        // Normalize Jenis Kelamin: 1 (Laki-laki), 2 (Perempuan)
-        $jkRaw = $val(['jenis_kelamin', 'JENIS_KELAMIN', 'cmb_jk', 'add-jk'], '1');
-        $jk = (strtoupper((string)$jkRaw) === 'P' || $jkRaw === '2' || stripos((string)$jkRaw, 'perempuan') !== false) ? 2 : 1;
-
-        $tglLahir = $val(['tgl_lahir', 'tanggal_lahir', 'TANGGAL_LAHIR', 'txt_tgl_lahir', 'add-tgl-lahir']);
-        $tglMasuk = $val(['tgl_masuk', 'tanggal_masuk', 'TANGGAL_MASUK', 'txt_tgl_masuk', 'add-tgl-masuk']) ?: date('Y-m-d');
-
-        $dataPegawai = [
-            'ID_PEGAWAI'           => $idPegawai,
-            'NIP'                  => $nip,
-            'NAMA'                 => $nama,
-            'NAMA_ALIAS'           => $val(['nama_alias', 'NAMA_ALIAS', 'txt_alias'], ''),
-            'TEMPAT_LAHIR'         => $val(['tempat_lahir', 'TEMPAT_LAHIR', 'txt_tempat_lahir', 'add-tempat-lahir'], ''),
-            'TANGGAL_LAHIR'        => !empty($tglLahir) ? $tglLahir : null,
-            'JENIS_KELAMIN'        => $jk,
-            'KD_AGAMA'             => $valInt(['kd_agama', 'KD_AGAMA', 'cmb_agama', 'add-agama']),
-            'KD_GOLDA'             => $valInt(['kd_golda', 'KD_GOLDA', 'cmb_golda', 'add-goldar']),
-            'KD_STATUS_PERKAWINAN' => $valInt(['kd_status_perkawinan', 'KD_STATUS_PERKAWINAN', 'cmb_status_nikah', 'add-status-nikah']),
-            'ALAMAT'               => $val(['alamat', 'ALAMAT', 'txt_alamat', 'add-alamat'], ''),
-            'ALAMAT_DOMISILI'      => $val(['alamat_domisili', 'ALAMAT_DOMISILI'], ''),
-            'KD_PROVINSI'          => $valInt(['kd_provinsi', 'KD_PROVINSI', 'cmb_provinsi', 'add-provinsi']),
-            'KD_KABUPATEN'         => $valInt(['kd_kabupaten', 'KD_KABUPATEN', 'cmb_kabupaten', 'add-kabupaten']),
-            'KD_KECAMATAN'         => $valInt(['kd_kecamatan', 'KD_KECAMATAN', 'cmb_kecamatan', 'add-kecamatan']),
-            'KD_KELURAHAN'         => $valInt(['kd_kelurahan', 'KD_KELURAHAN', 'cmb_kelurahan', 'add-kelurahan']),
-            'KODEPOS'              => $val(['kodepos', 'KODEPOS', 'kode_pos', 'KODE_POS', 'txt_kodepos', 'add-kodepos'], ''),
-            'TELEPHONE'            => $val(['telephone', 'TELEPHONE', 'telepon', 'TELEPON', 'txt_telepon'], ''),
-            'HANDPHONE'            => $val(['handphone', 'HANDPHONE', 'hp', 'txt_hp', 'add-hp'], ''),
-            'EMAIL'                => $val(['email', 'EMAIL', 'txt_email', 'add-email'], ''),
-            'KD_IDENTITAS'         => $valInt(['kd_identitas', 'KD_IDENTITAS', 'cmb_identitas', 'add-identitas']),
-            'NO_IDENTITAS'         => $val(['no_identitas', 'NO_IDENTITAS', 'nik', 'txt_nik', 'add-nik'], ''),
-            'NO_NPWP'              => $val(['no_npwp', 'NO_NPWP', 'npwp', 'txt_npwp', 'add-npwp'], ''),
-            'FOTO'                 => $fotoProfile ?: '',
-            'TANGGAL_MASUK'        => !empty($tglMasuk) ? $tglMasuk : null,
-            'status_aktif'         => 1,
-            'jml_cuti'             => 12
-        ];
-
-        $this->db->transStart();
-
-        // 1. Insert Pegawai
-        $this->db->table('pegawai')->insert($dataPegawai);
-
-        // 2. Insert Penempatan Pegawai (Wajib)
-        $resPen = $this->db->query("SELECT COALESCE(MAX(KD_PENEMPATAN), 0) + 1 AS new_id FROM detail_penempatan_pegawai")->getRowArray();
-        $kdPenempatan = (int)($resPen['new_id'] ?? 1);
-
-        $kdBagian        = $valInt(['kd_bagian', 'KD_BAGIAN', 'cmb_bagian', 'add-bagian'], 1);
-        $kdSubBagian     = $valInt(['kd_subbagian', 'KD_SUBBAGIAN', 'kd_sub_bagian', 'add-sub-bagian']);
-        $kdJabatan       = $valInt(['kd_jabatan', 'KD_JABATAN', 'cmb_jabatan', 'add-jabatan'], 1);
-        $kdGolongan      = $valInt(['kd_golongan', 'KD_GOLONGAN', 'cmb_golongan', 'add-golongan'], 1);
-        $kdPangkat       = $valInt(['kd_pangkat', 'KD_PANGKAT', 'cmb_pangkat', 'add-pangkat']);
-        $kdEkselon       = $valInt(['kd_eselon', 'kd_ekselon', 'KD_EKSELON', 'cmb_eselon', 'add-eselon']);
-        $kdJenisPegawai  = $valInt(['kd_jenis_pegawai', 'KD_JENIS_PEGAWAI', 'cmb_jenis_pegawai', 'add-jenis-pegawai'], 1);
-        $kdStatusPegawai = $valInt(['kd_status_pegawai', 'KD_STATUS_PEGAWAI', 'cmb_status_pegawai', 'add-status-pegawai'], 1);
-        $kdLokasi        = $valInt(['kd_lokasi', 'KD_LOKASI', 'cmb_lokasi', 'add-lokasi'], 1);
-        $jenisPenempatan = $valInt(['jenis_penempatan', 'JENIS_PENEMPATAN', 'add-jenis-penempatan'], 1);
-
-        $dataPenempatan = [
-            'KD_PENEMPATAN'           => $kdPenempatan,
-            'ID_PEGAWAI'              => $idPegawai,
-            'KD_BAGIAN'               => $kdBagian ?: 1,
-            'KD_SUBBAGIAN'            => $kdSubBagian,
-            'KD_JABATAN'              => $kdJabatan ?: 1,
-            'KD_GOLONGAN'             => $kdGolongan ?: 1,
-            'KD_PANGKAT'              => $kdPangkat,
-            'KD_EKSELON'              => $kdEkselon,
-            'KD_JENIS_PEGAWAI'        => $kdJenisPegawai ?: 1,
-            'KD_STATUS_PEGAWAI'       => $kdStatusPegawai ?: 1,
-            'KD_LOKASI'               => $kdLokasi ?: 1,
-            'JENIS_PENEMPATAN'        => $jenisPenempatan,
-            'TANGGAL_MULAI'           => !empty($tglMasuk) ? $tglMasuk : date('Y-m-d'),
-            'TANGGAL_SK_PENGANGKATAN' => !empty($tglMasuk) ? $tglMasuk : date('Y-m-d'),
-            'IMAGE'                   => $filePenempatan ?: ''
-        ];
-        $this->db->table('detail_penempatan_pegawai')->insert($dataPenempatan);
-
-        // 3. Insert Pendidikan Pegawai (Opsional jika ada input)
-        $namaLembaga = $val(['nama_lembaga', 'NAMA_LEMBAGA', 'txt_lembaga', 'add-lembaga', 'pendidikan', 'add-pendidikan']);
-        $kdJenjang = $valInt(['kd_jenjang', 'KD_JENJANG', 'cmb_jenjang', 'add-jenjang-pendidikan']);
-        if (!empty($namaLembaga) || !empty($kdJenjang) || !empty($filePendidikan)) {
-            $resPdk = $this->db->query("SELECT COALESCE(MAX(KD_PENDIDIKAN), 0) + 1 AS new_id FROM detail_pendidikan_pegawai")->getRowArray();
-            $kdPendidikan = (int)($resPdk['new_id'] ?? 1);
-
-            $dataPendidikan = [
-                'KD_PENDIDIKAN'       => $kdPendidikan,
-                'ID_PEGAWAI'          => $idPegawai,
-                'NAMA_LEMBAGA'        => $namaLembaga ?: '-',
-                'KD_JENJANG'          => $kdJenjang ?: 1,
-                'ALAMAT'              => $val(['alamat_lembaga', 'ALAMAT_LEMBAGA', 'add-alamat-lembaga'], '-'),
-                'PERIODE_MULAI'       => $val(['periode_mulai', 'PERIODE_MULAI', 'add-tgl-periode'], '2000-01-01'),
-                'PERIODE_SAMPAI'      => $val(['periode_sampai', 'PERIODE_SAMPAI', 'add-sampai-dengan'], '2004-01-01'),
-                'IPK'                 => $val(['ipk', 'IPK', 'add-ipk'], '0.00'),
-                'KD_JURUSAN'          => $valInt(['kd_jurusan', 'KD_JURUSAN', 'cmb_jurusan', 'add-jurusan']),
-                'KD_STATUS_LULUS'     => $valInt(['kd_status_lulus', 'KD_STATUS_LULUS', 'add-status-lulus'], 1),
-                'KD_JENIS_PENDIDIKAN' => $valInt(['kd_jenis_pendidikan', 'KD_JENIS_PENDIDIKAN', 'add-jenis-pendidikan'], 1),
-                'NAMA_PEJABAT'        => $val(['nama_pejabat', 'NAMA_PEJABAT', 'add-nama-pejabat'], '-'),
-                'NO_IJAZAH'           => $val(['no_ijazah', 'NO_IJAZAH', 'add-no-ijazah'], '-'),
-                'GAMBAR_IJAZAH'       => $filePendidikan ?: '',
-                'JURUSAN'             => $val(['jurusan', 'JURUSAN', 'txt_jurusan'], '-')
-            ];
-            $this->db->table('detail_pendidikan_pegawai')->insert($dataPendidikan);
-        }
-
-        // 4. Insert Pengalaman Pegawai (Multi-entry repeater & legacy fallback)
-        $pengalamanListRaw = $this->request->getPost('pengalaman_list') ?: $this->request->getPost('pengalaman');
-        $pengalamanItems = [];
-        if (!empty($pengalamanListRaw)) {
-            if (is_string($pengalamanListRaw)) {
-                $pengalamanItems = json_decode($pengalamanListRaw, true) ?: [];
-            } elseif (is_array($pengalamanListRaw)) {
-                $pengalamanItems = $pengalamanListRaw;
-            }
-        }
-
-        if (!empty($pengalamanItems) && is_array($pengalamanItems)) {
-            $resPeng = $this->db->query("SELECT COALESCE(MAX(KD_PENGALAMAN), 0) AS max_id FROM detail_pengalaman_pegawai")->getRowArray();
-            $nextKdPengalaman = (int)($resPeng['max_id'] ?? 0) + 1;
-
-            foreach ($pengalamanItems as $idx => $item) {
-                $namaPerusahaan = trim($item['nama_perusahaan'] ?? $item['perusahaan'] ?? '');
-                $fileItem = $handleUpload("file_pengalaman_{$idx}") ?: ($idx === 0 ? $filePengalaman : '');
-                if (!empty($namaPerusahaan) || !empty($fileItem)) {
-                    $dataPeng = [
-                        'KD_PENGALAMAN'       => $nextKdPengalaman++,
-                        'ID_PEGAWAI'          => $idPegawai,
-                        'NAMA_PERUSAHAAN'     => $namaPerusahaan ?: '-',
-                        'KD_JABATAN'          => !empty($item['kd_jabatan']) ? (int)$item['kd_jabatan'] : 1,
-                        'JABATAN'             => !empty($item['jabatan']) ? $item['jabatan'] : '-',
-                        'ALAMAT'              => !empty($item['alamat']) ? $item['alamat'] : '-',
-                        'KD_JENIS_PENGALAMAN' => !empty($item['kd_jenis_pengalaman']) ? (int)$item['kd_jenis_pengalaman'] : 1,
-                        'KD_PROVINSI'         => !empty($item['kd_provinsi']) ? (int)$item['kd_provinsi'] : 0,
-                        'KD_KABUPATEN'        => !empty($item['kd_kabupaten']) ? (int)$item['kd_kabupaten'] : 0,
-                        'KD_KECAMATAN'        => !empty($item['kd_kecamatan']) ? (int)$item['kd_kecamatan'] : 0,
-                        'KD_KELURAHAN'        => !empty($item['kd_kelurahan']) ? (int)$item['kd_kelurahan'] : 0,
-                        'TANGGAL_MULAI'       => !empty($item['periode_mulai']) ? $item['periode_mulai'] : '2020-01-01',
-                        'TANGGAL_SAMPAI'      => !empty($item['periode_selesai']) ? $item['periode_selesai'] : '2022-01-01',
-                        'IMAGE_SK'            => $fileItem ?: ''
-                    ];
-                    $this->db->table('detail_pengalaman_pegawai')->insert($dataPeng);
-                }
-            }
-        } else {
-            // Fallback single entry jika data bukan array
-            $namaPerusahaan = $val(['nama_perusahaan', 'NAMA_PERUSAHAAN', 'txt_perusahaan', 'pengalaman_perusahaan', 'add-pengalaman-perusahaan']);
-            if (!empty($namaPerusahaan) || !empty($filePengalaman)) {
-                $resPeng = $this->db->query("SELECT COALESCE(MAX(KD_PENGALAMAN), 0) + 1 AS new_id FROM detail_pengalaman_pegawai")->getRowArray();
-                $kdPengalaman = (int)($resPeng['new_id'] ?? 1);
-
-                $dataPengalaman = [
-                    'KD_PENGALAMAN'       => $kdPengalaman,
-                    'ID_PEGAWAI'          => $idPegawai,
-                    'NAMA_PERUSAHAAN'     => $namaPerusahaan ?: '-',
-                    'KD_JABATAN'          => $valInt(['pengalaman_jabatan', 'add-pengalaman-jabatan'], 1),
-                    'JABATAN'             => $val(['pengalaman_nama_jabatan', 'add-pengalaman-nama-jabatan'], '-'),
-                    'ALAMAT'              => $val(['pengalaman_alamat', 'add-pengalaman-alamat'], '-'),
-                    'KD_JENIS_PENGALAMAN' => $valInt(['pengalaman_jenis', 'add-pengalaman-jenis'], 1),
-                    'KD_PROVINSI'         => $valInt(['pengalaman_provinsi', 'add-pengalaman-provinsi'], 0),
-                    'KD_KABUPATEN'        => $valInt(['pengalaman_kabupaten', 'add-pengalaman-kabupaten'], 0),
-                    'KD_KECAMATAN'        => $valInt(['pengalaman_kecamatan', 'add-pengalaman-kecamatan'], 0),
-                    'KD_KELURAHAN'        => $valInt(['pengalaman_kelurahan', 'add-pengalaman-kelurahan'], 0),
-                    'TANGGAL_MULAI'       => $val(['pengalaman_periode_mulai', 'add-pengalaman-periode-mulai'], '2020-01-01'),
-                    'TANGGAL_SAMPAI'      => $val(['pengalaman_periode_selesai', 'add-pengalaman-periode-selesai'], '2022-01-01'),
-                    'IMAGE_SK'            => $filePengalaman ?: ''
-                ];
-                $this->db->table('detail_pengalaman_pegawai')->insert($dataPengalaman);
-            }
-        }
-
-        // 5. Insert Keahlian Pegawai (Multi-entry repeater & legacy fallback)
-        $keahlianListRaw = $this->request->getPost('keahlian_list') ?: $this->request->getPost('keahlian');
-        $keahlianItems = [];
-        if (!empty($keahlianListRaw)) {
-            if (is_string($keahlianListRaw)) {
-                $keahlianItems = json_decode($keahlianListRaw, true) ?: [];
-            } elseif (is_array($keahlianListRaw)) {
-                $keahlianItems = $keahlianListRaw;
-            }
-        }
-
-        if (!empty($keahlianItems) && is_array($keahlianItems)) {
-            $resKhl = $this->db->query("SELECT COALESCE(MAX(KD_KEAHLIAN), 0) AS max_id FROM detail_keahlian_pegawai")->getRowArray();
-            $nextKdKeahlian = (int)($resKhl['max_id'] ?? 0) + 1;
-
-            foreach ($keahlianItems as $idx => $item) {
-                $namaKhl = trim($item['nama_keahlian'] ?? $item['keahlian'] ?? '');
-                $fileItem = $handleUpload("file_keahlian_{$idx}") ?: ($idx === 0 ? $fileKeahlian : '');
-                if (!empty($namaKhl) || !empty($fileItem)) {
-                    $dataKhl = [
-                        'KD_KEAHLIAN'         => $nextKdKeahlian++,
-                        'ID_PEGAWAI'          => $idPegawai,
-                        'NAMA_KEAHLIAN'       => $namaKhl ?: '-',
-                        'KD_STATUS_KEAHLIAN'  => !empty($item['kd_status_keahlian']) ? (int)$item['kd_status_keahlian'] : 1,
-                        'KETERANGAN'          => !empty($item['keterangan']) ? $item['keterangan'] : '-',
-                        'MULAI'               => !empty($item['mulai']) ? $item['mulai'] : date('Y-m-d'),
-                        'SAMPAI'              => !empty($item['sampai']) ? $item['sampai'] : date('Y-m-d', strtotime('+5 years')),
-                        'IMAGE'               => $fileItem ?: ''
-                    ];
-                    $this->db->table('detail_keahlian_pegawai')->insert($dataKhl);
-                }
-            }
-        } else {
-            // Fallback single entry jika data bukan array
-            $namaKeahlian = $val(['nama_keahlian', 'NAMA_KEAHLIAN', 'keahlian_nama', 'add-keahlian-nama']);
-            if (!empty($namaKeahlian) || !empty($fileKeahlian)) {
-                $resKhl = $this->db->query("SELECT COALESCE(MAX(KD_KEAHLIAN), 0) + 1 AS new_id FROM detail_keahlian_pegawai")->getRowArray();
-                $kdKeahlian = (int)($resKhl['new_id'] ?? 1);
-
-                $dataKeahlian = [
-                    'KD_KEAHLIAN'         => $kdKeahlian,
-                    'ID_PEGAWAI'          => $idPegawai,
-                    'NAMA_KEAHLIAN'       => $namaKeahlian ?: '-',
-                    'KD_STATUS_KEAHLIAN'  => $valInt(['keahlian_status', 'add-keahlian-status'], 1),
-                    'KETERANGAN'          => $val(['keahlian_keterangan', 'add-keahlian-keterangan'], '-'),
-                    'MULAI'               => date('Y-m-d'),
-                    'SAMPAI'              => date('Y-m-d', strtotime('+5 years')),
-                    'IMAGE'               => $fileKeahlian ?: ''
-                ];
-                $this->db->table('detail_keahlian_pegawai')->insert($dataKeahlian);
-            }
-        }
-
-        // 6. Insert Keluarga Pegawai (Opsional jika ada input)
-        $namaKeluarga = $val(['nama_keluarga', 'NAMA_KELUARGA', 'keluarga_nama', 'add-keluarga-nama']);
-        if (!empty($namaKeluarga) || !empty($fileKeluarga)) {
-            $resKel = $this->db->query("SELECT COALESCE(MAX(KD_KELUARGA), 0) + 1 AS new_id FROM detail_keluarga_pegawai")->getRowArray();
-            $kdKeluarga = (int)($resKel['new_id'] ?? 1);
-
-            $jkKelRaw = $val(['keluarga_jk', 'add-keluarga-jk'], '1');
-            $jkKel = (strtoupper((string)$jkKelRaw) === 'P' || $jkKelRaw === '2' || stripos((string)$jkKelRaw, 'perempuan') !== false) ? 2 : 1;
-
-            $dataKeluarga = [
-                'KD_KELUARGA'        => $kdKeluarga,
-                'ID_PEGAWAI'         => $idPegawai,
-                'NAMA'               => $namaKeluarga ?: '-',
-                'KD_HUBUNGAN'        => $valInt(['keluarga_hubungan', 'add-keluarga-hubungan'], 1),
-                'TEMPAT_LAHIR'       => $val(['keluarga_tempat_lahir', 'add-keluarga-tempat-lahir'], '-'),
-                'TGL_LAHIR'          => $val(['keluarga_tgl_lahir', 'add-keluarga-tgl-lahir'], '2000-01-01'),
-                'KD_PEKERJAAN'       => $valInt(['keluarga_pekerjaan', 'add-keluarga-pekerjaan'], 1),
-                'KD_JENJANG'         => $valInt(['keluarga_pendidikan', 'add-keluarga-pendidikan'], 1),
-                'KD_STATUS_ASURANSI' => $valInt(['keluarga_status_asuransi', 'add-keluarga-status-asuransi'], 1),
-                'KD_ASURANSI'        => $valInt(['keluarga_nama_asuransi', 'add-keluarga-nama-asuransi'], 1),
-                'JENIS_KELAMIN'      => $jkKel,
-                'KD_GOLDA'           => $valInt(['keluarga_goldar', 'add-keluarga-goldar'], 1),
-                'IMAGE_AKTE_KTP'     => $fileKeluarga ?: ''
-            ];
-            $this->db->table('detail_keluarga_pegawai')->insert($dataKeluarga);
-        }
-
-        // 7. Insert Akun Pengguna tb_users (Opsional / Checkbox)
-        $buatUser = $val(['buat_user', 'add-buat-user', 'is_create_user']);
-        $username = $val(['username', 'add-username']);
-        $password = $val(['password', 'add-password']);
-
-        if ($buatUser === '1' || $buatUser === 'true' || $buatUser === 'on' || !empty($username)) {
-            $userLogin = !empty($username) ? $username : $nip;
-            $passReal  = !empty($password) ? $password : (!empty($tglLahir) ? str_replace('-', '', $tglLahir) : '123456');
-
-            // Cek apakah username sudah ada
-            $cekUser = $this->db->table('tb_users')->where('username', $userLogin)->get()->getRowArray();
-            if (!$cekUser) {
-                $dataUser = [
-                    'nip'          => $nip,
-                    'nama_lengkap' => $nama,
-                    'pass_login'   => md5($passReal),
-                    'pass_real'    => $passReal,
-                    'foto'         => $fotoProfile ?: '',
-                    'level_akses'  => 'operator',
-                    'kd_userlevel' => 10,
-                    'status_user'  => 'valid',
-                    'status'       => 'offline',
-                    'id_pegawai'   => $idPegawai,
-                    'username'     => $userLogin,
-                    'email'        => $val(['email', 'EMAIL', 'add-email']),
-                    'allow'        => 1
-                ];
-                $this->db->table('tb_users')->insert($dataUser);
-            }
-        }
-
-        $this->db->transComplete();
-
-        if ($this->db->transStatus() === false) {
-            // Hapus file yang terlanjur diunggah jika transaksi gagal
-            $baseUploadDir = realpath($uploadPath);
+        $cleanupUploadedFiles = static function () use ($uploadDir, &$uploadedFiles): void {
+            $baseUploadDir = realpath($uploadDir);
             foreach ($uploadedFiles as $f) {
                 $realFile = realpath($f);
                 if ($realFile !== false && $baseUploadDir !== false && strpos($realFile, $baseUploadDir) === 0 && is_file($realFile)) {
@@ -570,20 +261,498 @@ class cPegawai extends BaseController
                     @unlink($realFile);
                 }
             }
-            return sendResponse(500, null, 'Gagal menyimpan seluruh data pegawai ke database');
-        }
+        };
 
-        return sendResponse(200, [
-            'id_pegawai' => $idPegawai,
-            'nip'        => $nip,
-            'nama'       => $nama,
-            'foto'       => $fotoProfile
-        ], 'Data pegawai baru berhasil ditambahkan');
+        try {
+            // Support multipart FormData first, then JSON payload
+            $req = $this->request->getPost();
+            if (empty($req)) {
+                try {
+                    $req = $this->request->getJSON(true) ?: [];
+                } catch (\Throwable $e) {
+                    $req = [];
+                }
+            }
+            if (empty($req)) {
+                $req = $_POST;
+            }
+
+            $val = static function ($keys, $default = null) use ($req) {
+                if (!is_array($keys)) {
+                    $keys = [$keys];
+                }
+                foreach ($keys as $k) {
+                    if (is_array($req) && isset($req[$k]) && $req[$k] !== '') {
+                        return trim((string)$req[$k]);
+                    }
+                }
+                return $default;
+            };
+
+            $valInt = static function ($keys, $default = null) use ($req) {
+                if (!is_array($keys)) {
+                    $keys = [$keys];
+                }
+                foreach ($keys as $k) {
+                    if (is_array($req) && isset($req[$k]) && $req[$k] !== '' && $req[$k] !== '-' && is_numeric($req[$k])) {
+                        return (int)$req[$k];
+                    }
+                }
+                return $default;
+            };
+
+            $toNullableDate = static function ($raw, $default = null): ?string {
+                $s = trim((string)($raw ?? ''));
+                if ($s === '' || $s === '-' || strpos($s, '0000-00-00') === 0) {
+                    return $default;
+                }
+                $s10 = substr($s, 0, 10);
+                if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $s10)) {
+                    return $s10;
+                }
+                $ts = strtotime($s);
+                return ($ts !== false && $ts > 0) ? date('Y-m-d', $ts) : $default;
+            };
+
+            $nip  = $val(['nip', 'NIP', 'txt_nip', 'add-nip']);
+            $nama = $val(['nama', 'NAMA', 'txt_nama', 'add-nama']);
+
+            if (empty($nip) || empty($nama)) {
+                return sendResponse(400, null, 'NIP dan Nama Pegawai wajib diisi');
+            }
+
+            // Cek duplikasi NIP
+            $cek = $this->db->table('pegawai')->where('NIP', $nip)->get()->getRowArray();
+            if ($cek) {
+                return sendResponse(400, null, 'NIP sudah terdaftar dalam sistem');
+            }
+
+            // Hitung ID_PEGAWAI baru
+            $resId = $this->db->query("SELECT COALESCE(MAX(CAST(ID_PEGAWAI AS UNSIGNED)), 0) + 1 AS new_id FROM pegawai")->getRowArray();
+            $idPegawai = (string)($resId['new_id'] ?? 1);
+
+            // Handle KTP upload with extension validation
+            $fileKtp = '';
+            $ktpUpload = $this->request->getFile('file_ktp')
+                ?? $this->request->getFile('ktp')
+                ?? $this->request->getFile('upload_ktp')
+                ?? $this->request->getFile('add-upload-ktp');
+            if ($ktpUpload && $ktpUpload->isValid() && !$ktpUpload->hasMoved()) {
+                $ext = strtolower((string)($ktpUpload->getClientExtension() ?: $ktpUpload->guessExtension() ?: ''));
+                if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'pdf'], true)) {
+                    return sendResponse(400, null, 'Format file KTP harus berupa JPG, JPEG, PNG, WEBP, atau PDF');
+                }
+                $newKtpName = 'ktp_' . $idPegawai . '_' . time() . '.' . $ext;
+                $ktpUpload->move($uploadDir, $newKtpName);
+                $uploadedFiles[] = $uploadDir . $newKtpName;
+                $fileKtp = $newKtpName;
+            }
+
+            $handleUpload = function ($fileKey) use ($uploadDir, &$uploadedFiles) {
+                try {
+                    $file = $this->request->getFile($fileKey);
+                    if ($file && $file->isValid() && !$file->hasMoved()) {
+                        $ext = $file->getClientExtension();
+                        $newName = time() . '_' . bin2hex(random_bytes(6)) . ($ext ? '.' . $ext : '');
+                        $file->move($uploadDir, $newName);
+                        $uploadedFiles[] = $uploadDir . $newName;
+                        return $newName;
+                    }
+                } catch (\Throwable $e) {
+                    log_message('error', 'File upload error: ' . $e->getMessage());
+                }
+                return '';
+            };
+
+            // Handle other uploaded files
+            $fotoProfile    = $handleUpload('foto') ?: $handleUpload('imgprofile') ?: $handleUpload('input-file-foto') ?: $val(['FOTO', 'foto', 'txt_foto'], '');
+            $filePenempatan = $handleUpload('file_penempatan') ?: $handleUpload('dokumen_penempatan') ?: $handleUpload('add-upload-dokumen');
+            $filePendidikan = $handleUpload('file_pendidikan') ?: $handleUpload('upload_ijazah') ?: $handleUpload('add-upload-ijazah');
+            $filePengalaman = $handleUpload('file_pengalaman') ?: $handleUpload('upload_sk') ?: $handleUpload('add-pengalaman-sk');
+            $fileKeahlian   = $handleUpload('file_keahlian') ?: $handleUpload('upload_keahlian') ?: $handleUpload('add-keahlian-upload');
+            $fileKeluarga   = $handleUpload('file_keluarga') ?: $handleUpload('upload_keluarga') ?: $handleUpload('add-keluarga-upload');
+
+            // Normalize Jenis Kelamin: 1 (Laki-laki), 2 (Perempuan)
+            $jkRaw = $val(['jenis_kelamin', 'JENIS_KELAMIN', 'cmb_jk', 'add-jk'], '1');
+            $jk = (strtoupper((string)$jkRaw) === 'P' || $jkRaw === '2' || stripos((string)$jkRaw, 'perempuan') !== false) ? 2 : 1;
+
+            $tglLahir = $toNullableDate($val(['tgl_lahir', 'tanggal_lahir', 'TANGGAL_LAHIR', 'txt_tgl_lahir', 'add-tgl-lahir']));
+            $tglMasuk = $toNullableDate($val(['tgl_masuk', 'tanggal_masuk', 'TANGGAL_MASUK', 'txt_tgl_masuk', 'add-tgl-masuk']));
+
+            $statusAktifRaw = $val(['status_aktif', 'STATUS_AKTIF'], '1');
+            $isInactive = ($statusAktifRaw === '0' || $statusAktifRaw === 'false');
+
+            $pegColMap = [];
+            foreach ($this->db->getFieldNames('pegawai') as $col) {
+                $pegColMap[strtoupper($col)] = $col;
+            }
+
+            $dataPegawai = [
+                'ID_PEGAWAI'           => $idPegawai,
+                'NIP'                  => $nip,
+                'NAMA'                 => $nama,
+                'NAMA_ALIAS'           => $val(['nama_alias', 'NAMA_ALIAS', 'txt_alias'], ''),
+                'TEMPAT_LAHIR'         => $val(['tempat_lahir', 'TEMPAT_LAHIR', 'txt_tempat_lahir', 'add-tempat-lahir'], ''),
+                'TANGGAL_LAHIR'        => $tglLahir,
+                'JENIS_KELAMIN'        => $jk,
+                'KD_AGAMA'             => $valInt(['kd_agama', 'KD_AGAMA', 'cmb_agama', 'add-agama']),
+                'KD_GOLDA'             => $valInt(['kd_golda', 'KD_GOLDA', 'cmb_golda', 'add-goldar']),
+                'KD_STATUS_PERKAWINAN' => $valInt(['kd_status_perkawinan', 'KD_STATUS_PERKAWINAN', 'cmb_status_nikah', 'add-status-nikah']),
+                'ALAMAT'               => $val(['alamat', 'ALAMAT', 'txt_alamat', 'add-alamat'], ''),
+                'KD_PROVINSI'          => $valInt(['kd_provinsi', 'KD_PROVINSI', 'cmb_provinsi', 'add-provinsi']),
+                'KD_KABUPATEN'         => $valInt(['kd_kabupaten', 'KD_KABUPATEN', 'cmb_kabupaten', 'add-kabupaten']),
+                'KD_KECAMATAN'         => $valInt(['kd_kecamatan', 'KD_KECAMATAN', 'cmb_kecamatan', 'add-kecamatan']),
+                'KD_KELURAHAN'         => $valInt(['kd_kelurahan', 'KD_KELURAHAN', 'cmb_kelurahan', 'add-kelurahan']),
+                'HANDPHONE'            => $val(['handphone', 'HANDPHONE', 'hp', 'txt_hp', 'add-hp'], ''),
+                'EMAIL'                => $val(['email', 'EMAIL', 'txt_email', 'add-email'], ''),
+                'KD_IDENTITAS'         => $valInt(['kd_identitas', 'KD_IDENTITAS', 'cmb_identitas', 'add-identitas']),
+                'NO_IDENTITAS'         => $val(['no_identitas', 'NO_IDENTITAS', 'nik', 'txt_nik', 'add-nik'], ''),
+                'FOTO'                 => $fotoProfile ?: '',
+                'TANGGAL_MASUK'        => $tglMasuk,
+                'status_aktif'         => $isInactive ? 0 : 1,
+                'jml_cuti'             => 12
+            ];
+
+            $dynamicPegFields = [
+                [['ALAMAT_DOMISILI', 'DOMISILI'], null, [], $val(['alamat_domisili', 'ALAMAT_DOMISILI', 'domisili', 'DOMISILI'], '')],
+                [['TELEPHONE', 'TELEPON', 'TELP', 'NO_TELP'], null, [], $val(['telephone', 'TELEPHONE', 'telepon', 'TELEPON', 'telp', 'TELP', 'no_telp', 'txt_telepon'], '')],
+                [['KODEPOS', 'KODE_POS'], null, [], $val(['kodepos', 'KODEPOS', 'kode_pos', 'KODE_POS', 'txt_kodepos', 'add-kodepos'], '')],
+                [['NO_NPWP', 'NPWP'], null, [], $val(['no_npwp', 'NO_NPWP', 'npwp', 'NPWP', 'txt_npwp', 'add-npwp'], '')],
+                [['NO_REKENING', 'NOMOR_REKENING', 'NO_REK', 'NOREK', 'REKENING'], '/REK/i', [], $val(['no_rekening', 'NO_REKENING', 'nomor_rekening', 'no_rek', 'NO_REK', 'norek', 'rekening', 'REKENING'], '')],
+                [['NAMA_BANK', 'BANK', 'NM_BANK'], '/BANK/i', ['KD_BANK'], $val(['nama_bank', 'NAMA_BANK', 'bank', 'BANK', 'nm_bank'], '')],
+            ];
+            foreach ($dynamicPegFields as [$candidates, $regex, $exclude, $fieldVal]) {
+                $targetCol = $this->resolvePegawaiColumn($pegColMap, $candidates, $regex, $exclude);
+                if ($targetCol !== null) {
+                    $dataPegawai[$targetCol] = $fieldVal;
+                }
+            }
+
+            $anakCol = $this->resolvePegawaiColumn($pegColMap, ['JUMLAH_ANAK', 'JML_ANAK', 'JMLH_ANAK', 'ANAK'], '/ANAK/i');
+            if ($anakCol !== null) {
+                $anakRaw = $val(['jumlah_anak', 'JUMLAH_ANAK', 'jml_anak', 'JML_ANAK', 'anak', 'ANAK']);
+                $dataPegawai[$anakCol] = ($anakRaw !== null && $anakRaw !== '-' && is_numeric($anakRaw)) ? (int)$anakRaw : null;
+            }
+
+            if ($fileKtp !== '') {
+                $ktpCol = $this->resolvePegawaiColumn(
+                    $pegColMap,
+                    ['IMAGE_KTP', 'GAMBAR_KTP', 'FOTO_KTP', 'FILE_KTP', 'UPLOAD_KTP', 'SCAN_KTP', 'KTP', 'BERKAS_KTP', 'IMG_KTP'],
+                    '/KTP/i',
+                    ['ALAMAT_KTP']
+                );
+                if ($ktpCol !== null) {
+                    $dataPegawai[$ktpCol] = $fileKtp;
+                }
+            }
+
+            $this->db->transStart();
+
+            // 1. Insert Pegawai
+            $this->db->table('pegawai')->insert($this->filterTableData('pegawai', $dataPegawai));
+
+            // 2. Insert Penempatan Pegawai (Wajib)
+            $resPen = $this->db->query("SELECT COALESCE(MAX(KD_PENEMPATAN), 0) + 1 AS new_id FROM detail_penempatan_pegawai")->getRowArray();
+            $kdPenempatan = (int)($resPen['new_id'] ?? 1);
+
+            $kdBagian        = $valInt(['kd_bagian', 'KD_BAGIAN', 'cmb_bagian', 'add-bagian']) ?? $this->firstMasterId('bagian', 'KD_BAGIAN');
+            $kdSubBagian     = $valInt(['kd_subbagian', 'KD_SUBBAGIAN', 'kd_sub_bagian', 'add-sub-bagian']);
+            $kdJabatan       = $valInt(['kd_jabatan', 'KD_JABATAN', 'cmb_jabatan', 'add-jabatan']) ?? $this->firstMasterId('jabatan', 'KD_JABATAN');
+            $kdGolongan      = $valInt(['kd_golongan', 'KD_GOLONGAN', 'cmb_golongan', 'add-golongan']) ?? $this->firstMasterId('golongan', 'KD_GOLONGAN');
+            $kdPangkat       = $valInt(['kd_pangkat', 'KD_PANGKAT', 'cmb_pangkat', 'add-pangkat']);
+            $kdEkselon       = $valInt(['kd_eselon', 'kd_ekselon', 'KD_EKSELON', 'cmb_eselon', 'add-eselon']);
+            $kdJenisPegawai  = $valInt(['kd_jenis_pegawai', 'KD_JENIS_PEGAWAI', 'cmb_jenis_pegawai', 'add-jenis-pegawai']) ?? $this->firstMasterId('jenis_pegawai', 'KD_JENIS_PEGAWAI');
+            $kdStatusPegawai = $valInt(['kd_status_pegawai', 'KD_STATUS_PEGAWAI', 'cmb_status_pegawai', 'add-status-pegawai']) ?? $this->firstMasterId('status_pegawai', 'KD_STATUS_PEGAWAI');
+            $kdLokasi        = $valInt(['kd_lokasi', 'KD_LOKASI', 'cmb_lokasi', 'add-lokasi']) ?? $this->firstMasterId('lokasi', 'KD_LOKASI');
+
+            $jenisPenempatanRaw = $val(['jenis_penempatan', 'JENIS_PENEMPATAN', 'add-jenis-penempatan'], '1');
+            if (is_numeric($jenisPenempatanRaw)) {
+                $jenisPenempatan = (int)$jenisPenempatanRaw;
+            } else {
+                $jpLower = strtolower((string)$jenisPenempatanRaw);
+                $jenisPenempatan = ($jpLower === 'kontrak') ? 2 : (($jpLower === 'mutasi') ? 3 : 1);
+            }
+
+            $tglMulaiPen = $tglMasuk ?: date('Y-m-d');
+            $dataPenempatan = [
+                'KD_PENEMPATAN'           => $kdPenempatan,
+                'ID_PEGAWAI'              => $idPegawai,
+                'KD_BAGIAN'               => $kdBagian,
+                'KD_SUBBAGIAN'            => $kdSubBagian,
+                'KD_JABATAN'              => $kdJabatan,
+                'KD_GOLONGAN'             => $kdGolongan,
+                'KD_PANGKAT'              => $kdPangkat,
+                'KD_EKSELON'              => $kdEkselon,
+                'KD_JENIS_PEGAWAI'        => $kdJenisPegawai,
+                'KD_STATUS_PEGAWAI'       => $kdStatusPegawai,
+                'KD_LOKASI'               => $kdLokasi,
+                'JENIS_PENEMPATAN'        => $jenisPenempatan,
+                'TANGGAL_MULAI'           => $tglMulaiPen,
+                'TANGGAL_SK_PENGANGKATAN' => $tglMulaiPen,
+                'IMAGE'                   => $filePenempatan ?: ''
+            ];
+            $this->db->table('detail_penempatan_pegawai')->insert($this->filterTableData('detail_penempatan_pegawai', $dataPenempatan));
+
+            // 3. Insert Pendidikan Pegawai (Opsional jika ada input)
+            $namaLembaga = $val(['nama_lembaga', 'NAMA_LEMBAGA', 'txt_lembaga', 'add-lembaga', 'pendidikan', 'add-pendidikan']);
+            $kdJenjang   = $valInt(['kd_jenjang', 'KD_JENJANG', 'cmb_jenjang', 'add-jenjang-pendidikan']);
+            $kdJurusan   = $valInt(['kd_jurusan', 'KD_JURUSAN', 'cmb_jurusan', 'add-jurusan']);
+            if (!empty($namaLembaga) || !empty($kdJenjang) || !empty($kdJurusan) || !empty($filePendidikan)) {
+                $resPdk = $this->db->query("SELECT COALESCE(MAX(KD_PENDIDIKAN), 0) + 1 AS new_id FROM detail_pendidikan_pegawai")->getRowArray();
+                $kdPendidikan = (int)($resPdk['new_id'] ?? 1);
+
+                $jurusanText = $val(['jurusan', 'JURUSAN', 'txt_jurusan'], '');
+                if ($jurusanText === '' && !empty($kdJurusan)) {
+                    $jurRow = $this->db->table('jurusan')->select('JURUSAN')->where('KD_JURUSAN', $kdJurusan)->get()->getRowArray();
+                    $jurusanText = $jurRow['JURUSAN'] ?? '-';
+                }
+
+                $dataPendidikan = [
+                    'KD_PENDIDIKAN'       => $kdPendidikan,
+                    'ID_PEGAWAI'          => $idPegawai,
+                    'NAMA_LEMBAGA'        => $namaLembaga ?: '-',
+                    'KD_JENJANG'          => $kdJenjang ?? $this->firstMasterId('jenjang_pendidikan', 'KD_JENJANG'),
+                    'ALAMAT'              => $val(['alamat_lembaga', 'ALAMAT_LEMBAGA', 'add-alamat-lembaga'], '-'),
+                    'PERIODE_MULAI'       => $toNullableDate($val(['periode_mulai', 'PERIODE_MULAI', 'add-tgl-periode']), '2000-01-01'),
+                    'PERIODE_SAMPAI'      => $toNullableDate($val(['periode_sampai', 'PERIODE_SAMPAI', 'add-sampai-dengan']), '2004-01-01'),
+                    'IPK'                 => $val(['ipk', 'IPK', 'add-ipk'], '0.00'),
+                    'KD_JURUSAN'          => $kdJurusan,
+                    'KD_STATUS_LULUS'     => $valInt(['kd_status_lulus', 'KD_STATUS_LULUS', 'add-status-lulus']) ?? $this->firstMasterId('status_lulus', 'KD_STATUS_LULUS'),
+                    'KD_JENIS_PENDIDIKAN' => $valInt(['kd_jenis_pendidikan', 'KD_JENIS_PENDIDIKAN', 'add-jenis-pendidikan']) ?? $this->firstMasterId('jenis_pendidikan', 'KD_JENIS_PENDIDIKAN'),
+                    'NAMA_PEJABAT'        => $val(['nama_pejabat', 'NAMA_PEJABAT', 'add-nama-pejabat'], '-'),
+                    'NO_IJAZAH'           => $val(['no_ijazah', 'NO_IJAZAH', 'add-no-ijazah'], '-'),
+                    'GAMBAR_IJAZAH'       => $filePendidikan ?: '',
+                    'JURUSAN'             => $jurusanText ?: '-'
+                ];
+                $this->db->table('detail_pendidikan_pegawai')->insert($this->filterTableData('detail_pendidikan_pegawai', $dataPendidikan));
+            }
+
+            // 4. Insert Pengalaman Pegawai (Multi-entry repeater & legacy fallback)
+            $pengalamanListRaw = $this->request->getPost('pengalaman_list') ?: $this->request->getPost('pengalaman');
+            $pengalamanItems = [];
+            if (!empty($pengalamanListRaw)) {
+                if (is_string($pengalamanListRaw)) {
+                    $pengalamanItems = json_decode($pengalamanListRaw, true) ?: [];
+                } elseif (is_array($pengalamanListRaw)) {
+                    $pengalamanItems = $pengalamanListRaw;
+                }
+            }
+
+            $defaultJabatanId = $this->firstMasterId('jabatan', 'KD_JABATAN');
+            $defaultJenisPengId = $this->firstMasterId('jenis_pengalaman', 'KD_JENIS_PENGALAMAN');
+
+            if (!empty($pengalamanItems) && is_array($pengalamanItems)) {
+                $resPeng = $this->db->query("SELECT COALESCE(MAX(KD_PENGALAMAN), 0) AS max_id FROM detail_pengalaman_pegawai")->getRowArray();
+                $nextKdPengalaman = (int)($resPeng['max_id'] ?? 0) + 1;
+
+                foreach ($pengalamanItems as $idx => $item) {
+                    $namaPerusahaan = trim((string)($item['nama_perusahaan'] ?? $item['perusahaan'] ?? ''));
+                    $fileItem = $handleUpload("file_pengalaman_{$idx}") ?: ($idx === 0 ? $filePengalaman : '');
+                    $kdJabItem = !empty($item['kd_jabatan']) && is_numeric($item['kd_jabatan']) ? (int)$item['kd_jabatan'] : null;
+                    if (!empty($namaPerusahaan) || !empty($fileItem) || !empty($kdJabItem)) {
+                        $dataPeng = [
+                            'KD_PENGALAMAN'       => $nextKdPengalaman++,
+                            'ID_PEGAWAI'          => $idPegawai,
+                            'NAMA_PERUSAHAAN'     => $namaPerusahaan ?: '-',
+                            'KD_JABATAN'          => $kdJabItem ?? $defaultJabatanId,
+                            'JABATAN'             => !empty($item['jabatan']) ? $item['jabatan'] : '-',
+                            'ALAMAT'              => !empty($item['alamat']) ? $item['alamat'] : '-',
+                            'KD_JENIS_PENGALAMAN' => !empty($item['kd_jenis_pengalaman']) && is_numeric($item['kd_jenis_pengalaman']) ? (int)$item['kd_jenis_pengalaman'] : $defaultJenisPengId,
+                            'KD_PROVINSI'         => !empty($item['kd_provinsi']) && is_numeric($item['kd_provinsi']) ? (int)$item['kd_provinsi'] : null,
+                            'KD_KABUPATEN'        => !empty($item['kd_kabupaten']) && is_numeric($item['kd_kabupaten']) ? (int)$item['kd_kabupaten'] : null,
+                            'KD_KECAMATAN'        => !empty($item['kd_kecamatan']) && is_numeric($item['kd_kecamatan']) ? (int)$item['kd_kecamatan'] : null,
+                            'KD_KELURAHAN'        => !empty($item['kd_kelurahan']) && is_numeric($item['kd_kelurahan']) ? (int)$item['kd_kelurahan'] : null,
+                            'TANGGAL_MULAI'       => $toNullableDate($item['periode_mulai'] ?? null, '2020-01-01'),
+                            'TANGGAL_SAMPAI'      => $toNullableDate($item['periode_selesai'] ?? null, '2022-01-01'),
+                            'IMAGE_SK'            => $fileItem ?: ''
+                        ];
+                        $this->db->table('detail_pengalaman_pegawai')->insert($this->filterTableData('detail_pengalaman_pegawai', $dataPeng));
+                    }
+                }
+            } else {
+                $namaPerusahaan = $val(['nama_perusahaan', 'NAMA_PERUSAHAAN', 'txt_perusahaan', 'pengalaman_perusahaan', 'add-pengalaman-perusahaan']);
+                if (!empty($namaPerusahaan) || !empty($filePengalaman)) {
+                    $resPeng = $this->db->query("SELECT COALESCE(MAX(KD_PENGALAMAN), 0) + 1 AS new_id FROM detail_pengalaman_pegawai")->getRowArray();
+                    $kdPengalaman = (int)($resPeng['new_id'] ?? 1);
+
+                    $dataPengalaman = [
+                        'KD_PENGALAMAN'       => $kdPengalaman,
+                        'ID_PEGAWAI'          => $idPegawai,
+                        'NAMA_PERUSAHAAN'     => $namaPerusahaan ?: '-',
+                        'KD_JABATAN'          => $valInt(['pengalaman_jabatan', 'add-pengalaman-jabatan']) ?? $defaultJabatanId,
+                        'JABATAN'             => $val(['pengalaman_nama_jabatan', 'add-pengalaman-nama-jabatan'], '-'),
+                        'ALAMAT'              => $val(['pengalaman_alamat', 'add-pengalaman-alamat'], '-'),
+                        'KD_JENIS_PENGALAMAN' => $valInt(['pengalaman_jenis', 'add-pengalaman-jenis']) ?? $defaultJenisPengId,
+                        'KD_PROVINSI'         => $valInt(['pengalaman_provinsi', 'add-pengalaman-provinsi']),
+                        'KD_KABUPATEN'        => $valInt(['pengalaman_kabupaten', 'add-pengalaman-kabupaten']),
+                        'KD_KECAMATAN'        => $valInt(['pengalaman_kecamatan', 'add-pengalaman-kecamatan']),
+                        'KD_KELURAHAN'        => $valInt(['pengalaman_kelurahan', 'add-pengalaman-kelurahan']),
+                        'TANGGAL_MULAI'       => $toNullableDate($val(['pengalaman_periode_mulai', 'add-pengalaman-periode-mulai']), '2020-01-01'),
+                        'TANGGAL_SAMPAI'      => $toNullableDate($val(['pengalaman_periode_selesai', 'add-pengalaman-periode-selesai']), '2022-01-01'),
+                        'IMAGE_SK'            => $filePengalaman ?: ''
+                    ];
+                    $this->db->table('detail_pengalaman_pegawai')->insert($this->filterTableData('detail_pengalaman_pegawai', $dataPengalaman));
+                }
+            }
+
+            // 5. Insert Keahlian Pegawai (Multi-entry repeater & legacy fallback)
+            $keahlianListRaw = $this->request->getPost('keahlian_list') ?: $this->request->getPost('keahlian');
+            $keahlianItems = [];
+            if (!empty($keahlianListRaw)) {
+                if (is_string($keahlianListRaw)) {
+                    $keahlianItems = json_decode($keahlianListRaw, true) ?: [];
+                } elseif (is_array($keahlianListRaw)) {
+                    $keahlianItems = $keahlianListRaw;
+                }
+            }
+
+            $defaultStatusKeahlianId = $this->firstMasterId('status_keahlian', 'KD_STATUS_KEAHLIAN');
+
+            if (!empty($keahlianItems) && is_array($keahlianItems)) {
+                $resKhl = $this->db->query("SELECT COALESCE(MAX(KD_KEAHLIAN), 0) AS max_id FROM detail_keahlian_pegawai")->getRowArray();
+                $nextKdKeahlian = (int)($resKhl['max_id'] ?? 0) + 1;
+
+                foreach ($keahlianItems as $idx => $item) {
+                    $namaKhl = trim((string)($item['nama_keahlian'] ?? $item['keahlian'] ?? ''));
+                    $fileItem = $handleUpload("file_keahlian_{$idx}") ?: ($idx === 0 ? $fileKeahlian : '');
+                    if (!empty($namaKhl) || !empty($fileItem)) {
+                        $dataKhl = [
+                            'KD_KEAHLIAN'        => $nextKdKeahlian++,
+                            'ID_PEGAWAI'         => $idPegawai,
+                            'NAMA_KEAHLIAN'      => $namaKhl ?: '-',
+                            'KD_STATUS_KEAHLIAN' => !empty($item['kd_status_keahlian']) && is_numeric($item['kd_status_keahlian']) ? (int)$item['kd_status_keahlian'] : $defaultStatusKeahlianId,
+                            'KETERANGAN'         => !empty($item['keterangan']) ? $item['keterangan'] : '-',
+                            'MULAI'              => !empty($item['mulai']) ? $item['mulai'] : date('Y-m-d'),
+                            'SAMPAI'             => !empty($item['sampai']) ? $item['sampai'] : date('Y-m-d', strtotime('+5 years')),
+                            'IMAGE'              => $fileItem ?: ''
+                        ];
+                        $this->db->table('detail_keahlian_pegawai')->insert($this->filterTableData('detail_keahlian_pegawai', $dataKhl));
+                    }
+                }
+            } else {
+                $namaKeahlian = $val(['nama_keahlian', 'NAMA_KEAHLIAN', 'keahlian_nama', 'add-keahlian-nama']);
+                if (!empty($namaKeahlian) || !empty($fileKeahlian)) {
+                    $resKhl = $this->db->query("SELECT COALESCE(MAX(KD_KEAHLIAN), 0) + 1 AS new_id FROM detail_keahlian_pegawai")->getRowArray();
+                    $kdKeahlian = (int)($resKhl['new_id'] ?? 1);
+
+                    $dataKeahlian = [
+                        'KD_KEAHLIAN'        => $kdKeahlian,
+                        'ID_PEGAWAI'         => $idPegawai,
+                        'NAMA_KEAHLIAN'      => $namaKeahlian ?: '-',
+                        'KD_STATUS_KEAHLIAN' => $valInt(['keahlian_status', 'add-keahlian-status']) ?? $defaultStatusKeahlianId,
+                        'KETERANGAN'         => $val(['keahlian_keterangan', 'add-keahlian-keterangan'], '-'),
+                        'MULAI'              => date('Y-m-d'),
+                        'SAMPAI'             => date('Y-m-d', strtotime('+5 years')),
+                        'IMAGE'              => $fileKeahlian ?: ''
+                    ];
+                    $this->db->table('detail_keahlian_pegawai')->insert($this->filterTableData('detail_keahlian_pegawai', $dataKeahlian));
+                }
+            }
+
+            // 6. Insert Keluarga Pegawai (Opsional jika ada input)
+            $namaKeluarga = $val(['nama_keluarga', 'NAMA_KELUARGA', 'keluarga_nama', 'add-keluarga-nama']);
+            if (!empty($namaKeluarga) || !empty($fileKeluarga)) {
+                $resKel = $this->db->query("SELECT COALESCE(MAX(KD_KELUARGA), 0) + 1 AS new_id FROM detail_keluarga_pegawai")->getRowArray();
+                $kdKeluarga = (int)($resKel['new_id'] ?? 1);
+
+                $jkKelRaw = $val(['keluarga_jk', 'add-keluarga-jk'], '1');
+                $jkKel = (strtoupper((string)$jkKelRaw) === 'P' || $jkKelRaw === '2' || stripos((string)$jkKelRaw, 'perempuan') !== false) ? 2 : 1;
+
+                $dataKeluarga = [
+                    'KD_KELUARGA'        => $kdKeluarga,
+                    'ID_PEGAWAI'         => $idPegawai,
+                    'NAMA'               => $namaKeluarga ?: '-',
+                    'KD_HUBUNGAN'        => $valInt(['keluarga_hubungan', 'add-keluarga-hubungan']) ?? $this->firstMasterId('hubungan', 'KD_HUBUNGAN'),
+                    'TEMPAT_LAHIR'       => $val(['keluarga_tempat_lahir', 'add-keluarga-tempat-lahir'], '-'),
+                    'TGL_LAHIR'          => $toNullableDate($val(['keluarga_tgl_lahir', 'add-keluarga-tgl-lahir']), '2000-01-01'),
+                    'KD_PEKERJAAN'       => $valInt(['keluarga_pekerjaan', 'add-keluarga-pekerjaan']) ?? $this->firstMasterId('pekerjaan', 'KD_PEKERJAAN'),
+                    'KD_JENJANG'         => $valInt(['keluarga_pendidikan', 'add-keluarga-pendidikan']) ?? $this->firstMasterId('jenjang_pendidikan', 'KD_JENJANG'),
+                    'KD_STATUS_ASURANSI' => $valInt(['keluarga_status_asuransi', 'add-keluarga-status-asuransi']) ?? $this->firstMasterId('status_asuransi', 'KD_STATUS_ASURANSI'),
+                    'KD_ASURANSI'        => $valInt(['keluarga_nama_asuransi', 'add-keluarga-nama-asuransi']) ?? $this->firstMasterId('nama_asuransi', 'KD_ASURANSI'),
+                    'JENIS_KELAMIN'      => $jkKel,
+                    'KD_GOLDA'           => $valInt(['keluarga_goldar', 'add-keluarga-goldar']),
+                    'IMAGE_AKTE_KTP'     => $fileKeluarga ?: ''
+                ];
+                $this->db->table('detail_keluarga_pegawai')->insert($this->filterTableData('detail_keluarga_pegawai', $dataKeluarga));
+            }
+
+            // 7. Insert Akun Pengguna tb_users (Opsional)
+            $buatUser = $val(['buat_user', 'add-buat-user', 'is_create_user']);
+            $username = $val(['username', 'add-username']);
+            $password = $val(['password', 'add-password']);
+
+            if ($buatUser === '1' || $buatUser === 'true' || $buatUser === 'on' || !empty($username)) {
+                $userLogin = !empty($username) ? $username : $nip;
+                $passReal  = !empty($password) ? $password : (!empty($tglLahir) ? str_replace('-', '', $tglLahir) : '123456');
+
+                $cekUser = $this->db->table('tb_users')->where('username', $userLogin)->get()->getRowArray();
+                if (!$cekUser) {
+                    $dataUser = [
+                        'nip'          => $nip,
+                        'nama_lengkap' => $nama,
+                        'pass_login'   => md5($passReal),
+                        'pass_real'    => $passReal,
+                        'foto'         => $fotoProfile ?: '',
+                        'level_akses'  => 'operator',
+                        'kd_userlevel' => 10,
+                        'status_user'  => 'valid',
+                        'status'       => 'offline',
+                        'id_pegawai'   => $idPegawai,
+                        'username'     => $userLogin,
+                        'email'        => $val(['email', 'EMAIL', 'add-email'], ''),
+                        'allow'        => 1
+                    ];
+                    $this->db->table('tb_users')->insert($this->filterTableData('tb_users', $dataUser));
+                }
+            }
+
+            $this->db->transComplete();
+
+            if ($this->db->transStatus() === false) {
+                $dbErr = $this->db->error();
+                $cleanupUploadedFiles();
+                $errDetail = !empty($dbErr['message']) ? $dbErr['message'] : 'Kesalahan database';
+                return sendResponse(500, ['message' => $errDetail], 'Gagal menyimpan data pegawai: ' . $errDetail);
+            }
+
+            return sendResponse(200, [
+                'id_pegawai' => $idPegawai,
+                'nip'        => $nip,
+                'nama'       => $nama,
+                'foto'       => $fotoProfile,
+                'file_ktp'   => $fileKtp
+            ], 'Data pegawai baru berhasil ditambahkan');
+        } catch (\Throwable $e) {
+            $cleanupUploadedFiles();
+            return sendResponse(500, ['message' => $e->getMessage()], $e->getMessage());
+        }
     }
 
     public function simpan_data_pegawai()
     {
         return $this->save_data();
+    }
+
+    private function resolvePegawaiColumn(array $colMap, array $candidates, ?string $regexFallback = null, array $excludeUpper = []): ?string
+    {
+        foreach ($candidates as $cand) {
+            $upper = strtoupper($cand);
+            if (isset($colMap[$upper])) {
+                return $colMap[$upper];
+            }
+        }
+        if ($regexFallback !== null) {
+            $excluded = array_flip(array_map('strtoupper', $excludeUpper));
+            foreach ($colMap as $upperCol => $realCol) {
+                if (isset($excluded[$upperCol])) {
+                    continue;
+                }
+                if (preg_match($regexFallback, $upperCol)) {
+                    return $realCol;
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -624,6 +793,43 @@ class cPegawai extends BaseController
         $pegawai = $pegawaiBuilder->get()->getRowArray();
         if (empty($pegawai)) {
             return sendResponse(404, null, 'Data pegawai tidak ditemukan');
+        }
+
+        $colMap = [];
+        foreach ($this->db->getFieldNames('pegawai') as $col) {
+            $colMap[strtoupper($col)] = $col;
+        }
+        $normalizedSpecs = [
+            'ALAMAT_DOMISILI' => [['ALAMAT_DOMISILI', 'DOMISILI'], null, []],
+            'JUMLAH_ANAK'     => [['JUMLAH_ANAK', 'JML_ANAK', 'JMLH_ANAK', 'ANAK'], '/ANAK/i', []],
+            'TELEPHONE'       => [['TELEPHONE', 'TELEPON', 'TELP', 'NO_TELP'], null, []],
+            'KODEPOS'         => [['KODEPOS', 'KODE_POS'], null, []],
+            'NO_NPWP'         => [['NO_NPWP', 'NPWP'], null, []],
+            'NO_REKENING'     => [['NO_REKENING', 'NOMOR_REKENING', 'NO_REK', 'NOREK', 'REKENING'], '/REK/i', []],
+            'NAMA_BANK'       => [['NAMA_BANK', 'BANK', 'NM_BANK'], '/BANK/i', ['KD_BANK']],
+            'FILE_KTP'        => [['IMAGE_KTP', 'GAMBAR_KTP', 'FOTO_KTP', 'FILE_KTP', 'UPLOAD_KTP', 'SCAN_KTP', 'KTP', 'BERKAS_KTP', 'IMG_KTP'], '/KTP/i', ['ALAMAT_KTP']],
+        ];
+        foreach ($normalizedSpecs as $canonicalKey => [$candidates, $regex, $exclude]) {
+            if (!array_key_exists($canonicalKey, $pegawai)) {
+                $resolvedCol = $this->resolvePegawaiColumn($colMap, $candidates, $regex, $exclude);
+                $pegawai[$canonicalKey] = ($resolvedCol !== null && array_key_exists($resolvedCol, $pegawai)) ? $pegawai[$resolvedCol] : null;
+            }
+        }
+        $ktpFile = trim((string)($pegawai['FILE_KTP'] ?? ''));
+        $ktpUrl = '';
+        if ($ktpFile !== '' && $ktpFile !== '-' && $ktpFile !== '0') {
+            if (preg_match('#^(https?://|/)#i', $ktpFile)) {
+                $ktpUrl = $ktpFile;
+            } elseif (is_file(ROOTPATH . '../assets/user/' . $ktpFile)) {
+                $ktpUrl = 'assets/user/' . $ktpFile;
+            } elseif (is_file(ROOTPATH . '../uploads/' . $ktpFile)) {
+                $ktpUrl = 'uploads/' . $ktpFile;
+            } else {
+                $ktpUrl = 'assets/user/' . $ktpFile;
+            }
+        }
+        if (!array_key_exists('KTP_URL', $pegawai)) {
+            $pegawai['KTP_URL'] = $ktpUrl;
         }
 
         $idPeg = $pegawai['ID_PEGAWAI'];
@@ -765,44 +971,199 @@ class cPegawai extends BaseController
      */
     public function update_data_pegawai($id_peg = null)
     {
-        $req = $this->request->getJSON(true) ?: $this->request->getPost();
-        $id = $id_peg ?? $req['id_pegawai'] ?? $req['ID_PEGAWAI'] ?? null;
-
-        if (empty($id)) {
-            return sendResponse(400, null, 'ID Pegawai tidak boleh kosong');
-        }
-
-        $peg = $this->db->table('pegawai')
-            ->where('ID_PEGAWAI', $id)
-            ->orWhere('NO_AUTO', is_numeric($id) ? $id : 0)
-            ->get()->getRowArray();
-
-        if (!$peg) {
-            return sendResponse(404, null, 'Data pegawai tidak ditemukan');
-        }
-
-        $updateData = [];
-        $allowed = [
-            'NIP', 'NAMA', 'GELAR_DEPAN', 'GELAR_BELAKANG', 'KD_AGAMA', 'KD_IDENTITAS', 'NO_IDENTITAS',
-            'KD_GOLDA', 'KD_STATUS_PERKAWINAN', 'TEMPAT_LAHIR', 'TANGGAL_LAHIR', 'JENIS_KELAMIN',
-            'ALAMAT', 'KD_PROVINSI', 'KD_KABUPATEN', 'KD_KECAMATAN', 'KD_KELURAHAN', 'KODE_POS',
-            'TELEPON', 'HANDPHONE', 'EMAIL', 'FOTO', 'status_aktif'
-        ];
-
-        foreach ($allowed as $f) {
-            $keyLower = strtolower($f);
-            if (isset($req[$keyLower])) {
-                $updateData[$f] = $req[$keyLower];
-            } elseif (isset($req[$f])) {
-                $updateData[$f] = $req[$f];
+        try {
+            $req = $this->request->getPost();
+            if (empty($req)) {
+                try {
+                    $req = $this->request->getJSON(true) ?: [];
+                } catch (\Throwable $e) {
+                    $req = [];
+                }
             }
-        }
+            if (empty($req)) {
+                $req = $this->request->getRawInput() ?? [];
+            }
 
-        if (!empty($updateData)) {
-            $this->db->table('pegawai')->where('ID_PEGAWAI', $peg['ID_PEGAWAI'])->update($updateData);
-        }
+            $id = $id_peg ?? $req['id_pegawai'] ?? $req['ID_PEGAWAI'] ?? null;
+            if (empty($id)) {
+                return sendResponse(400, null, 'ID Pegawai tidak boleh kosong');
+            }
 
-        return sendResponse(200, ['id_pegawai' => $peg['ID_PEGAWAI']], 'Biodata pegawai berhasil diperbarui');
+            $peg = $this->db->table('pegawai')
+                ->where('ID_PEGAWAI', (string)$id)
+                ->orWhere('NO_AUTO', is_numeric($id) ? (int)$id : 0)
+                ->get()->getRowArray();
+
+            if (!$peg) {
+                return sendResponse(404, null, 'Data pegawai tidak ditemukan');
+            }
+
+            $colMap = [];
+            foreach ($this->db->getFieldNames('pegawai') as $col) {
+                $colMap[strtoupper($col)] = $col;
+            }
+
+            $pick = static function (array $keys) use ($req): array {
+                foreach ($keys as $k) {
+                    if (is_array($req) && array_key_exists($k, $req)) {
+                        return [true, $req[$k]];
+                    }
+                }
+                return [false, null];
+            };
+
+            $toNullableInt = static function ($val): ?int {
+                if ($val === null || $val === '' || $val === '-') {
+                    return null;
+                }
+                return is_numeric($val) ? (int)$val : null;
+            };
+
+            $toNullableDate = static function ($val): ?string {
+                $s = trim((string)($val ?? ''));
+                if ($s === '' || $s === '-' || strpos($s, '0000-00-00') === 0) {
+                    return null;
+                }
+                $s10 = substr($s, 0, 10);
+                if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $s10)) {
+                    return $s10;
+                }
+                $ts = strtotime($s);
+                return ($ts !== false && $ts > 0) ? date('Y-m-d', $ts) : null;
+            };
+
+            $updateData = [];
+
+            $directStringSpecs = [
+                'NIP'          => ['NIP', 'nip'],
+                'NAMA'         => ['NAMA', 'nama'],
+                'TEMPAT_LAHIR' => ['TEMPAT_LAHIR', 'tempat_lahir'],
+                'ALAMAT'       => ['ALAMAT', 'alamat'],
+                'HANDPHONE'    => ['HANDPHONE', 'handphone'],
+                'EMAIL'        => ['EMAIL', 'email'],
+                'NO_IDENTITAS' => ['NO_IDENTITAS', 'no_identitas'],
+                'FOTO'         => ['FOTO', 'foto'],
+            ];
+
+            foreach ($directStringSpecs as $upperCol => $aliases) {
+                if (!isset($colMap[$upperCol])) {
+                    continue;
+                }
+                [$found, $val] = $pick($aliases);
+                if ($found) {
+                    if ($upperCol === 'FOTO' && trim((string)$val) === '') {
+                        continue;
+                    }
+                    $updateData[$colMap[$upperCol]] = trim((string)($val ?? ''));
+                }
+            }
+
+            $resolvedStringSpecs = [
+                [['ALAMAT_DOMISILI', 'DOMISILI'], null, [], ['ALAMAT_DOMISILI', 'alamat_domisili', 'DOMISILI', 'domisili']],
+                [['TELEPHONE', 'TELEPON', 'TELP', 'NO_TELP'], null, [], ['TELEPHONE', 'telephone', 'TELEPON', 'telepon', 'TELP', 'telp', 'NO_TELP', 'no_telp']],
+                [['KODEPOS', 'KODE_POS'], null, [], ['KODEPOS', 'kodepos', 'KODE_POS', 'kode_pos']],
+                [['NO_NPWP', 'NPWP'], null, [], ['NO_NPWP', 'no_npwp', 'NPWP', 'npwp']],
+                [['NO_REKENING', 'NOMOR_REKENING', 'NO_REK', 'NOREK', 'REKENING'], '/REK/i', [], ['NO_REKENING', 'no_rekening', 'NOMOR_REKENING', 'NO_REK', 'no_rek', 'NOREK', 'REKENING', 'rekening']],
+                [['NAMA_BANK', 'BANK', 'NM_BANK'], '/BANK/i', ['KD_BANK'], ['NAMA_BANK', 'nama_bank', 'BANK', 'bank', 'NM_BANK']],
+            ];
+
+            foreach ($resolvedStringSpecs as [$candidates, $regex, $exclude, $aliases]) {
+                $targetCol = $this->resolvePegawaiColumn($colMap, $candidates, $regex, $exclude);
+                if ($targetCol === null) {
+                    continue;
+                }
+                [$found, $val] = $pick($aliases);
+                if ($found) {
+                    $updateData[$targetCol] = trim((string)($val ?? ''));
+                }
+            }
+
+            $intSpecs = [
+                'KD_AGAMA'             => ['KD_AGAMA', 'kd_agama'],
+                'KD_IDENTITAS'         => ['KD_IDENTITAS', 'kd_identitas'],
+                'KD_GOLDA'             => ['KD_GOLDA', 'kd_golda', 'KD_GOLONGAN_DARAH', 'kd_golongan_darah'],
+                'KD_STATUS_PERKAWINAN' => ['KD_STATUS_PERKAWINAN', 'kd_status_perkawinan'],
+                'KD_PROVINSI'          => ['KD_PROVINSI', 'kd_provinsi'],
+                'KD_KABUPATEN'         => ['KD_KABUPATEN', 'kd_kabupaten'],
+                'KD_KECAMATAN'         => ['KD_KECAMATAN', 'kd_kecamatan'],
+                'KD_KELURAHAN'         => ['KD_KELURAHAN', 'kd_kelurahan'],
+            ];
+
+            foreach ($intSpecs as $upperCol => $aliases) {
+                if (!isset($colMap[$upperCol])) {
+                    continue;
+                }
+                [$found, $val] = $pick($aliases);
+                if ($found) {
+                    $updateData[$colMap[$upperCol]] = $toNullableInt($val);
+                }
+            }
+
+            $anakCol = $this->resolvePegawaiColumn($colMap, ['JUMLAH_ANAK', 'JML_ANAK', 'JMLH_ANAK', 'ANAK'], '/ANAK/i');
+            if ($anakCol !== null) {
+                [$found, $val] = $pick(['JUMLAH_ANAK', 'jumlah_anak', 'JML_ANAK', 'jml_anak', 'ANAK', 'anak']);
+                if ($found) {
+                    $sVal = trim((string)($val ?? ''));
+                    $updateData[$anakCol] = ($sVal === '' || $sVal === '-') ? null : (is_numeric($sVal) ? (int)$sVal : null);
+                }
+            }
+
+            if (isset($colMap['TANGGAL_LAHIR'])) {
+                [$found, $val] = $pick(['TANGGAL_LAHIR', 'tanggal_lahir']);
+                if ($found) {
+                    $updateData[$colMap['TANGGAL_LAHIR']] = $toNullableDate($val);
+                }
+            }
+
+            if (isset($colMap['JENIS_KELAMIN'])) {
+                [$found, $val] = $pick(['JENIS_KELAMIN', 'jenis_kelamin']);
+                if ($found) {
+                    $jkRaw = strtoupper(trim((string)($val ?? '')));
+                    $updateData[$colMap['JENIS_KELAMIN']] = ($jkRaw === '2' || $jkRaw === 'P' || strpos($jkRaw, 'PEREMPUAN') === 0) ? 2 : 1;
+                }
+            }
+
+            if (isset($colMap['STATUS_AKTIF'])) {
+                [$found, $val] = $pick(['status_aktif', 'STATUS_AKTIF']);
+                if ($found) {
+                    $isInactive = ($val === 0 || $val === '0' || $val === false || $val === 'false');
+                    $updateData[$colMap['STATUS_AKTIF']] = $isInactive ? 0 : 1;
+                }
+            }
+
+            $newKtpName = null;
+            $ktpUpload = $this->request->getFile('file_ktp') ?? $this->request->getFile('ktp') ?? $this->request->getFile('upload_ktp');
+            if ($ktpUpload && $ktpUpload->isValid() && !$ktpUpload->hasMoved()) {
+                $ext = strtolower((string)($ktpUpload->getClientExtension() ?: $ktpUpload->guessExtension() ?: ''));
+                if (!in_array($ext, ['jpg', 'jpeg', 'png', 'pdf', 'webp'], true)) {
+                    return sendResponse(400, null, 'Format file KTP harus berupa JPG, JPEG, PNG, WEBP, atau PDF');
+                }
+                $newKtpName = 'ktp_' . $peg['ID_PEGAWAI'] . '_' . time() . '.' . $ext;
+                $uploadPath = ROOTPATH . '../assets/user';
+                if (!is_dir($uploadPath)) {
+                    @mkdir($uploadPath, 0777, true);
+                }
+                $ktpUpload->move($uploadPath, $newKtpName);
+
+                $ktpCol = $this->resolvePegawaiColumn(
+                    $colMap,
+                    ['IMAGE_KTP', 'GAMBAR_KTP', 'FOTO_KTP', 'FILE_KTP', 'UPLOAD_KTP', 'SCAN_KTP', 'KTP', 'BERKAS_KTP', 'IMG_KTP'],
+                    '/KTP/i',
+                    ['ALAMAT_KTP']
+                );
+                if ($ktpCol !== null) {
+                    $updateData[$ktpCol] = $newKtpName;
+                }
+            }
+
+            if (!empty($updateData)) {
+                $this->db->table('pegawai')->where('ID_PEGAWAI', $peg['ID_PEGAWAI'])->update($updateData);
+            }
+
+            return sendResponse(200, ['id_pegawai' => $peg['ID_PEGAWAI'], 'file_ktp' => $newKtpName], 'Biodata pegawai berhasil diperbarui');
+        } catch (\Throwable $e) {
+            return sendResponse(500, ['message' => $e->getMessage()], $e->getMessage());
+        }
     }
 
     /**
@@ -874,95 +1235,210 @@ class cPegawai extends BaseController
     // CRUD RIWAYAT 1-18
     // ==========================================
 
+    private function readRiwayatRequest(): array
+    {
+        $req = $this->request->getPost();
+        if (empty($req)) {
+            try {
+                $req = $this->request->getJSON(true) ?: [];
+            } catch (\Throwable $e) {
+                $req = [];
+            }
+        }
+        if (empty($req)) {
+            $req = $this->request->getRawInput() ?? [];
+        }
+        return is_array($req) ? $req : [];
+    }
+
+    private function riwayatPick(array $req, array $keys, $default = null)
+    {
+        $upperMap = [];
+        foreach ($req as $k => $v) {
+            $upperMap[strtoupper((string)$k)] = $v;
+        }
+        foreach ($keys as $k) {
+            $u = strtoupper($k);
+            if (array_key_exists($u, $upperMap)) {
+                return $upperMap[$u];
+            }
+        }
+        return $default;
+    }
+
+    private function riwayatInt($val, ?int $fallback = null): ?int
+    {
+        if ($val === null || $val === '' || $val === '-') {
+            return $fallback;
+        }
+        return is_numeric($val) ? (int)$val : $fallback;
+    }
+
+    private function riwayatDate($val, ?string $fallback = null): ?string
+    {
+        $s = trim((string)($val ?? ''));
+        if ($s === '' || $s === '-' || strpos($s, '0000-00-00') === 0) {
+            return $fallback;
+        }
+        $s10 = substr($s, 0, 10);
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $s10)) {
+            return $s10;
+        }
+        $ts = strtotime($s);
+        return ($ts !== false && $ts > 0) ? date('Y-m-d', $ts) : $fallback;
+    }
+
+    private function riwayatStr($val, string $fallback = ''): string
+    {
+        $s = trim((string)($val ?? ''));
+        return $s !== '' ? $s : $fallback;
+    }
+
     public function update_data_penempatan($no_auto = null)
     {
-        $idPeg = $this->resolveIdPegawai($no_auto);
-        $req = $this->request->getJSON(true) ?: $this->request->getPost();
-        $kdPenempatan = $req['kd_penempatan'] ?? $req['KD_PENEMPATAN'] ?? null;
+        try {
+            $req = $this->readRiwayatRequest();
+            $idPeg = $this->resolveIdPegawai($no_auto ?: $this->riwayatPick($req, ['ID_PEGAWAI']));
+            if (empty($idPeg)) {
+                return sendResponse(400, null, 'ID Pegawai tidak valid');
+            }
+            $kdPenempatan = $this->riwayatInt($this->riwayatPick($req, ['KD_PENEMPATAN']));
 
-        $data = [
-            'ID_PEGAWAI'        => $idPeg,
-            'KD_BAGIAN'         => $req['kd_bagian'] ?? null,
-            'KD_SUBBAGIAN'      => $req['kd_subbagian'] ?? null,
-            'KD_JABATAN'        => $req['kd_jabatan'] ?? null,
-            'KD_GOLONGAN'       => $req['kd_golongan'] ?? null,
-            'KD_PANGKAT'        => $req['kd_pangkat'] ?? null,
-            'KD_STATUS_PEGAWAI' => $req['kd_status_pegawai'] ?? null,
-            'KD_JENIS_PEGAWAI'  => $req['kd_jenis_pegawai'] ?? null,
-            'KD_LOKASI'         => $req['kd_lokasi'] ?? null,
-            'KD_EKSELON'        => $req['kd_ekselon'] ?? null,
-            'TGL_MASUK'         => $req['tgl_masuk'] ?? null,
-            'TGL_SK'            => $req['tgl_sk'] ?? null,
-            'NO_SK'             => $req['no_sk'] ?? ''
-        ];
+            $tglMulai = $this->riwayatDate($this->riwayatPick($req, ['TANGGAL_MULAI', 'TGL_MULAI', 'TGL_MASUK']), date('Y-m-d'));
+            $tglSk = $this->riwayatDate($this->riwayatPick($req, ['TGL_SK', 'TANGGAL_SK_PENGANGKATAN']), $tglMulai);
 
-        if (!empty($kdPenempatan)) {
-            $this->db->table('detail_penempatan_pegawai')->where('KD_PENEMPATAN', $kdPenempatan)->update($data);
-        } else {
-            $max = $this->db->table('detail_penempatan_pegawai')->selectMax('KD_PENEMPATAN', 'max_id')->get()->getRowArray();
-            $data['KD_PENEMPATAN'] = ($max['max_id'] ?? 0) + 1;
-            $this->db->table('detail_penempatan_pegawai')->insert($data);
+            $data = [
+                'ID_PEGAWAI'              => $idPeg,
+                'KD_BAGIAN'               => $this->riwayatInt($this->riwayatPick($req, ['KD_BAGIAN']), $this->firstMasterId('bagian', 'KD_BAGIAN')),
+                'KD_SUBBAGIAN'            => $this->riwayatInt($this->riwayatPick($req, ['KD_SUBBAGIAN', 'KD_SUB_BAGIAN'])),
+                'KD_JABATAN'              => $this->riwayatInt($this->riwayatPick($req, ['KD_JABATAN']), $this->firstMasterId('jabatan', 'KD_JABATAN')),
+                'KD_GOLONGAN'             => $this->riwayatInt($this->riwayatPick($req, ['KD_GOLONGAN']), $this->firstMasterId('golongan', 'KD_GOLONGAN')),
+                'KD_PANGKAT'              => $this->riwayatInt($this->riwayatPick($req, ['KD_PANGKAT'])),
+                'KD_STATUS_PEGAWAI'       => $this->riwayatInt($this->riwayatPick($req, ['KD_STATUS_PEGAWAI']), $this->firstMasterId('status_pegawai', 'KD_STATUS_PEGAWAI')),
+                'KD_JENIS_PEGAWAI'        => $this->riwayatInt($this->riwayatPick($req, ['KD_JENIS_PEGAWAI']), $this->firstMasterId('jenis_pegawai', 'KD_JENIS_PEGAWAI')),
+                'KD_LOKASI'               => $this->riwayatInt($this->riwayatPick($req, ['KD_LOKASI']), $this->firstMasterId('lokasi', 'KD_LOKASI')),
+                'KD_EKSELON'              => $this->riwayatInt($this->riwayatPick($req, ['KD_EKSELON'])),
+                'JENIS_PENEMPATAN'        => $this->riwayatInt($this->riwayatPick($req, ['JENIS_PENEMPATAN']), 1),
+                'TANGGAL_MULAI'           => $tglMulai,
+                'TANGGAL_SAMPAI'          => $this->riwayatDate($this->riwayatPick($req, ['TANGGAL_SAMPAI', 'TGL_SELESAI'])),
+                'TANGGAL_SK_PENGANGKATAN' => $tglSk,
+                'TGL_SK'                  => $tglSk,
+                'NO_SK'                   => $this->riwayatStr($this->riwayatPick($req, ['NO_SK'])),
+                'KETERANGAN'              => $this->riwayatStr($this->riwayatPick($req, ['KETERANGAN']))
+            ];
+
+            $payload = $this->filterTableData('detail_penempatan_pegawai', $data);
+            if (!empty($kdPenempatan)) {
+                $this->db->table('detail_penempatan_pegawai')->where('KD_PENEMPATAN', $kdPenempatan)->update($payload);
+            } else {
+                $max = $this->db->table('detail_penempatan_pegawai')->selectMax('KD_PENEMPATAN', 'max_id')->get()->getRowArray();
+                $payload['KD_PENEMPATAN'] = (int)($max['max_id'] ?? 0) + 1;
+                $this->db->table('detail_penempatan_pegawai')->insert($payload);
+            }
+
+            return sendResponse(200, ['results' => 'sukses'], 'Data riwayat kepangkatan berhasil disimpan');
+        } catch (\Throwable $e) {
+            return sendResponse(500, ['message' => $e->getMessage()], $e->getMessage());
         }
-
-        return sendResponse(200, ['results' => 'sukses'], 'Data penempatan berhasil disimpan');
     }
 
     public function update_data_pendidikan($no_auto = null)
     {
-        $idPeg = $this->resolveIdPegawai($no_auto);
-        $req = $this->request->getJSON(true) ?: $this->request->getPost();
-        $kdPendidikan = $req['kd_pendidikan'] ?? $req['KD_PENDIDIKAN'] ?? null;
+        try {
+            $req = $this->readRiwayatRequest();
+            $idPeg = $this->resolveIdPegawai($no_auto ?: $this->riwayatPick($req, ['ID_PEGAWAI']));
+            if (empty($idPeg)) {
+                return sendResponse(400, null, 'ID Pegawai tidak valid');
+            }
+            $kdPendidikan = $this->riwayatInt($this->riwayatPick($req, ['KD_PENDIDIKAN']));
+            $kdJurusan = $this->riwayatInt($this->riwayatPick($req, ['KD_JURUSAN']));
+            $jurusanText = $this->riwayatStr($this->riwayatPick($req, ['JURUSAN']));
+            if ($jurusanText === '' && !empty($kdJurusan)) {
+                $jurRow = $this->db->table('jurusan')->select('JURUSAN')->where('KD_JURUSAN', $kdJurusan)->get()->getRowArray();
+                $jurusanText = $jurRow['JURUSAN'] ?? '-';
+            }
+            $namaLembaga = $this->riwayatStr($this->riwayatPick($req, ['NAMA_LEMBAGA', 'NAMA_SEKOLAH']), '-');
 
-        $data = [
-            'ID_PEGAWAI'          => $idPeg,
-            'KD_JENJANG'          => $req['kd_jenjang'] ?? null,
-            'KD_JURUSAN'          => $req['kd_jurusan'] ?? null,
-            'KD_STATUS_LULUS'     => $req['kd_status_lulus'] ?? null,
-            'KD_JENIS_PENDIDIKAN' => $req['kd_jenis_pendidikan'] ?? null,
-            'NAMA_SEKOLAH'        => $req['nama_sekolah'] ?? '',
-            'NO_IJAZAH'           => $req['no_ijazah'] ?? '',
-            'TGL_IJAZAH'          => $req['tgl_ijazah'] ?? null,
-            'IPK'                 => $req['ipk'] ?? null
-        ];
+            $data = [
+                'ID_PEGAWAI'          => $idPeg,
+                'KD_JENJANG'          => $this->riwayatInt($this->riwayatPick($req, ['KD_JENJANG']), $this->firstMasterId('jenjang_pendidikan', 'KD_JENJANG')),
+                'KD_JURUSAN'          => $kdJurusan,
+                'JURUSAN'             => $jurusanText ?: '-',
+                'KD_STATUS_LULUS'     => $this->riwayatInt($this->riwayatPick($req, ['KD_STATUS_LULUS']), $this->firstMasterId('status_lulus', 'KD_STATUS_LULUS')),
+                'KD_JENIS_PENDIDIKAN' => $this->riwayatInt($this->riwayatPick($req, ['KD_JENIS_PENDIDIKAN']), $this->firstMasterId('jenis_pendidikan', 'KD_JENIS_PENDIDIKAN')),
+                'NAMA_LEMBAGA'        => $namaLembaga,
+                'NAMA_SEKOLAH'        => $namaLembaga,
+                'ALAMAT'              => $this->riwayatStr($this->riwayatPick($req, ['ALAMAT']), '-'),
+                'PERIODE_MULAI'       => $this->riwayatDate($this->riwayatPick($req, ['PERIODE_MULAI', 'TGL_MULAI']), date('Y-m-d')),
+                'PERIODE_SAMPAI'      => $this->riwayatDate($this->riwayatPick($req, ['PERIODE_SAMPAI', 'TGL_SELESAI', 'TAHUN_LULUS']), date('Y-m-d')),
+                'NO_IJAZAH'           => $this->riwayatStr($this->riwayatPick($req, ['NO_IJAZAH']), '-'),
+                'TGL_IJAZAH'          => $this->riwayatDate($this->riwayatPick($req, ['TGL_IJAZAH'])),
+                'IPK'                 => $this->riwayatStr($this->riwayatPick($req, ['IPK']), '0.00'),
+                'NAMA_PEJABAT'        => $this->riwayatStr($this->riwayatPick($req, ['NAMA_PEJABAT']), '-')
+            ];
 
-        if (!empty($kdPendidikan)) {
-            $this->db->table('detail_pendidikan_pegawai')->where('KD_PENDIDIKAN', $kdPendidikan)->update($data);
-        } else {
-            $max = $this->db->table('detail_pendidikan_pegawai')->selectMax('KD_PENDIDIKAN', 'max_id')->get()->getRowArray();
-            $data['KD_PENDIDIKAN'] = ($max['max_id'] ?? 0) + 1;
-            $this->db->table('detail_pendidikan_pegawai')->insert($data);
+            $payload = $this->filterTableData('detail_pendidikan_pegawai', $data);
+            if (!empty($kdPendidikan)) {
+                $this->db->table('detail_pendidikan_pegawai')->where('KD_PENDIDIKAN', $kdPendidikan)->update($payload);
+            } else {
+                $max = $this->db->table('detail_pendidikan_pegawai')->selectMax('KD_PENDIDIKAN', 'max_id')->get()->getRowArray();
+                $payload['KD_PENDIDIKAN'] = (int)($max['max_id'] ?? 0) + 1;
+                $this->db->table('detail_pendidikan_pegawai')->insert($payload);
+            }
+
+            return sendResponse(200, ['results' => 'sukses'], 'Data pendidikan berhasil disimpan');
+        } catch (\Throwable $e) {
+            return sendResponse(500, ['message' => $e->getMessage()], $e->getMessage());
         }
-
-        return sendResponse(200, ['results' => 'sukses'], 'Data pendidikan berhasil disimpan');
     }
 
     public function update_data_pengalaman($no_auto = null)
     {
-        $idPeg = $this->resolveIdPegawai($no_auto);
-        $req = $this->request->getJSON(true) ?: $this->request->getPost();
-        $kdPengalaman = $req['kd_pengalaman'] ?? $req['KD_PENGALAMAN'] ?? null;
+        try {
+            $req = $this->readRiwayatRequest();
+            $idPeg = $this->resolveIdPegawai($no_auto ?: $this->riwayatPick($req, ['ID_PEGAWAI']));
+            if (empty($idPeg)) {
+                return sendResponse(400, null, 'ID Pegawai tidak valid');
+            }
+            $kdPengalaman = $this->riwayatInt($this->riwayatPick($req, ['KD_PENGALAMAN']));
+            $kdJabatan = $this->riwayatInt($this->riwayatPick($req, ['KD_JABATAN']), $this->firstMasterId('jabatan', 'KD_JABATAN'));
+            $jabatanText = $this->riwayatStr($this->riwayatPick($req, ['JABATAN']));
+            if ($jabatanText === '' && !empty($kdJabatan)) {
+                $jabRow = $this->db->table('jabatan')->select('JABATAN')->where('KD_JABATAN', $kdJabatan)->get()->getRowArray();
+                $jabatanText = $jabRow['JABATAN'] ?? '-';
+            }
 
-        $data = [
-            'ID_PEGAWAI'         => $idPeg,
-            'NAMA_PERUSAHAAN'    => $req['nama_perusahaan'] ?? '',
-            'KD_JABATAN'         => $req['kd_jabatan'] ?? null,
-            'KD_JENIS_PENGALAMAN'=> $req['kd_jenis_pengalaman'] ?? null,
-            'KD_PROVINSI'        => $req['kd_provinsi'] ?? null,
-            'KD_KABUPATEN'       => $req['kd_kabupaten'] ?? null,
-            'TGL_MASUK'          => $req['tgl_masuk'] ?? null,
-            'TGL_KELUAR'         => $req['tgl_keluar'] ?? null,
-            'KETERANGAN'         => $req['keterangan'] ?? ''
-        ];
+            $data = [
+                'ID_PEGAWAI'          => $idPeg,
+                'NAMA_PERUSAHAAN'     => $this->riwayatStr($this->riwayatPick($req, ['NAMA_PERUSAHAAN', 'PERUSAHAAN']), '-'),
+                'KD_JABATAN'          => $kdJabatan,
+                'JABATAN'             => $jabatanText ?: '-',
+                'KD_JENIS_PENGALAMAN' => $this->riwayatInt($this->riwayatPick($req, ['KD_JENIS_PENGALAMAN']), $this->firstMasterId('jenis_pengalaman', 'KD_JENIS_PENGALAMAN')),
+                'ALAMAT'              => $this->riwayatStr($this->riwayatPick($req, ['ALAMAT', 'KETERANGAN', 'DESKRIPSI']), '-'),
+                'KD_PROVINSI'         => $this->riwayatInt($this->riwayatPick($req, ['KD_PROVINSI'])),
+                'KD_KABUPATEN'        => $this->riwayatInt($this->riwayatPick($req, ['KD_KABUPATEN'])),
+                'KD_KECAMATAN'        => $this->riwayatInt($this->riwayatPick($req, ['KD_KECAMATAN'])),
+                'KD_KELURAHAN'        => $this->riwayatInt($this->riwayatPick($req, ['KD_KELURAHAN'])),
+                'TANGGAL_MULAI'       => $this->riwayatDate($this->riwayatPick($req, ['TANGGAL_MULAI', 'TGL_MASUK']), date('Y-m-d')),
+                'TANGGAL_SAMPAI'      => $this->riwayatDate($this->riwayatPick($req, ['TANGGAL_SAMPAI', 'TGL_KELUAR'])),
+                'TGL_MASUK'           => $this->riwayatDate($this->riwayatPick($req, ['TGL_MASUK', 'TANGGAL_MULAI'])),
+                'TGL_KELUAR'          => $this->riwayatDate($this->riwayatPick($req, ['TGL_KELUAR', 'TANGGAL_SAMPAI'])),
+                'KETERANGAN'          => $this->riwayatStr($this->riwayatPick($req, ['KETERANGAN', 'DESKRIPSI', 'ALAMAT']))
+            ];
 
-        if (!empty($kdPengalaman)) {
-            $this->db->table('detail_pengalaman_pegawai')->where('KD_PENGALAMAN', $kdPengalaman)->update($data);
-        } else {
-            $max = $this->db->table('detail_pengalaman_pegawai')->selectMax('KD_PENGALAMAN', 'max_id')->get()->getRowArray();
-            $data['KD_PENGALAMAN'] = ($max['max_id'] ?? 0) + 1;
-            $this->db->table('detail_pengalaman_pegawai')->insert($data);
+            $payload = $this->filterTableData('detail_pengalaman_pegawai', $data);
+            if (!empty($kdPengalaman)) {
+                $this->db->table('detail_pengalaman_pegawai')->where('KD_PENGALAMAN', $kdPengalaman)->update($payload);
+            } else {
+                $max = $this->db->table('detail_pengalaman_pegawai')->selectMax('KD_PENGALAMAN', 'max_id')->get()->getRowArray();
+                $payload['KD_PENGALAMAN'] = (int)($max['max_id'] ?? 0) + 1;
+                $this->db->table('detail_pengalaman_pegawai')->insert($payload);
+            }
+
+            return sendResponse(200, ['results' => 'sukses'], 'Data pengalaman kerja berhasil disimpan');
+        } catch (\Throwable $e) {
+            return sendResponse(500, ['message' => $e->getMessage()], $e->getMessage());
         }
-
-        return sendResponse(200, ['results' => 'sukses'], 'Data pengalaman kerja berhasil disimpan');
     }
 
     public function update_data_keahlian($no_auto = null)
@@ -991,60 +1467,89 @@ class cPegawai extends BaseController
 
     public function update_data_keluarga($no_auto = null)
     {
-        $idPeg = $this->resolveIdPegawai($no_auto);
-        $req = $this->request->getJSON(true) ?: $this->request->getPost();
-        $kdKeluarga = $req['kd_keluarga'] ?? $req['KD_KELUARGA'] ?? null;
+        try {
+            $req = $this->readRiwayatRequest();
+            $idPeg = $this->resolveIdPegawai($no_auto ?: $this->riwayatPick($req, ['ID_PEGAWAI']));
+            if (empty($idPeg)) {
+                return sendResponse(400, null, 'ID Pegawai tidak valid');
+            }
+            $kdKeluarga = $this->riwayatInt($this->riwayatPick($req, ['KD_KELUARGA']));
+            $namaKeluarga = $this->riwayatStr($this->riwayatPick($req, ['NAMA', 'NAMA_KELUARGA']), '-');
+            $tglLahir = $this->riwayatDate($this->riwayatPick($req, ['TGL_LAHIR', 'TANGGAL_LAHIR']), '2000-01-01');
+            $jkRaw = strtoupper($this->riwayatStr($this->riwayatPick($req, ['JENIS_KELAMIN']), '1'));
+            $jkVal = ($jkRaw === '2' || $jkRaw === 'P' || strpos($jkRaw, 'PEREMPUAN') === 0) ? 2 : 1;
 
-        $data = [
-            'ID_PEGAWAI'     => $idPeg,
-            'NAMA_KELUARGA'  => $req['nama_keluarga'] ?? '',
-            'KD_HUBUNGAN'    => $req['kd_hub'] ?? $req['kd_hubungan'] ?? null,
-            'KD_JENJANG'     => $req['kd_jenjang'] ?? null,
-            'KD_PEKERJAAN'   => $req['kd_pekerjaan'] ?? null,
-            'KD_GOLDA'       => $req['kd_golda'] ?? null,
-            'KD_ASURANSI'    => $req['kd_asuransi'] ?? null,
-            'NO_ASURANSI'    => $req['no_asuransi'] ?? '',
-            'TEMPAT_LAHIR'   => $req['tempat_lahir'] ?? '',
-            'TANGGAL_LAHIR'  => $req['tanggal_lahir'] ?? null,
-            'JENIS_KELAMIN'  => $req['jenis_kelamin'] ?? 'L'
-        ];
+            $data = [
+                'ID_PEGAWAI'         => $idPeg,
+                'NAMA'               => $namaKeluarga,
+                'NAMA_KELUARGA'      => $namaKeluarga,
+                'KD_HUBUNGAN'        => $this->riwayatInt($this->riwayatPick($req, ['KD_HUBUNGAN', 'KD_HUB']), $this->firstMasterId('hubungan', 'KD_HUBUNGAN')),
+                'TEMPAT_LAHIR'       => $this->riwayatStr($this->riwayatPick($req, ['TEMPAT_LAHIR']), '-'),
+                'TGL_LAHIR'          => $tglLahir,
+                'TANGGAL_LAHIR'      => $tglLahir,
+                'JENIS_KELAMIN'      => $jkVal,
+                'KD_PEKERJAAN'       => $this->riwayatInt($this->riwayatPick($req, ['KD_PEKERJAAN']), $this->firstMasterId('pekerjaan', 'KD_PEKERJAAN')),
+                'KD_JENJANG'         => $this->riwayatInt($this->riwayatPick($req, ['KD_JENJANG']), $this->firstMasterId('jenjang_pendidikan', 'KD_JENJANG')),
+                'KD_GOLDA'           => $this->riwayatInt($this->riwayatPick($req, ['KD_GOLDA'])),
+                'KD_STATUS_ASURANSI' => $this->riwayatInt($this->riwayatPick($req, ['KD_STATUS_ASURANSI']), $this->firstMasterId('status_asuransi', 'KD_STATUS_ASURANSI')),
+                'KD_ASURANSI'        => $this->riwayatInt($this->riwayatPick($req, ['KD_ASURANSI']), $this->firstMasterId('nama_asuransi', 'KD_ASURANSI')),
+                'NO_ASURANSI'        => $this->riwayatStr($this->riwayatPick($req, ['NO_ASURANSI']))
+            ];
 
-        if (!empty($kdKeluarga)) {
-            $this->db->table('detail_keluarga_pegawai')->where('KD_KELUARGA', $kdKeluarga)->update($data);
-        } else {
-            $max = $this->db->table('detail_keluarga_pegawai')->selectMax('KD_KELUARGA', 'max_id')->get()->getRowArray();
-            $data['KD_KELUARGA'] = ($max['max_id'] ?? 0) + 1;
-            $this->db->table('detail_keluarga_pegawai')->insert($data);
+            $payload = $this->filterTableData('detail_keluarga_pegawai', $data);
+            if (!empty($kdKeluarga)) {
+                $this->db->table('detail_keluarga_pegawai')->where('KD_KELUARGA', $kdKeluarga)->update($payload);
+            } else {
+                $max = $this->db->table('detail_keluarga_pegawai')->selectMax('KD_KELUARGA', 'max_id')->get()->getRowArray();
+                $payload['KD_KELUARGA'] = (int)($max['max_id'] ?? 0) + 1;
+                $this->db->table('detail_keluarga_pegawai')->insert($payload);
+            }
+
+            return sendResponse(200, ['results' => 'sukses'], 'Data keluarga berhasil disimpan');
+        } catch (\Throwable $e) {
+            return sendResponse(500, ['message' => $e->getMessage()], $e->getMessage());
         }
-
-        return sendResponse(200, ['results' => 'sukses'], 'Data keluarga berhasil disimpan');
     }
 
     public function update_data_pelatihan($no_auto = null)
     {
-        $idPeg = $this->resolveIdPegawai($no_auto);
-        $req = $this->request->getJSON(true) ?: $this->request->getPost();
-        $kdPelatihan = $req['kd_pelatihan'] ?? $req['KD_PELATIHAN'] ?? null;
+        try {
+            $req = $this->readRiwayatRequest();
+            $idPeg = $this->resolveIdPegawai($no_auto ?: $this->riwayatPick($req, ['ID_PEGAWAI']));
+            if (empty($idPeg)) {
+                return sendResponse(400, null, 'ID Pegawai tidak valid');
+            }
+            $kdPelatihan = $this->riwayatInt($this->riwayatPick($req, ['KD_PELATIHAN']));
+            $penyelenggara = $this->riwayatStr($this->riwayatPick($req, ['PENYELENGGARA', 'LEMBAGA']));
+            $tglMulai = $this->riwayatDate($this->riwayatPick($req, ['TGL_MULAI', 'TGL_PELATIHAN', 'TGL_AWAL']), date('Y-m-d'));
 
-        $data = [
-            'ID_PEGAWAI'       => $idPeg,
-            'NAMA_PELATIHAN'   => $req['nama_pelatihan'] ?? '',
-            'PENYELENGGARA'    => $req['penyelenggara'] ?? '',
-            'TEMPAT_PELATIHAN' => $req['tempat_pelatihan'] ?? '',
-            'TGL_MULAI'        => $req['tgl_mulai'] ?? null,
-            'TGL_SELESAI'      => $req['tgl_selesai'] ?? null,
-            'NO_SERTIFIKAT'    => $req['no_sertifikat'] ?? ''
-        ];
+            $data = [
+                'ID_PEGAWAI'       => $idPeg,
+                'NAMA_PELATIHAN'   => $this->riwayatStr($this->riwayatPick($req, ['NAMA_PELATIHAN'])),
+                'PENYELENGGARA'    => $penyelenggara,
+                'LEMBAGA'          => $penyelenggara,
+                'TEMPAT_PELATIHAN' => $this->riwayatStr($this->riwayatPick($req, ['TEMPAT_PELATIHAN'])),
+                'TGL_PELATIHAN'    => $tglMulai,
+                'TGL_MULAI'        => $tglMulai,
+                'TGL_AWAL'         => $tglMulai,
+                'TGL_SELESAI'      => $this->riwayatDate($this->riwayatPick($req, ['TGL_SELESAI', 'TGL_AKHIR'])),
+                'JUMLAH_JAM'       => $this->riwayatStr($this->riwayatPick($req, ['JUMLAH_JAM'])),
+                'NO_SERTIFIKAT'    => $this->riwayatStr($this->riwayatPick($req, ['NO_SERTIFIKAT']))
+            ];
 
-        if (!empty($kdPelatihan)) {
-            $this->db->table('detail_pelatihan_pegawai')->where('KD_PELATIHAN', $kdPelatihan)->update($data);
-        } else {
-            $max = $this->db->table('detail_pelatihan_pegawai')->selectMax('KD_PELATIHAN', 'max_id')->get()->getRowArray();
-            $data['KD_PELATIHAN'] = ($max['max_id'] ?? 0) + 1;
-            $this->db->table('detail_pelatihan_pegawai')->insert($data);
+            $payload = $this->filterTableData('detail_pelatihan_pegawai', $data);
+            if (!empty($kdPelatihan)) {
+                $this->db->table('detail_pelatihan_pegawai')->where('KD_PELATIHAN', $kdPelatihan)->update($payload);
+            } else {
+                $max = $this->db->table('detail_pelatihan_pegawai')->selectMax('KD_PELATIHAN', 'max_id')->get()->getRowArray();
+                $payload['KD_PELATIHAN'] = (int)($max['max_id'] ?? 0) + 1;
+                $this->db->table('detail_pelatihan_pegawai')->insert($payload);
+            }
+
+            return sendResponse(200, ['results' => 'sukses'], 'Data pelatihan berhasil disimpan');
+        } catch (\Throwable $e) {
+            return sendResponse(500, ['message' => $e->getMessage()], $e->getMessage());
         }
-
-        return sendResponse(200, ['results' => 'sukses'], 'Data pelatihan berhasil disimpan');
     }
 
     public function update_data_kemampuan($no_auto = null)
@@ -1073,75 +1578,116 @@ class cPegawai extends BaseController
 
     public function update_data_str($no_auto = null)
     {
-        $idPeg = $this->resolveIdPegawai($no_auto);
-        $req = $this->request->getJSON(true) ?: $this->request->getPost();
-        $kdStr = $req['kd_str'] ?? $req['KD_STR'] ?? null;
+        try {
+            $req = $this->readRiwayatRequest();
+            $idPeg = $this->resolveIdPegawai($no_auto ?: $this->riwayatPick($req, ['ID_PEGAWAI']));
+            if (empty($idPeg)) {
+                return sendResponse(400, null, 'ID Pegawai tidak valid');
+            }
+            $kdStr = $this->riwayatInt($this->riwayatPick($req, ['KD_STR']));
+            $tglTerbit = $this->riwayatDate($this->riwayatPick($req, ['TGL_TERBIT', 'TANGGAL_TERBIT']));
+            $tglKadaluarsa = $this->riwayatDate($this->riwayatPick($req, ['TGL_KADALUARSA', 'BERLAKU_SAMPAI', 'TANGGAL_BERLAKU']));
 
-        $data = [
-            'ID_PEGAWAI' => $idPeg,
-            'NO_STR'     => $req['no_str'] ?? '',
-            'TGL_TERBIT' => $req['tgl_terbit'] ?? null,
-            'TGL_KADALUARSA' => $req['tgl_kadaluarsa'] ?? null
-        ];
+            $data = [
+                'ID_PEGAWAI'      => $idPeg,
+                'NO_STR'          => $this->riwayatStr($this->riwayatPick($req, ['NO_STR'])),
+                'TGL_TERBIT'      => $tglTerbit,
+                'TANGGAL_TERBIT'  => $tglTerbit,
+                'TGL_KADALUARSA'  => $tglKadaluarsa,
+                'TANGGAL_BERLAKU' => $tglKadaluarsa,
+                'BERLAKU_SAMPAI'  => $tglKadaluarsa,
+                'KETERANGAN'      => $this->riwayatStr($this->riwayatPick($req, ['KETERANGAN']))
+            ];
 
-        if (!empty($kdStr)) {
-            $this->db->table('detail_str_pegawai')->where('KD_STR', $kdStr)->update($data);
-        } else {
-            $max = $this->db->table('detail_str_pegawai')->selectMax('KD_STR', 'max_id')->get()->getRowArray();
-            $data['KD_STR'] = ($max['max_id'] ?? 0) + 1;
-            $this->db->table('detail_str_pegawai')->insert($data);
+            $payload = $this->filterTableData('detail_str_pegawai', $data);
+            if (!empty($kdStr)) {
+                $this->db->table('detail_str_pegawai')->where('KD_STR', $kdStr)->update($payload);
+            } else {
+                $max = $this->db->table('detail_str_pegawai')->selectMax('KD_STR', 'max_id')->get()->getRowArray();
+                $payload['KD_STR'] = (int)($max['max_id'] ?? 0) + 1;
+                $this->db->table('detail_str_pegawai')->insert($payload);
+            }
+
+            return sendResponse(200, ['results' => 'sukses'], 'Data STR berhasil disimpan');
+        } catch (\Throwable $e) {
+            return sendResponse(500, ['message' => $e->getMessage()], $e->getMessage());
         }
-
-        return sendResponse(200, ['results' => 'sukses'], 'Data STR berhasil disimpan');
     }
 
     public function update_data_sip($no_auto = null)
     {
-        $idPeg = $this->resolveIdPegawai($no_auto);
-        $req = $this->request->getJSON(true) ?: $this->request->getPost();
-        $kdSip = $req['kd_sip'] ?? $req['KD_SIP'] ?? null;
+        try {
+            $req = $this->readRiwayatRequest();
+            $idPeg = $this->resolveIdPegawai($no_auto ?: $this->riwayatPick($req, ['ID_PEGAWAI']));
+            if (empty($idPeg)) {
+                return sendResponse(400, null, 'ID Pegawai tidak valid');
+            }
+            $kdSip = $this->riwayatInt($this->riwayatPick($req, ['KD_SIP']));
+            $tglTerbit = $this->riwayatDate($this->riwayatPick($req, ['TGL_TERBIT', 'TGL_BERLAKU']));
+            $tglKadaluarsa = $this->riwayatDate($this->riwayatPick($req, ['TGL_KADALUARSA', 'BERLAKU_SAMPAI']));
 
-        $data = [
-            'ID_PEGAWAI'     => $idPeg,
-            'KD_JENIS_SIP'   => $req['kd_jenis_sip'] ?? null,
-            'NO_SIP'         => $req['no_sip'] ?? '',
-            'TGL_TERBIT'     => $req['tgl_terbit'] ?? null,
-            'TGL_KADALUARSA' => $req['tgl_kadaluarsa'] ?? null
-        ];
+            $data = [
+                'ID_PEGAWAI'        => $idPeg,
+                'KD_JENIS_SIP'      => $this->riwayatInt($this->riwayatPick($req, ['KD_JENIS_SIP']), $this->firstMasterId('jenis_sip', 'KD_JENIS_SIP')),
+                'NO_SIP'            => $this->riwayatStr($this->riwayatPick($req, ['NO_SIP'])),
+                'INSTANSI_PENERBIT' => $this->riwayatStr($this->riwayatPick($req, ['INSTANSI_PENERBIT'])),
+                'TGL_TERBIT'        => $tglTerbit,
+                'TGL_BERLAKU'       => $tglTerbit,
+                'TGL_KADALUARSA'    => $tglKadaluarsa,
+                'BERLAKU_SAMPAI'    => $tglKadaluarsa,
+                'KETERANGAN'        => $this->riwayatStr($this->riwayatPick($req, ['KETERANGAN']))
+            ];
 
-        if (!empty($kdSip)) {
-            $this->db->table('detail_sip_pegawai')->where('KD_SIP', $kdSip)->update($data);
-        } else {
-            $max = $this->db->table('detail_sip_pegawai')->selectMax('KD_SIP', 'max_id')->get()->getRowArray();
-            $data['KD_SIP'] = ($max['max_id'] ?? 0) + 1;
-            $this->db->table('detail_sip_pegawai')->insert($data);
+            $payload = $this->filterTableData('detail_sip_pegawai', $data);
+            if (!empty($kdSip)) {
+                $this->db->table('detail_sip_pegawai')->where('KD_SIP', $kdSip)->update($payload);
+            } else {
+                $max = $this->db->table('detail_sip_pegawai')->selectMax('KD_SIP', 'max_id')->get()->getRowArray();
+                $payload['KD_SIP'] = (int)($max['max_id'] ?? 0) + 1;
+                $this->db->table('detail_sip_pegawai')->insert($payload);
+            }
+
+            return sendResponse(200, ['results' => 'sukses'], 'Data SIP berhasil disimpan');
+        } catch (\Throwable $e) {
+            return sendResponse(500, ['message' => $e->getMessage()], $e->getMessage());
         }
-
-        return sendResponse(200, ['results' => 'sukses'], 'Data SIP berhasil disimpan');
     }
 
     public function update_data_mcu($no_auto = null)
     {
-        $idPeg = $this->resolveIdPegawai($no_auto);
-        $req = $this->request->getJSON(true) ?: $this->request->getPost();
-        $kdMcu = $req['kd_mcu'] ?? $req['KD_MCU'] ?? null;
+        try {
+            $req = $this->readRiwayatRequest();
+            $idPeg = $this->resolveIdPegawai($no_auto ?: $this->riwayatPick($req, ['ID_PEGAWAI']));
+            if (empty($idPeg)) {
+                return sendResponse(400, null, 'ID Pegawai tidak valid');
+            }
+            $kdMcu = $this->riwayatInt($this->riwayatPick($req, ['KD_MCU']));
+            $tglMcu = $this->riwayatDate($this->riwayatPick($req, ['TGL_MCU', 'TANGGAL_MCU']), date('Y-m-d'));
+            $catatan = $this->riwayatStr($this->riwayatPick($req, ['CATATAN', 'KETERANGAN']));
 
-        $data = [
-            'ID_PEGAWAI' => $idPeg,
-            'TGL_MCU'    => $req['tgl_mcu'] ?? date('Y-m-d'),
-            'HASIL_MCU'  => $req['hasil_mcu'] ?? '',
-            'CATATAN'    => $req['catatan'] ?? ''
-        ];
+            $data = [
+                'ID_PEGAWAI'       => $idPeg,
+                'TGL_MCU'          => $tglMcu,
+                'TANGGAL_MCU'      => $tglMcu,
+                'HASIL_MCU'        => $this->riwayatStr($this->riwayatPick($req, ['HASIL_MCU'])),
+                'DOKTER_PEMERIKSA' => $this->riwayatStr($this->riwayatPick($req, ['DOKTER_PEMERIKSA'])),
+                'CATATAN'          => $catatan,
+                'KETERANGAN'       => $catatan
+            ];
 
-        if (!empty($kdMcu)) {
-            $this->db->table('detail_mcu_pegawai')->where('KD_MCU', $kdMcu)->update($data);
-        } else {
-            $max = $this->db->table('detail_mcu_pegawai')->selectMax('KD_MCU', 'max_id')->get()->getRowArray();
-            $data['KD_MCU'] = ($max['max_id'] ?? 0) + 1;
-            $this->db->table('detail_mcu_pegawai')->insert($data);
+            $payload = $this->filterTableData('detail_mcu_pegawai', $data);
+            if (!empty($kdMcu)) {
+                $this->db->table('detail_mcu_pegawai')->where('KD_MCU', $kdMcu)->update($payload);
+            } else {
+                $max = $this->db->table('detail_mcu_pegawai')->selectMax('KD_MCU', 'max_id')->get()->getRowArray();
+                $payload['KD_MCU'] = (int)($max['max_id'] ?? 0) + 1;
+                $this->db->table('detail_mcu_pegawai')->insert($payload);
+            }
+
+            return sendResponse(200, ['results' => 'sukses'], 'Data riwayat kesehatan berhasil disimpan');
+        } catch (\Throwable $e) {
+            return sendResponse(500, ['message' => $e->getMessage()], $e->getMessage());
         }
-
-        return sendResponse(200, ['results' => 'sukses'], 'Data MCU berhasil disimpan');
     }
 
     public function update_data_mutasi($no_auto = null)

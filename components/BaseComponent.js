@@ -19,11 +19,15 @@ export class BaseComponent {
   let elem = document.getElementById(id);
   if (elem == null) elem = document.querySelector(`[data-field="${id}"]`);
   if (mode == 'non-visual') {
+   const parser = new DOMParser();
+   const doc = parser.parseFromString(tpl, 'text/html');
+   const html = doc.querySelector(`#${tplId}`);
+   if (elem != null && html?.classList.contains('modal') && !elem.classList.contains('modal')) {
+    elem.remove();
+    elem = null;
+   }
    created = elem;
-   if (elem == null) {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(tpl, 'text/html');
-    const html = doc.querySelector(`#${tplId}`);
+   if (elem == null && html) {
     html.setAttribute('id', id);
     document.querySelector('body').appendChild(html);
     created = html;

@@ -77,11 +77,16 @@ body::before {
 }
 
 /* Layout & Content Container*/
+.content {
+  padding-bottom: 1.5rem !important;
+}
 #container-isi.content-container,
 .content-container {
   margin-left: 0 !important;
   margin-right: 0 !important;
   width: 100% !important;
+  max-height: none !important;
+  overflow-y: visible !important;
   box-sizing: border-box;
 }
 

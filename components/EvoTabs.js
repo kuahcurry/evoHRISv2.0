@@ -103,7 +103,7 @@ export default class EvoTabs extends BaseComponent {
    this.#lazyLoad = this.getAttr(elem, 'data-lazy-load') == undefined ? this.#lazyLoad : JSON.parse(this.getAttr(elem, 'data-lazy-load'));
    this.#activeOnly = this.getAttr(elem, 'data-active-only') == undefined ? this.#activeOnly : JSON.parse(this.getAttr(elem, 'data-active-only'));
   }
-  this.#_prepare(alltabs);
+  this.ready = this.#_prepare(alltabs);
  }
  async #_removeTab(targetTab) {
   let tabbtn = this.#element.querySelector(`li[id="${targetTab}-li"]`);

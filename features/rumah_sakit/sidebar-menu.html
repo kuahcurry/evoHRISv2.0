@@ -44,7 +44,11 @@
     const title = item.getAttribute('data-title') || '';
 
     if (targetModule) {
-      document.getElementById('container-isi').style.cssText = 'overflow-y: scroll; overflow-x: hidden; min-height: 100%; max-height: 87vh;';
+      sessionStorage.removeItem('vpegawai_editing_id');
+      sessionStorage.removeItem('vpegawai_editing_nama');
+      history.replaceState(null, '', '#!' + targetModule);
+      document.getElementById('container-isi').style.cssText = 'overflow-x: hidden; overflow-y: visible; min-height: calc(100vh - 70px); max-height: none;';
+      window.scrollTo({ top: 0, behavior: 'instant' });
       const rs = await loadModule(`modules${targetModule}`, "#container-isi");
       saveSession({ id: 'page', data: { name: targetModule, path: `modules${targetModule}`, title: title } });
       if (!rs) {
@@ -69,7 +73,11 @@
     const tag = item.getAttribute('data-tag') || '';
 
     if (targetModule) {
-      document.getElementById('container-isi').style.cssText = 'overflow-y: scroll; overflow-x: hidden; min-height: 100%; max-height: 87vh;';
+      sessionStorage.removeItem('vpegawai_editing_id');
+      sessionStorage.removeItem('vpegawai_editing_nama');
+      history.replaceState(null, '', '#!' + targetModule);
+      document.getElementById('container-isi').style.cssText = 'overflow-x: hidden; overflow-y: visible; min-height: calc(100vh - 70px); max-height: none;';
+      window.scrollTo({ top: 0, behavior: 'instant' });
       const rs = await loadModule(`modules${targetModule}`, "#container-isi");
       saveSession({ id: 'page', data: { name: targetModule, path: `modules${targetModule}`, title: title, subtitle: subtitle, tag: tag } });
       if (!rs) {
@@ -198,7 +206,29 @@
 
   // await renderMenu(true);
 
-  document.sidebar = { renderMenu };
+  const restoreActiveMenu = (targetModule) => {
+    if (!targetModule) return null;
+    const sidebarEl = document.getElementById('sidebar-menu');
+    if (!sidebarEl) return null;
+    const selector = `.submenu-item[data-target="${targetModule}"], .menu-item[data-target="${targetModule}"]`;
+    const matched = sidebarEl.querySelector(selector);
+    if (!matched) return null;
+    updateActiveState(matched);
+    let parentCollapse = matched.closest('.collapse');
+    while (parentCollapse) {
+      parentCollapse.classList.add('show');
+      const trigger = sidebarEl.querySelector(`[href="#${parentCollapse.id}"], [data-bs-target="#${parentCollapse.id}"]`);
+      if (trigger) trigger.setAttribute('aria-expanded', 'true');
+      parentCollapse = parentCollapse.parentElement?.closest('.collapse');
+    }
+    return {
+      name: matched.getAttribute('data-target') || targetModule,
+      tag: matched.getAttribute('data-tag') || '',
+      title: matched.getAttribute('data-title') || ''
+    };
+  };
+
+  document.sidebar = { renderMenu, restoreActiveMenu };
 </script>
 <template>
   <nav class="sidebar-menu flex-grow-1 mb-4 px-4" id="sidebar-menu">
@@ -433,6 +463,14 @@
               <div class="d-flex align-items-center">
                 <span class="nav-link-icon"><span class="fas fa-shoe-prints"></span></span>
                 <span class="nav-link-text ps-1">Jenis Tahap Seleksi</span>
+              </div>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link submenu-item" href="#menu" data-tag="sub_bagian" data-target="/master/sub_bagian" data-title="Sub Bagian" data-icon="fas fa-code-branch" data-group="Master Data">
+              <div class="d-flex align-items-center">
+                <span class="nav-link-icon"><span class="fas fa-code-branch"></span></span>
+                <span class="nav-link-text ps-1">Sub Bagian</span>
               </div>
             </a>
           </li>

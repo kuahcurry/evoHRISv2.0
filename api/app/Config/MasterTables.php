@@ -398,5 +398,31 @@ class MasterTables extends BaseConfig
             'fields'      => ['JENIS_SIP'],
             'title'       => 'Jenis Surat Izin Praktik (SIP)',
         ],
+
+        // 29. Sub Bagian
+        'sub_bagian' => [
+            'table'       => 'sub_bagian',
+            'primary_key' => 'kd_sub_bagian',
+            'display'     => 'sub_bagian',
+            'fields'      => ['kd_bagian', 'sub_bagian'],
+            'title'       => 'Sub Bagian',
+            'join'        => [
+                'table'  => 'bagian',
+                'on'     => 'bagian.KD_BAGIAN = sub_bagian.kd_bagian',
+                'select' => 'sub_bagian.*, bagian.BAGIAN as NAMA_BAGIAN',
+            ],
+        ],
+        'subbagian' => [
+            'table'       => 'sub_bagian',
+            'primary_key' => 'kd_sub_bagian',
+            'display'     => 'sub_bagian',
+            'fields'      => ['kd_bagian', 'sub_bagian'],
+            'title'       => 'Sub Bagian',
+            'join'        => [
+                'table'  => 'bagian',
+                'on'     => 'bagian.KD_BAGIAN = sub_bagian.kd_bagian',
+                'select' => 'sub_bagian.*, bagian.BAGIAN as NAMA_BAGIAN',
+            ],
+        ],
     ];
 }

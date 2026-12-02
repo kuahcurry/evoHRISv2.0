@@ -34,6 +34,59 @@ if (!function_exists('render')) {
     return $tmp;
   }
 }
+if (!function_exists('resolve_api_base_url')) {
+  function resolve_api_base_url($root = null)
+  {
+    $rootPath = $root;
+    if (empty($rootPath) || !is_dir($rootPath)) {
+      $rootPath = realpath(dirname(__DIR__, 2));
+    }
+
+    $envBaseUrl = getenv('app.baseURL') ?: '';
+    if (!empty($_SERVER['HTTP_HOST'])) {
+      $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+      $host = $_SERVER['HTTP_HOST'];
+      $apiPath = null;
+
+      $docRoot = !empty($_SERVER['DOCUMENT_ROOT']) ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
+      $realRoot = $rootPath ? realpath($rootPath) : false;
+      if ($docRoot !== false && $realRoot !== false) {
+        $normDoc = rtrim(str_replace('\\', '/', $docRoot), '/');
+        $normRoot = rtrim(str_replace('\\', '/', $realRoot), '/');
+        if (strcasecmp($normDoc, $normRoot) === 0) {
+          $apiPath = '';
+        } elseif (stripos($normRoot, $normDoc . '/') === 0) {
+          $apiPath = substr($normRoot, strlen($normDoc));
+        }
+      }
+
+      if ($apiPath === null && !empty($_SERVER['SCRIPT_NAME'])) {
+        $scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
+        $scriptDir = rtrim($scriptDir, '/');
+        if ($scriptDir !== '' && $scriptDir !== '.') {
+          $apiPath = $scriptDir;
+        }
+      }
+
+      if ($apiPath === null && !empty($_SERVER['REQUEST_URI'])) {
+        $reqPath = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '';
+        if (preg_match('#^(/.*?/api|/api)(?:/|$)#', $reqPath, $m)) {
+          $apiPath = $m[1];
+        }
+      }
+
+      if ($apiPath === null && $envBaseUrl !== '') {
+        $parsedPath = parse_url($envBaseUrl, PHP_URL_PATH);
+        $apiPath = $parsedPath ? rtrim($parsedPath, '/') : '';
+      }
+
+      return rtrim("{$scheme}://{$host}" . ($apiPath ?? ''), '/');
+    }
+
+    return rtrim($envBaseUrl ?: 'http://127.0.0.1:8099/api', '/');
+  }
+}
+
 if (!function_exists('printing')) {
   function printing($template, $tagData, $inputData, $outputName, $docType = 'pdf', $orientation = 'portrait', $outputType = 'file', $papersize = 'A4', $requireEsign = false, $esignAttributes = array())
   {
@@ -51,18 +104,7 @@ if (!function_exists('printing')) {
     if (empty($root) || !is_dir($root)) {
       $root = realpath(dirname(__DIR__, 2));
     }
-    $baseUrl = getenv('app.baseURL');
-    if (!empty($_SERVER['HTTP_HOST'])) {
-      $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-      $parsedPath = parse_url($baseUrl, PHP_URL_PATH);
-      if ($parsedPath) {
-        $baseUrl = "{$scheme}://{$_SERVER['HTTP_HOST']}{$parsedPath}";
-      } else {
-        $baseUrl = "{$scheme}://{$_SERVER['HTTP_HOST']}";
-      }
-    } elseif (empty($baseUrl)) {
-      $baseUrl = 'http://127.0.0.1:8099/evoHRIS_v2.1/api';
-    }
+    $baseUrl = resolve_api_base_url($root);
     $printerService = getenv('app.services');
     $file_name = basename((string)$outputName);
 

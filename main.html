@@ -48,6 +48,14 @@
       import EvoLoader from './components/EvoLoader.js';
 
       EvoFrame.init();
+      document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (!form || form.tagName !== 'FORM') return;
+        if (form.getAttribute('action') && form.getAttribute('target') === '_blank') return;
+        if (!e.defaultPrevented) {
+          e.preventDefault();
+        }
+      });
       let pb = null;
 
       const onPasienChanged = async (pasien) => {
@@ -372,7 +380,33 @@
           document.getElementById('content').classList.remove('col-xl-10');
           document.getElementById('content').classList.add('col-lg-12');
           document.getElementById('content').classList.add('col-xl-12');
-          await loadModule('modules/dashboard', '#container-isi');
+          const hashRoute = window.location.hash.startsWith('#!/') ? window.location.hash.slice(2) : '';
+          const savedPage = loadSession({ id: 'page' });
+          let targetRoute = hashRoute || savedPage?.name || '/dashboard';
+          if (targetRoute && !targetRoute.startsWith('/')) targetRoute = `/${targetRoute}`;
+
+          const containerIsi = document.getElementById('container-isi');
+          if (containerIsi && targetRoute !== '/dashboard') {
+            containerIsi.style.cssText = 'overflow-x: hidden; overflow-y: visible; min-height: calc(100vh - 70px); max-height: none;';
+          }
+
+          const restoredMeta = document.sidebar?.restoreActiveMenu?.(targetRoute);
+          const loaded = await loadModule(`modules${targetRoute}`, '#container-isi');
+          if (!loaded) {
+            targetRoute = '/dashboard';
+            document.sidebar?.restoreActiveMenu?.('/dashboard');
+            await loadModule('modules/dashboard', '#container-isi');
+          } else if (targetRoute !== '/dashboard') {
+            const tag = restoredMeta?.tag || savedPage?.tag;
+            if (tag && tag !== 'dashboard') {
+              if (document[tag] && typeof document[tag].loadData === 'function') {
+                await document[tag].loadData();
+              } else if (window[tag] && typeof window[tag].loadData === 'function') {
+                await window[tag].loadData();
+              }
+            }
+          }
+          window.__evoRestoredRoute = targetRoute;
         } else {
           await loadModule(`features/${instalasi}/navbar-menu`, '#navbarmenu-container', 'file', reload);
           await loadModule(`features/${instalasi}/sidebar-menu`, '#navbarVerticalNav', 'file', reload);
@@ -449,10 +483,12 @@
       getUser = getCurrentUser();
       // notifierInit();
       await initModules();
-      const aliasName = {skrining: 'skrining', rekam_medis: 'verifikasi', dashboard: 'navbar'};
-      const fnName = {skrining: 'showSkrining', rekam_medis: 'showAllDokumen', dashboard: 'showDashboard'};
-      let fn = 'dashboard';
-      if (typeof document[aliasName[fn]][fnName[fn]] == 'function') await document[aliasName[fn]][fnName[fn]]();
+      if (!window.__evoRestoredRoute) {
+        const aliasName = {skrining: 'skrining', rekam_medis: 'verifikasi', dashboard: 'navbar'};
+        const fnName = {skrining: 'showSkrining', rekam_medis: 'showAllDokumen', dashboard: 'showDashboard'};
+        let fn = 'dashboard';
+        if (typeof document[aliasName[fn]]?.[fnName[fn]] == 'function') await document[aliasName[fn]][fnName[fn]]();
+      }
       
       let idleTimeout;
       const idleDurationMs = 21 * 60 * 1000; //diganti depan nya saja (default: 21 menit seperti evoMedis)
