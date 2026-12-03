@@ -301,7 +301,7 @@
     <div class="ri-form-card" id="riFormCard">
       <div class="ri-card-header">
         <h2 class="ri-card-title">
-          <i class="far fa-money-bill-alt"></i> Payroll
+          <i class="far fa-money-bill-alt"></i> Remunerasi Insentif / Component Index
         </h2>
         <button type="button" class="ri-collapse-btn" id="riBtnCollapse" aria-expanded="true" title="Tutup/Buka Panel">
           <span class="ri-icon-minus"><i class="fas fa-minus"></i></span>
@@ -310,44 +310,24 @@
       </div>
 
       <div class="ri-form-body" id="riFormBody">
-        <input type="hidden" id="riEditId" value="">
-
         <div class="ri-field">
           <label class="ri-label" for="riBagian">BAGIAN :</label>
-          <div class="ri-select" id="riBagian" placeholder="--Pilih--">
-            <option value="">--Pilih--</option>
-          </div>
+          <div class="ri-select" id="riBagian" placeholder="--Pilih--" readonly="true"></div>
         </div>
 
         <div class="ri-field">
           <label class="ri-label" for="riPegawai">PEGAWAI :</label>
-          <div class="ri-select" id="riPegawai" placeholder="--Pilih--">
-            <option value="">--Pilih--</option>
-          </div>
+          <div class="ri-select" id="riPegawai" placeholder="--Pilih--" readonly="true"></div>
         </div>
 
         <div class="ri-field">
           <label class="ri-label" for="riIndex">INDEX :</label>
-          <div class="ri-select" id="riIndex" placeholder="Pilih INDEX">
-            <option value="">Pilih INDEX</option>
-            <option value="Basic Index">Basic Index</option>
-            <option value="Comp">Comp</option>
-            <option value="Risk">Risk</option>
-            <option value="Emerge">Emerge</option>
-            <option value="Position">Position</option>
-            <option value="Revenu&Cost">Revenu&amp;Cost</option>
-            <option value="Perf">Perf</option>
-          </div>
+          <div class="ri-select" id="riIndex" placeholder="Pilih INDEX" readonly="true"></div>
         </div>
 
         <div class="ri-field">
           <label class="ri-label" for="riJenisIndex">JENIS INDEX :</label>
-          <div class="ri-select" id="riJenisIndex" placeholder="Pilih JENIS INDEX">
-            <option value="">Pilih JENIS INDEX</option>
-            <option value="IDK">IDK</option>
-            <option value="RAT">RAT</option>
-            <option value="SC">SC</option>
-          </div>
+          <div class="ri-select" id="riJenisIndex" placeholder="Pilih JENIS INDEX" readonly="true"></div>
         </div>
 
         <div class="ri-field">
@@ -378,7 +358,7 @@
                 <th>Index</th>
                 <th>Jenis Index</th>
                 <th>Nilai</th>
-                <th style="width: 100px; text-align: center;"></th>
+                <th style="width: 100px; text-align: center;">Aksi</th>
               </tr>
             </thead>
             <tbody id="riTableBody">
@@ -399,52 +379,35 @@
 </template>
 
 <script type="module" defer>
-  import { httpGet, httpPostJson } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initRemunerasiIndexModule() {
-    const localLoader = new EvoLoader('riLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `riDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
     delete window.payroll_remunerasi_index;
     delete document.payroll_remunerasi_index;
 
     const PAGE_SIZE = 10;
+    const INDEX_OPTIONS = [
+      { value: '', text: 'Pilih INDEX' },
+      { value: 'Basic Index', text: 'Basic Index' },
+      { value: 'Comp', text: 'Comp' },
+      { value: 'Risk', text: 'Risk' },
+      { value: 'Emerge', text: 'Emerge' },
+      { value: 'Position', text: 'Position' },
+      { value: 'Revenu&Cost', text: 'Revenu&Cost' },
+      { value: 'Perf', text: 'Perf' }
+    ];
+    const JENIS_INDEX_OPTIONS = [
+      { value: '', text: 'Pilih JENIS INDEX' },
+      { value: 'IDK', text: 'IDK' },
+      { value: 'RAT', text: 'RAT' },
+      { value: 'SC', text: 'SC' }
+    ];
+
+    let pegawaiSeq = 0;
+    let editSeq = 0;
     const state = {
       rows: [],
       bagianList: [],
@@ -453,17 +416,18 @@
       editId: 0,
       collapsed: false,
       isLoading: false,
-      isSaving: false
+      isSaving: false,
+      isDeleting: false,
+      isEditingLoading: false
     };
 
     const elFormCard = document.getElementById('riFormCard');
     const elBtnCollapse = document.getElementById('riBtnCollapse');
     const elFormBody = document.getElementById('riFormBody');
-    const elEditId = document.getElementById('riEditId');
-    // Initialize EvoSelector instances
     const evoSelectors = {};
-    ['riBagian', 'riPegawai', 'riIndex', 'riJenisIndex'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
-
+    ['riBagian', 'riPegawai', 'riIndex', 'riJenisIndex'].forEach((id) => {
+      evoSelectors[id] = new EvoSelector(id, { readonly: true });
+    });
 
     const elBagian = document.getElementById('riBagian');
     const elPegawai = document.getElementById('riPegawai');
@@ -478,16 +442,17 @@
     const elPagination = document.getElementById('riPagination');
     const elPaginationInfo = document.getElementById('riPaginationInfo');
 
-    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    }[c]));
+    const escHtml = (v) => evoEscHtml(String(v ?? ''));
 
-    async function postJson(url, payload) {
-      return await httpPostJson(url, payload);
+    function fillSelect(id, options) {
+      const sel = evoSelectors[id];
+      const el = document.getElementById(id);
+      if (sel) {
+        sel.clearOptions();
+        sel.addOptions(options);
+      } else if (el) {
+        el.innerHTML = options.map((o) => `<option value="${escHtml(o.value)}">${escHtml(o.text)}</option>`).join('');
+      }
     }
 
     function getPageItems(current, total) {
@@ -504,37 +469,59 @@
       return items;
     }
 
-    function renderPegawaiSelect(list) {
-      state.pegawaiList = Array.isArray(list) ? list : [];
-      elPegawai.innerHTML = '<option value="">--Pilih--</option>' +
-        state.pegawaiList.map((p) => {
+    function formatPegawaiOptions(list, extraOpt = null) {
+      const opts = [
+        { value: '', text: '--Pilih--' },
+        ...list.map((p) => {
           const nama = String(p.NAMA ?? p.ID_PEGAWAI ?? '').trim();
           const nip = String(p.NIP ?? '').trim();
-          const label = nip ? `${nama} (${nip})` : nama;
-          return `<option value="${escHtml(p.ID_PEGAWAI)}">${escHtml(label)}</option>`;
-        }).join('');
+          return {
+            value: String(p.ID_PEGAWAI),
+            text: nip ? `${nama} (${nip})` : nama
+          };
+        })
+      ];
+      if (extraOpt && !opts.some((o) => o.value === extraOpt.value)) {
+        opts.push(extraOpt);
+      }
+      return opts;
+    }
+
+    function renderPegawaiSelect(list) {
+      state.pegawaiList = Array.isArray(list) ? list : [];
+      fillSelect('riPegawai', formatPegawaiOptions(state.pegawaiList));
     }
 
     async function loadPegawaiOptions(kdBagian) {
+      const seq = ++pegawaiSeq;
       const params = {};
       if (kdBagian) params.kd_bagian = kdBagian;
       const res = await httpGet(`${config.api_url}/payroll/pegawai-by-bagian`, params);
-      if (!res || res.code !== 200) {
+      if (seq !== pegawaiSeq) return false;
+      if (!res || Number(res.code) !== 200) {
         throw new Error(res?.message || 'Gagal memuat daftar pegawai');
       }
       const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
       renderPegawaiSelect(list);
+      return true;
     }
 
     async function loadMaster() {
+      fillSelect('riIndex', INDEX_OPTIONS);
+      fillSelect('riJenisIndex', JENIS_INDEX_OPTIONS);
       const res = await httpGet(`${config.api_url}/payroll/master`);
-      if (!res || res.code !== 200) {
+      if (!res || Number(res.code) !== 200) {
         throw new Error(res?.message || 'Gagal memuat master payroll');
       }
       const payload = res.data || {};
       state.bagianList = Array.isArray(payload.bagian) ? payload.bagian : [];
-      elBagian.innerHTML = '<option value="">--Pilih--</option>' +
-        state.bagianList.map((b) => `<option value="${escHtml(b.KD_BAGIAN)}">${escHtml(b.BAGIAN)}</option>`).join('');
+      fillSelect('riBagian', [
+        { value: '', text: '--Pilih--' },
+        ...state.bagianList.map((b) => ({
+          value: String(b.KD_BAGIAN),
+          text: String(b.BAGIAN ?? '')
+        }))
+      ]);
       renderPegawaiSelect(payload.pegawai || []);
     }
 
@@ -611,10 +598,13 @@
     }
 
     function resetForm() {
+      editSeq++;
+      state.isEditingLoading = false;
       state.editId = 0;
-      elEditId.value = '';
       elBagian.value = '';
       elPegawai.value = '';
+      fillSelect('riIndex', INDEX_OPTIONS);
+      fillSelect('riJenisIndex', JENIS_INDEX_OPTIONS);
       elIndex.value = '';
       elJenisIndex.value = '';
       elNilai.value = '';
@@ -623,70 +613,89 @@
       elFormHint.textContent = '';
     }
 
+    async function cancelEdit() {
+      resetForm();
+      try {
+        await loadPegawaiOptions('');
+      } catch (err) {
+        console.error('Error reset pegawai options:', err);
+      }
+    }
+
     async function startEdit(id) {
+      if (state.isSaving || state.isDeleting) return;
       const row = state.rows.find((r) => Number(r.id) === id);
       if (!row) return;
 
-      if (state.collapsed) {
-        state.collapsed = false;
-        elFormBody.style.display = '';
-        elBtnCollapse.setAttribute('aria-expanded', 'true');
-      }
-
-      const targetBagian = row.kd_bagian ? String(row.kd_bagian) : '';
-      elBagian.value = targetBagian;
+      const mySeq = ++editSeq;
+      state.isEditingLoading = true;
 
       try {
-        await loadPegawaiOptions(targetBagian);
-      } catch (err) {
-        console.error('Error reload pegawai saat edit:', err);
-      }
+        if (state.collapsed) {
+          state.collapsed = false;
+          elFormBody.style.display = '';
+          elBtnCollapse.setAttribute('aria-expanded', 'true');
+        }
 
-      const targetPegawai = row.id_pegawai ? String(row.id_pegawai) : '';
-      const selPeg = evoSelectors.riPegawai || elPegawai.evoSelector;
-      if (targetPegawai && ![...elPegawai.options].some((o) => o.value === targetPegawai)) {
-        const extraOpt = { value: targetPegawai, text: row.nama_pegawai || targetPegawai };
-        if (selPeg) {
-          const nextOpts = [
-            { value: '', text: '--Pilih--' },
-            ...state.pegawaiList.map((p) => {
-              const nama = String(p.NAMA ?? p.ID_PEGAWAI ?? '').trim();
-              const nip = String(p.NIP ?? '').trim();
-              return { value: String(p.ID_PEGAWAI), text: nip ? `${nama} (${nip})` : nama };
-            }),
-            extraOpt
-          ];
-          selPeg.addOptions(nextOpts);
+        const targetBagian = row.kd_bagian ? String(row.kd_bagian) : '';
+        elBagian.value = targetBagian;
+
+        try {
+          const loaded = await loadPegawaiOptions(targetBagian);
+          if (!loaded || mySeq !== editSeq) return;
+        } catch (err) {
+          console.error('Error reload pegawai saat edit:', err);
+          if (mySeq !== editSeq) return;
+        }
+
+        const targetPegawai = row.id_pegawai ? String(row.id_pegawai) : '';
+        if (targetPegawai && !state.pegawaiList.some((p) => String(p.ID_PEGAWAI) === targetPegawai)) {
+          fillSelect('riPegawai', formatPegawaiOptions(state.pegawaiList, {
+            value: targetPegawai,
+            text: row.nama_pegawai || targetPegawai
+          }));
+        }
+        elPegawai.value = targetPegawai;
+
+        const targetIndex = String(row.index_komponen ?? '').trim();
+        if (targetIndex && !INDEX_OPTIONS.some((o) => o.value === targetIndex)) {
+          fillSelect('riIndex', [...INDEX_OPTIONS, { value: targetIndex, text: targetIndex }]);
         } else {
-          const opt = document.createElement('option');
-          opt.value = extraOpt.value;
-          opt.textContent = extraOpt.text;
-          elPegawai.appendChild(opt);
+          fillSelect('riIndex', INDEX_OPTIONS);
+        }
+        elIndex.value = targetIndex;
+
+        const targetJenis = String(row.jenis_index ?? '').trim();
+        if (targetJenis && !JENIS_INDEX_OPTIONS.some((o) => o.value === targetJenis)) {
+          fillSelect('riJenisIndex', [...JENIS_INDEX_OPTIONS, { value: targetJenis, text: targetJenis }]);
+        } else {
+          fillSelect('riJenisIndex', JENIS_INDEX_OPTIONS);
+        }
+        elJenisIndex.value = targetJenis;
+
+        elNilai.value = row.nilai || '';
+
+        state.editId = id;
+        elBtnSubmitLabel.textContent = 'Simpan';
+        elBtnCancel.style.display = 'inline-flex';
+        elFormHint.textContent = `Mode edit kode ${row.kode || id}`;
+        elFormCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        elNilai.focus();
+      } finally {
+        if (mySeq === editSeq) {
+          state.isEditingLoading = false;
         }
       }
-      elPegawai.value = targetPegawai;
-
-      elIndex.value = row.index_komponen || '';
-      elJenisIndex.value = row.jenis_index || '';
-      elNilai.value = row.nilai || '';
-
-      state.editId = id;
-      elEditId.value = String(id);
-      elBtnSubmitLabel.textContent = 'Simpan';
-      elBtnCancel.style.display = 'inline-flex';
-      elFormHint.textContent = `Mode edit kode ${row.kode || id}`;
-      elFormCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      elNilai.focus();
     }
 
-    async function loadData(resetPage = false) {
+    async function loadData(resetPage = false, throwOnError = false) {
       if (state.isLoading) return;
       state.isLoading = true;
       elTableBody.innerHTML = '<tr><td colspan="6" class="ri-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data remunerasi index...</td></tr>';
 
       try {
         const res = await httpGet(`${config.api_url}/payroll/remunerasi-index`);
-        if (!res || res.code !== 200) {
+        if (!res || Number(res.code) !== 200) {
           throw new Error(res?.message || 'Gagal memuat data remunerasi index');
         }
 
@@ -700,14 +709,14 @@
         elTableBody.innerHTML = '<tr><td colspan="6" class="ri-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data remunerasi index</td></tr>';
         elPagination.innerHTML = '';
         elPaginationInfo.textContent = 'Menampilkan 0 data';
-        throw err;
+        if (throwOnError) throw err;
       } finally {
         state.isLoading = false;
       }
     }
 
     async function saveRecord() {
-      if (state.isSaving) return;
+      if (state.isSaving || state.isDeleting || state.isEditingLoading) return;
 
       const kdBagian = String(elBagian.value ?? '').trim();
       const idPegawai = String(elPegawai.value ?? '').trim();
@@ -716,29 +725,37 @@
       const nilai = String(elNilai.value ?? '').trim();
 
       if (!idPegawai) {
-        await showMsg('Pegawai wajib dipilih.', 'warning');
+        await evoAlert('Pegawai wajib dipilih.', 'warning');
         elPegawai.focus();
         return;
       }
       if (!indexKomponen) {
-        await showMsg('INDEX wajib dipilih.', 'warning');
+        await evoAlert('INDEX wajib dipilih.', 'warning');
         elIndex.focus();
         return;
       }
       if (!jenisIndex) {
-        await showMsg('JENIS INDEX wajib dipilih.', 'warning');
+        await evoAlert('JENIS INDEX wajib dipilih.', 'warning');
         elJenisIndex.focus();
         return;
       }
       if (!nilai) {
-        await showMsg('Nilai wajib diisi.', 'warning');
+        await evoAlert('Nilai wajib diisi.', 'warning');
+        elNilai.focus();
+        return;
+      }
+      if (nilai.length > 255) {
+        await evoAlert('Nilai maksimal 255 karakter.', 'warning');
         elNilai.focus();
         return;
       }
 
+      const selectedPeg = state.pegawaiList.find((p) => String(p.ID_PEGAWAI) === idPegawai);
+      const resolvedBagian = kdBagian || String(selectedPeg?.KD_BAGIAN ?? '').trim();
+
       const isEdit = state.editId > 0;
       const payload = {
-        kd_bagian: kdBagian,
+        kd_bagian: resolvedBagian,
         id_pegawai: idPegawai,
         index_komponen: indexKomponen,
         jenis_index: jenisIndex,
@@ -748,59 +765,78 @@
 
       state.isSaving = true;
       elBtnSubmit.disabled = true;
-      startLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan data...');
+      evoShowLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan data...');
 
+      let alertMsg = '';
+      let alertType = 'success';
       try {
-        const res = await postJson(`${config.api_url}/payroll/remunerasi-index/save`, payload);
-        if (!res || res.code !== 200) {
-          await showMsg(res?.message || 'Gagal menyimpan remunerasi index.', 'warning');
-          return;
+        const res = await httpPost(`${config.api_url}/payroll/remunerasi-index/save`, payload);
+        if (!res || Number(res.code) !== 200) {
+          alertMsg = res?.message || 'Gagal menyimpan remunerasi index.';
+          alertType = 'warning';
+        } else {
+          resetForm();
+          try {
+            await loadPegawaiOptions('');
+          } catch (err) {
+            console.error('Error reload pegawai setelah simpan:', err);
+          }
+          await loadData(false, false);
+          alertMsg = res.message || (isEdit ? 'Data remunerasi index berhasil diperbarui.' : 'Data remunerasi index berhasil ditambahkan.');
         }
-
-        resetForm();
-        await loadPegawaiOptions('');
-        await loadData(false);
-        await showMsg(res.message || (isEdit ? 'Data remunerasi index berhasil diperbarui.' : 'Data remunerasi index berhasil ditambahkan.'), 'success');
       } catch (err) {
-        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+        alertMsg = 'Gagal menyimpan: ' + (err?.message || err);
+        alertType = 'warning';
       } finally {
         state.isSaving = false;
         elBtnSubmit.disabled = false;
-        stopLoader();
+        evoHideLoader();
+      }
+      if (alertMsg) {
+        await evoAlert(alertMsg, alertType);
       }
     }
 
     async function confirmDelete(id) {
+      if (state.isDeleting || state.isSaving || state.isEditingLoading) return;
       const row = state.rows.find((r) => Number(r.id) === id);
       const label = row ? `${row.kode ? row.kode + ' - ' : ''}${row.index_komponen} (${row.jenis_index})` : `#${id}`;
 
-      const choice = await openDialog({
-        type: 'warning',
+      const confirmed = await evoConfirm({
         title: 'Hapus Remunerasi Index',
-        label: `Hapus data <b>${escHtml(label)}</b>?`,
-        buttons: [
-          { label: 'Batal', class: 'btn-outline-secondary' },
-          { label: 'Hapus', class: 'btn-danger' }
-        ]
+        message: `Hapus data <b>${escHtml(label)}</b>?`,
+        type: 'warning',
+        confirmLabel: 'Hapus',
+        cancelLabel: 'Batal'
       });
 
-      if (choice !== 1) return;
+      if (!confirmed) return;
 
-      startLoader('Menghapus data...');
+      state.isDeleting = true;
+      evoShowLoader('Menghapus data...');
+      let alertMsg = '';
+      let alertType = 'success';
       try {
-        const res = await postJson(`${config.api_url}/payroll/remunerasi-index/delete/${id}`, { id });
-        if (!res || res.code !== 200) {
-          await showMsg(res?.message || 'Gagal menghapus data.', 'warning');
-          return;
+        const res = await httpPost(`${config.api_url}/payroll/remunerasi-index/delete/${id}`, { id });
+        if (!res || Number(res.code) !== 200) {
+          alertMsg = res?.message || 'Gagal menghapus data.';
+          alertType = 'warning';
+        } else {
+          if (state.editId === id) {
+            await cancelEdit();
+          }
+          await loadData(false, false);
+          alertMsg = res.message || 'Data remunerasi index berhasil dihapus.';
         }
-
-        if (state.editId === id) resetForm();
-        await loadData(false);
-        await showMsg(res.message || 'Data remunerasi index berhasil dihapus.', 'success');
       } catch (err) {
-        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+        alertMsg = 'Gagal menghapus: ' + (err?.message || err);
+        alertType = 'warning';
       } finally {
-        stopLoader();
+        state.isDeleting = false;
+        evoHideLoader();
+      }
+      if (alertMsg) {
+        await evoAlert(alertMsg, alertType);
       }
     }
 
@@ -808,7 +844,7 @@
       try {
         await loadPegawaiOptions(elBagian.value || '');
       } catch (err) {
-        await showMsg('Gagal memuat pegawai bagian: ' + (err?.message || err), 'warning');
+        await evoAlert('Gagal memuat pegawai bagian: ' + (err?.message || err), 'warning');
       }
     });
 
@@ -819,33 +855,30 @@
     });
 
     elBtnSubmit.addEventListener('click', saveRecord);
-    elBtnCancel.addEventListener('click', async () => {
-      resetForm();
-      try {
-        await loadPegawaiOptions('');
-      } catch (err) {
-        console.error('Error reset pegawai options:', err);
-      }
-    });
+    elBtnCancel.addEventListener('click', cancelEdit);
 
     elNilai.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
         saveRecord();
       } else if (e.key === 'Escape' && state.editId > 0) {
-        resetForm();
+        cancelEdit();
       }
     });
 
     (async () => {
-      startLoader('Memuat remunerasi index...');
+      evoShowLoader('Memuat remunerasi index...');
+      let loadErr = null;
       try {
         await loadMaster();
-        await loadData(true);
+        await loadData(true, true);
       } catch (err) {
-        await showMsg('Gagal memuat remunerasi index: ' + (err?.message || err), 'warning');
+        loadErr = err;
       } finally {
-        stopLoader();
+        evoHideLoader();
+      }
+      if (loadErr) {
+        await evoAlert('Gagal memuat remunerasi index: ' + (loadErr?.message || loadErr), 'warning');
       }
     })();
   })();

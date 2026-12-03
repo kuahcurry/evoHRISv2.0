@@ -294,7 +294,7 @@
               <th style="width: 130px;">Password</th>
               <th style="width: 130px;">Level Akses</th>
               <th style="width: 90px;">Status</th>
-              <th style="width: 112px;"></th>
+              <th style="width: 112px; text-align: right;">Aksi</th>
             </tr>
           </thead>
           <tbody id="muTableBody">
@@ -315,53 +315,18 @@
 </template>
 
 <script type="module" defer>
-  import { httpGet, httpPostJson } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoPopup from './components/EvoPopup.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initKonfigUsersModule() {
-    const localLoader = new EvoLoader('muLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `muDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
     delete window.konfig_users;
     delete document.konfig_users;
 
     const PAGE_SIZE = 10;
+    let loadSeq = 0;
     const state = {
       allRows: [],
       filteredRows: [],
@@ -369,7 +334,9 @@
       page: 1,
       editId: 0,
       isLoading: false,
-      isSaving: false
+      isSaving: false,
+      isDeleting: false,
+      isToggling: false
     };
 
     let popupEdit = null;
@@ -382,28 +349,15 @@
     const elPagination = document.getElementById('muPagination');
     const elPageInfo = document.getElementById('muPageInfo');
 
-    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    }[c]));
-
-    async function postJson(url, payload) {
-      return await httpPostJson(url, payload);
-    }
+    const escHtml = (v) => evoEscHtml(String(v ?? ''));
 
     async function loadRolesOptions() {
-      try {
-        const res = await httpGet(`${config.api_url}/konfigurasi/roles/list`);
-        if (res && res.code === 200) {
-          const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
-          state.rolesList = list;
-        }
-      } catch (err) {
-        console.error('Error load roles:', err);
+      const res = await httpGet(`${config.api_url}/konfigurasi/roles/list`);
+      if (!res || Number(res.code) !== 200) {
+        throw new Error(res?.message || 'Gagal memuat daftar role');
       }
+      const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
+      state.rolesList = list;
     }
 
     function applyFilter(resetPage = true) {
@@ -494,7 +448,6 @@
         const nip = String(row.nip || '-');
         const nama = String(row.nama_lengkap || '-');
         const username = String(row.username || row.nip || '-');
-        const password = String(row.pass_real || row.password || '123456');
         const roleName = String(row.role_name || '-');
         const statusUser = String(row.status_user || 'valid');
         const isAktif = statusUser === 'valid';
@@ -513,7 +466,7 @@
             <td>${escHtml(nip)}</td>
             <td>${escHtml(nama)}</td>
             <td>${escHtml(username)}</td>
-            <td>${escHtml(password)}</td>
+            <td><span class="text-muted" title="Password tersimpan terenkripsi">••••••••</span></td>
             <td>${escHtml(roleName)}</td>
             <td>${escHtml(statusLabel)}</td>
             <td style="text-align:right;">
@@ -549,28 +502,36 @@
     }
 
     async function loadData(resetPage = false) {
-      if (state.isLoading) return;
+      const seq = ++loadSeq;
       state.isLoading = true;
-      startLoader('Memuat data user...');
+      evoShowLoader('Memuat data user...');
 
       try {
         const res = await httpGet(`${config.api_url}/konfigurasi/users/list`);
-        if (!res || res.code !== 200) {
+        if (seq !== loadSeq) return;
+        if (!res || Number(res.code) !== 200) {
           throw new Error(res?.message || 'Gagal memuat daftar user');
         }
         const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.users) ? res.data.users : []);
         state.allRows = list;
         applyFilter(resetPage);
       } catch (err) {
+        if (seq !== loadSeq) return;
         console.error('Error load users:', err);
+        state.allRows = [];
+        state.filteredRows = [];
+        renderPagination(0, 1, 0, 0);
         elTableBody.innerHTML = `<tr><td colspan="9" class="mu-empty">Gagal memuat data: ${escHtml(err?.message || err)}</td></tr>`;
       } finally {
-        state.isLoading = false;
-        stopLoader();
+        if (seq === loadSeq) {
+          state.isLoading = false;
+          evoHideLoader();
+        }
       }
     }
 
     async function toggleUserStatus(id) {
+      if (state.isToggling || state.isSaving || state.isDeleting) return;
       const row = state.allRows.find((r) => Number(r.id) === id);
       if (!row) return;
 
@@ -578,70 +539,88 @@
       const nextStatus = isCurrentlyAktif ? 'not' : 'valid';
       const actionLabel = isCurrentlyAktif ? 'Nonaktifkan' : 'Aktifkan';
 
-      const choice = await openDialog({
-        type: 'info',
+      const confirmed = await evoConfirm({
         title: `Konfirmasi ${actionLabel} User`,
-        label: `${actionLabel} akses login untuk <b>${escHtml(row.nama_lengkap || row.nip)}</b>?`,
-        buttons: [
-          { label: 'Batal', class: 'btn-light' },
-          { label: `Ya, ${actionLabel}`, class: 'btn-primary' }
-        ]
+        message: `${actionLabel} akses login untuk <b>${escHtml(row.nama_lengkap || row.nip)}</b>?`,
+        type: 'info',
+        confirmLabel: `Ya, ${actionLabel}`,
+        cancelLabel: 'Batal'
       });
 
-      if (choice !== 1) return;
+      if (!confirmed) return;
 
-      startLoader('Memperbarui status user...');
+      state.isToggling = true;
+      evoShowLoader('Memperbarui status user...');
+      let alertMsg = '';
+      let alertType = 'success';
       try {
-        const res = await postJson(`${config.api_url}/konfigurasi/users/status`, {
+        const res = await httpPost(`${config.api_url}/konfigurasi/users/status`, {
           id,
           status_user: nextStatus
         });
-        if (!res || res.code !== 200) {
-          throw new Error(res?.message || 'Gagal memperbarui status user');
+        if (!res || Number(res.code) !== 200) {
+          alertMsg = res?.message || 'Gagal memperbarui status user';
+          alertType = 'warning';
+        } else {
+          await loadData(false);
+          alertMsg = res.message || 'Status user berhasil diperbarui.';
         }
-        await loadData(false);
-        await showMsg(res.message || 'Status user berhasil diperbarui.', 'info');
       } catch (err) {
         console.error('Error toggle user status:', err);
-        await showMsg('Gagal memperbarui status: ' + (err?.message || err), 'warning');
+        alertMsg = 'Gagal memperbarui status: ' + (err?.message || err);
+        alertType = 'warning';
       } finally {
-        stopLoader();
+        state.isToggling = false;
+        evoHideLoader();
+      }
+      if (alertMsg) {
+        await evoAlert(alertMsg, alertType);
       }
     }
 
     async function confirmDelete(id) {
+      if (state.isDeleting || state.isSaving || state.isToggling) return;
       const row = state.allRows.find((r) => Number(r.id) === id);
       if (!row) return;
 
-      const choice = await openDialog({
-        type: 'warning',
+      const confirmed = await evoConfirm({
         title: 'Konfirmasi Hapus User',
-        label: `Hapus user <b>${escHtml(row.nama_lengkap || '-')}</b> (NIP: <b>${escHtml(row.nip || '-')}</b>)?`,
-        buttons: [
-          { label: 'Batal', class: 'btn-light' },
-          { label: 'Ya, Hapus', class: 'btn-danger' }
-        ]
+        message: `Hapus user <b>${escHtml(row.nama_lengkap || '-')}</b> (NIP: <b>${escHtml(row.nip || '-')}</b>)?`,
+        type: 'warning',
+        confirmLabel: 'Ya, Hapus',
+        cancelLabel: 'Batal'
       });
 
-      if (choice !== 1) return;
+      if (!confirmed) return;
 
-      startLoader('Menghapus user...');
+      state.isDeleting = true;
+      evoShowLoader('Menghapus user...');
+      let alertMsg = '';
+      let alertType = 'success';
       try {
-        const res = await postJson(`${config.api_url}/konfigurasi/users/delete`, { id });
-        if (!res || res.code !== 200) {
-          throw new Error(res?.message || 'Gagal menghapus user');
+        const res = await httpPost(`${config.api_url}/konfigurasi/users/delete`, { id });
+        if (!res || Number(res.code) !== 200) {
+          alertMsg = res?.message || 'Gagal menghapus user';
+          alertType = 'warning';
+        } else {
+          await loadData(false);
+          alertMsg = res.message || 'User berhasil dihapus.';
         }
-        await loadData(false);
-        await showMsg(res.message || 'User berhasil dihapus.', 'info');
       } catch (err) {
         console.error('Error delete user:', err);
-        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+        alertMsg = 'Gagal menghapus: ' + (err?.message || err);
+        alertType = 'warning';
       } finally {
-        stopLoader();
+        state.isDeleting = false;
+        evoHideLoader();
+      }
+      if (alertMsg) {
+        await evoAlert(alertMsg, alertType);
       }
     }
 
     async function openEditModal(id) {
+      if (state.isSaving || state.isDeleting || state.isToggling) return;
       const row = state.allRows.find((r) => Number(r.id) === id);
       if (!row) return;
 
@@ -649,13 +628,15 @@
       const nip = String(row.nip ?? '');
       const nama = String(row.nama_lengkap ?? '');
       const username = String(row.username ?? row.nip ?? '');
-      const password = String(row.pass_real ?? row.password ?? '123456');
       const kdLevel = String(row.kd_userlevel ?? '0');
       const statusVal = String(row.status_user || 'valid') === 'valid' ? 'valid' : 'not';
 
-      if (!popupEdit) {
-        popupEdit = new EvoPopup('muPopupEditUser');
+      if (popupEdit) {
+        popupEdit.close();
       }
+      const existingEl = document.getElementById('muPopupEditUser');
+      if (existingEl) existingEl.remove();
+      popupEdit = new EvoPopup('muPopupEditUser');
 
       const contentHtml = `
         <div class="p-2">
@@ -672,16 +653,16 @@
             <input type="text" class="mu-input" id="muEditUsername" value="${escHtml(username)}" autocomplete="off">
           </div>
           <div class="mu-field">
-            <label class="mu-label" for="muEditPassword">Password :</label>
-            <input type="text" class="mu-input" id="muEditPassword" value="${escHtml(password)}" autocomplete="off">
+            <label class="mu-label" for="muEditPassword">Password Baru (opsional) :</label>
+            <input type="password" class="mu-input" id="muEditPassword" value="" placeholder="Kosongkan jika tidak diubah (min. 6 karakter)" autocomplete="new-password">
           </div>
           <div class="mu-field">
             <label class="mu-label" for="muEditLevel">Level Akses :</label>
-            <div id="muEditLevel" placeholder="- Pilih Level Akses -"></div>
+            <div id="muEditLevel" placeholder="- Pilih Level Akses -" readonly="true"></div>
           </div>
           <div class="mu-field" style="margin-bottom:0;">
             <label class="mu-label" for="muEditStatus">Status :</label>
-            <div id="muEditStatus" placeholder="Pilih Status"></div>
+            <div id="muEditStatus" placeholder="Pilih Status" readonly="true"></div>
           </div>
         </div>
       `;
@@ -693,7 +674,10 @@
           {
             label: 'Batal',
             class: 'btn-light border',
-            onClick: () => popupEdit.close()
+            onClick: () => {
+              state.editId = 0;
+              popupEdit.close();
+            }
           },
           {
             label: 'Simpan',
@@ -710,10 +694,17 @@
           value: String(r.KD_LEVEL ?? r.ID ?? '')
         }))
       ];
-      selEditLevel = new EvoSelector('muEditLevel', levelOptions);
+      if (kdLevel && kdLevel !== '0' && !levelOptions.some((o) => o.value === kdLevel)) {
+        levelOptions.push({ text: String(row.role_name || `Level ${kdLevel}`), value: kdLevel });
+      }
+      selEditLevel = new EvoSelector('muEditLevel', { readonly: true });
+      selEditLevel.clearOptions();
+      selEditLevel.addOptions(levelOptions);
       selEditLevel.value = levelOptions.some((o) => o.value === kdLevel) ? kdLevel : '0';
 
-      selEditStatus = new EvoSelector('muEditStatus', [
+      selEditStatus = new EvoSelector('muEditStatus', { readonly: true });
+      selEditStatus.clearOptions();
+      selEditStatus.addOptions([
         { text: 'Aktif', value: 'valid' },
         { text: 'Non-Aktif', value: 'not' }
       ]);
@@ -727,45 +718,63 @@
       const elNama = document.getElementById('muEditNama');
       const elUsername = document.getElementById('muEditUsername');
       const elPassword = document.getElementById('muEditPassword');
+      const elLevel = document.getElementById('muEditLevel');
+      const elStatus = document.getElementById('muEditStatus');
 
       const nip = String(elNip?.value || '').trim();
       const namaLengkap = String(elNama?.value || '').trim();
       const username = String(elUsername?.value || '').trim() || nip;
-      const password = String(elPassword?.value || '').trim() || '123456';
-      const kdUserlevel = String(selEditLevel?.value || '0');
-      const statusUser = String(selEditStatus?.value || 'valid');
+      const password = String(elPassword?.value || '').trim();
+      const kdUserlevel = String(elLevel?.value ?? selEditLevel?.value ?? '0');
+      const statusUser = String(elStatus?.value ?? selEditStatus?.value ?? 'valid');
 
       if (!nip || !namaLengkap) {
-        await showMsg('User Nip dan Nama Lengkap wajib diisi.', 'warning');
+        await evoAlert('User Nip dan Nama Lengkap wajib diisi.', 'warning');
+        return;
+      }
+      if (password !== '' && password.length < 6) {
+        await evoAlert('Password baru minimal 6 karakter.', 'warning');
+        if (elPassword) elPassword.focus();
         return;
       }
 
-      state.isSaving = true;
-      startLoader('Menyimpan perubahan user...');
+      const payload = {
+        id: state.editId,
+        nip,
+        nama_lengkap: namaLengkap,
+        username,
+        kd_userlevel: kdUserlevel,
+        status_user: statusUser
+      };
+      if (password !== '') {
+        payload.password = password;
+      }
 
+      state.isSaving = true;
+      evoShowLoader('Menyimpan perubahan user...');
+      let alertMsg = '';
+      let alertType = 'success';
       try {
-        const res = await postJson(`${config.api_url}/konfigurasi/users/save`, {
-          id: state.editId,
-          nip,
-          nama_lengkap: namaLengkap,
-          username,
-          password,
-          kd_userlevel: kdUserlevel,
-          status_user: statusUser
-        });
-        if (!res || res.code !== 200) {
-          throw new Error(res?.message || 'Gagal menyimpan data user');
+        const res = await httpPost(`${config.api_url}/konfigurasi/users/save`, payload);
+        if (!res || Number(res.code) !== 200) {
+          alertMsg = res?.message || 'Gagal menyimpan data user';
+          alertType = 'warning';
+        } else {
+          if (popupEdit) popupEdit.close();
+          state.editId = 0;
+          await loadData(false);
+          alertMsg = res.message || 'Data user berhasil disimpan.';
         }
-        if (popupEdit) popupEdit.close();
-        state.editId = 0;
-        await loadData(false);
-        await showMsg(res.message || 'Data user berhasil disimpan.', 'info');
       } catch (err) {
         console.error('Error save user:', err);
-        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+        alertMsg = 'Gagal menyimpan: ' + (err?.message || err);
+        alertType = 'warning';
       } finally {
         state.isSaving = false;
-        stopLoader();
+        evoHideLoader();
+      }
+      if (alertMsg) {
+        await evoAlert(alertMsg, alertType);
       }
     }
 
@@ -778,8 +787,17 @@
     });
 
     (async () => {
-      await loadRolesOptions();
+      let roleErr = '';
+      try {
+        await loadRolesOptions();
+      } catch (err) {
+        console.error('Error load roles:', err);
+        roleErr = 'Gagal memuat daftar level akses: ' + (err?.message || err);
+      }
       await loadData(true);
+      if (roleErr) {
+        await evoAlert(roleErr, 'warning');
+      }
     })();
   })();
 </script>

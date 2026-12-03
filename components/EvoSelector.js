@@ -35,21 +35,27 @@ export default class EvoSelector extends BaseComponent {
   super();
   this.#element = this.setup(id, tpl, 'evoselector', 'input', 'visual');
   const elem = this.getInitialElement();
+  const isItArray = Array.isArray(items);
+  const isConfigObj = items !== null && typeof items === 'object' && !isItArray && items.header === undefined && items.options === undefined;
+  const optCfg = isConfigObj ? items : {};
+  const readonlyAttr = this.getAttr(elem, 'readonly');
+  const clearableAttr = this.getAttr(elem, 'clearable');
+  const resolvedReadonly = readonlyAttr != null ? JSON.parse(readonlyAttr) : Boolean(optCfg.readonly ?? false);
+  const resolvedClearable = clearableAttr != null ? JSON.parse(clearableAttr) : (optCfg.clearable ?? true);
   this.#config = {
    captureTypedOn: this.getAttr(elem, 'captureTypedOn') == null ? 'change' : this.getAttr(elem, 'captureTypedOn'),
-   clearable: this.getAttr(elem, 'clearable') == null ? true : JSON.parse(this.getAttr(elem, 'clearable')),
+   clearable: resolvedClearable,
    dropdownMode: this.getAttr(elem, 'dropdownMode') == null ? 'list' : this.getAttr(elem, 'dropdownMode'),
    dropdownWidth: this.getAttr(elem, 'dropdownWidth') == null ? '100%' : this.getAttr(elem, 'dropdownWidth'),
    dropdownHeight: this.getAttr(elem, 'dropdownHeight') == null ? '350px' : this.getAttr(elem, 'dropdownHeight'),
    eventDelay: this.getAttr(elem, 'eventDelay') == null ? 500 : this.getAttr(elem, 'eventDelay'),
    height: this.getAttr(elem, 'height') == null ? '31px' : this.getAttr(elem, 'height'),
    placeholder: this.getAttr(elem, 'placeholder') == null ? '' : this.getAttr(elem, 'placeholder'), 
-   readonly: this.getAttr(elem, 'readonly') == null ? false : JSON.parse(this.getAttr(elem, 'readonly')),
-   searchable: this.getAttr(elem, 'readonly') == null ? false : !JSON.parse(this.getAttr(elem, 'readonly')),
+   readonly: resolvedReadonly,
+   searchable: !resolvedReadonly,
    width: this.getAttr(elem, 'width') == null ? '100%' : this.getAttr(elem, 'width')
   };
-  const isItArray = Array.isArray(items);
-  if (isItArray == false) this.#header = items.header;
+  this.#header = (!isItArray && !isConfigObj && Array.isArray(items.header)) ? items.header : [];
   let initialOpts = [];
   if (elem && (elem.querySelectorAll('option')).length > 0) {
    initialOpts = Array.from(elem.querySelectorAll('option')).map(opt => {
@@ -63,7 +69,7 @@ export default class EvoSelector extends BaseComponent {
     this.#config.placeholder = initialOpts[0].text;
    }
   } else {
-   initialOpts = isItArray ? items : (items.options == undefined ? [] : items.options);
+   initialOpts = isItArray ? items : (isConfigObj || items.options == undefined ? [] : items.options);
    if (this.#config.placeholder === '' && initialOpts.length > 0 && (initialOpts[0].value === '' || initialOpts[0].value === '-')) {
     this.#config.placeholder = initialOpts[0].text || '';
    }

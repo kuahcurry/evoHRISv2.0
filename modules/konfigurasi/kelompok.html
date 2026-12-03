@@ -377,7 +377,7 @@
               <th style="width: 65px;">#</th>
               <th style="width: 45%;">Kode Kelompok</th>
               <th>Kelompok</th>
-              <th style="width: 90px;"></th>
+              <th style="width: 90px; text-align: right;">Aksi</th>
             </tr>
           </thead>
           <tbody id="klTableBody">
@@ -397,58 +397,24 @@
 </template>
 
 <script type="module" defer>
-  import { httpGet, httpPostJson } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
 
   (function initKonfigKelompokModule() {
-    const localLoader = new EvoLoader('klLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `klDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
     delete window.konfig_kelompok;
     delete document.konfig_kelompok;
 
     const PAGE_SIZE = 10;
+    let loadSeq = 0;
     const state = {
       rows: [],
       page: 1,
       editId: '',
       collapsed: false,
       isLoading: false,
-      isSaving: false
+      isSaving: false,
+      isDeleting: false
     };
 
     const elFormCard = document.getElementById('klFormCard');
@@ -464,17 +430,7 @@
     const elPagination = document.getElementById('klPagination');
     const elPageInfo = document.getElementById('klPageInfo');
 
-    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    }[c]));
-
-    async function postJson(url, payload) {
-      return await httpPostJson(url, payload);
-    }
+    const escHtml = (v) => evoEscHtml(String(v ?? ''));
 
     function resetForm() {
       state.editId = '';
@@ -573,6 +529,7 @@
     }
 
     function startEdit(kd) {
+      if (state.isSaving || state.isDeleting) return;
       const row = state.rows.find((r) => String(r.KD_KELOMPOK ?? r.kode ?? r.id ?? '') === kd);
       if (!row) return;
 
@@ -592,13 +549,14 @@
     }
 
     async function loadData(resetPage = false) {
-      if (state.isLoading) return;
+      const seq = ++loadSeq;
       state.isLoading = true;
-      startLoader('Memuat data kelompok...');
+      evoShowLoader('Memuat data kelompok...');
 
       try {
         const res = await httpGet(`${config.api_url}/konfigurasi/kelompok/list`);
-        if (!res || res.code !== 200) {
+        if (seq !== loadSeq) return;
+        if (!res || Number(res.code) !== 200) {
           throw new Error(res?.message || 'Gagal memuat daftar kelompok');
         }
         const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
@@ -606,20 +564,25 @@
         if (resetPage) state.page = 1;
         renderTable();
       } catch (err) {
+        if (seq !== loadSeq) return;
         console.error('Error load kelompok:', err);
+        state.rows = [];
+        renderPagination(0, 1, 0, 0);
         elTableBody.innerHTML = `<tr><td colspan="4" class="kl-empty">Gagal memuat data: ${escHtml(err?.message || err)}</td></tr>`;
       } finally {
-        state.isLoading = false;
-        stopLoader();
+        if (seq === loadSeq) {
+          state.isLoading = false;
+          evoHideLoader();
+        }
       }
     }
 
     async function saveRecord() {
-      if (state.isSaving) return;
+      if (state.isSaving || state.isDeleting) return;
 
       const namaKelompok = String(elInputKelompok.value || '').trim();
       if (!namaKelompok) {
-        await showMsg('Nama Kelompok wajib diisi.', 'warning');
+        await evoAlert('Nama Kelompok wajib diisi.', 'warning');
         elInputKelompok.focus();
         return;
       }
@@ -634,58 +597,74 @@
 
       state.isSaving = true;
       elBtnSubmit.disabled = true;
-      startLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan kelompok...');
+      evoShowLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan kelompok...');
 
+      let alertMsg = '';
+      let alertType = 'success';
       try {
-        const res = await postJson(`${config.api_url}/konfigurasi/kelompok/save`, payload);
-        if (!res || res.code !== 200) {
-          throw new Error(res?.message || 'Gagal menyimpan data kelompok');
+        const res = await httpPost(`${config.api_url}/konfigurasi/kelompok/save`, payload);
+        if (!res || Number(res.code) !== 200) {
+          alertMsg = res?.message || 'Gagal menyimpan data kelompok';
+          alertType = 'warning';
+        } else {
+          resetForm();
+          await loadData(false);
+          alertMsg = res.message || 'Data kelompok berhasil disimpan.';
         }
-
-        resetForm();
-        await loadData(false);
-        await showMsg(res.message || 'Data kelompok berhasil disimpan.', 'info');
       } catch (err) {
         console.error('Error save kelompok:', err);
-        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+        alertMsg = 'Gagal menyimpan: ' + (err?.message || err);
+        alertType = 'warning';
       } finally {
         state.isSaving = false;
         elBtnSubmit.disabled = false;
-        stopLoader();
+        evoHideLoader();
+      }
+      if (alertMsg) {
+        await evoAlert(alertMsg, alertType);
       }
     }
 
     async function confirmDelete(kd) {
+      if (state.isDeleting || state.isSaving) return;
       const row = state.rows.find((r) => String(r.KD_KELOMPOK ?? r.kode ?? r.id ?? '') === kd);
       if (!row) return;
 
       const nama = String(row.KELOMPOK ?? row.kelompok ?? kd);
-      const choice = await openDialog({
-        type: 'warning',
+      const confirmed = await evoConfirm({
         title: 'Konfirmasi Hapus',
-        label: `Hapus Kelompok <b>${escHtml(nama)}</b> (Kode: <b>${escHtml(kd)}</b>)?`,
-        buttons: [
-          { label: 'Batal', class: 'btn-light' },
-          { label: 'Ya, Hapus', class: 'btn-danger' }
-        ]
+        message: `Hapus Kelompok <b>${escHtml(nama)}</b> (Kode: <b>${escHtml(kd)}</b>)?`,
+        type: 'warning',
+        confirmLabel: 'Ya, Hapus',
+        cancelLabel: 'Batal'
       });
 
-      if (choice !== 1) return;
+      if (!confirmed) return;
 
-      startLoader('Menghapus data kelompok...');
+      state.isDeleting = true;
+      evoShowLoader('Menghapus data kelompok...');
+      let alertMsg = '';
+      let alertType = 'success';
       try {
-        const res = await postJson(`${config.api_url}/konfigurasi/kelompok/delete`, { KD_KELOMPOK: kd });
-        if (!res || res.code !== 200) {
-          throw new Error(res?.message || 'Gagal menghapus data kelompok');
+        const res = await httpPost(`${config.api_url}/konfigurasi/kelompok/delete`, { KD_KELOMPOK: kd });
+        if (!res || Number(res.code) !== 200) {
+          alertMsg = res?.message || 'Gagal menghapus data kelompok';
+          alertType = 'warning';
+        } else {
+          if (state.editId === kd) resetForm();
+          await loadData(false);
+          alertMsg = res.message || 'Data kelompok berhasil dihapus.';
         }
-        if (state.editId === kd) resetForm();
-        await loadData(false);
-        await showMsg(res.message || 'Data kelompok berhasil dihapus.', 'info');
       } catch (err) {
         console.error('Error delete kelompok:', err);
-        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+        alertMsg = 'Gagal menghapus: ' + (err?.message || err);
+        alertType = 'warning';
       } finally {
-        stopLoader();
+        state.isDeleting = false;
+        evoHideLoader();
+      }
+      if (alertMsg) {
+        await evoAlert(alertMsg, alertType);
       }
     }
 
@@ -703,6 +682,8 @@
       if (e.key === 'Enter') {
         e.preventDefault();
         saveRecord();
+      } else if (e.key === 'Escape' && state.editId !== '') {
+        resetForm();
       }
     });
 

@@ -31,7 +31,8 @@ class Dashboard extends BaseController
             ];
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, $th->getMessage());
+            log_message('error', 'Dashboard::all error: ' . $th->getMessage());
+            return sendResponse(500, [], 'Terjadi kesalahan saat memuat data dashboard.');
         }
     }
 
@@ -41,7 +42,8 @@ class Dashboard extends BaseController
             $data = $this->dashboardModel->getSummary();
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, $th->getMessage());
+            log_message('error', 'Dashboard::summary error: ' . $th->getMessage());
+            return sendResponse(500, [], 'Terjadi kesalahan saat memuat data dashboard.');
         }
     }
 
@@ -51,7 +53,8 @@ class Dashboard extends BaseController
             $data = $this->dashboardModel->getPegawaiByBagian();
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, $th->getMessage());
+            log_message('error', 'Dashboard::bagian error: ' . $th->getMessage());
+            return sendResponse(500, [], 'Terjadi kesalahan saat memuat data dashboard.');
         }
     }
 
@@ -61,7 +64,8 @@ class Dashboard extends BaseController
             $data = $this->dashboardModel->getPertumbuhanPegawai();
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, $th->getMessage());
+            log_message('error', 'Dashboard::pertumbuhan error: ' . $th->getMessage());
+            return sendResponse(500, [], 'Terjadi kesalahan saat memuat data dashboard.');
         }
     }
 
@@ -71,7 +75,8 @@ class Dashboard extends BaseController
             $data = $this->dashboardModel->getStatusPegawaiDistribution();
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, $th->getMessage());
+            log_message('error', 'Dashboard::statusPegawai error: ' . $th->getMessage());
+            return sendResponse(500, [], 'Terjadi kesalahan saat memuat data dashboard.');
         }
     }
 
@@ -81,7 +86,8 @@ class Dashboard extends BaseController
             $data = $this->dashboardModel->getPendidikanDistribution();
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, $th->getMessage());
+            log_message('error', 'Dashboard::pendidikan error: ' . $th->getMessage());
+            return sendResponse(500, [], 'Terjadi kesalahan saat memuat data dashboard.');
         }
     }
 
@@ -91,18 +97,27 @@ class Dashboard extends BaseController
             $data = $this->dashboardModel->getKehadiranSummary();
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, $th->getMessage());
+            log_message('error', 'Dashboard::kehadiran error: ' . $th->getMessage());
+            return sendResponse(500, [], 'Terjadi kesalahan saat memuat data dashboard.');
         }
     }
 
     public function detailUltah(): string
     {
         try {
-            $bulan = $this->request->getGet('bulan') !== '0';
+            $bulanParam = trim((string) ($this->request->getGet('bulan') ?? ''));
+            if ($bulanParam === '0') {
+                $bulan = false;
+            } elseif (ctype_digit($bulanParam) && (int) $bulanParam >= 1 && (int) $bulanParam <= 12) {
+                $bulan = (int) $bulanParam;
+            } else {
+                $bulan = true;
+            }
             $data = $this->dashboardModel->getDetailUltah($bulan);
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, $th->getMessage());
+            log_message('error', 'Dashboard::detailUltah error: ' . $th->getMessage());
+            return sendResponse(500, [], 'Terjadi kesalahan saat memuat data dashboard.');
         }
     }
 
@@ -112,7 +127,8 @@ class Dashboard extends BaseController
             $data = $this->dashboardModel->getDetailPensiun();
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, $th->getMessage());
+            log_message('error', 'Dashboard::detailPensiun error: ' . $th->getMessage());
+            return sendResponse(500, [], 'Terjadi kesalahan saat memuat data dashboard.');
         }
     }
 
@@ -122,7 +138,8 @@ class Dashboard extends BaseController
             $data = $this->dashboardModel->getDetailStrSipExpiring();
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, $th->getMessage());
+            log_message('error', 'Dashboard::detailStrSip error: ' . $th->getMessage());
+            return sendResponse(500, [], 'Terjadi kesalahan saat memuat data dashboard.');
         }
     }
 }

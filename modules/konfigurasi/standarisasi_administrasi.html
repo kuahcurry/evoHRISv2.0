@@ -364,9 +364,7 @@
 
         <div class="sa-field">
           <label class="sa-label" for="saShift">Shift :</label>
-          <div class="sa-select" id="saShift" placeholder="Pilih Shift">
-            <option value="">Pilih Shift</option>
-          </div>
+          <div class="sa-select" id="saShift" placeholder="Pilih Shift" readonly="true"></div>
         </div>
 
         <div class="sa-field">
@@ -421,52 +419,17 @@
 </template>
 
 <script type="module" defer>
-  import { httpGet, httpPostJson } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initKonfigStandarisasiAdministrasiModule() {
-    const localLoader = new EvoLoader('saLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `saDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
     delete window.konfig_standarisasi_administrasi;
     delete document.konfig_standarisasi_administrasi;
 
     const PAGE_SIZE = 10;
+    let loadSeq = 0;
     const state = {
       rows: [],
       shiftList: [],
@@ -474,7 +437,8 @@
       editId: 0,
       collapsed: false,
       isLoading: false,
-      isSaving: false
+      isSaving: false,
+      isDeleting: false
     };
 
     const elFormCard = document.getElementById('saFormCard');
@@ -482,10 +446,9 @@
     const elFormBody = document.getElementById('saFormBody');
     const elEditBannerText = document.getElementById('saEditBannerText');
     const elBtnBannerCancel = document.getElementById('saBtnBannerCancel');
-    // Initialize EvoSelector instances
-    const evoSelectors = {};
-    ['saShift'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
-
+    const evoSelectors = {
+      saShift: new EvoSelector('saShift', { readonly: true })
+    };
 
     const elShift = document.getElementById('saShift');
     const elHari = document.getElementById('saHari');
@@ -499,16 +462,21 @@
     const elPagination = document.getElementById('saPagination');
     const elPageInfo = document.getElementById('saPageInfo');
 
-    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    }[c]));
+    const escHtml = (v) => evoEscHtml(String(v ?? ''));
 
-    async function postJson(url, payload) {
-      return await httpPostJson(url, payload);
+    function fillShiftOptions(list, extraOpt = null) {
+      const opts = [
+        { value: '', text: 'Pilih Shift' },
+        ...(Array.isArray(list) ? list : []).map((s) => ({
+          value: String(s.KD_STANDARISASI ?? s.id ?? ''),
+          text: String(s.STANDARISASI ?? s.standarisasi ?? '')
+        }))
+      ];
+      if (extraOpt && extraOpt.value && !opts.some((o) => o.value === extraOpt.value)) {
+        opts.push(extraOpt);
+      }
+      evoSelectors.saShift.clearOptions();
+      evoSelectors.saShift.addOptions(opts);
     }
 
     function timeToInputVal(rawTime) {
@@ -518,9 +486,19 @@
       return m ? m[1] : s;
     }
 
+    function isValidTimeInput(val) {
+      const m = String(val || '').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+      if (!m) return false;
+      const h = Number(m[1]);
+      const i = Number(m[2]);
+      const s = m[3] !== undefined ? Number(m[3]) : 0;
+      return h >= 0 && h <= 23 && i >= 0 && i <= 59 && s >= 0 && s <= 59;
+    }
+
     function resetForm() {
       state.editId = 0;
       elFormCard.classList.remove('is-editing');
+      fillShiftOptions(state.shiftList);
       elShift.value = '';
       elHari.value = '';
       elJamMasuk.value = '';
@@ -530,16 +508,12 @@
 
     async function loadShiftOptions() {
       const res = await httpGet(`${config.api_url}/konfigurasi/standarisasi/list`);
-      if (res && res.code === 200) {
-        const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
-        state.shiftList = list;
-        elShift.innerHTML = '<option value="">Pilih Shift</option>' +
-          list.map((s) => {
-            const kd = String(s.KD_STANDARISASI ?? s.id ?? '');
-            const nama = String(s.STANDARISASI ?? s.standarisasi ?? '');
-            return `<option value="${escHtml(kd)}">${escHtml(nama)}</option>`;
-          }).join('');
+      if (!res || Number(res.code) !== 200) {
+        throw new Error(res?.message || 'Gagal memuat daftar shift');
       }
+      const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
+      state.shiftList = list;
+      fillShiftOptions(list);
     }
 
     function renderPagination(total, totalPages, start, shown) {
@@ -586,7 +560,7 @@
       const total = rows.length;
 
       if (total === 0) {
-        elTableBody.innerHTML = '';
+        elTableBody.innerHTML = '<tr><td colspan="5" class="sa-empty">Belum ada data standarisasi administrasi.</td></tr>';
         renderPagination(0, 1, 0, 0);
         return;
       }
@@ -641,6 +615,7 @@
     }
 
     function startEdit(id) {
+      if (state.isSaving || state.isDeleting) return;
       const row = state.rows.find((r) => Number(r.ID ?? r.id ?? 0) === id);
       if (!row) return;
 
@@ -656,6 +631,8 @@
       const jamPulang = timeToInputVal(row.JAM_PULANG ?? row.jam_pulang ?? '00:00:00');
       const namaShift = String(row.nama_standarisasi ?? row.standarisasi ?? kdShift);
 
+      fillShiftOptions(state.shiftList, kdShift ? { value: kdShift, text: namaShift } : null);
+
       state.editId = id;
       elShift.value = kdShift;
       elHari.value = hari;
@@ -669,13 +646,14 @@
     }
 
     async function loadData(resetPage = false) {
-      if (state.isLoading) return;
+      const seq = ++loadSeq;
       state.isLoading = true;
-      startLoader('Memuat data standarisasi administrasi...');
+      evoShowLoader('Memuat data standarisasi administrasi...');
 
       try {
         const res = await httpGet(`${config.api_url}/konfigurasi/administrasi/list`);
-        if (!res || res.code !== 200) {
+        if (seq !== loadSeq) return;
+        if (!res || Number(res.code) !== 200) {
           throw new Error(res?.message || 'Gagal memuat daftar standarisasi administrasi');
         }
         const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
@@ -683,16 +661,21 @@
         if (resetPage) state.page = 1;
         renderTable();
       } catch (err) {
+        if (seq !== loadSeq) return;
         console.error('Error load standarisasi administrasi:', err);
+        state.rows = [];
+        renderPagination(0, 1, 0, 0);
         elTableBody.innerHTML = `<tr><td colspan="5" class="sa-empty">Gagal memuat data: ${escHtml(err?.message || err)}</td></tr>`;
       } finally {
-        state.isLoading = false;
-        stopLoader();
+        if (seq === loadSeq) {
+          state.isLoading = false;
+          evoHideLoader();
+        }
       }
     }
 
     async function saveRecord() {
-      if (state.isSaving) return;
+      if (state.isSaving || state.isDeleting) return;
 
       const kdShift = String(elShift.value || '').trim();
       const hari = String(elHari.value || '').trim();
@@ -700,14 +683,24 @@
       const jamPulang = String(elJamPulang.value || '').trim() || '00:00:00';
 
       if (!kdShift) {
-        await showMsg('Shift wajib dipilih.', 'warning');
+        await evoAlert('Shift wajib dipilih.', 'warning');
         elShift.focus();
         return;
       }
 
       if (!hari) {
-        await showMsg('Hari wajib diisi.', 'warning');
+        await evoAlert('Hari wajib diisi.', 'warning');
         elHari.focus();
+        return;
+      }
+      if (!isValidTimeInput(jamMasuk)) {
+        await evoAlert('Format Jam Masuk tidak valid (HH:MM).', 'warning');
+        elJamMasuk.focus();
+        return;
+      }
+      if (!isValidTimeInput(jamPulang)) {
+        await evoAlert('Format Jam Pulang tidak valid (HH:MM).', 'warning');
+        elJamPulang.focus();
         return;
       }
 
@@ -724,59 +717,75 @@
 
       state.isSaving = true;
       elBtnSubmit.disabled = true;
-      startLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan standarisasi administrasi...');
+      evoShowLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan standarisasi administrasi...');
 
+      let alertMsg = '';
+      let alertType = 'success';
       try {
-        const res = await postJson(`${config.api_url}/konfigurasi/administrasi/save`, payload);
-        if (!res || res.code !== 200) {
-          throw new Error(res?.message || 'Gagal menyimpan data standarisasi administrasi');
+        const res = await httpPost(`${config.api_url}/konfigurasi/administrasi/save`, payload);
+        if (!res || Number(res.code) !== 200) {
+          alertMsg = res?.message || 'Gagal menyimpan data standarisasi administrasi';
+          alertType = 'warning';
+        } else {
+          resetForm();
+          await loadData(false);
+          alertMsg = res.message || 'Standarisasi administrasi berhasil disimpan.';
         }
-
-        resetForm();
-        await loadData(false);
-        await showMsg(res.message || 'Standarisasi administrasi berhasil disimpan.', 'info');
       } catch (err) {
         console.error('Error save standarisasi administrasi:', err);
-        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+        alertMsg = 'Gagal menyimpan: ' + (err?.message || err);
+        alertType = 'warning';
       } finally {
         state.isSaving = false;
         elBtnSubmit.disabled = false;
-        stopLoader();
+        evoHideLoader();
+      }
+      if (alertMsg) {
+        await evoAlert(alertMsg, alertType);
       }
     }
 
     async function confirmDelete(id) {
+      if (state.isDeleting || state.isSaving) return;
       const row = state.rows.find((r) => Number(r.ID ?? r.id ?? 0) === id);
       if (!row) return;
 
       const namaShift = String(row.nama_standarisasi ?? row.standarisasi ?? '-');
       const hari = String(row.HARI ?? row.hari ?? '-');
-      const choice = await openDialog({
-        type: 'warning',
+      const confirmed = await evoConfirm({
         title: 'Konfirmasi Hapus',
-        label: `Hapus jadwal administrasi <b>${escHtml(namaShift)}</b> (Hari: <b>${escHtml(hari)}</b>)?`,
-        buttons: [
-          { label: 'Batal', class: 'btn-light' },
-          { label: 'Ya, Hapus', class: 'btn-danger' }
-        ]
+        message: `Hapus jadwal administrasi <b>${escHtml(namaShift)}</b> (Hari: <b>${escHtml(hari)}</b>)?`,
+        type: 'warning',
+        confirmLabel: 'Ya, Hapus',
+        cancelLabel: 'Batal'
       });
 
-      if (choice !== 1) return;
+      if (!confirmed) return;
 
-      startLoader('Menghapus data standarisasi administrasi...');
+      state.isDeleting = true;
+      evoShowLoader('Menghapus data standarisasi administrasi...');
+      let alertMsg = '';
+      let alertType = 'success';
       try {
-        const res = await postJson(`${config.api_url}/konfigurasi/administrasi/delete`, { ID: id });
-        if (!res || res.code !== 200) {
-          throw new Error(res?.message || 'Gagal menghapus data standarisasi administrasi');
+        const res = await httpPost(`${config.api_url}/konfigurasi/administrasi/delete`, { ID: id });
+        if (!res || Number(res.code) !== 200) {
+          alertMsg = res?.message || 'Gagal menghapus data standarisasi administrasi';
+          alertType = 'warning';
+        } else {
+          if (state.editId === id) resetForm();
+          await loadData(false);
+          alertMsg = res.message || 'Standarisasi administrasi berhasil dihapus.';
         }
-        if (state.editId === id) resetForm();
-        await loadData(false);
-        await showMsg(res.message || 'Standarisasi administrasi berhasil dihapus.', 'info');
       } catch (err) {
         console.error('Error delete standarisasi administrasi:', err);
-        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+        alertMsg = 'Gagal menghapus: ' + (err?.message || err);
+        alertType = 'warning';
       } finally {
-        stopLoader();
+        state.isDeleting = false;
+        evoHideLoader();
+      }
+      if (alertMsg) {
+        await evoAlert(alertMsg, alertType);
       }
     }
 
@@ -790,13 +799,25 @@
     elBtnCancel.addEventListener('click', resetForm);
     elBtnBannerCancel.addEventListener('click', resetForm);
 
+    elHari.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.editId > 0) {
+        resetForm();
+      }
+    });
+
     (async () => {
+      fillShiftOptions([]);
+      let shiftErr = '';
       try {
         await loadShiftOptions();
       } catch (err) {
         console.error('Error load shift options:', err);
+        shiftErr = 'Gagal memuat pilihan shift: ' + (err?.message || err);
       }
       await loadData(true);
+      if (shiftErr) {
+        await evoAlert(shiftErr, 'warning');
+      }
     })();
   })();
 </script>

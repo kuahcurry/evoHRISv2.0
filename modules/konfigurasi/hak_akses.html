@@ -319,19 +319,7 @@
           <label for="haLevelUser">Level User</label>
           <div class="ha-filter-row">
             <div class="ha-filter-select-wrap">
-              <div id="haLevelUser" placeholder="--Pilih--">
-                <option value="">--Pilih--</option>
-                <option value="21">Staf</option>
-                <option value="12">Manajer</option>
-                <option value="13">Administrator</option>
-                <option value="14">Direktur</option>
-                <option value="15">GM</option>
-                <option value="16">Wakil Direktur Umum dan Keuangan</option>
-                <option value="17">Wakil Direktur Pelayanan</option>
-                <option value="18">HRD</option>
-                <option value="19">Security</option>
-                <option value="20">Kepru</option>
-              </div>
+              <div id="haLevelUser" placeholder="--Pilih--" readonly="true"></div>
             </div>
             <button type="button" class="ha-btn-preview" id="haBtnPreview">Preview</button>
           </div>
@@ -359,52 +347,11 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initKonfigHakAksesModule() {
-    const localLoader = new EvoLoader('haLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `haDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
-    const esc = (str) => String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+    const esc = (str) => evoEscHtml(String(str ?? ''));
 
     delete window.konfig_hak_admin;
     delete document.konfig_hak_admin;
@@ -426,14 +373,18 @@
     ];
 
     let rolesList = [];
-    let currentLevelId = '13'; // Default Administrator (matches Screenshot 1)
+    let currentLevelId = '13'; // Default Administrator
     let groupsData = [];
     let itemsData = [];
     let expandedGroups = new Set();
     let searchQuery = '';
+    let matrixSeq = 0;
+    const savingMenus = new Set();
+    const savingGroups = new Set();
 
-    // Initialize EvoSelector after template is mounted in DOM by loadModule
-    const selLevelUser = new EvoSelector('haLevelUser', DEFAULT_ROLE_OPTIONS);
+    const selLevelUser = new EvoSelector('haLevelUser', { readonly: true });
+    selLevelUser.clearOptions();
+    selLevelUser.addOptions(DEFAULT_ROLE_OPTIONS);
     selLevelUser.value = '13';
 
     const setupTopCollapse = () => {
@@ -451,9 +402,13 @@
     };
 
     const loadRoles = async () => {
+      let roleWarn = '';
       try {
         const resp = await httpGet(`${config.api_url}/konfigurasi/roles/list`);
-        const list = Array.isArray(resp?.data) ? resp.data : (Array.isArray(resp) ? resp : []);
+        if (!resp || Number(resp.code) !== 200) {
+          throw new Error(resp?.message || 'Gagal memuat daftar level user');
+        }
+        const list = Array.isArray(resp.data) ? resp.data : [];
         if (list.length > 0) {
           rolesList = list;
           const options = [{ text: '--Pilih--', value: '' }];
@@ -464,6 +419,7 @@
               options.push({ text: label, value: id });
             }
           });
+          selLevelUser.clearOptions();
           selLevelUser.addOptions(options);
 
           const adminOption = options.find((o) => o.text.toLowerCase() === 'administrator') || options.find((o) => o.value === '13');
@@ -477,9 +433,13 @@
         }
       } catch (err) {
         console.error('Error loading roles (using default role options):', err);
+        roleWarn = 'Gagal memuat daftar role terbaru; menggunakan daftar default.';
       }
 
       await loadMatrix(currentLevelId);
+      if (roleWarn) {
+        await evoAlert(roleWarn, 'warning');
+      }
     };
 
     const loadMatrix = async (levelId) => {
@@ -487,6 +447,7 @@
       const rightEl = document.getElementById('haTreeRightContainer');
       if (!leftEl || !rightEl) return;
 
+      const seq = ++matrixSeq;
       if (!levelId) {
         groupsData = [];
         itemsData = [];
@@ -495,10 +456,15 @@
         return;
       }
 
-      startLoader('Memuat hak akses...');
+      evoShowLoader('Memuat hak akses...');
+      let errMsg = '';
       try {
         const resp = await httpGet(`${config.api_url}/konfigurasi/hak-akses/matrix/${encodeURIComponent(levelId)}`);
-        const payload = resp?.data || resp || {};
+        if (seq !== matrixSeq) return;
+        if (!resp || Number(resp.code) !== 200) {
+          throw new Error(resp?.message || 'Gagal memuat data hak akses');
+        }
+        const payload = resp.data || {};
 
         if (Array.isArray(payload.groups) && Array.isArray(payload.items)) {
           groupsData = payload.groups;
@@ -525,10 +491,20 @@
         syncGroupsFromItems();
         renderBothPanes();
       } catch (err) {
+        if (seq !== matrixSeq) return;
         console.error('Error loading hak akses matrix:', err);
-        await showMsg('Gagal memuat data hak akses: ' + (err.message || err), 'error');
+        groupsData = [];
+        itemsData = [];
+        leftEl.innerHTML = `<div class="text-danger py-3 px-2">Gagal memuat data hak akses: ${esc(err?.message || err)}</div>`;
+        rightEl.innerHTML = '';
+        errMsg = 'Gagal memuat data hak akses: ' + (err?.message || err);
       } finally {
-        stopLoader();
+        if (seq === matrixSeq) {
+          evoHideLoader();
+        }
+      }
+      if (errMsg) {
+        await evoAlert(errMsg, 'error');
       }
     };
 
@@ -698,43 +674,64 @@
 
     const handleSingleItemToggle = async (idMenu, newVal) => {
       if (!currentLevelId) {
-        await showMsg('Pilih Level User terlebih dahulu.', 'warning');
+        await evoAlert('Pilih Level User terlebih dahulu.', 'warning');
         return;
       }
 
       const targetItem = itemsData.find((it) => Number(it.id_menu) === Number(idMenu));
       if (!targetItem) return;
 
+      const gName = String(targetItem.group_name || '');
+      if (savingMenus.has(idMenu) || savingGroups.has(gName)) {
+        renderBothPanes();
+        return;
+      }
+
+      const levelSnapshot = currentLevelId;
       const prevVal = Number(targetItem.flag_view) ? 1 : 0;
       targetItem.flag_view = newVal ? 1 : 0;
       syncGroupsFromItems();
       renderBothPanes();
 
+      savingMenus.add(idMenu);
+      let errMsg = '';
       try {
-        await httpPost(`${config.api_url}/konfigurasi/hak-akses/toggle`, {
-          id_user_level: currentLevelId,
+        const resp = await httpPost(`${config.api_url}/konfigurasi/hak-akses/toggle`, {
+          id_user_level: levelSnapshot,
           id_menu: idMenu,
           field: 'flag_view',
           value: newVal ? 1 : 0
         });
+        if (!resp || Number(resp.code) !== 200) {
+          throw new Error(resp?.message || 'Gagal menyimpan perubahan hak akses');
+        }
       } catch (err) {
         console.error('Error toggling single hak akses:', err);
-        targetItem.flag_view = prevVal;
-        syncGroupsFromItems();
-        renderBothPanes();
-        await showMsg('Gagal menyimpan perubahan hak akses: ' + (err.message || err), 'error');
+        if (currentLevelId === levelSnapshot) {
+          targetItem.flag_view = prevVal;
+          syncGroupsFromItems();
+          renderBothPanes();
+        }
+        errMsg = 'Gagal menyimpan perubahan hak akses: ' + (err?.message || err);
+      } finally {
+        savingMenus.delete(idMenu);
+      }
+      if (errMsg) {
+        await evoAlert(errMsg, 'error');
       }
     };
 
     const handleGroupCheckToggle = async (groupName) => {
       if (!currentLevelId) {
-        await showMsg('Pilih Level User terlebih dahulu.', 'warning');
+        await evoAlert('Pilih Level User terlebih dahulu.', 'warning');
         return;
       }
+      if (savingGroups.has(groupName)) return;
 
       const grp = groupsData.find((g) => String(g.group_name) === String(groupName));
       if (!grp || !Array.isArray(grp.children) || grp.children.length === 0) return;
 
+      const levelSnapshot = currentLevelId;
       const targetVal = grp.state === 'checked' ? 0 : 1;
       const childIds = new Set(grp.children.map((c) => Number(c.id_menu)));
 
@@ -758,22 +755,34 @@
         flag_delete: targetVal
       }));
 
+      savingGroups.add(groupName);
+      let errMsg = '';
       try {
-        await httpPost(`${config.api_url}/konfigurasi/hak-akses/save-batch`, {
-          id_user_level: currentLevelId,
+        const resp = await httpPost(`${config.api_url}/konfigurasi/hak-akses/save-batch`, {
+          id_user_level: levelSnapshot,
           items: JSON.stringify(batchPayload)
         });
+        if (!resp || Number(resp.code) !== 200) {
+          throw new Error(resp?.message || 'Gagal menyimpan hak akses kategori');
+        }
       } catch (err) {
         console.error('Error toggling group hak akses:', err);
-        itemsData.forEach((it) => {
-          const id = Number(it.id_menu);
-          if (prevStates.has(id)) {
-            it.flag_view = prevStates.get(id);
-          }
-        });
-        syncGroupsFromItems();
-        renderBothPanes();
-        await showMsg('Gagal menyimpan hak akses kategori: ' + (err.message || err), 'error');
+        if (currentLevelId === levelSnapshot) {
+          itemsData.forEach((it) => {
+            const id = Number(it.id_menu);
+            if (prevStates.has(id)) {
+              it.flag_view = prevStates.get(id);
+            }
+          });
+          syncGroupsFromItems();
+          renderBothPanes();
+        }
+        errMsg = 'Gagal menyimpan hak akses kategori: ' + (err?.message || err);
+      } finally {
+        savingGroups.delete(groupName);
+      }
+      if (errMsg) {
+        await evoAlert(errMsg, 'error');
       }
     };
 
@@ -783,9 +792,12 @@
       const btnPreview = document.getElementById('haBtnPreview');
       if (btnPreview) {
         btnPreview.addEventListener('click', async () => {
-          const selectedVal = selLevelUser.value;
+          const levelEl = document.getElementById('haLevelUser');
+          const selectedVal = String(levelEl?.value ?? selLevelUser.value ?? '').trim();
           if (!selectedVal) {
-            await showMsg('Silakan pilih Level User terlebih dahulu.', 'warning');
+            currentLevelId = '';
+            await loadMatrix('');
+            await evoAlert('Silakan pilih Level User terlebih dahulu.', 'warning');
             return;
           }
           currentLevelId = selectedVal;
@@ -796,11 +808,9 @@
       const levelEl = document.getElementById('haLevelUser');
       if (levelEl) {
         levelEl.addEventListener('change', async () => {
-          const selectedVal = selLevelUser.value;
-          if (selectedVal) {
-            currentLevelId = selectedVal;
-            await loadMatrix(currentLevelId);
-          }
+          const selectedVal = String(levelEl.value ?? selLevelUser.value ?? '').trim();
+          currentLevelId = selectedVal;
+          await loadMatrix(currentLevelId);
         });
       }
 

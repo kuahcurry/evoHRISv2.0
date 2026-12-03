@@ -295,27 +295,19 @@
       </div>
 
       <div class="kag-form-body" id="kagFormBody">
-        <input type="hidden" id="kagEditId" value="">
-
         <div class="kag-field">
           <label class="kag-label" for="kagGolongan">Golongan :</label>
-          <div class="kag-select" id="kagGolongan" placeholder="Pilih Golongan">
-            <option value="">Pilih Golongan</option>
-          </div>
+          <div class="kag-select" id="kagGolongan" placeholder="Pilih Golongan" readonly="true"></div>
         </div>
 
         <div class="kag-field">
           <label class="kag-label" for="kagPendidikan">Pendidikan :</label>
-          <div class="kag-select" id="kagPendidikan" placeholder="Pilih Pendidikan">
-            <option value="">Pilih Pendidikan</option>
-          </div>
+          <div class="kag-select" id="kagPendidikan" placeholder="Pilih Pendidikan" readonly="true"></div>
         </div>
 
         <div class="kag-field">
           <label class="kag-label" for="kagMkg">MKG :</label>
-          <div class="kag-select" id="kagMkg" placeholder="Pilih MKG">
-            <option value="">Pilih MKG</option>
-          </div>
+          <div class="kag-select" id="kagMkg" placeholder="Pilih MKG" readonly="true"></div>
         </div>
 
         <div class="kag-field">
@@ -347,7 +339,7 @@
                 <th>Pendidikan</th>
                 <th style="width: 130px;">MKG</th>
                 <th style="width: 180px;">Nilai</th>
-                <th style="width: 110px; text-align: center;"></th>
+                <th style="width: 110px; text-align: center;">Aksi</th>
               </tr>
             </thead>
             <tbody id="kagTableBody">
@@ -369,46 +361,10 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initKenaikanGolonganModule() {
-    const localLoader = new EvoLoader('kagLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `kagDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
     delete window.payroll_kenaikan_golongan;
     delete document.payroll_kenaikan_golongan;
@@ -416,21 +372,25 @@
     const PAGE_SIZE = 10;
     const state = {
       rows: [],
+      golonganOpts: [],
+      pendidikanOpts: [],
+      mkgOpts: [],
       page: 1,
       editId: 0,
       collapsed: false,
       isLoading: false,
-      isSaving: false
+      isSaving: false,
+      isDeleting: false
     };
 
     const elFormCard = document.getElementById('kagFormCard');
     const elBtnCollapse = document.getElementById('kagBtnCollapse');
     const elFormBody = document.getElementById('kagFormBody');
-    const elEditId = document.getElementById('kagEditId');
-    // Initialize EvoSelector instances
-    const evoSelectors = {};
-    ['kagGolongan', 'kagPendidikan', 'kagMkg'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
 
+    const evoSelectors = {};
+    ['kagGolongan', 'kagPendidikan', 'kagMkg'].forEach((id) => {
+      evoSelectors[id] = new EvoSelector(id, { readonly: true });
+    });
 
     const elGolongan = document.getElementById('kagGolongan');
     const elPendidikan = document.getElementById('kagPendidikan');
@@ -444,19 +404,34 @@
     const elPagination = document.getElementById('kagPagination');
     const elPaginationInfo = document.getElementById('kagPaginationInfo');
 
-    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    }[c]));
-
+    const escHtml = evoEscHtml;
     const numFmt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 6 });
     const fmtNum = (v) => {
       const n = Number(v);
       return Number.isFinite(n) ? numFmt.format(n) : escHtml(v ?? '0');
     };
+
+    function fillSelect(el, options, placeholder) {
+      if (!el) return;
+      const sel = evoSelectors[el.id] || el.evoSelector;
+      const opts = [];
+      if (placeholder) opts.push({ value: '', text: placeholder });
+      options.forEach((opt) => {
+        opts.push({ value: String(opt.value ?? ''), text: String(opt.text ?? '') });
+      });
+      if (sel) {
+        sel.clearOptions();
+        sel.addOptions(opts);
+        return;
+      }
+      el.innerHTML = '';
+      opts.forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.text;
+        el.appendChild(o);
+      });
+    }
 
     function getPageItems(current, total) {
       if (total <= 5) {
@@ -544,7 +519,8 @@
 
     function resetForm() {
       state.editId = 0;
-      elEditId.value = '';
+      fillSelect(elGolongan, state.golonganOpts, 'Pilih Golongan');
+      fillSelect(elPendidikan, state.pendidikanOpts, 'Pilih Pendidikan');
       elGolongan.value = '';
       elPendidikan.value = '';
       elMkg.value = '';
@@ -555,6 +531,7 @@
     }
 
     function startEdit(id) {
+      if (state.isSaving || state.isDeleting) return;
       const row = state.rows.find((r) => Number(r.id) === id);
       if (!row) return;
 
@@ -565,9 +542,23 @@
       }
 
       state.editId = id;
-      elEditId.value = String(id);
-      elGolongan.value = row.kd_golongan != null ? String(row.kd_golongan) : '';
-      elPendidikan.value = row.kd_pendidikan != null ? String(row.kd_pendidikan) : '';
+
+      const kdGol = row.kd_golongan != null ? String(row.kd_golongan) : '';
+      const golOpts = [...state.golonganOpts];
+      if (kdGol && !golOpts.some((o) => o.value === kdGol)) {
+        golOpts.push({ value: kdGol, text: row.nama_golongan || kdGol });
+      }
+      fillSelect(elGolongan, golOpts, 'Pilih Golongan');
+      elGolongan.value = kdGol;
+
+      const kdPend = row.kd_pendidikan != null ? String(row.kd_pendidikan) : '';
+      const pendOpts = [...state.pendidikanOpts];
+      if (kdPend && !pendOpts.some((o) => o.value === kdPend)) {
+        pendOpts.push({ value: kdPend, text: row.nama_pendidikan || kdPend });
+      }
+      fillSelect(elPendidikan, pendOpts, 'Pilih Pendidikan');
+      elPendidikan.value = kdPend;
+
       elMkg.value = row.mkg !== undefined && row.mkg !== null ? String(row.mkg) : '';
       elNilai.value = row.nilai_raw !== undefined ? String(row.nilai_raw) : String(row.nilai ?? '');
       elBtnSubmitLabel.textContent = 'Simpan';
@@ -579,7 +570,7 @@
 
     async function loadMaster() {
       const res = await httpGet(`${config.api_url}/payroll/kenaikan-golongan/master`);
-      if (!res || res.code !== 200) {
+      if (!res || Number(res.code) !== 200) {
         throw new Error(res?.message || 'Gagal memuat data master');
       }
 
@@ -588,24 +579,23 @@
       const pendidikanList = Array.isArray(payload.pendidikan) ? payload.pendidikan : [];
       const mkgList = Array.isArray(payload.mkg) ? payload.mkg : [];
 
-      elGolongan.innerHTML = '<option value="">Pilih Golongan</option>' +
-        golonganList.map((g) => `<option value="${escHtml(g.KD_GOLONGAN)}">${escHtml(g.GOLONGAN)}</option>`).join('');
+      state.golonganOpts = golonganList.map((g) => ({ value: String(g.KD_GOLONGAN), text: g.GOLONGAN }));
+      state.pendidikanOpts = pendidikanList.map((p) => ({ value: String(p.KD_JENJANG), text: p.JENJANG_PENDIDIKAN }));
+      state.mkgOpts = mkgList.map((m) => ({ value: String(m.value), text: m.label }));
 
-      elPendidikan.innerHTML = '<option value="">Pilih Pendidikan</option>' +
-        pendidikanList.map((p) => `<option value="${escHtml(p.KD_JENJANG)}">${escHtml(p.JENJANG_PENDIDIKAN)}</option>`).join('');
-
-      elMkg.innerHTML = '<option value="">Pilih MKG</option>' +
-        mkgList.map((m) => `<option value="${escHtml(m.value)}">${escHtml(m.label)}</option>`).join('');
+      fillSelect(elGolongan, state.golonganOpts, 'Pilih Golongan');
+      fillSelect(elPendidikan, state.pendidikanOpts, 'Pilih Pendidikan');
+      fillSelect(elMkg, state.mkgOpts, 'Pilih MKG');
     }
 
-    async function loadData(resetPage = false) {
+    async function loadData(resetPage = false, throwOnError = false) {
       if (state.isLoading) return;
       state.isLoading = true;
       elTableBody.innerHTML = '<tr><td colspan="7" class="kag-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data kenaikan masa kerja golongan gaji...</td></tr>';
 
       try {
         const res = await httpGet(`${config.api_url}/payroll/kenaikan-golongan`);
-        if (!res || res.code !== 200) {
+        if (!res || Number(res.code) !== 200) {
           throw new Error(res?.message || 'Gagal memuat data kenaikan masa kerja golongan gaji');
         }
 
@@ -619,31 +609,31 @@
         elTableBody.innerHTML = '<tr><td colspan="7" class="kag-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data kenaikan masa kerja golongan gaji</td></tr>';
         elPagination.innerHTML = '';
         elPaginationInfo.textContent = 'Menampilkan 0 data';
-        throw err;
+        if (throwOnError) throw err;
       } finally {
         state.isLoading = false;
       }
     }
 
     async function saveRecord() {
-      if (state.isSaving) return;
+      if (state.isSaving || state.isDeleting) return;
 
       const kdGolongan = String(elGolongan.value ?? '').trim();
       const kdPendidikan = String(elPendidikan.value ?? '').trim();
       const mkg = String(elMkg.value ?? '').trim();
 
       if (kdGolongan === '') {
-        await showMsg('Golongan wajib dipilih.', 'warning');
+        await evoAlert('Golongan wajib dipilih.', 'warning');
         elGolongan.focus();
         return;
       }
       if (kdPendidikan === '') {
-        await showMsg('Pendidikan wajib dipilih.', 'warning');
+        await evoAlert('Pendidikan wajib dipilih.', 'warning');
         elPendidikan.focus();
         return;
       }
       if (mkg === '') {
-        await showMsg('MKG wajib dipilih.', 'warning');
+        await evoAlert('MKG wajib dipilih.', 'warning');
         elMkg.focus();
         return;
       }
@@ -653,8 +643,8 @@
         nilaiText = nilaiText.replace(',', '.');
       }
       const nilaiNum = Number(nilaiText);
-      if (!nilaiText || !Number.isFinite(nilaiNum)) {
-        await showMsg('Nilai wajib diisi dengan angka yang valid.', 'warning');
+      if (!nilaiText || !Number.isFinite(nilaiNum) || nilaiNum < 0) {
+        await evoAlert('Nilai wajib diisi dengan angka >= 0.', 'warning');
         elNilai.focus();
         return;
       }
@@ -662,8 +652,9 @@
       state.isSaving = true;
       elBtnSubmit.disabled = true;
       const isEdit = state.editId > 0;
-      startLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan data...');
+      evoShowLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan data...');
 
+      let notice = null;
       try {
         const payload = {
           kd_golongan: kdGolongan,
@@ -674,54 +665,68 @@
         if (isEdit) payload.id = state.editId;
 
         const res = await httpPost(`${config.api_url}/payroll/kenaikan-golongan/save`, payload);
-        if (!res || res.code !== 200) {
-          await showMsg(res?.message || 'Gagal menyimpan data kenaikan masa kerja golongan gaji.', 'warning');
-          return;
+        if (!res || Number(res.code) !== 200) {
+          notice = { msg: res?.message || 'Gagal menyimpan data kenaikan masa kerja golongan gaji.', type: 'warning' };
+        } else {
+          resetForm();
+          await loadData(false, false);
+          notice = {
+            msg: res.message || (isEdit ? 'Kenaikan masa kerja golongan gaji berhasil diperbarui.' : 'Kenaikan masa kerja golongan gaji berhasil ditambahkan.'),
+            type: 'success'
+          };
         }
-
-        resetForm();
-        await loadData(false);
-        await showMsg(res.message || (isEdit ? 'Kenaikan masa kerja golongan gaji berhasil diperbarui.' : 'Kenaikan masa kerja golongan gaji berhasil ditambahkan.'), 'success');
       } catch (err) {
-        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+        notice = { msg: 'Gagal menyimpan: ' + (err?.message || err), type: 'warning' };
       } finally {
         state.isSaving = false;
         elBtnSubmit.disabled = false;
-        stopLoader();
+        evoHideLoader();
+      }
+
+      if (notice) {
+        await evoAlert(notice.msg, notice.type);
       }
     }
 
     async function confirmDelete(id) {
+      if (state.isDeleting || state.isSaving || !Number.isInteger(id) || id <= 0) return;
       const row = state.rows.find((r) => Number(r.id) === id);
       const label = row ? `${row.kode ? row.kode + ' - ' : ''}${row.nama_golongan} / ${row.nama_pendidikan}` : `#${id}`;
 
-      const choice = await openDialog({
-        type: 'warning',
-        title: 'Hapus Kenaikan Masa Kerja Golongan Gaji',
-        label: `Hapus data <b>${escHtml(label)}</b>?`,
-        buttons: [
-          { label: 'Batal', class: 'btn-outline-secondary' },
-          { label: 'Hapus', class: 'btn-danger' }
-        ]
-      });
+      const confirmed = await evoConfirm(
+        `Hapus data <b>${escHtml(label)}</b>?`,
+        {
+          type: 'warning',
+          title: '<span class="text-black">Hapus Kenaikan Masa Kerja Golongan Gaji</span>',
+          confirmLabel: 'Hapus',
+          confirmClass: 'btn-danger',
+          isHtml: true
+        }
+      );
 
-      if (choice !== 1) return;
+      if (!confirmed) return;
 
-      startLoader('Menghapus data...');
+      state.isDeleting = true;
+      evoShowLoader('Menghapus data...');
+      let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/payroll/kenaikan-golongan/delete/${id}`, { id });
-        if (!res || res.code !== 200) {
-          await showMsg(res?.message || 'Gagal menghapus data.', 'warning');
-          return;
+        if (!res || Number(res.code) !== 200) {
+          notice = { msg: res?.message || 'Gagal menghapus data.', type: 'warning' };
+        } else {
+          if (state.editId === id) resetForm();
+          await loadData(false, false);
+          notice = { msg: res.message || 'Kenaikan masa kerja golongan gaji berhasil dihapus.', type: 'success' };
         }
-
-        if (state.editId === id) resetForm();
-        await loadData(false);
-        await showMsg(res.message || 'Kenaikan masa kerja golongan gaji berhasil dihapus.', 'success');
       } catch (err) {
-        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+        notice = { msg: 'Gagal menghapus: ' + (err?.message || err), type: 'warning' };
       } finally {
-        stopLoader();
+        state.isDeleting = false;
+        evoHideLoader();
+      }
+
+      if (notice) {
+        await evoAlert(notice.msg, notice.type);
       }
     }
 
@@ -744,14 +749,18 @@
     });
 
     (async () => {
-      startLoader('Memuat kenaikan masa kerja golongan gaji...');
+      evoShowLoader('Memuat kenaikan masa kerja golongan gaji...');
+      let errMsg = '';
       try {
         await loadMaster();
-        await loadData(true);
+        await loadData(true, true);
       } catch (err) {
-        await showMsg('Gagal memuat kenaikan masa kerja golongan gaji: ' + (err?.message || err), 'warning');
+        errMsg = 'Gagal memuat kenaikan masa kerja golongan gaji: ' + (err?.message || err);
       } finally {
-        stopLoader();
+        evoHideLoader();
+      }
+      if (errMsg) {
+        await evoAlert(errMsg, 'warning');
       }
     })();
   })();

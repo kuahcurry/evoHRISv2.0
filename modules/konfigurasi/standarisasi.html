@@ -402,9 +402,7 @@
 
         <div class="st-field">
           <label class="st-label" for="stKelompok">Kelompok :</label>
-          <div class="st-select" id="stKelompok" placeholder="Pilih Kelompok">
-            <option value="">Pilih Kelompok</option>
-          </div>
+          <div class="st-select" id="stKelompok" placeholder="Pilih Kelompok" readonly="true"></div>
         </div>
 
         <div class="st-actions">
@@ -431,7 +429,7 @@
               <th style="width: 135px;">Jam Masuk</th>
               <th style="width: 135px;">Jam Pulang</th>
               <th style="width: 115px;">Toleransi</th>
-              <th style="width: 85px;"></th>
+              <th style="width: 85px; text-align: right;">Aksi</th>
             </tr>
           </thead>
           <tbody id="stTableBody">
@@ -451,52 +449,17 @@
 </template>
 
 <script type="module" defer>
-  import { httpGet, httpPostJson } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initKonfigStandarisasiModule() {
-    const localLoader = new EvoLoader('stLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `stDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
     delete window.konfig_standarisasi;
     delete document.konfig_standarisasi;
 
     const PAGE_SIZE = 10;
+    let loadSeq = 0;
     const state = {
       rows: [],
       kelompokList: [],
@@ -504,7 +467,8 @@
       editId: '',
       collapsed: false,
       isLoading: false,
-      isSaving: false
+      isSaving: false,
+      isDeleting: false
     };
 
     const elFormCard = document.getElementById('stFormCard');
@@ -517,10 +481,9 @@
     const elJamPulang = document.getElementById('stJamPulang');
     const elToleransi = document.getElementById('stToleransi');
     const elInisial = document.getElementById('stInisial');
-    // Initialize EvoSelector instances
-    const evoSelectors = {};
-    ['stKelompok'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
-
+    const evoSelectors = {
+      stKelompok: new EvoSelector('stKelompok', { readonly: true })
+    };
 
     const elKelompok = document.getElementById('stKelompok');
     const elBtnSubmit = document.getElementById('stBtnSubmit');
@@ -530,16 +493,21 @@
     const elPagination = document.getElementById('stPagination');
     const elPageInfo = document.getElementById('stPageInfo');
 
-    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    }[c]));
+    const escHtml = (v) => evoEscHtml(String(v ?? ''));
 
-    async function postJson(url, payload) {
-      return await httpPostJson(url, payload);
+    function fillKelompokOptions(list, extraOpt = null) {
+      const opts = [
+        { value: '', text: 'Pilih Kelompok' },
+        ...(Array.isArray(list) ? list : []).map((k) => ({
+          value: String(k.KD_KELOMPOK ?? k.id ?? ''),
+          text: String(k.KELOMPOK ?? k.kelompok ?? '')
+        }))
+      ];
+      if (extraOpt && extraOpt.value && !opts.some((o) => o.value === extraOpt.value)) {
+        opts.push(extraOpt);
+      }
+      evoSelectors.stKelompok.clearOptions();
+      evoSelectors.stKelompok.addOptions(opts);
     }
 
     function timeToInputVal(rawTime) {
@@ -547,6 +515,15 @@
       if (!s) return '';
       const m = s.match(/^(\d{2}:\d{2})/);
       return m ? m[1] : s;
+    }
+
+    function isValidTimeInput(val) {
+      const m = String(val || '').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+      if (!m) return false;
+      const h = Number(m[1]);
+      const i = Number(m[2]);
+      const s = m[3] !== undefined ? Number(m[3]) : 0;
+      return h >= 0 && h <= 23 && i >= 0 && i <= 59 && s >= 0 && s <= 59;
     }
 
     function resetForm() {
@@ -557,22 +534,19 @@
       elJamPulang.value = '';
       elToleransi.value = '';
       elInisial.value = '';
+      fillKelompokOptions(state.kelompokList);
       elKelompok.value = '';
       elBtnSubmitText.textContent = 'Tambahkan';
     }
 
     async function loadKelompokOptions() {
       const res = await httpGet(`${config.api_url}/konfigurasi/kelompok/list`);
-      if (res && res.code === 200) {
-        const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
-        state.kelompokList = list;
-        elKelompok.innerHTML = '<option value="">Pilih Kelompok</option>' +
-          list.map((k) => {
-            const kd = String(k.KD_KELOMPOK ?? k.id ?? '');
-            const nama = String(k.KELOMPOK ?? k.kelompok ?? '');
-            return `<option value="${escHtml(kd)}">${escHtml(nama)}</option>`;
-          }).join('');
+      if (!res || Number(res.code) !== 200) {
+        throw new Error(res?.message || 'Gagal memuat daftar kelompok');
       }
+      const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
+      state.kelompokList = list;
+      fillKelompokOptions(list);
     }
 
     function renderPagination(total, totalPages, start, shown) {
@@ -673,6 +647,7 @@
     }
 
     function startEdit(kd) {
+      if (state.isSaving || state.isDeleting) return;
       const row = state.rows.find((r) => String(r.KD_STANDARISASI ?? r.kode ?? r.id ?? '') === kd);
       if (!row) return;
 
@@ -688,6 +663,12 @@
       const jamPulang = timeToInputVal(row.JAM_PULANG ?? row.jam_pulang ?? '00:00:00');
       const tolMenit = String(row.TOLERANSI_MENIT ?? row.toleransi_menit ?? '0');
       const kdKelompok = String(row.KD_KELOMPOK ?? row.kd_kelompok ?? '');
+      const targetKel = (kdKelompok && kdKelompok !== '0') ? kdKelompok : '';
+
+      fillKelompokOptions(
+        state.kelompokList,
+        targetKel ? { value: targetKel, text: String(row.nama_kelompok || `Kelompok ${targetKel}`) } : null
+      );
 
       state.editId = kd;
       elStandarisasi.value = nama;
@@ -695,7 +676,7 @@
       elJamPulang.value = jamPulang;
       elToleransi.value = tolMenit;
       elInisial.value = inisial;
-      elKelompok.value = (kdKelompok && kdKelompok !== '0') ? kdKelompok : '';
+      elKelompok.value = targetKel;
 
       elFormCard.classList.add('is-editing');
       elEditBannerText.textContent = `Mode Edit — Mengubah Standarisasi Kode ${kd} (${nama})`;
@@ -704,13 +685,14 @@
     }
 
     async function loadData(resetPage = false) {
-      if (state.isLoading) return;
+      const seq = ++loadSeq;
       state.isLoading = true;
-      startLoader('Memuat data standarisasi...');
+      evoShowLoader('Memuat data standarisasi...');
 
       try {
         const res = await httpGet(`${config.api_url}/konfigurasi/standarisasi/list`);
-        if (!res || res.code !== 200) {
+        if (seq !== loadSeq) return;
+        if (!res || Number(res.code) !== 200) {
           throw new Error(res?.message || 'Gagal memuat daftar standarisasi');
         }
         const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
@@ -718,16 +700,21 @@
         if (resetPage) state.page = 1;
         renderTable();
       } catch (err) {
+        if (seq !== loadSeq) return;
         console.error('Error load standarisasi:', err);
+        state.rows = [];
+        renderPagination(0, 1, 0, 0);
         elTableBody.innerHTML = `<tr><td colspan="8" class="st-empty">Gagal memuat data: ${escHtml(err?.message || err)}</td></tr>`;
       } finally {
-        state.isLoading = false;
-        stopLoader();
+        if (seq === loadSeq) {
+          state.isLoading = false;
+          evoHideLoader();
+        }
       }
     }
 
     async function saveRecord() {
-      if (state.isSaving) return;
+      if (state.isSaving || state.isDeleting) return;
 
       const namaStandarisasi = String(elStandarisasi.value || '').trim();
       const jamMasuk = String(elJamMasuk.value || '').trim() || '00:00:00';
@@ -737,8 +724,23 @@
       const kdKelompok = String(elKelompok.value || '').trim() || '0';
 
       if (!namaStandarisasi) {
-        await showMsg('Standarisasi wajib diisi.', 'warning');
+        await evoAlert('Standarisasi wajib diisi.', 'warning');
         elStandarisasi.focus();
+        return;
+      }
+      if (!isValidTimeInput(jamMasuk)) {
+        await evoAlert('Format Jam Masuk tidak valid (HH:MM).', 'warning');
+        elJamMasuk.focus();
+        return;
+      }
+      if (!isValidTimeInput(jamPulang)) {
+        await evoAlert('Format Jam Pulang tidak valid (HH:MM).', 'warning');
+        elJamPulang.focus();
+        return;
+      }
+      if (!/^\d+$/.test(toleransiRaw) || Number(toleransiRaw) < 0 || Number(toleransiRaw) > 1440) {
+        await evoAlert('Toleransi harus berupa angka bulat antara 0 sampai 1440 menit.', 'warning');
+        elToleransi.focus();
         return;
       }
 
@@ -757,58 +759,74 @@
 
       state.isSaving = true;
       elBtnSubmit.disabled = true;
-      startLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan standarisasi...');
+      evoShowLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan standarisasi...');
 
+      let alertMsg = '';
+      let alertType = 'success';
       try {
-        const res = await postJson(`${config.api_url}/konfigurasi/standarisasi/save`, payload);
-        if (!res || res.code !== 200) {
-          throw new Error(res?.message || 'Gagal menyimpan data standarisasi');
+        const res = await httpPost(`${config.api_url}/konfigurasi/standarisasi/save`, payload);
+        if (!res || Number(res.code) !== 200) {
+          alertMsg = res?.message || 'Gagal menyimpan data standarisasi';
+          alertType = 'warning';
+        } else {
+          resetForm();
+          await loadData(false);
+          alertMsg = res.message || 'Data standarisasi berhasil disimpan.';
         }
-
-        resetForm();
-        await loadData(false);
-        await showMsg(res.message || 'Data standarisasi berhasil disimpan.', 'info');
       } catch (err) {
         console.error('Error save standarisasi:', err);
-        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+        alertMsg = 'Gagal menyimpan: ' + (err?.message || err);
+        alertType = 'warning';
       } finally {
         state.isSaving = false;
         elBtnSubmit.disabled = false;
-        stopLoader();
+        evoHideLoader();
+      }
+      if (alertMsg) {
+        await evoAlert(alertMsg, alertType);
       }
     }
 
     async function confirmDelete(kd) {
+      if (state.isDeleting || state.isSaving) return;
       const row = state.rows.find((r) => String(r.KD_STANDARISASI ?? r.kode ?? r.id ?? '') === kd);
       if (!row) return;
 
       const nama = String(row.STANDARISASI ?? row.standarisasi ?? kd);
-      const choice = await openDialog({
-        type: 'warning',
+      const confirmed = await evoConfirm({
         title: 'Konfirmasi Hapus',
-        label: `Hapus Standarisasi <b>${escHtml(nama)}</b> (Kode: <b>${escHtml(kd)}</b>)?`,
-        buttons: [
-          { label: 'Batal', class: 'btn-light' },
-          { label: 'Ya, Hapus', class: 'btn-danger' }
-        ]
+        message: `Hapus Standarisasi <b>${escHtml(nama)}</b> (Kode: <b>${escHtml(kd)}</b>)?`,
+        type: 'warning',
+        confirmLabel: 'Ya, Hapus',
+        cancelLabel: 'Batal'
       });
 
-      if (choice !== 1) return;
+      if (!confirmed) return;
 
-      startLoader('Menghapus data standarisasi...');
+      state.isDeleting = true;
+      evoShowLoader('Menghapus data standarisasi...');
+      let alertMsg = '';
+      let alertType = 'success';
       try {
-        const res = await postJson(`${config.api_url}/konfigurasi/standarisasi/delete`, { KD_STANDARISASI: kd });
-        if (!res || res.code !== 200) {
-          throw new Error(res?.message || 'Gagal menghapus data standarisasi');
+        const res = await httpPost(`${config.api_url}/konfigurasi/standarisasi/delete`, { KD_STANDARISASI: kd });
+        if (!res || Number(res.code) !== 200) {
+          alertMsg = res?.message || 'Gagal menghapus data standarisasi';
+          alertType = 'warning';
+        } else {
+          if (state.editId === kd) resetForm();
+          await loadData(false);
+          alertMsg = res.message || 'Data standarisasi berhasil dihapus.';
         }
-        if (state.editId === kd) resetForm();
-        await loadData(false);
-        await showMsg(res.message || 'Data standarisasi berhasil dihapus.', 'info');
       } catch (err) {
         console.error('Error delete standarisasi:', err);
-        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+        alertMsg = 'Gagal menghapus: ' + (err?.message || err);
+        alertType = 'warning';
       } finally {
-        stopLoader();
+        state.isDeleting = false;
+        evoHideLoader();
+      }
+      if (alertMsg) {
+        await evoAlert(alertMsg, alertType);
       }
     }
 
@@ -822,13 +840,27 @@
     elBtnCancel.addEventListener('click', resetForm);
     elBtnBannerCancel.addEventListener('click', resetForm);
 
+    [elStandarisasi, elToleransi, elInisial].forEach((inp) => {
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && state.editId !== '') {
+          resetForm();
+        }
+      });
+    });
+
     (async () => {
+      fillKelompokOptions([]);
+      let kelErr = '';
       try {
         await loadKelompokOptions();
       } catch (err) {
         console.error('Error load kelompok options:', err);
+        kelErr = 'Gagal memuat pilihan kelompok: ' + (err?.message || err);
       }
       await loadData(true);
+      if (kelErr) {
+        await evoAlert(kelErr, 'warning');
+      }
     })();
   })();
 </script>

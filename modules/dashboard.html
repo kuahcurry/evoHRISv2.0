@@ -548,23 +548,68 @@
 
 <script type="module">
   import { httpGet } from './assets/js/core/http.js';
-  import { evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoAlert, evoEscHtml, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { saveSession } from './assets/js/core/helpers.js';
   import EvoPopup from './components/EvoPopup.js';
   import EvoTabs from './components/EvoTabs.js';
 
-  let clockInterval = null;
+  delete window.dashboard;
+  delete document.dashboard;
+
+  if (typeof window.__dashCleanup === 'function') {
+    try { window.__dashCleanup(); } catch (e) {}
+  }
+
   const chartInstances = {};
   const chartObservers = {};
   let resizeRafId = null;
+  let dashLoadSeq = 0;
+  let modalSeq = 0;
+  let isLoadingDash = false;
+
+  const stalePopupEl = document.getElementById('evoDashDetailPopup');
+  if (stalePopupEl) stalePopupEl.remove();
   const dashPopup = new EvoPopup('evoDashDetailPopup');
 
-  function escHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+  const escHtml = evoEscHtml;
+
+  function disposeChart(domId) {
+    if (chartObservers[domId]) {
+      try { chartObservers[domId].disconnect(); } catch (e) {}
+      delete chartObservers[domId];
+    }
+    if (chartInstances[domId]) {
+      try { chartInstances[domId].dispose(); } catch (e) {}
+      delete chartInstances[domId];
+    }
+  }
+
+  window.__dashCleanup = () => {
+    if (window.__dashClockInterval) {
+      clearInterval(window.__dashClockInterval);
+      window.__dashClockInterval = null;
+    }
+    if (window.__dashResizeHandler) {
+      window.removeEventListener('resize', window.__dashResizeHandler);
+      window.__dashResizeHandler = null;
+    }
+    if (window.__dashSidebarHandler) {
+      window.removeEventListener('navbar.vertical.toggle', window.__dashSidebarHandler);
+      window.__dashSidebarHandler = null;
+    }
+    if (resizeRafId) {
+      cancelAnimationFrame(resizeRafId);
+      resizeRafId = null;
+    }
+    Object.keys(chartInstances).forEach(disposeChart);
+  };
+
+  function renderChartEmpty(domId, message = 'Belum ada data') {
+    disposeChart(domId);
+    const el = document.getElementById(domId);
+    if (el) {
+      el.innerHTML = `<div class="d-flex align-items-center justify-content-center h-100 text-muted small">${escHtml(message)}</div>`;
+    }
   }
 
   function resizeAllCharts() {
@@ -576,12 +621,6 @@
     });
   }
 
-  if (window.__dashResizeHandler) {
-    window.removeEventListener('resize', window.__dashResizeHandler);
-  }
-  if (window.__dashSidebarHandler) {
-    window.removeEventListener('navbar.vertical.toggle', window.__dashSidebarHandler);
-  }
   window.__dashResizeHandler = resizeAllCharts;
   window.__dashSidebarHandler = () => {
     resizeAllCharts();
@@ -595,15 +634,19 @@
 
   // --- Real-time Indonesian Clock & Shift Logic ---
   function updateLiveClockAndShift() {
+    const elClock = document.getElementById('dash-live-clock');
+    if (!elClock) {
+      if (typeof window.__dashCleanup === 'function') window.__dashCleanup();
+      return;
+    }
+
     const now = new Date();
 
     // Live Clock Text (WIB: UTC+7)
     const hours = String(now.getHours()).padStart(2, '0');
     const minutes = String(now.getMinutes()).padStart(2, '0');
     const seconds = String(now.getSeconds()).padStart(2, '0');
-    const timeStr = `${hours}.${minutes}.${seconds} WIB`;
-    const elClock = document.getElementById('dash-live-clock');
-    if (elClock) elClock.innerText = timeStr;
+    elClock.innerText = `${hours}.${minutes}.${seconds} WIB`;
 
     // Date Text in Indonesian
     const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -612,10 +655,6 @@
     const elDate = document.getElementById('dash-live-date');
     if (elDate) elDate.innerText = dateStr;
 
-    // Hospital Shift Logic:
-    // Shift Pagi: 07:00 - 14:00
-    // Shift Siang: 14:00 - 21:00
-    // Shift Malam: 21:00 - 07:00
     const h = now.getHours();
     let shiftName = '';
     let shiftHours = '';
@@ -662,7 +701,7 @@
       'cs': 'CS',
       'iprs': 'IPRS'
     };
-    return str.split(/[\s_]+/).map(word => {
+    return String(str).split(/[\s_]+/).map(word => {
       const lower = word.toLowerCase();
       if (acronyms[lower]) return acronyms[lower];
       return lower.charAt(0).toUpperCase() + lower.slice(1);
@@ -673,13 +712,8 @@
   function initChart(domId) {
     const el = document.getElementById(domId);
     if (!el || typeof echarts === 'undefined') return null;
-    if (chartObservers[domId]) {
-      try { chartObservers[domId].disconnect(); } catch (e) {}
-      delete chartObservers[domId];
-    }
-    if (chartInstances[domId]) {
-      try { chartInstances[domId].dispose(); } catch (e) {}
-    }
+    disposeChart(domId);
+    el.innerHTML = '';
     const chart = echarts.init(el);
     chartInstances[domId] = chart;
     if (typeof ResizeObserver !== 'undefined') {
@@ -694,28 +728,47 @@
 
   // --- Fetch & Render Main Dashboard Data ---
   async function loadDashboard() {
-    evoShowLoader();
+    if (isLoadingDash) return;
+    const seq = ++dashLoadSeq;
+    isLoadingDash = true;
+    const btnRefresh = document.getElementById('btn-refresh-dash');
+    if (btnRefresh) btnRefresh.disabled = true;
+
+    evoShowLoader('Memuat data dashboard...');
+    let errMsg = '';
     try {
       const res = await httpGet(`${apiUrl}/dashboard/all`);
-      if (res && res.code === 200 && res.data) {
-        const d = res.data;
-        if (d.summary) renderStatistik(d.summary);
-        if (d.bagian) renderChartBagian(d.bagian);
-        if (d.status_pegawai) renderChartStatus(d.status_pegawai);
-        if (d.pertumbuhan) renderChartPertumbuhan(d.pertumbuhan);
-        if (d.pendidikan) renderChartPendidikan(d.pendidikan);
-        if (d.kehadiran) renderKehadiran(d.kehadiran);
-
-        setTimeout(() => {
-          Object.values(chartInstances).forEach(c => {
-            try { c && c.resize && c.resize(); } catch (e) {}
-          });
-        }, 150);
+      if (seq !== dashLoadSeq) return;
+      if (!res || Number(res?.code) !== 200 || !res.data) {
+        throw new Error(res?.message || 'Gagal memuat data dashboard.');
       }
+
+      const d = res.data;
+      if (d.summary) renderStatistik(d.summary);
+      if (d.bagian) renderChartBagian(d.bagian);
+      if (d.status_pegawai) renderChartStatus(d.status_pegawai);
+      if (d.pertumbuhan) renderChartPertumbuhan(d.pertumbuhan);
+      if (d.pendidikan) renderChartPendidikan(d.pendidikan);
+      if (d.kehadiran) renderKehadiran(d.kehadiran);
+
+      setTimeout(() => {
+        if (seq !== dashLoadSeq) return;
+        Object.values(chartInstances).forEach(c => {
+          try { c && c.resize && c.resize(); } catch (e) {}
+        });
+      }, 150);
     } catch (err) {
+      if (seq !== dashLoadSeq) return;
       console.error('Error loading dashboard data:', err);
+      errMsg = err?.message || 'Gagal memuat data dashboard.';
     } finally {
+      isLoadingDash = false;
+      if (btnRefresh) btnRefresh.disabled = false;
       evoHideLoader();
+    }
+
+    if (errMsg && seq === dashLoadSeq) {
+      await evoAlert(errMsg, 'warning');
     }
   }
 
@@ -729,7 +782,6 @@
     const sipExp = parseInt(data.sip_expiring || 0, 10);
     const pensiun = parseInt(data.akan_pensiun || 0, 10);
 
-    // Update numbers
     const elTotal = document.getElementById('dash-total-pegawai');
     if (elTotal) elTotal.innerText = total.toLocaleString();
 
@@ -740,8 +792,8 @@
     if (elWanita) elWanita.innerText = `${wanita.toLocaleString()} (${total ? Math.round((wanita/total)*100) : 0}%)`;
 
     // Gender bar ratio
-    const priaPct = total > 0 ? (pria / total) * 100 : 50;
-    const wanitaPct = total > 0 ? (wanita / total) * 100 : 50;
+    const priaPct = total > 0 ? (pria / total) * 100 : 0;
+    const wanitaPct = total > 0 ? (wanita / total) * 100 : 0;
     const elBarPria = document.getElementById('dash-bar-pria');
     const elBarWanita = document.getElementById('dash-bar-wanita');
     if (elBarPria) elBarPria.style.width = `${priaPct}%`;
@@ -766,7 +818,7 @@
     if (totalExpiring > 0 && banner) {
       banner.classList.remove('d-none');
       if (bannerMsg) {
-        bannerMsg.innerText = `Perhatian: Terdapat ${strExp} STR dan ${sipExp} SIP tenaga medis yang akan berakhir masa berlakunya dalam ≤ 180 hari.`;
+        bannerMsg.innerText = `Perhatian: Terdapat ${strExp} STR dan ${sipExp} SIP tenaga medis yang akan berakhir masa berlakunya dalam <= 180 hari.`;
       }
     } else if (banner) {
       banner.classList.add('d-none');
@@ -778,19 +830,25 @@
   }
 
   function renderChartBagian(dataUnit) {
+    if (!Array.isArray(dataUnit) || dataUnit.length === 0) {
+      renderChartEmpty('chart-bagian', 'Belum ada data unit / bagian');
+      return;
+    }
     const chart = initChart('chart-bagian');
-    if (!chart || !Array.isArray(dataUnit)) return;
+    if (!chart) return;
 
-    // Sort descending and take top 10
     const topData = dataUnit.slice(0, 10).reverse();
     const names = topData.map(d => formatUnitName(d.unit_nama));
-    const values = topData.map(d => parseInt(d.total, 10));
+    const values = topData.map(d => parseInt(d.total, 10) || 0);
 
     const option = {
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
-        formatter: '<div class="p-1"><strong>{b}</strong><br/>Jumlah: <strong>{c}</strong> Pegawai</div>'
+        formatter: (params) => {
+          const item = Array.isArray(params) ? params[0] : params;
+          return `<div class="p-1"><strong>${escHtml(item?.name || '-')}</strong><br/>Jumlah: <strong>${escHtml(item?.value ?? 0)}</strong> Pegawai</div>`;
+        }
       },
       grid: {
         left: '2%',
@@ -842,8 +900,12 @@
   }
 
   function renderChartStatus(dataStatus) {
+    if (!Array.isArray(dataStatus) || dataStatus.length === 0) {
+      renderChartEmpty('chart-status-pegawai', 'Belum ada data status pegawai');
+      return;
+    }
     const chart = initChart('chart-status-pegawai');
-    if (!chart || !Array.isArray(dataStatus)) return;
+    if (!chart) return;
 
     let totalStaff = 0;
     const valueMap = {};
@@ -866,7 +928,7 @@
     const option = {
       tooltip: {
         trigger: 'item',
-        formatter: '<div class="p-1"><strong>{b}</strong><br/>Jumlah: <b>{c}</b> ({d}%)</div>'
+        formatter: (item) => `<div class="p-1"><strong>${escHtml(item?.name || '-')}</strong><br/>Jumlah: <b>${escHtml(item?.value ?? 0)}</b> (${escHtml(item?.percent ?? 0)}%)</div>`
       },
       legend: {
         bottom: '5px',
@@ -928,19 +990,21 @@
   }
 
   function renderChartPertumbuhan(dataPertumbuhan) {
+    const tahunan = dataPertumbuhan?.tahunan || [];
+    if (!tahunan.length) {
+      renderChartEmpty('chart-pertumbuhan', 'Belum ada data pertumbuhan pegawai');
+      return;
+    }
     const chart = initChart('chart-pertumbuhan');
-    if (!chart || !dataPertumbuhan) return;
+    if (!chart) return;
 
-    const tahunan = dataPertumbuhan.tahunan || [];
-
-    // Sort chronologically and build continuous years if range is small
     const rawMap = {};
     let minYear = 9999;
     let maxYear = 0;
     tahunan.forEach(t => {
       const yr = parseInt(t.thn, 10);
       if (yr > 1990 && yr < 2100) {
-        rawMap[yr] = parseInt(t.total, 10);
+        rawMap[yr] = parseInt(t.total, 10) || 0;
         if (yr < minYear) minYear = yr;
         if (yr > maxYear) maxYear = yr;
       }
@@ -956,14 +1020,17 @@
     } else {
       tahunan.forEach(t => {
         years.push(String(t.thn));
-        counts.push(parseInt(t.total, 10));
+        counts.push(parseInt(t.total, 10) || 0);
       });
     }
 
     const option = {
       tooltip: {
         trigger: 'axis',
-        formatter: '<div class="p-1">Tahun <strong>{b}</strong><br/><span style="color:#00d27a">●</span> Pegawai Masuk: <strong>{c}</strong> Orang</div>'
+        formatter: (params) => {
+          const item = Array.isArray(params) ? params[0] : params;
+          return `<div class="p-1">Tahun <strong>${escHtml(item?.name || '-')}</strong><br/><span style="color:#00d27a">●</span> Pegawai Masuk: <strong>${escHtml(item?.value ?? 0)}</strong> Orang</div>`;
+        }
       },
       grid: {
         left: '2%',
@@ -1013,19 +1080,25 @@
   }
 
   function renderChartPendidikan(dataPendidikan) {
+    if (!Array.isArray(dataPendidikan) || dataPendidikan.length === 0) {
+      renderChartEmpty('chart-pendidikan', 'Belum ada data jenjang pendidikan');
+      return;
+    }
     const chart = initChart('chart-pendidikan');
-    if (!chart || !Array.isArray(dataPendidikan)) return;
+    if (!chart) return;
 
-    // Horizontal bar chart for clean, uncluttered educational levels
-    const sorted = [...dataPendidikan].sort((a, b) => parseInt(a.total, 10) - parseInt(b.total, 10));
+    const sorted = [...dataPendidikan].sort((a, b) => (parseInt(a.total, 10) || 0) - (parseInt(b.total, 10) || 0));
     const names = sorted.map(d => d.jenjang || 'Lainnya');
-    const values = sorted.map(d => parseInt(d.total, 10));
+    const values = sorted.map(d => parseInt(d.total, 10) || 0);
 
     const option = {
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
-        formatter: '<div class="p-1">Jenjang: <strong>{b}</strong><br/>Jumlah: <strong>{c}</strong> Pegawai</div>'
+        formatter: (params) => {
+          const item = Array.isArray(params) ? params[0] : params;
+          return `<div class="p-1">Jenjang: <strong>${escHtml(item?.name || '-')}</strong><br/>Jumlah: <strong>${escHtml(item?.value ?? 0)}</strong> Pegawai</div>`;
+        }
       },
       grid: {
         left: '2%',
@@ -1080,23 +1153,35 @@
     const elScan = document.getElementById('dash-kehadiran-scan');
     if (!kehadiran || !kehadiran.tersedia) {
       if (elPeriode) elPeriode.innerText = 'Log Belum Tersedia';
-      if (elScan) elScan.innerText = '-';
+      if (elScan) elScan.innerHTML = '<i class="fas fa-fingerprint me-1" aria-hidden="true"></i> -';
+      renderChartEmpty('chart-kehadiran', kehadiran?.pesan || 'Log kehadiran belum tersedia');
       return;
     }
 
     if (elPeriode) elPeriode.innerText = `Periode: ${kehadiran.periode}`;
-    if (elScan) elScan.innerText = `${kehadiran.total_scan.toLocaleString()} Scan Presensi`;
+    if (elScan) {
+      const scanTotal = Number(kehadiran.total_scan || 0);
+      elScan.innerHTML = `<i class="fas fa-fingerprint me-1" aria-hidden="true"></i> ${escHtml(scanTotal.toLocaleString())} Scan Presensi`;
+    }
+
+    if (!Array.isArray(kehadiran.harian) || kehadiran.harian.length === 0) {
+      renderChartEmpty('chart-kehadiran', 'Belum ada rincian presensi harian');
+      return;
+    }
 
     const chart = initChart('chart-kehadiran');
-    if (!chart || !kehadiran.harian) return;
+    if (!chart) return;
 
     const days = kehadiran.harian.map(d => `Tgl ${d.hari}`);
-    const scans = kehadiran.harian.map(d => parseInt(d.total, 10));
+    const scans = kehadiran.harian.map(d => parseInt(d.total, 10) || 0);
 
     const option = {
       tooltip: {
         trigger: 'axis',
-        formatter: '<div class="p-1"><strong>{b}</strong><br/>Total Scan: <strong>{c}</strong> Presensi</div>'
+        formatter: (params) => {
+          const item = Array.isArray(params) ? params[0] : params;
+          return `<div class="p-1"><strong>${escHtml(item?.name || '-')}</strong><br/>Total Scan: <strong>${escHtml(item?.value ?? 0)}</strong> Presensi</div>`;
+        }
       },
       grid: { left: '2%', right: '3%', bottom: '5%', top: '10%', containLabel: true },
       xAxis: {
@@ -1132,6 +1217,7 @@
   // --- Modal Handlers ---
 
   async function openModalUltah() {
+    const seq = ++modalSeq;
     const contentHtml = `
       <div class="table-responsive">
         <table class="table table-sm table-striped table-hover mb-0 align-middle">
@@ -1157,35 +1243,39 @@
       buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => dashPopup.close() }]
     });
 
+    if (seq !== modalSeq) return;
     const tbody = document.getElementById('tbody-dash-ultah');
     if (!tbody) return;
 
     try {
       const nowMonth = new Date().getMonth() + 1;
       const res = await httpGet(`${apiUrl}/dashboard/detail/ultah?bulan=${nowMonth}`);
-      if (res && res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
-        let html = '';
-        res.data.forEach((p, idx) => {
-          html += `
-            <tr>
-              <td class="text-center text-muted fw-bold">${idx + 1}</td>
-              <td class="fw-bold text-dark">${escHtml(p.NAMA)}</td>
-              <td><code>${escHtml(p.NIP || '-')}</code></td>
-              <td>${escHtml(p.BAGIAN || '-')}</td>
-              <td><span class="badge badge-contrast-warning">${escHtml(p.TGL_LAHIR_FORMAT)}</span> <span class="ms-1 text-muted">(${escHtml(p.UMUR)} thn)</span></td>
-            </tr>
-          `;
-        });
-        tbody.innerHTML = html;
+      if (seq !== modalSeq) return;
+      if (!res || Number(res?.code) !== 200) {
+        throw new Error(res?.message || 'Gagal memuat data ulang tahun.');
+      }
+      const list = Array.isArray(res.data) ? res.data : [];
+      if (list.length > 0) {
+        tbody.innerHTML = list.map((p, idx) => `
+          <tr>
+            <td class="text-center text-muted fw-bold">${idx + 1}</td>
+            <td class="fw-bold text-dark">${escHtml(p.NAMA)}</td>
+            <td><code>${escHtml(p.NIP || '-')}</code></td>
+            <td>${escHtml(p.BAGIAN || '-')}</td>
+            <td><span class="badge badge-contrast-warning">${escHtml(p.TGL_LAHIR_FORMAT)}</span> <span class="ms-1 text-muted">(${escHtml(p.UMUR)} thn)</span></td>
+          </tr>
+        `).join('');
       } else {
         tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">Tidak ada pegawai yang berulang tahun bulan ini.</td></tr>';
       }
     } catch (err) {
-      tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-danger">Gagal memuat data ulang tahun.</td></tr>';
+      if (seq !== modalSeq) return;
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-danger">${escHtml(err?.message || 'Gagal memuat data ulang tahun.')}</td></tr>`;
     }
   }
 
   async function openModalStrSip() {
+    const seq = ++modalSeq;
     const strPaneHtml = `
       <div class="table-responsive">
         <table class="table table-sm table-hover align-middle mb-0">
@@ -1230,7 +1320,9 @@
       buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => dashPopup.close() }]
     });
 
-    new EvoTabs('tabStrSip', [
+    if (seq !== modalSeq) return;
+
+    const tabs = new EvoTabs('tabStrSip', [
       {
         id: 'tab-str',
         tag: 'str',
@@ -1247,65 +1339,69 @@
         closeable: false
       }
     ]);
+    await tabs.ready;
 
+    if (seq !== modalSeq) return;
     const tbodyStr = document.getElementById('tbody-dash-str');
     const tbodySip = document.getElementById('tbody-dash-sip');
     if (!tbodyStr || !tbodySip) return;
 
     try {
       const res = await httpGet(`${apiUrl}/dashboard/detail/str_sip`);
-      if (res && res.code === 200 && res.data) {
-        const strList = res.data.str || [];
-        if (strList.length > 0) {
-          let html = '';
-          strList.forEach((s, idx) => {
-            const sisa = parseInt(s.SISA_HARI, 10);
-            let badgeClass = sisa < 0 ? 'bg-danger text-white' : (sisa <= 60 ? 'bg-warning text-dark' : 'bg-info text-white');
-            let labelSisa = sisa < 0 ? `Lewat ${Math.abs(sisa)} hari` : `${sisa} hari lagi`;
-            html += `
-              <tr>
-                <td class="text-center text-muted fw-bold">${idx + 1}</td>
-                <td class="fw-bold text-dark">${escHtml(s.NAMA)}</td>
-                <td><code>${escHtml(s.NO_STR || '-')}</code></td>
-                <td>${escHtml(s.SAMPAI_FORMAT || '-')}</td>
-                <td><span class="badge ${badgeClass} fw-semibold">${escHtml(labelSisa)}</span></td>
-              </tr>
-            `;
-          });
-          tbodyStr.innerHTML = html;
-        } else {
-          tbodyStr.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">Tidak ada STR yang kedaluwarsa dalam 6 bulan.</td></tr>';
-        }
+      if (seq !== modalSeq) return;
+      if (!res || Number(res?.code) !== 200 || !res.data) {
+        throw new Error(res?.message || 'Gagal memuat data STR & SIP.');
+      }
 
-        const sipList = res.data.sip || [];
-        if (sipList.length > 0) {
-          let html = '';
-          sipList.forEach((s, idx) => {
-            const sisa = parseInt(s.SISA_HARI, 10);
-            let badgeClass = sisa < 0 ? 'bg-danger text-white' : (sisa <= 60 ? 'bg-warning text-dark' : 'bg-info text-white');
-            let labelSisa = sisa < 0 ? `Lewat ${Math.abs(sisa)} hari` : `${sisa} hari lagi`;
-            html += `
-              <tr>
-                <td class="text-center text-muted fw-bold">${idx + 1}</td>
-                <td class="fw-bold text-dark">${escHtml(s.NAMA)}</td>
-                <td><code>${escHtml(s.NO_SIP || '-')}</code></td>
-                <td>${escHtml(s.SAMPAI_FORMAT || '-')}</td>
-                <td><span class="badge ${badgeClass} fw-semibold">${escHtml(labelSisa)}</span></td>
-              </tr>
-            `;
-          });
-          tbodySip.innerHTML = html;
-        } else {
-          tbodySip.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">Tidak ada SIP yang kedaluwarsa dalam 6 bulan.</td></tr>';
-        }
+      const strList = Array.isArray(res.data.str) ? res.data.str : [];
+      if (strList.length > 0) {
+        tbodyStr.innerHTML = strList.map((s, idx) => {
+          const sisa = parseInt(s.SISA_HARI, 10) || 0;
+          const badgeClass = sisa < 0 ? 'bg-danger text-white' : (sisa <= 60 ? 'bg-warning text-dark' : 'bg-info text-white');
+          const labelSisa = sisa < 0 ? `Lewat ${Math.abs(sisa)} hari` : `${sisa} hari lagi`;
+          return `
+            <tr>
+              <td class="text-center text-muted fw-bold">${idx + 1}</td>
+              <td class="fw-bold text-dark">${escHtml(s.NAMA)}</td>
+              <td><code>${escHtml(s.NO_STR || '-')}</code></td>
+              <td>${escHtml(s.SAMPAI_FORMAT || '-')}</td>
+              <td><span class="badge ${badgeClass} fw-semibold">${escHtml(labelSisa)}</span></td>
+            </tr>
+          `;
+        }).join('');
+      } else {
+        tbodyStr.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">Tidak ada STR yang kedaluwarsa dalam 6 bulan.</td></tr>';
+      }
+
+      const sipList = Array.isArray(res.data.sip) ? res.data.sip : [];
+      if (sipList.length > 0) {
+        tbodySip.innerHTML = sipList.map((s, idx) => {
+          const sisa = parseInt(s.SISA_HARI, 10) || 0;
+          const badgeClass = sisa < 0 ? 'bg-danger text-white' : (sisa <= 60 ? 'bg-warning text-dark' : 'bg-info text-white');
+          const labelSisa = sisa < 0 ? `Lewat ${Math.abs(sisa)} hari` : `${sisa} hari lagi`;
+          return `
+            <tr>
+              <td class="text-center text-muted fw-bold">${idx + 1}</td>
+              <td class="fw-bold text-dark">${escHtml(s.NAMA)}</td>
+              <td><code>${escHtml(s.NO_SIP || '-')}</code></td>
+              <td>${escHtml(s.SAMPAI_FORMAT || '-')}</td>
+              <td><span class="badge ${badgeClass} fw-semibold">${escHtml(labelSisa)}</span></td>
+            </tr>
+          `;
+        }).join('');
+      } else {
+        tbodySip.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">Tidak ada SIP yang kedaluwarsa dalam 6 bulan.</td></tr>';
       }
     } catch (err) {
-      tbodyStr.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-danger">Gagal memuat STR.</td></tr>';
-      tbodySip.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-danger">Gagal memuat SIP.</td></tr>';
+      if (seq !== modalSeq) return;
+      const msg = escHtml(err?.message || 'Gagal memuat STR & SIP.');
+      tbodyStr.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-danger">${msg}</td></tr>`;
+      tbodySip.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-danger">${msg}</td></tr>`;
     }
   }
 
   async function openModalPensiun() {
+    const seq = ++modalSeq;
     const contentHtml = `
       <div class="table-responsive">
         <table class="table table-sm table-striped table-hover mb-0 align-middle">
@@ -1332,43 +1428,56 @@
       buttons: [{ label: 'Tutup', class: 'btn-secondary', onClick: () => dashPopup.close() }]
     });
 
+    if (seq !== modalSeq) return;
     const tbody = document.getElementById('tbody-dash-pensiun');
     if (!tbody) return;
 
     try {
       const res = await httpGet(`${apiUrl}/dashboard/detail/pensiun`);
-      if (res && res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
-        let html = '';
-        res.data.forEach((p, idx) => {
-          html += `
-            <tr>
-              <td class="text-center text-muted fw-bold">${idx + 1}</td>
-              <td class="fw-bold text-dark">${escHtml(p.NAMA)}</td>
-              <td><code>${escHtml(p.NIP || '-')}</code></td>
-              <td>${escHtml(p.BAGIAN || '-')}</td>
-              <td>${escHtml(p.STATUS_PEGAWAI || '-')}</td>
-              <td><span class="badge badge-contrast-info">${escHtml(p.UMUR)} Tahun</span> <small class="text-muted">(${escHtml(p.TGL_LAHIR_FORMAT)})</small></td>
-            </tr>
-          `;
-        });
-        tbody.innerHTML = html;
+      if (seq !== modalSeq) return;
+      if (!res || Number(res?.code) !== 200) {
+        throw new Error(res?.message || 'Gagal memuat data pensiun.');
+      }
+      const list = Array.isArray(res.data) ? res.data : [];
+      if (list.length > 0) {
+        tbody.innerHTML = list.map((p, idx) => `
+          <tr>
+            <td class="text-center text-muted fw-bold">${idx + 1}</td>
+            <td class="fw-bold text-dark">${escHtml(p.NAMA)}</td>
+            <td><code>${escHtml(p.NIP || '-')}</code></td>
+            <td>${escHtml(p.BAGIAN || '-')}</td>
+            <td>${escHtml(p.STATUS_PEGAWAI || '-')}</td>
+            <td><span class="badge badge-contrast-info">${escHtml(p.UMUR)} Tahun</span> <small class="text-muted">(${escHtml(p.TGL_LAHIR_FORMAT)})</small></td>
+          </tr>
+        `).join('');
       } else {
         tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Tidak ada pegawai yang mendekati batas usia pensiun.</td></tr>';
       }
     } catch (err) {
-      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-danger">Gagal memuat data pensiun.</td></tr>';
+      if (seq !== modalSeq) return;
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger">${escHtml(err?.message || 'Gagal memuat data pensiun.')}</td></tr>`;
     }
   }
 
   // Quick Navigation Helper
   async function jumpToModule(modulePath) {
+    if (typeof window.__dashCleanup === 'function') window.__dashCleanup();
     if (typeof loadModule === 'function') {
-      await loadModule(`modules${modulePath}`, '#container-isi');
-      const sideLink = document.querySelector(`[data-target="${modulePath}"]`);
-      if (sideLink) {
-        document.querySelectorAll('#sidebar-menu .nav-link, #navbarVerticalNav .nav-link').forEach(el => el.classList.remove('active'));
-        sideLink.classList.add('active');
+      history.replaceState(null, '', '#!' + modulePath);
+      const container = document.getElementById('container-isi');
+      if (container) {
+        container.style.cssText = 'overflow-x: hidden; overflow-y: visible; min-height: calc(100vh - 70px); max-height: none;';
       }
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      await loadModule(`modules${modulePath}`, '#container-isi');
+      const restored = (document.sidebar && typeof document.sidebar.restoreActiveMenu === 'function')
+        ? document.sidebar.restoreActiveMenu(modulePath)
+        : null;
+      const sideLink = document.querySelector(`[data-target="${modulePath}"]`);
+      const title = restored?.title || sideLink?.getAttribute('data-title') || '';
+      const subtitle = sideLink?.getAttribute('data-subtitle') || '';
+      const tag = restored?.tag || sideLink?.getAttribute('data-tag') || '';
+      saveSession({ id: 'page', data: { name: modulePath, path: `modules${modulePath}`, title, subtitle, tag } });
     }
   }
 
@@ -1380,7 +1489,7 @@
     jumpToModule('/pegawai/pegawai/Vpegawai').then(() => {
       if (query) {
         setTimeout(() => {
-          const pegSearch = document.getElementById('search_pegawai');
+          const pegSearch = document.getElementById('search-pegawai');
           if (pegSearch) {
             pegSearch.value = query;
             pegSearch.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1443,17 +1552,8 @@
 
   // Start Live Clock
   updateLiveClockAndShift();
-  if (clockInterval) clearInterval(clockInterval);
-  clockInterval = setInterval(updateLiveClockAndShift, 1000);
+  window.__dashClockInterval = setInterval(updateLiveClockAndShift, 1000);
 
   bindEvents();
   await loadDashboard();
-
-  document.dashboard = {
-    loadDashboard,
-    openModalUltah,
-    openModalStrSip,
-    openModalPensiun,
-    jumpToModule
-  };
 </script>

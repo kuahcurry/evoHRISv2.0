@@ -19,11 +19,12 @@ class MKonfigurasi extends Model
      */
     public function getMaster()
     {
-        $roles = $this->db->table('user_level')->orderBy('ID', 'ASC')->get()->getResultArray();
-        $kelompok = $this->db->table('kelompok')->orderBy('KD_KELOMPOK', 'ASC')->get()->getResultArray();
-        $standarisasi = $this->db->table('standarisasi')->orderBy('KD_STANDARISASI', 'ASC')->get()->getResultArray();
+        $roles = $this->getRoles();
+        $kelompok = $this->getKelompok();
+        $standarisasi = $this->getStandarisasi();
         $pegawai = $this->db->table('pegawai')
             ->select('ID_PEGAWAI, NIP, NAMA')
+            ->where('STATUS_AKTIF', '1')
             ->orderBy('NAMA', 'ASC')
             ->get()->getResultArray();
 
@@ -43,7 +44,7 @@ class MKonfigurasi extends Model
     {
         $builder = $this->db->table('tb_users u')
             ->select(
-                'u.id, u.nip, u.nama_lengkap, u.username, u.pass_real, '
+                'u.id, u.nip, u.nama_lengkap, u.username, '
                 . 'u.level_akses, u.kd_userlevel, u.status_user, u.status, '
                 . 'u.login_terakhir, u.id_pegawai, l.LEVEL as role_name'
             )
@@ -84,10 +85,6 @@ class MKonfigurasi extends Model
             if ($username === '') {
                 $username = $nip;
             }
-            $passReal = (string) ($r['pass_real'] ?? '');
-            if ($passReal === '') {
-                $passReal = '123456';
-            }
             $roleName = trim((string) ($r['role_name'] ?? ''));
             if ($roleName === '') {
                 $roleName = '-';
@@ -96,12 +93,11 @@ class MKonfigurasi extends Model
             $isAktif = ($statusUser === 'valid');
 
             $r['username'] = $username;
-            $r['pass_real'] = $passReal;
-            $r['password'] = $passReal;
             $r['role_name'] = $roleName;
             $r['status_label'] = $isAktif ? 'Aktif' : 'Non-Aktif';
             $r['is_aktif'] = $isAktif;
             $r['is_online'] = (strtolower((string) ($r['status'] ?? '')) === 'online');
+            $r['has_password'] = true;
             $users[] = $r;
         }
 
@@ -117,12 +113,12 @@ class MKonfigurasi extends Model
     {
         $r = $this->db->table('tb_users u')
             ->select(
-                'u.id, u.nip, u.nama_lengkap, u.username, u.pass_real, '
+                'u.id, u.nip, u.nama_lengkap, u.username, '
                 . 'u.level_akses, u.kd_userlevel, u.status_user, u.status, '
                 . 'u.login_terakhir, u.id_pegawai, l.LEVEL as role_name'
             )
             ->join('user_level l', 'u.kd_userlevel = l.KD_LEVEL', 'left')
-            ->where('u.id', $id)
+            ->where('u.id', (int) $id)
             ->get()
             ->getRowArray();
 
@@ -133,51 +129,81 @@ class MKonfigurasi extends Model
         if (trim((string) ($r['username'] ?? '')) === '') {
             $r['username'] = trim((string) ($r['nip'] ?? ''));
         }
-        if ((string) ($r['pass_real'] ?? '') === '') {
-            $r['pass_real'] = '123456';
-        }
-        $r['password'] = $r['pass_real'];
+        $r['has_password'] = true;
         return $r;
+    }
+
+    private function mapCanonicalRoleAccess(string $levelLabel): string
+    {
+        $norm = strtolower(str_replace([' ', '-'], '_', trim($levelLabel)));
+        if (in_array($norm, ['super_admin', 'superadmin', 'direktur'], true)) {
+            return 'super_admin';
+        }
+        if (in_array($norm, ['administrator', 'admin'], true)) {
+            return 'admin';
+        }
+        if (in_array($norm, ['kepala', 'manajer', 'manager', 'gm', 'kepru'], true) || strpos($norm, 'wakil_direktur') === 0) {
+            return 'kepala';
+        }
+        if (in_array($norm, ['operator', 'hrd'], true)) {
+            return 'operator';
+        }
+        return 'viewer';
     }
 
     public function saveUser($data)
     {
-        $roleIdRaw = trim((string) ($data['kd_userlevel'] ?? $data['KD_LEVEL'] ?? ''));
-        $roleId = ($roleIdRaw !== '' && is_numeric($roleIdRaw)) ? (int) $roleIdRaw : 0;
+        $roleIdRaw = trim((string) ($data['kd_userlevel'] ?? $data['KD_LEVEL'] ?? '0'));
+        if ($roleIdRaw !== '' && !is_numeric($roleIdRaw)) {
+            throw new \InvalidArgumentException('Level akses tidak valid.');
+        }
+        $roleId = (int) $roleIdRaw;
 
         $roleName = 'viewer';
-        if ($roleId === 14) {
-            $roleName = 'super_admin';
-        } elseif ($roleId === 13) {
-            $roleName = 'admin';
-        } elseif ($roleId === 12) {
-            $roleName = 'kepala';
-        } elseif ($roleId > 0) {
+        if ($roleId > 0) {
             $roleRow = $this->db->table('user_level')->where('KD_LEVEL', $roleId)->get()->getRowArray();
-            if ($roleRow) {
-                $candidate = strtolower(str_replace(' ', '_', trim((string) ($roleRow['LEVEL'] ?? ''))));
-                if (in_array($candidate, ['super_admin', 'operator', 'admin', 'kepala', 'viewer'], true)) {
-                    $roleName = $candidate;
-                }
+            if (!$roleRow) {
+                throw new \InvalidArgumentException('Level akses tidak ditemukan.');
             }
+            $roleName = $this->mapCanonicalRoleAccess((string) ($roleRow['LEVEL'] ?? ''));
         }
 
         $nip = trim((string) ($data['nip'] ?? $data['user_nip'] ?? ''));
         $namaLengkap = trim((string) ($data['nama_lengkap'] ?? $data['nama'] ?? ''));
+        if ($nip === '' || $namaLengkap === '') {
+            throw new \InvalidArgumentException('NIP dan Nama Lengkap wajib diisi.');
+        }
+        if (mb_strlen($nip) > 50 || mb_strlen($namaLengkap) > 150) {
+            throw new \InvalidArgumentException('Panjang NIP atau Nama Lengkap melebihi batas.');
+        }
+
         $username = trim((string) ($data['username'] ?? ''));
         if ($username === '') {
             $username = $nip;
         }
+        $username = mb_substr($username, 0, 50);
 
-        $statusUserRaw = trim((string) ($data['status_user'] ?? 'valid'));
-        $statusUser = (in_array(strtolower($statusUserRaw), ['not', 'non-aktif', 'nonaktif', '0', 'false', 'blocked'], true))
+        $statusUserRaw = strtolower(trim((string) ($data['status_user'] ?? 'valid')));
+        if (!in_array($statusUserRaw, ['valid', 'aktif', '1', 'true', 'not', 'non-aktif', 'nonaktif', '0', 'false', 'blocked'], true)) {
+            throw new \InvalidArgumentException('Status pengguna tidak valid.');
+        }
+        $statusUser = in_array($statusUserRaw, ['not', 'non-aktif', 'nonaktif', '0', 'false', 'blocked'], true)
             ? 'not'
             : 'valid';
+
+        $id = (int) ($data['id'] ?? 0);
+        $pwd = trim((string) ($data['password'] ?? $data['pass_real'] ?? ''));
+        if ($id <= 0 && $pwd === '') {
+            throw new \InvalidArgumentException('Password wajib diisi minimal 6 karakter untuk pengguna baru.');
+        }
+        if ($pwd !== '' && mb_strlen($pwd) < 6) {
+            throw new \InvalidArgumentException('Password minimal 6 karakter.');
+        }
 
         $userData = [
             'nip'          => $nip,
             'nama_lengkap' => $namaLengkap,
-            'username'     => mb_substr($username, 0, 50),
+            'username'     => $username,
             'level_akses'  => $roleName,
             'kd_userlevel' => $roleId,
             'status_user'  => $statusUser,
@@ -186,62 +212,100 @@ class MKonfigurasi extends Model
         if (isset($data['status']) && in_array($data['status'], ['online', 'offline'], true)) {
             $userData['status'] = $data['status'];
         }
-
-        $pwd = trim((string) ($data['password'] ?? $data['pass_real'] ?? ''));
         if ($pwd !== '') {
             $userData['pass_login'] = md5($pwd);
-            $userData['pass_real'] = $pwd;
+            $userData['pass_real'] = '';
         }
 
-        $id = (int) ($data['id'] ?? 0);
-        if ($id > 0) {
-            $this->db->table('tb_users')->where('id', $id)->update($userData);
-            return $id;
+        $this->db->transBegin();
+        try {
+            if ($id > 0) {
+                $existingRow = $this->db->table('tb_users')->where('id', $id)->get()->getRowArray();
+                if (!$existingRow) {
+                    throw new \DomainException('Pengguna tidak ditemukan.', 404);
+                }
+
+                $dupNip = $this->db->table('tb_users')->where('nip', $nip)->where('id !=', $id)->countAllResults();
+                $dupUser = $this->db->table('tb_users')->where('username', $username)->where('id !=', $id)->countAllResults();
+                if ($dupNip > 0 || $dupUser > 0) {
+                    throw new \DomainException('NIP atau Username sudah digunakan oleh pengguna lain.', 409);
+                }
+
+                $this->db->table('tb_users')->where('id', $id)->update($userData);
+                $this->db->transCommit();
+                return $id;
+            }
+
+            $dupNip = $this->db->table('tb_users')->where('nip', $nip)->countAllResults();
+            $dupUser = $this->db->table('tb_users')->where('username', $username)->countAllResults();
+            if ($dupNip > 0 || $dupUser > 0) {
+                throw new \DomainException('NIP atau Username sudah terdaftar.', 409);
+            }
+
+            $userData['status'] = $userData['status'] ?? 'offline';
+            $userData['foto'] = '';
+            $userData['login_terakhir'] = date('Y-m-d H:i:s');
+
+            $maxIdRow = $this->db->query('SELECT COALESCE(MAX(id), 0) AS max_id FROM tb_users FOR UPDATE')->getRowArray();
+            $nextId = ((int) ($maxIdRow['max_id'] ?? 0)) + 1;
+            $userData['id'] = $nextId;
+
+            $this->db->table('tb_users')->insert($userData);
+            $this->db->transCommit();
+            return $nextId;
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
         }
-
-        $existing = $this->db->table('tb_users')->where('nip', $nip)->get()->getRowArray();
-        if ($existing) {
-            $existingId = (int) $existing['id'];
-            $this->db->table('tb_users')->where('id', $existingId)->update($userData);
-            return $existingId;
-        }
-
-        if (empty($userData['pass_login'])) {
-            $userData['pass_login'] = md5('123456');
-            $userData['pass_real'] = '123456';
-        }
-        $userData['status'] = $userData['status'] ?? 'offline';
-        $userData['foto'] = '';
-        $userData['login_terakhir'] = date('Y-m-d H:i:s');
-
-        $maxIdRow = $this->db->table('tb_users')->selectMax('id', 'max_id')->get()->getRowArray();
-        $nextId = ((int) ($maxIdRow['max_id'] ?? 0)) + 1;
-        $userData['id'] = $nextId;
-
-        $this->db->table('tb_users')->insert($userData);
-        return $nextId;
     }
 
-    public function updateUserStatus($id, $status)
+    public function updateUserStatus($id, $status): string
     {
+        $id = (int) $id;
         $statusRaw = strtolower(trim((string) $status));
+        if (!in_array($statusRaw, ['valid', 'aktif', '1', 'true', 'not', 'non-aktif', 'nonaktif', '0', 'false', 'blocked'], true)) {
+            throw new \InvalidArgumentException('Status pengguna tidak valid.');
+        }
         $normalized = in_array($statusRaw, ['not', 'non-aktif', 'nonaktif', '0', 'false', 'blocked'], true)
             ? 'not'
             : 'valid';
-        return $this->db->table('tb_users')->where('id', (int) $id)->update(['status_user' => $normalized]);
+
+        $exists = $this->db->table('tb_users')->where('id', $id)->countAllResults();
+        if ($exists === 0) {
+            throw new \DomainException('Pengguna tidak ditemukan.', 404);
+        }
+
+        $this->db->table('tb_users')->where('id', $id)->update(['status_user' => $normalized]);
+        return $normalized;
     }
 
     public function resetPassword($id, $newPassword)
     {
-        return $this->db->table('tb_users')->where('id', (int) $id)->update([
-            'pass_login' => md5((string) $newPassword),
-            'pass_real'  => (string) $newPassword,
+        $id = (int) $id;
+        $pwd = trim((string) $newPassword);
+        if (mb_strlen($pwd) < 6) {
+            throw new \InvalidArgumentException('Password baru minimal 6 karakter.');
+        }
+
+        $exists = $this->db->table('tb_users')->where('id', $id)->countAllResults();
+        if ($exists === 0) {
+            throw new \DomainException('Pengguna tidak ditemukan.', 404);
+        }
+
+        return $this->db->table('tb_users')->where('id', $id)->update([
+            'pass_login' => md5($pwd),
+            'pass_real'  => '',
         ]);
     }
 
     public function deleteUser($id)
     {
-        $this->db->table('tb_users')->where('id', (int) $id)->delete();
+        $id = (int) $id;
+        $exists = $this->db->table('tb_users')->where('id', $id)->countAllResults();
+        if ($exists === 0) {
+            throw new \DomainException('Pengguna tidak ditemukan.', 404);
+        }
+        $this->db->table('tb_users')->where('id', $id)->delete();
         return $this->db->affectedRows() > 0;
     }
 
@@ -252,11 +316,16 @@ class MKonfigurasi extends Model
     public function getRoles()
     {
         $roles = $this->db->table('user_level')->orderBy('ID', 'ASC')->get()->getResultArray();
+        $countRows = $this->db->query('SELECT kd_userlevel, COUNT(*) AS cnt FROM tb_users GROUP BY kd_userlevel')->getResultArray();
+        $userCounts = [];
+        foreach ($countRows as $cr) {
+            $userCounts[(string) ($cr['kd_userlevel'] ?? '')] = (int) ($cr['cnt'] ?? 0);
+        }
 
         $byLevelName = [];
         foreach ($roles as &$role) {
-            $kd = $role['KD_LEVEL'] ?? $role['ID'];
-            $role['user_count'] = $this->db->table('tb_users')->where('kd_userlevel', $kd)->countAllResults();
+            $kd = (string) ($role['KD_LEVEL'] ?? $role['ID'] ?? '');
+            $role['user_count'] = $userCounts[$kd] ?? 0;
             $lvlUpper = mb_strtolower(trim((string) ($role['LEVEL'] ?? '')));
             if ($lvlUpper !== '' && !isset($byLevelName[$lvlUpper])) {
                 $byLevelName[$lvlUpper] = $role;
@@ -264,8 +333,6 @@ class MKonfigurasi extends Model
         }
         unset($role);
 
-        // Ensure Manajer (ID=12) and Staf (ID=10 or 21) exist in the exact dropdown order from Screenshot 2:
-        // Staf, Manajer, Administrator, Direktur, GM, Wakil Direktur Umum dan Keuangan, Wakil Direktur Pelayanan, HRD, Security, Kepru
         $preferredOrder = [
             ['name' => 'Staf', 'fallback_id' => 10, 'fallback_kd' => 12],
             ['name' => 'Manajer', 'fallback_id' => 12, 'fallback_kd' => 3],
@@ -304,7 +371,6 @@ class MKonfigurasi extends Model
             }
         }
 
-        // Append any extra roles created later
         foreach ($roles as $r) {
             $rid = (string) ($r['ID'] ?? '');
             if (!isset($usedIds[$rid])) {
@@ -318,37 +384,79 @@ class MKonfigurasi extends Model
 
     public function saveRole($data)
     {
+        $level = trim((string) ($data['LEVEL'] ?? ''));
+        if ($level === '') {
+            throw new \InvalidArgumentException('Nama Level Role wajib diisi.');
+        }
+
+        $statusAktif = ((string) ($data['STATUS_AKTIF'] ?? '1') === '0') ? '0' : '1';
         $roleData = [
-            'LEVEL' => $data['LEVEL'],
-            'BAGIAN' => $data['BAGIAN'] ?? '',
-            'SUB_BAGIAN' => $data['SUB_BAGIAN'] ?? '',
-            'KETERANGAN_BAGIAN' => $data['KETERANGAN_BAGIAN'] ?? '',
-            'KETERANGAN_SUB_BAGIAN' => $data['KETERANGAN_SUB_BAGIAN'] ?? '',
-            'STATUS_AKTIF' => $data['STATUS_AKTIF'] ?? 1
+            'LEVEL'                 => mb_substr($level, 0, 100),
+            'BAGIAN'                => (string) ($data['BAGIAN'] ?? ''),
+            'SUB_BAGIAN'            => (string) ($data['SUB_BAGIAN'] ?? ''),
+            'KETERANGAN_BAGIAN'     => (string) ($data['KETERANGAN_BAGIAN'] ?? ''),
+            'KETERANGAN_SUB_BAGIAN' => (string) ($data['KETERANGAN_SUB_BAGIAN'] ?? ''),
+            'STATUS_AKTIF'          => $statusAktif,
         ];
 
-        if (!empty($data['ID'])) {
-            $this->db->table('user_level')->where('ID', $data['ID'])->update($roleData);
-            return $data['ID'];
-        } else {
-            // Find max KD_LEVEL
-            $maxKd = $this->db->table('user_level')->selectMax('KD_LEVEL')->get()->getRowArray();
-            $roleData['KD_LEVEL'] = ($maxKd['KD_LEVEL'] ?? 20) + 1;
+        $id = !empty($data['ID']) ? (int) $data['ID'] : 0;
+
+        $this->db->transBegin();
+        try {
+            $dupQuery = $this->db->table('user_level')->where('LOWER(LEVEL)', mb_strtolower($level));
+            if ($id > 0) {
+                $existing = $this->db->table('user_level')->where('ID', $id)->get()->getRowArray();
+                if (!$existing) {
+                    throw new \DomainException('Role tidak ditemukan.', 404);
+                }
+                $dupQuery->where('ID !=', $id);
+            }
+            if ($dupQuery->countAllResults() > 0) {
+                throw new \DomainException('Nama Level Role sudah ada.', 409);
+            }
+
+            if ($id > 0) {
+                $this->db->table('user_level')->where('ID', $id)->update($roleData);
+                $this->db->transCommit();
+                return $id;
+            }
+
+            $maxKdRow = $this->db->query('SELECT COALESCE(MAX(CAST(KD_LEVEL AS UNSIGNED)), 20) AS max_kd FROM user_level FOR UPDATE')->getRowArray();
+            $roleData['KD_LEVEL'] = ((int) ($maxKdRow['max_kd'] ?? 20)) + 1;
             $this->db->table('user_level')->insert($roleData);
-            return $this->db->insertID();
+            $newId = (int) $this->db->insertID();
+            $this->db->transCommit();
+            return $newId;
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
         }
     }
 
     public function deleteRole($id)
     {
-        $role = $this->db->table('user_level')->where('ID', $id)->get()->getRowArray();
-        if ($role) {
+        $id = (int) $id;
+        $this->db->transBegin();
+        try {
+            $role = $this->db->table('user_level')->where('ID', $id)->get()->getRowArray();
+            if (!$role) {
+                throw new \DomainException('Role tidak ditemukan.', 404);
+            }
             $kd = $role['KD_LEVEL'] ?? $role['ID'];
-            // Clean up permissions
-            $this->db->table('user_hak_akses')->where('id_user_level', $kd)->delete();
-            return $this->db->table('user_level')->where('ID', $id)->delete();
+            $usedCount = $this->db->table('tb_users')->where('kd_userlevel', $kd)->countAllResults();
+            if ($usedCount > 0) {
+                throw new \DomainException('Role masih digunakan oleh ' . $usedCount . ' pengguna.', 409);
+            }
+
+            $targetLevels = array_unique(array_filter([(int) $kd, (int) $id], static fn($v) => $v > 0));
+            $this->db->table('user_hak_akses')->whereIn('id_user_level', $targetLevels)->delete();
+            $this->db->table('user_level')->where('ID', $id)->delete();
+            $this->db->transCommit();
+            return true;
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
         }
-        return false;
     }
 
     /* ============================================================
@@ -410,69 +518,111 @@ class MKonfigurasi extends Model
         $namaKelompok = trim((string) ($data['KELOMPOK'] ?? $data['kelompok'] ?? $data['nama_kelompok'] ?? ''));
         $kdKelompok = trim((string) ($data['KD_KELOMPOK'] ?? $data['kd_kelompok'] ?? $data['id'] ?? ''));
 
-        // Table `kelompok.KELOMPOK` is varchar(12); store 12-char prefix in `kelompok` and full name in `map_konfig`
+        if ($namaKelompok === '') {
+            throw new \InvalidArgumentException('Nama Kelompok wajib diisi.');
+        }
+
         $kelData = [
             'KELOMPOK' => mb_substr($namaKelompok, 0, 12)
         ];
 
-        if ($kdKelompok !== '' && $kdKelompok !== '0') {
-            $this->db->table('kelompok')->where('KD_KELOMPOK', $kdKelompok)->update($kelData);
-            $targetKd = $kdKelompok;
-        } else {
-            $maxRow = $this->db->query("SELECT MAX(CAST(KD_KELOMPOK AS UNSIGNED)) AS max_kd FROM kelompok")->getRowArray();
-            $nextKd = ((int) ($maxRow['max_kd'] ?? 0)) + 1;
-            $kelData['KD_KELOMPOK'] = $nextKd;
-            $this->db->table('kelompok')->insert($kelData);
-            $targetKd = (string) $nextKd;
-        }
+        $this->db->transBegin();
+        try {
+            if ($kdKelompok !== '' && $kdKelompok !== '0') {
+                $existingRow = $this->db->table('kelompok')->where('KD_KELOMPOK', $kdKelompok)->get()->getRowArray();
+                if (!$existingRow) {
+                    throw new \DomainException('Data kelompok tidak ditemukan.', 404);
+                }
+            }
 
-        // Sync full name in map_konfig so names > 12 chars are never truncated
-        $existingExt = $this->db->table('map_konfig')
-            ->where('bagian', self::KELOMPOK_EXT_KEY)
-            ->where('f1', (string) $targetKd)
-            ->get()
-            ->getRowArray();
+            $allExisting = $this->getKelompok('');
+            $namaLower = mb_strtolower($namaKelompok);
+            foreach ($allExisting as $item) {
+                if ((string) $item['KD_KELOMPOK'] !== $kdKelompok && mb_strtolower(trim((string) $item['KELOMPOK'])) === $namaLower) {
+                    throw new \DomainException('Nama kelompok sudah digunakan.', 409);
+                }
+            }
 
-        if (mb_strlen($namaKelompok) > 12) {
-            if ($existingExt) {
+            if ($kdKelompok !== '' && $kdKelompok !== '0') {
+                $this->db->table('kelompok')->where('KD_KELOMPOK', $kdKelompok)->update($kelData);
+                $targetKd = $kdKelompok;
+            } else {
+                $maxRow = $this->db->query("SELECT COALESCE(MAX(CAST(KD_KELOMPOK AS UNSIGNED)), 0) AS max_kd FROM kelompok FOR UPDATE")->getRowArray();
+                $nextKd = ((int) ($maxRow['max_kd'] ?? 0)) + 1;
+                $kelData['KD_KELOMPOK'] = $nextKd;
+                $this->db->table('kelompok')->insert($kelData);
+                $targetKd = (string) $nextKd;
+            }
+
+            $existingExt = $this->db->table('map_konfig')
+                ->where('bagian', self::KELOMPOK_EXT_KEY)
+                ->where('f1', (string) $targetKd)
+                ->get()
+                ->getRowArray();
+
+            if (mb_strlen($namaKelompok) > 12) {
+                if ($existingExt) {
+                    $this->db->table('map_konfig')
+                        ->where('no', $existingExt['no'])
+                        ->update(['nama' => $namaKelompok, 'status' => '1']);
+                } else {
+                    $maxNoRow = $this->db->query('SELECT COALESCE(MAX(no), 0) AS max_no FROM map_konfig FOR UPDATE')->getRowArray();
+                    $nextNo = ((int) ($maxNoRow['max_no'] ?? 0)) + 1;
+                    $this->db->table('map_konfig')->insert([
+                        'no'     => $nextNo,
+                        'bagian' => self::KELOMPOK_EXT_KEY,
+                        'nama'   => $namaKelompok,
+                        'f1'     => (string) $targetKd,
+                        'f2'     => '',
+                        'f3'     => '',
+                        'f4'     => '',
+                        'status' => '1',
+                    ]);
+                }
+            } elseif ($existingExt) {
                 $this->db->table('map_konfig')
                     ->where('no', $existingExt['no'])
-                    ->update(['nama' => $namaKelompok, 'status' => '1']);
-            } else {
-                $maxNoRow = $this->db->table('map_konfig')->selectMax('no', 'max_no')->get()->getRowArray();
-                $nextNo = ((int) ($maxNoRow['max_no'] ?? 0)) + 1;
-                $this->db->table('map_konfig')->insert([
-                    'no'     => $nextNo,
-                    'bagian' => self::KELOMPOK_EXT_KEY,
-                    'nama'   => $namaKelompok,
-                    'f1'     => (string) $targetKd,
-                    'f2'     => '',
-                    'f3'     => '',
-                    'f4'     => '',
-                    'status' => '1',
-                ]);
+                    ->delete();
             }
-        } elseif ($existingExt) {
-            $this->db->table('map_konfig')
-                ->where('no', $existingExt['no'])
-                ->delete();
-        }
 
-        return $targetKd;
+            $this->db->transCommit();
+            return $targetKd;
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
     }
 
     public function deleteKelompok($id)
     {
         $id = trim((string) $id);
         if ($id === '') {
-            return false;
+            throw new \InvalidArgumentException('Kode Kelompok wajib diisi.');
         }
-        $this->db->table('map_konfig')
-            ->where('bagian', self::KELOMPOK_EXT_KEY)
-            ->where('f1', $id)
-            ->delete();
-        $this->db->table('kelompok')->where('KD_KELOMPOK', $id)->delete();
-        return $this->db->affectedRows() > 0;
+
+        $this->db->transBegin();
+        try {
+            $existing = $this->db->table('kelompok')->where('KD_KELOMPOK', $id)->countAllResults();
+            if ($existing === 0) {
+                throw new \DomainException('Data kelompok tidak ditemukan.', 404);
+            }
+
+            $usedInStandarisasi = $this->db->table('standarisasi')->where('KD_KELOMPOK', $id)->countAllResults();
+            if ($usedInStandarisasi > 0) {
+                throw new \DomainException('Kelompok masih digunakan pada ' . $usedInStandarisasi . ' data standarisasi.', 409);
+            }
+
+            $this->db->table('map_konfig')
+                ->where('bagian', self::KELOMPOK_EXT_KEY)
+                ->where('f1', $id)
+                ->delete();
+            $this->db->table('kelompok')->where('KD_KELOMPOK', $id)->delete();
+            $this->db->transCommit();
+            return true;
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
     }
 
     /* ============================================================
@@ -483,7 +633,7 @@ class MKonfigurasi extends Model
     {
         $id = (int) $idUserLevel;
         if ($id <= 0) {
-            return 13; // Default Administrator
+            throw new \InvalidArgumentException('ID User Level tidak valid.');
         }
 
         // Check if this ID directly has rows in user_hak_akses
@@ -504,17 +654,19 @@ class MKonfigurasi extends Model
             }
         }
 
-        if ($role) {
-            $lvlName = mb_strtolower(trim((string) ($role['LEVEL'] ?? '')));
-            if ($lvlName === 'staf' || $lvlName === 'staff') {
-                if ($this->db->table('user_hak_akses')->where('id_user_level', 10)->countAllResults() > 0) {
-                    return 10;
-                }
+        if (!$role) {
+            throw new \DomainException('Level user tidak ditemukan.', 404);
+        }
+
+        $lvlName = mb_strtolower(trim((string) ($role['LEVEL'] ?? '')));
+        if ($lvlName === 'staf' || $lvlName === 'staff') {
+            if ($this->db->table('user_hak_akses')->where('id_user_level', 10)->countAllResults() > 0) {
+                return 10;
             }
-            if ($lvlName === 'manajer' || $lvlName === 'manager') {
-                if ($this->db->table('user_hak_akses')->where('id_user_level', 12)->countAllResults() > 0) {
-                    return 12;
-                }
+        }
+        if ($lvlName === 'manajer' || $lvlName === 'manager') {
+            if ($this->db->table('user_hak_akses')->where('id_user_level', 12)->countAllResults() > 0) {
+                return 12;
             }
         }
 
@@ -527,6 +679,7 @@ class MKonfigurasi extends Model
 
         $rows = $this->db->query("
             SELECT m.id_menu, m.parent_id, m.menu, m.menu_order, m.icon, m.active_controller, m.link_controller,
+                   p.id_menu AS p_id_menu,
                    p.menu AS parent_menu,
                    SUBSTRING_INDEX(TRIM(p.menu), ' ', 1) AS group_name,
                    p.menu_order AS parent_order,
@@ -538,7 +691,7 @@ class MKonfigurasi extends Model
             INNER JOIN tb_menu p ON m.parent_id = p.id_menu
             LEFT JOIN user_hak_akses h ON m.id_menu = h.id_menu AND h.id_user_level = ?
             WHERE m.parent_id != 0
-            GROUP BY m.id_menu, m.parent_id, m.menu, m.menu_order, m.icon, m.active_controller, m.link_controller, p.menu, p.menu_order
+            GROUP BY m.id_menu, m.parent_id, m.menu, m.menu_order, m.icon, m.active_controller, m.link_controller, p.id_menu, p.menu, p.menu_order
             ORDER BY p.menu_order ASC, m.menu_order ASC, p.id_menu DESC, m.id_menu ASC
         ", [$resolvedLevelId])->getResultArray();
 
@@ -568,8 +721,6 @@ class MKonfigurasi extends Model
             $items[] = $item;
         }
 
-        // Order the 16 category groups in the exact canonical left-pane sequence from Screenshot 1:
-        // Dasar, Master, Laporan, Pegawai, Ijin, Cuti, eAbsensi, Perubahan, Lembur, eKinerja, Absensi, Dinas, Konfigurasi, Tes, Gaji, Payroll
         $canonicalGroupOrder = [
             'Dasar', 'Master', 'Laporan', 'Pegawai', 'Ijin', 'Cuti',
             'eAbsensi', 'Perubahan', 'Lembur', 'eKinerja', 'Absensi',
@@ -603,7 +754,6 @@ class MKonfigurasi extends Model
             $groupsMap[$gName]['children'][] = $item;
         }
 
-        // Filter out any empty canonical group if none exist in tb_menu
         $groups = array_values(array_filter($groupsMap, static fn($g) => !empty($g['children'])));
         foreach ($groups as &$g) {
             $total = count($g['children']);
@@ -628,94 +778,64 @@ class MKonfigurasi extends Model
         ];
     }
 
+    private function syncParentHakAksesView(int $lvlId, int $parentId): void
+    {
+        if ($lvlId <= 0 || $parentId <= 0) {
+            return;
+        }
+        $row = $this->db->query("
+            SELECT COUNT(*) AS cnt
+            FROM tb_menu m
+            INNER JOIN user_hak_akses h ON m.id_menu = h.id_menu AND h.id_user_level = ?
+            WHERE m.parent_id = ? AND h.flag_view = 1
+        ", [$lvlId, $parentId])->getRowArray();
+        $parentView = ((int) ($row['cnt'] ?? 0)) > 0 ? 1 : 0;
+
+        $pRow = $this->db->table('user_hak_akses')
+            ->where('id_user_level', $lvlId)
+            ->where('id_menu', $parentId)
+            ->get()->getRowArray();
+        if ($pRow) {
+            $this->db->table('user_hak_akses')
+                ->where('id_user_level', $lvlId)
+                ->where('id_menu', $parentId)
+                ->update(['flag_view' => $parentView]);
+        } elseif ($parentView === 1) {
+            $this->db->table('user_hak_akses')->insert([
+                'id_user_level' => $lvlId,
+                'id_menu'       => $parentId,
+                'flag_view'     => 1,
+                'flag_add'      => 0,
+                'flag_edit'     => 0,
+                'flag_delete'   => 0,
+            ]);
+        }
+    }
+
     public function saveHakAksesSingle($idUserLevel, $idMenu, $field, $value)
     {
         $validFields = ['flag_view', 'flag_add', 'flag_edit', 'flag_delete'];
         if (!in_array($field, $validFields, true)) {
-            return false;
+            throw new \InvalidArgumentException('Field hak akses tidak valid.');
+        }
+
+        $idMenu = (int) $idMenu;
+        if ($idMenu <= 0) {
+            throw new \InvalidArgumentException('ID Menu tidak valid.');
         }
 
         $resolvedLevelId = $this->resolveHakAksesUserLevelId($idUserLevel);
-        $targetLevels = array_unique([(int) $idUserLevel, $resolvedLevelId]);
-
+        $targetLevels = array_unique(array_filter([(int) $idUserLevel, $resolvedLevelId], static fn($v) => $v > 0));
         $val = $value ? 1 : 0;
+
         $menu = $this->db->table('tb_menu')->where('id_menu', $idMenu)->get()->getRowArray();
-
-        foreach ($targetLevels as $lvlId) {
-            if ($lvlId <= 0) {
-                continue;
-            }
-            $row = $this->db->table('user_hak_akses')
-                ->where('id_user_level', $lvlId)
-                ->where('id_menu', $idMenu)
-                ->get()->getRowArray();
-
-            if ($row) {
-                $this->db->table('user_hak_akses')
-                    ->where('id_user_level', $lvlId)
-                    ->where('id_menu', $idMenu)
-                    ->update([$field => $val]);
-            } else {
-                $insertData = [
-                    'id_user_level' => $lvlId,
-                    'id_menu'       => $idMenu,
-                    'flag_view'     => 0,
-                    'flag_add'      => 0,
-                    'flag_edit'     => 0,
-                    'flag_delete'   => 0,
-                ];
-                $insertData[$field] = $val;
-                $this->db->table('user_hak_akses')->insert($insertData);
-            }
-
-            // If enabling view on child, also ensure parent menu has flag_view = 1
-            if ($field === 'flag_view' && $val === 1 && $menu && !empty($menu['parent_id'])) {
-                $pRow = $this->db->table('user_hak_akses')
-                    ->where('id_user_level', $lvlId)
-                    ->where('id_menu', $menu['parent_id'])
-                    ->get()->getRowArray();
-                if ($pRow) {
-                    $this->db->table('user_hak_akses')
-                        ->where('id_user_level', $lvlId)
-                        ->where('id_menu', $menu['parent_id'])
-                        ->update(['flag_view' => 1]);
-                } else {
-                    $this->db->table('user_hak_akses')->insert([
-                        'id_user_level' => $lvlId,
-                        'id_menu'       => $menu['parent_id'],
-                        'flag_view'     => 1,
-                        'flag_add'      => 0,
-                        'flag_edit'     => 0,
-                        'flag_delete'   => 0,
-                    ]);
-                }
-            }
+        if (!$menu) {
+            throw new \DomainException('Menu tidak ditemukan.', 404);
         }
 
-        return true;
-    }
-
-    public function saveHakAksesBatch($idUserLevel, $items)
-    {
-        $resolvedLevelId = $this->resolveHakAksesUserLevelId($idUserLevel);
-        $targetLevels = array_unique([(int) $idUserLevel, $resolvedLevelId]);
-
-        foreach ($items as $item) {
-            $idMenu = (int) ($item['id_menu'] ?? 0);
-            if ($idMenu <= 0) {
-                continue;
-            }
-            $flagView = !empty($item['flag_view']) ? 1 : 0;
-            $flagAdd = isset($item['flag_add']) ? (!empty($item['flag_add']) ? 1 : 0) : $flagView;
-            $flagEdit = isset($item['flag_edit']) ? (!empty($item['flag_edit']) ? 1 : 0) : $flagView;
-            $flagDelete = isset($item['flag_delete']) ? (!empty($item['flag_delete']) ? 1 : 0) : $flagView;
-
-            $menu = $this->db->table('tb_menu')->where('id_menu', $idMenu)->get()->getRowArray();
-
+        $this->db->transBegin();
+        try {
             foreach ($targetLevels as $lvlId) {
-                if ($lvlId <= 0) {
-                    continue;
-                }
                 $row = $this->db->table('user_hak_akses')
                     ->where('id_user_level', $lvlId)
                     ->where('id_menu', $idMenu)
@@ -725,48 +845,119 @@ class MKonfigurasi extends Model
                     $this->db->table('user_hak_akses')
                         ->where('id_user_level', $lvlId)
                         ->where('id_menu', $idMenu)
-                        ->update([
-                            'flag_view'   => $flagView,
-                            'flag_add'    => $flagAdd,
-                            'flag_edit'   => $flagEdit,
-                            'flag_delete' => $flagDelete,
-                        ]);
+                        ->update([$field => $val]);
                 } else {
-                    $this->db->table('user_hak_akses')->insert([
+                    $insertData = [
                         'id_user_level' => $lvlId,
                         'id_menu'       => $idMenu,
-                        'flag_view'     => $flagView,
-                        'flag_add'      => $flagAdd,
-                        'flag_edit'     => $flagEdit,
-                        'flag_delete'   => $flagDelete,
-                    ]);
+                        'flag_view'     => 0,
+                        'flag_add'      => 0,
+                        'flag_edit'     => 0,
+                        'flag_delete'   => 0,
+                    ];
+                    $insertData[$field] = $val;
+                    $this->db->table('user_hak_akses')->insert($insertData);
                 }
 
-                // Sync parent view
-                if ($flagView === 1 && $menu && !empty($menu['parent_id'])) {
-                    $pRow = $this->db->table('user_hak_akses')
+                if ($field === 'flag_view' && !empty($menu['parent_id'])) {
+                    $this->syncParentHakAksesView((int) $lvlId, (int) $menu['parent_id']);
+                }
+            }
+
+            $this->db->transCommit();
+            return true;
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
+    }
+
+    public function saveHakAksesBatch($idUserLevel, $items): int
+    {
+        if (!is_array($items) || count($items) > 500) {
+            throw new \InvalidArgumentException('Data batch hak akses tidak valid (maksimal 500 item).');
+        }
+
+        $resolvedLevelId = $this->resolveHakAksesUserLevelId($idUserLevel);
+        $targetLevels = array_unique(array_filter([(int) $idUserLevel, $resolvedLevelId], static fn($v) => $v > 0));
+
+        $menuIds = [];
+        foreach ($items as $item) {
+            $idMenu = (int) ($item['id_menu'] ?? 0);
+            if ($idMenu > 0) {
+                $menuIds[$idMenu] = $idMenu;
+            }
+        }
+        $menuById = [];
+        if (!empty($menuIds)) {
+            $menuRows = $this->db->table('tb_menu')->whereIn('id_menu', array_values($menuIds))->get()->getResultArray();
+            foreach ($menuRows as $mr) {
+                $menuById[(int) $mr['id_menu']] = $mr;
+            }
+        }
+
+        $this->db->transBegin();
+        try {
+            $savedCount = 0;
+            $parentIds = [];
+            foreach ($items as $item) {
+                $idMenu = (int) ($item['id_menu'] ?? 0);
+                if ($idMenu <= 0 || !isset($menuById[$idMenu])) {
+                    throw new \InvalidArgumentException('Item batch mengandung ID Menu yang tidak valid: ' . $idMenu);
+                }
+
+                $flagView = !empty($item['flag_view']) ? 1 : 0;
+                $flagAdd = isset($item['flag_add']) ? (!empty($item['flag_add']) ? 1 : 0) : $flagView;
+                $flagEdit = isset($item['flag_edit']) ? (!empty($item['flag_edit']) ? 1 : 0) : $flagView;
+                $flagDelete = isset($item['flag_delete']) ? (!empty($item['flag_delete']) ? 1 : 0) : $flagView;
+
+                $menu = $menuById[$idMenu];
+                if (!empty($menu['parent_id'])) {
+                    $parentIds[(int) $menu['parent_id']] = true;
+                }
+
+                foreach ($targetLevels as $lvlId) {
+                    $row = $this->db->table('user_hak_akses')
                         ->where('id_user_level', $lvlId)
-                        ->where('id_menu', $menu['parent_id'])
+                        ->where('id_menu', $idMenu)
                         ->get()->getRowArray();
-                    if ($pRow) {
+
+                    if ($row) {
                         $this->db->table('user_hak_akses')
                             ->where('id_user_level', $lvlId)
-                            ->where('id_menu', $menu['parent_id'])
-                            ->update(['flag_view' => 1]);
+                            ->where('id_menu', $idMenu)
+                            ->update([
+                                'flag_view'   => $flagView,
+                                'flag_add'    => $flagAdd,
+                                'flag_edit'   => $flagEdit,
+                                'flag_delete' => $flagDelete,
+                            ]);
                     } else {
                         $this->db->table('user_hak_akses')->insert([
                             'id_user_level' => $lvlId,
-                            'id_menu'       => $menu['parent_id'],
-                            'flag_view'     => 1,
-                            'flag_add'      => 0,
-                            'flag_edit'     => 0,
-                            'flag_delete'   => 0,
+                            'id_menu'       => $idMenu,
+                            'flag_view'     => $flagView,
+                            'flag_add'      => $flagAdd,
+                            'flag_edit'     => $flagEdit,
+                            'flag_delete'   => $flagDelete,
                         ]);
                     }
                 }
+                $savedCount++;
             }
+
+            foreach ($targetLevels as $lvlId) {
+                foreach (array_keys($parentIds) as $parentId) {
+                    $this->syncParentHakAksesView((int) $lvlId, (int) $parentId);
+                }
+            }
+
+            $this->db->transCommit();
+            return $savedCount;
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
         }
-        return true;
     }
 
     /* ============================================================
@@ -775,19 +966,37 @@ class MKonfigurasi extends Model
 
     private const STANDARISASI_EXT_KEY = 'KONFIG_STANDARISASI_EXT';
 
-    private function normalizeTimeValue(?string $raw): string
+    private function normalizeTimeValue(?string $raw, bool $strict = false): string
     {
         $val = trim((string) $raw);
         if ($val === '') {
             return '00:00:00';
         }
         if (preg_match('/^(\d{1,2}):(\d{2})$/', $val, $m)) {
-            $h = str_pad($m[1], 2, '0', STR_PAD_LEFT);
-            return "{$h}:{$m[2]}:00";
+            $h = (int) $m[1];
+            $i = (int) $m[2];
+            if ($h >= 0 && $h <= 23 && $i >= 0 && $i <= 59) {
+                return sprintf('%02d:%02d:00', $h, $i);
+            }
+            if ($strict) {
+                throw new \InvalidArgumentException('Format jam tidak valid (00:00 - 23:59).');
+            }
+            return '00:00:00';
         }
         if (preg_match('/^(\d{1,2}):(\d{2}):(\d{2})$/', $val, $m)) {
-            $h = str_pad($m[1], 2, '0', STR_PAD_LEFT);
-            return "{$h}:{$m[2]}:{$m[3]}";
+            $h = (int) $m[1];
+            $i = (int) $m[2];
+            $s = (int) $m[3];
+            if ($h >= 0 && $h <= 23 && $i >= 0 && $i <= 59 && $s >= 0 && $s <= 59) {
+                return sprintf('%02d:%02d:%02d', $h, $i, $s);
+            }
+            if ($strict) {
+                throw new \InvalidArgumentException('Format jam tidak valid (00:00:00 - 23:59:59).');
+            }
+            return '00:00:00';
+        }
+        if ($strict) {
+            throw new \InvalidArgumentException('Format jam tidak valid.');
         }
         return '00:00:00';
     }
@@ -872,93 +1081,144 @@ class MKonfigurasi extends Model
     public function saveStandarisasi($data)
     {
         $nama = trim((string) ($data['STANDARISASI'] ?? $data['standarisasi'] ?? $data['nama_standarisasi'] ?? ''));
+        if ($nama === '') {
+            throw new \InvalidArgumentException('Standarisasi wajib diisi.');
+        }
+
         $inisial = trim((string) ($data['PENDEK'] ?? $data['pendek'] ?? $data['INISIAL'] ?? $data['inisial'] ?? ''));
         if ($inisial === '') {
             $inisial = $nama;
         }
 
-        $jamMasuk = $this->normalizeTimeValue((string) ($data['JAM_MASUK'] ?? $data['jam_masuk'] ?? $data['jam_mulai'] ?? '00:00:00'));
-        $jamPulang = $this->normalizeTimeValue((string) ($data['JAM_PULANG'] ?? $data['jam_pulang'] ?? $data['jam_selesai'] ?? '00:00:00'));
+        $jamMasuk = $this->normalizeTimeValue((string) ($data['JAM_MASUK'] ?? $data['jam_masuk'] ?? $data['jam_mulai'] ?? '00:00:00'), true);
+        $jamPulang = $this->normalizeTimeValue((string) ($data['JAM_PULANG'] ?? $data['jam_pulang'] ?? $data['jam_selesai'] ?? '00:00:00'), true);
 
-        $tolRaw = $data['TOLERANSI_MENIT'] ?? $data['toleransi_menit'] ?? $data['TOLERANSI'] ?? $data['toleransi'] ?? 0;
-        $tolMenit = (int) preg_replace('/[^0-9]/', '', (string) $tolRaw);
+        $tolRaw = trim((string) ($data['TOLERANSI_MENIT'] ?? $data['toleransi_menit'] ?? $data['TOLERANSI'] ?? $data['toleransi'] ?? '0'));
+        if ($tolRaw === '') {
+            $tolMenit = 0;
+        } elseif (!preg_match('/^\d+$/', $tolRaw)) {
+            throw new \InvalidArgumentException('Toleransi harus berupa angka bulat non-negatif.');
+        } else {
+            $tolMenit = (int) $tolRaw;
+        }
+        if ($tolMenit < 0 || $tolMenit > 1440) {
+            throw new \InvalidArgumentException('Toleransi harus antara 0 sampai 1440 menit.');
+        }
+        $tolTime = sprintf('%02d:%02d:00', intdiv($tolMenit, 60), $tolMenit % 60);
 
         $kdKelompokRaw = trim((string) ($data['KD_KELOMPOK'] ?? $data['kd_kelompok'] ?? '0'));
-        $kdKelompok = ($kdKelompokRaw !== '' && is_numeric($kdKelompokRaw)) ? (int) $kdKelompokRaw : 0;
-
-        $stanData = [
-            'STANDARISASI'     => mb_substr($nama, 0, 100),
-            'KD_KELOMPOK'      => $kdKelompok,
-            'JAM_MASUK'        => $jamMasuk,
-            'JAM_PULANG'       => $jamPulang,
-            'TOLERANSI'        => '00:00:00',
-            'PENDEK'           => mb_substr($inisial, 0, 20),
-            'TOTAL_JAM'        => null,
-            'STATUS_LIBUR'     => (int) ($data['STATUS_LIBUR'] ?? 0),
-            'TOLERANSI_MENIT'  => $tolMenit,
-            'TOLERANSI_MASUK'  => (int) ($data['TOLERANSI_MASUK'] ?? 1000000000),
-            'TOLERANSI_PULANG' => (int) ($data['TOLERANSI_PULANG'] ?? 1000000000),
-        ];
+        if ($kdKelompokRaw !== '' && !is_numeric($kdKelompokRaw)) {
+            throw new \InvalidArgumentException('Kode kelompok tidak valid.');
+        }
+        $kdKelompok = (int) $kdKelompokRaw;
 
         $id = trim((string) ($data['KD_STANDARISASI'] ?? $data['kd_standarisasi'] ?? $data['id_standarisasi'] ?? $data['id'] ?? ''));
-        if ($id !== '' && $id !== '0') {
-            $this->db->table('standarisasi')->where('KD_STANDARISASI', $id)->update($stanData);
-            $targetKd = $id;
-        } else {
-            $maxRow = $this->db->query("SELECT MAX(CAST(KD_STANDARISASI AS UNSIGNED)) AS max_kd FROM standarisasi")->getRowArray();
-            $nextKd = ((int) ($maxRow['max_kd'] ?? 0)) + 1;
-            $stanData['KD_STANDARISASI'] = $nextKd;
-            $this->db->table('standarisasi')->insert($stanData);
-            $targetKd = (string) $nextKd;
-        }
 
-        // Sync full Inisial in map_konfig if > 20 chars
-        $existingExt = $this->db->table('map_konfig')
-            ->where('bagian', self::STANDARISASI_EXT_KEY)
-            ->where('f1', (string) $targetKd)
-            ->get()
-            ->getRowArray();
+        $this->db->transBegin();
+        try {
+            $existingRow = null;
+            if ($id !== '' && $id !== '0') {
+                $existingRow = $this->db->table('standarisasi')->where('KD_STANDARISASI', $id)->get()->getRowArray();
+                if (!$existingRow) {
+                    throw new \DomainException('Data standarisasi tidak ditemukan.', 404);
+                }
+            }
 
-        if (mb_strlen($inisial) > 20) {
-            if ($existingExt) {
+            $stanData = [
+                'STANDARISASI'     => mb_substr($nama, 0, 100),
+                'KD_KELOMPOK'      => $kdKelompok,
+                'JAM_MASUK'        => $jamMasuk,
+                'JAM_PULANG'       => $jamPulang,
+                'TOLERANSI'        => $tolTime,
+                'PENDEK'           => mb_substr($inisial, 0, 20),
+                'TOTAL_JAM'        => array_key_exists('TOTAL_JAM', $data) ? $data['TOTAL_JAM'] : ($existingRow['TOTAL_JAM'] ?? null),
+                'STATUS_LIBUR'     => array_key_exists('STATUS_LIBUR', $data) ? (int) $data['STATUS_LIBUR'] : (int) ($existingRow['STATUS_LIBUR'] ?? 0),
+                'TOLERANSI_MENIT'  => $tolMenit,
+                'TOLERANSI_MASUK'  => array_key_exists('TOLERANSI_MASUK', $data) ? (int) $data['TOLERANSI_MASUK'] : (int) ($existingRow['TOLERANSI_MASUK'] ?? 1000000000),
+                'TOLERANSI_PULANG' => array_key_exists('TOLERANSI_PULANG', $data) ? (int) $data['TOLERANSI_PULANG'] : (int) ($existingRow['TOLERANSI_PULANG'] ?? 1000000000),
+            ];
+
+            if ($existingRow) {
+                $this->db->table('standarisasi')->where('KD_STANDARISASI', $id)->update($stanData);
+                $targetKd = $id;
+            } else {
+                $maxRow = $this->db->query("SELECT COALESCE(MAX(CAST(KD_STANDARISASI AS UNSIGNED)), 0) AS max_kd FROM standarisasi FOR UPDATE")->getRowArray();
+                $nextKd = ((int) ($maxRow['max_kd'] ?? 0)) + 1;
+                $stanData['KD_STANDARISASI'] = $nextKd;
+                $this->db->table('standarisasi')->insert($stanData);
+                $targetKd = (string) $nextKd;
+            }
+
+            $existingExt = $this->db->table('map_konfig')
+                ->where('bagian', self::STANDARISASI_EXT_KEY)
+                ->where('f1', (string) $targetKd)
+                ->get()
+                ->getRowArray();
+
+            if (mb_strlen($inisial) > 20) {
+                if ($existingExt) {
+                    $this->db->table('map_konfig')
+                        ->where('no', $existingExt['no'])
+                        ->update(['nama' => $inisial, 'status' => '1']);
+                } else {
+                    $maxNoRow = $this->db->query('SELECT COALESCE(MAX(no), 0) AS max_no FROM map_konfig FOR UPDATE')->getRowArray();
+                    $nextNo = ((int) ($maxNoRow['max_no'] ?? 0)) + 1;
+                    $this->db->table('map_konfig')->insert([
+                        'no'     => $nextNo,
+                        'bagian' => self::STANDARISASI_EXT_KEY,
+                        'nama'   => $inisial,
+                        'f1'     => (string) $targetKd,
+                        'f2'     => '',
+                        'f3'     => '',
+                        'f4'     => '',
+                        'status' => '1',
+                    ]);
+                }
+            } elseif ($existingExt) {
                 $this->db->table('map_konfig')
                     ->where('no', $existingExt['no'])
-                    ->update(['nama' => $inisial, 'status' => '1']);
-            } else {
-                $maxNoRow = $this->db->table('map_konfig')->selectMax('no', 'max_no')->get()->getRowArray();
-                $nextNo = ((int) ($maxNoRow['max_no'] ?? 0)) + 1;
-                $this->db->table('map_konfig')->insert([
-                    'no'     => $nextNo,
-                    'bagian' => self::STANDARISASI_EXT_KEY,
-                    'nama'   => $inisial,
-                    'f1'     => (string) $targetKd,
-                    'f2'     => '',
-                    'f3'     => '',
-                    'f4'     => '',
-                    'status' => '1',
-                ]);
+                    ->delete();
             }
-        } elseif ($existingExt) {
-            $this->db->table('map_konfig')
-                ->where('no', $existingExt['no'])
-                ->delete();
-        }
 
-        return $targetKd;
+            $this->db->transCommit();
+            return $targetKd;
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
     }
 
     public function deleteStandarisasi($id)
     {
         $id = trim((string) $id);
         if ($id === '') {
-            return false;
+            throw new \InvalidArgumentException('Kode Standarisasi wajib diisi.');
         }
-        $this->db->table('map_konfig')
-            ->where('bagian', self::STANDARISASI_EXT_KEY)
-            ->where('f1', $id)
-            ->delete();
-        $this->db->table('standarisasi')->where('KD_STANDARISASI', $id)->delete();
-        return $this->db->affectedRows() > 0;
+
+        $this->db->transBegin();
+        try {
+            $exists = $this->db->table('standarisasi')->where('KD_STANDARISASI', $id)->countAllResults();
+            if ($exists === 0) {
+                throw new \DomainException('Data standarisasi tidak ditemukan.', 404);
+            }
+
+            $usedAdmin = $this->db->table('jadwal_administrasi')->where('KD_STANDARISASI', $id)->countAllResults();
+            $usedTarget = $this->db->table('target')->where('KD_STANDARISASI', $id)->countAllResults();
+            if ($usedAdmin > 0 || $usedTarget > 0) {
+                throw new \DomainException('Standarisasi masih digunakan pada jadwal administrasi atau target jam kerja.', 409);
+            }
+
+            $this->db->table('map_konfig')
+                ->where('bagian', self::STANDARISASI_EXT_KEY)
+                ->where('f1', $id)
+                ->delete();
+            $this->db->table('standarisasi')->where('KD_STANDARISASI', $id)->delete();
+            $this->db->transCommit();
+            return true;
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
     }
 
     /* ============================================================
@@ -1031,10 +1291,17 @@ class MKonfigurasi extends Model
     public function saveJadwalAdministrasi($data)
     {
         $hari = trim((string) ($data['HARI'] ?? $data['hari'] ?? ''));
-        $jamMasuk = $this->normalizeTimeValue((string) ($data['JAM_MASUK'] ?? $data['jam_masuk'] ?? '00:00:00'));
-        $jamPulang = $this->normalizeTimeValue((string) ($data['JAM_PULANG'] ?? $data['jam_pulang'] ?? '00:00:00'));
+        if ($hari === '') {
+            throw new \InvalidArgumentException('Hari wajib diisi.');
+        }
+
+        $jamMasuk = $this->normalizeTimeValue((string) ($data['JAM_MASUK'] ?? $data['jam_masuk'] ?? '00:00:00'), true);
+        $jamPulang = $this->normalizeTimeValue((string) ($data['JAM_PULANG'] ?? $data['jam_pulang'] ?? '00:00:00'), true);
         $kdStandarisasiRaw = trim((string) ($data['KD_STANDARISASI'] ?? $data['kd_standarisasi'] ?? $data['shift'] ?? '0'));
-        $kdStandarisasi = ($kdStandarisasiRaw !== '' && is_numeric($kdStandarisasiRaw)) ? (int) $kdStandarisasiRaw : 0;
+        if ($kdStandarisasiRaw === '' || !is_numeric($kdStandarisasiRaw) || (int) $kdStandarisasiRaw <= 0) {
+            throw new \InvalidArgumentException('Shift standarisasi wajib dipilih.');
+        }
+        $kdStandarisasi = (int) $kdStandarisasiRaw;
 
         $jadwalData = [
             'HARI'            => mb_substr($hari, 0, 15),
@@ -1044,65 +1311,93 @@ class MKonfigurasi extends Model
         ];
 
         $id = (int) ($data['ID'] ?? $data['id'] ?? 0);
-        if ($id > 0) {
-            $this->db->table('jadwal_administrasi')->where('ID', $id)->update($jadwalData);
-            $targetId = $id;
-        } else {
-            $this->db->table('jadwal_administrasi')->insert($jadwalData);
-            $targetId = (int) $this->db->insertID();
-            if ($targetId <= 0) {
-                $maxRow = $this->db->table('jadwal_administrasi')->selectMax('ID', 'max_id')->get()->getRowArray();
-                $targetId = (int) ($maxRow['max_id'] ?? 1);
+
+        $this->db->transBegin();
+        try {
+            $shiftExists = $this->db->table('standarisasi')->where('KD_STANDARISASI', $kdStandarisasi)->countAllResults();
+            if ($shiftExists === 0) {
+                throw new \InvalidArgumentException('Shift standarisasi tidak ditemukan.');
             }
-        }
 
-        // Sync full Hari in map_konfig if > 15 chars
-        $existingExt = $this->db->table('map_konfig')
-            ->where('bagian', self::JADWAL_ADMIN_EXT_KEY)
-            ->where('f1', (string) $targetId)
-            ->get()
-            ->getRowArray();
+            if ($id > 0) {
+                $existingRow = $this->db->table('jadwal_administrasi')->where('ID', $id)->get()->getRowArray();
+                if (!$existingRow) {
+                    throw new \DomainException('Data standarisasi administrasi tidak ditemukan.', 404);
+                }
+                $this->db->table('jadwal_administrasi')->where('ID', $id)->update($jadwalData);
+                $targetId = $id;
+            } else {
+                $this->db->table('jadwal_administrasi')->insert($jadwalData);
+                $targetId = (int) $this->db->insertID();
+                if ($targetId <= 0) {
+                    $maxRow = $this->db->query('SELECT COALESCE(MAX(ID), 1) AS max_id FROM jadwal_administrasi FOR UPDATE')->getRowArray();
+                    $targetId = (int) ($maxRow['max_id'] ?? 1);
+                }
+            }
 
-        if (mb_strlen($hari) > 15) {
-            if ($existingExt) {
+            $existingExt = $this->db->table('map_konfig')
+                ->where('bagian', self::JADWAL_ADMIN_EXT_KEY)
+                ->where('f1', (string) $targetId)
+                ->get()
+                ->getRowArray();
+
+            if (mb_strlen($hari) > 15) {
+                if ($existingExt) {
+                    $this->db->table('map_konfig')
+                        ->where('no', $existingExt['no'])
+                        ->update(['nama' => $hari, 'status' => '1']);
+                } else {
+                    $maxNoRow = $this->db->query('SELECT COALESCE(MAX(no), 0) AS max_no FROM map_konfig FOR UPDATE')->getRowArray();
+                    $nextNo = ((int) ($maxNoRow['max_no'] ?? 0)) + 1;
+                    $this->db->table('map_konfig')->insert([
+                        'no'     => $nextNo,
+                        'bagian' => self::JADWAL_ADMIN_EXT_KEY,
+                        'nama'   => $hari,
+                        'f1'     => (string) $targetId,
+                        'f2'     => '',
+                        'f3'     => '',
+                        'f4'     => '',
+                        'status' => '1',
+                    ]);
+                }
+            } elseif ($existingExt) {
                 $this->db->table('map_konfig')
                     ->where('no', $existingExt['no'])
-                    ->update(['nama' => $hari, 'status' => '1']);
-            } else {
-                $maxNoRow = $this->db->table('map_konfig')->selectMax('no', 'max_no')->get()->getRowArray();
-                $nextNo = ((int) ($maxNoRow['max_no'] ?? 0)) + 1;
-                $this->db->table('map_konfig')->insert([
-                    'no'     => $nextNo,
-                    'bagian' => self::JADWAL_ADMIN_EXT_KEY,
-                    'nama'   => $hari,
-                    'f1'     => (string) $targetId,
-                    'f2'     => '',
-                    'f3'     => '',
-                    'f4'     => '',
-                    'status' => '1',
-                ]);
+                    ->delete();
             }
-        } elseif ($existingExt) {
-            $this->db->table('map_konfig')
-                ->where('no', $existingExt['no'])
-                ->delete();
-        }
 
-        return $targetId;
+            $this->db->transCommit();
+            return $targetId;
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
     }
 
     public function deleteJadwalAdministrasi($id)
     {
         $id = (int) $id;
         if ($id <= 0) {
-            return false;
+            throw new \InvalidArgumentException('ID Standarisasi Administrasi wajib diisi.');
         }
-        $this->db->table('map_konfig')
-            ->where('bagian', self::JADWAL_ADMIN_EXT_KEY)
-            ->where('f1', (string) $id)
-            ->delete();
-        $this->db->table('jadwal_administrasi')->where('ID', $id)->delete();
-        return $this->db->affectedRows() > 0;
+
+        $this->db->transBegin();
+        try {
+            $exists = $this->db->table('jadwal_administrasi')->where('ID', $id)->countAllResults();
+            if ($exists === 0) {
+                throw new \DomainException('Data standarisasi administrasi tidak ditemukan.', 404);
+            }
+            $this->db->table('map_konfig')
+                ->where('bagian', self::JADWAL_ADMIN_EXT_KEY)
+                ->where('f1', (string) $id)
+                ->delete();
+            $this->db->table('jadwal_administrasi')->where('ID', $id)->delete();
+            $this->db->transCommit();
+            return true;
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
     }
 
     /* ============================================================
@@ -1120,23 +1415,48 @@ class MKonfigurasi extends Model
 
     public function saveTarget($data)
     {
+        $kdStandarisasi = (int) ($data['KD_STANDARISASI'] ?? 0);
+        if ($kdStandarisasi <= 0) {
+            throw new \InvalidArgumentException('Shift standarisasi tidak valid.');
+        }
+        $targetRaw = $data['TARGET'] ?? null;
+        if ($targetRaw === null || trim((string) $targetRaw) === '' || !is_numeric($targetRaw) || (float) $targetRaw < 0) {
+            throw new \InvalidArgumentException('Target jam kerja harus berupa angka >= 0.');
+        }
+
+        $shiftExists = $this->db->table('standarisasi')->where('KD_STANDARISASI', $kdStandarisasi)->countAllResults();
+        if ($shiftExists === 0) {
+            throw new \InvalidArgumentException('Shift standarisasi tidak ditemukan.');
+        }
+
         $targetData = [
-            'KD_STANDARISASI' => $data['KD_STANDARISASI'],
-            'TARGET' => $data['TARGET']
+            'KD_STANDARISASI' => $kdStandarisasi,
+            'TARGET'          => $targetRaw,
         ];
 
-        if (!empty($data['KD_TARGET'])) {
-            $this->db->table('target')->where('KD_TARGET', $data['KD_TARGET'])->update($targetData);
-            return $data['KD_TARGET'];
-        } else {
-            $this->db->table('target')->insert($targetData);
-            return $this->db->insertID();
+        $kdTarget = !empty($data['KD_TARGET']) ? (int) $data['KD_TARGET'] : 0;
+        if ($kdTarget > 0) {
+            $exists = $this->db->table('target')->where('KD_TARGET', $kdTarget)->countAllResults();
+            if ($exists === 0) {
+                throw new \DomainException('Data target tidak ditemukan.', 404);
+            }
+            $this->db->table('target')->where('KD_TARGET', $kdTarget)->update($targetData);
+            return $kdTarget;
         }
+
+        $this->db->table('target')->insert($targetData);
+        return (int) $this->db->insertID();
     }
 
     public function deleteTarget($id)
     {
-        return $this->db->table('target')->where('KD_TARGET', $id)->delete();
+        $id = (int) $id;
+        $exists = $this->db->table('target')->where('KD_TARGET', $id)->countAllResults();
+        if ($exists === 0) {
+            throw new \DomainException('Data target tidak ditemukan.', 404);
+        }
+        $this->db->table('target')->where('KD_TARGET', $id)->delete();
+        return $this->db->affectedRows() > 0;
     }
 
     /* ============================================================
@@ -1150,19 +1470,29 @@ class MKonfigurasi extends Model
 
     public function saveSetting($data)
     {
+        $id = !empty($data['id']) ? (int) $data['id'] : 0;
+        $komponen = trim((string) ($data['komponen'] ?? ''));
+        if ($id <= 0 && $komponen === '') {
+            throw new \InvalidArgumentException('ID atau komponen setting wajib diisi.');
+        }
+
+        $builder = $this->db->table('setting');
+        $existing = $id > 0
+            ? $builder->where('id', $id)->get()->getRowArray()
+            : $builder->where('komponen', $komponen)->get()->getRowArray();
+
+        if (!$existing) {
+            throw new \DomainException('Data setting tidak ditemukan.', 404);
+        }
+
         $updateData = [
-            'setting' => $data['setting'] ?? '',
-            'setting2' => $data['setting2'] ?? '',
-            'parameter' => $data['parameter'] ?? '',
-            'aktif' => $data['aktif'] ?? 1
+            'setting'   => array_key_exists('setting', $data) ? $data['setting'] : ($existing['setting'] ?? ''),
+            'setting2'  => array_key_exists('setting2', $data) ? $data['setting2'] : ($existing['setting2'] ?? ''),
+            'parameter' => array_key_exists('parameter', $data) ? $data['parameter'] : ($existing['parameter'] ?? ''),
+            'aktif'     => array_key_exists('aktif', $data) ? ((int) $data['aktif'] ? 1 : 0) : (int) ($existing['aktif'] ?? 1),
         ];
 
-        if (!empty($data['id'])) {
-            return $this->db->table('setting')->where('id', $data['id'])->update($updateData);
-        } else if (!empty($data['komponen'])) {
-            return $this->db->table('setting')->where('komponen', $data['komponen'])->update($updateData);
-        }
-        return false;
+        return $this->db->table('setting')->where('id', (int) $existing['id'])->update($updateData);
     }
 
     /* ============================================================
@@ -1176,7 +1506,8 @@ class MKonfigurasi extends Model
             ->join('pegawai p1', 'r.nip = p1.NIP', 'left')
             ->join('pegawai p2', 'r.nip_atasan = p2.NIP', 'left');
 
-        if (!empty($search)) {
+        $search = trim((string) $search);
+        if ($search !== '') {
             $builder->groupStart()
                 ->like('p1.NAMA', $search)
                 ->orLike('p2.NAMA', $search)
@@ -1188,54 +1519,124 @@ class MKonfigurasi extends Model
         $totalBuilder = clone $builder;
         $total = $totalBuilder->countAllResults();
 
+        $page = max(1, (int) $page);
+        $perPage = max(1, (int) $perPage);
         $offset = ($page - 1) * $perPage;
         $routes = $builder->orderBy('r.id_route', 'DESC')->limit($perPage, $offset)->get()->getResultArray();
 
         return [
             'routes' => $routes,
             'total' => $total,
-            'page' => (int)$page,
-            'perPage' => (int)$perPage
+            'page' => $page,
+            'perPage' => $perPage
         ];
     }
 
     public function saveApprovalRoute($data)
     {
+        $nip = trim((string) ($data['nip'] ?? ''));
+        $nipAtasan = trim((string) ($data['nip_atasan'] ?? ''));
+        if ($nip === '' || $nipAtasan === '') {
+            throw new \InvalidArgumentException('Pegawai dan Atasan wajib dipilih.');
+        }
+        if ($nip === $nipAtasan) {
+            throw new \InvalidArgumentException('Pegawai dan Atasan tidak boleh sama.');
+        }
+
+        $levelRaw = $data['level_atasan'] ?? 1;
+        $levelAtasan = filter_var($levelRaw, FILTER_VALIDATE_INT);
+        if ($levelAtasan === false || $levelAtasan < 1 || $levelAtasan > 10) {
+            throw new \InvalidArgumentException('Level atasan harus bernilai 1 sampai 10.');
+        }
+
         $routeData = [
-            'nip' => $data['nip'],
-            'nip_atasan' => $data['nip_atasan'],
-            'level_atasan' => $data['level_atasan'] ?? 1
+            'nip'          => $nip,
+            'nip_atasan'   => $nipAtasan,
+            'level_atasan' => $levelAtasan,
         ];
 
-        if (!empty($data['id_route'])) {
-            $this->db->table('ekinerja_route_approval')->where('id_route', $data['id_route'])->update($routeData);
-            $id = $data['id_route'];
-        } else {
-            $this->db->table('ekinerja_route_approval')->insert($routeData);
-            $id = $this->db->insertID();
-        }
+        $idRoute = !empty($data['id_route']) ? (int) $data['id_route'] : 0;
 
-        // Also sync to tb_approval_config
-        $existsConfig = $this->db->table('tb_approval_config')->where('ID_PEGAWAI', $data['nip'])->get()->getRowArray();
-        if ($existsConfig) {
-            $this->db->table('tb_approval_config')->where('ID_PEGAWAI', $data['nip'])->update(['ID_ATASAN' => $data['nip_atasan']]);
-        } else {
-            $this->db->table('tb_approval_config')->insert([
-                'ID_PEGAWAI' => $data['nip'],
-                'ID_ATASAN' => $data['nip_atasan']
-            ]);
-        }
+        $this->db->transBegin();
+        try {
+            $pegExists = $this->db->table('pegawai')->where('NIP', $nip)->countAllResults();
+            $atasanExists = $this->db->table('pegawai')->where('NIP', $nipAtasan)->countAllResults();
+            if ($pegExists === 0 || $atasanExists === 0) {
+                throw new \InvalidArgumentException('Data Pegawai atau Atasan tidak ditemukan.');
+            }
 
-        return $id;
+            $dupBuilder = $this->db->table('ekinerja_route_approval')
+                ->where('nip', $nip)
+                ->where('level_atasan', $levelAtasan);
+            if ($idRoute > 0) {
+                $existingRoute = $this->db->table('ekinerja_route_approval')->where('id_route', $idRoute)->get()->getRowArray();
+                if (!$existingRoute) {
+                    throw new \DomainException('Routing approval tidak ditemukan.', 404);
+                }
+                $dupBuilder->where('id_route !=', $idRoute);
+            }
+            if ($dupBuilder->countAllResults() > 0) {
+                throw new \DomainException('Routing approval untuk pegawai dan level atasan tersebut sudah ada.', 409);
+            }
+
+            if ($idRoute > 0) {
+                $this->db->table('ekinerja_route_approval')->where('id_route', $idRoute)->update($routeData);
+                $id = $idRoute;
+            } else {
+                $this->db->table('ekinerja_route_approval')->insert($routeData);
+                $id = (int) $this->db->insertID();
+            }
+
+            $existsConfig = $this->db->table('tb_approval_config')->where('ID_PEGAWAI', $nip)->get()->getRowArray();
+            if ($existsConfig) {
+                if ((int) $levelAtasan === 1) {
+                    $this->db->table('tb_approval_config')->where('ID_PEGAWAI', $nip)->update(['ID_ATASAN' => $nipAtasan]);
+                }
+            } else {
+                $this->db->table('tb_approval_config')->insert([
+                    'ID_PEGAWAI' => $nip,
+                    'ID_ATASAN'  => $nipAtasan,
+                ]);
+            }
+
+            $this->db->transCommit();
+            return $id;
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
     }
 
     public function deleteApprovalRoute($id)
     {
-        $route = $this->db->table('ekinerja_route_approval')->where('id_route', $id)->get()->getRowArray();
-        if ($route) {
-            $this->db->table('tb_approval_config')->where('ID_PEGAWAI', $route['nip'])->delete();
-            return $this->db->table('ekinerja_route_approval')->where('id_route', $id)->delete();
+        $id = (int) $id;
+        $this->db->transBegin();
+        try {
+            $route = $this->db->table('ekinerja_route_approval')->where('id_route', $id)->get()->getRowArray();
+            if (!$route) {
+                throw new \DomainException('Routing approval tidak ditemukan.', 404);
+            }
+
+            $this->db->table('ekinerja_route_approval')->where('id_route', $id)->delete();
+
+            $remaining = $this->db->table('ekinerja_route_approval')
+                ->where('nip', $route['nip'])
+                ->orderBy('level_atasan', 'ASC')
+                ->orderBy('id_route', 'ASC')
+                ->get()->getRowArray();
+            if ($remaining) {
+                $this->db->table('tb_approval_config')
+                    ->where('ID_PEGAWAI', $route['nip'])
+                    ->update(['ID_ATASAN' => $remaining['nip_atasan']]);
+            } else {
+                $this->db->table('tb_approval_config')->where('ID_PEGAWAI', $route['nip'])->delete();
+            }
+
+            $this->db->transCommit();
+            return true;
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
         }
-        return false;
     }
 }

@@ -441,15 +441,15 @@ $routes->get('/payroll/detail/(:num)', 'Payroll::detail/$1');
 $routes->post('/payroll/generate', 'Payroll::generate');
 $routes->post('/payroll/save', 'Payroll::save');
 $routes->post('/payroll/approve', 'Payroll::approve');
-$routes->post('/payroll/delete', 'Payroll::delete');
-$routes->post('/payroll/delete/(:num)', 'Payroll::delete/$1');
+$routes->match(['post', 'delete'], '/payroll/delete', 'Payroll::delete');
+$routes->match(['post', 'delete'], '/payroll/delete/(:num)', 'Payroll::delete/$1');
 $routes->get('/payroll/rekap', 'Payroll::rekap');
 $routes->get('/payroll/rekap-gaji-pegawai', 'Payroll::rekapGajiPegawai');
-$routes->get('/payroll/rekap-gaji-pegawai/cetak', 'Payroll::cetakRekapGajiPegawai');
+$routes->match(['get', 'post'], '/payroll/rekap-gaji-pegawai/cetak', 'Payroll::cetakRekapGajiPegawai');
 $routes->get('/payroll/pegawai-by-bagian', 'Payroll::pegawaiByBagian');
 $routes->get('/payroll/pegawai-by-bagian/(:segment)', 'Payroll::pegawaiByBagian/$1');
 $routes->get('/absensi/gaji/rekap-gaji-pegawai', 'Payroll::rekapGajiPegawai');
-$routes->get('/absensi/gaji/rekap-gaji-pegawai/cetak', 'Payroll::cetakRekapGajiPegawai');
+$routes->match(['get', 'post'], '/absensi/gaji/rekap-gaji-pegawai/cetak', 'Payroll::cetakRekapGajiPegawai');
 $routes->get('/absensi/gaji/pegawai-by-bagian', 'Payroll::pegawaiByBagian');
 $routes->get('/absensi/gaji/pegawai-by-bagian/(:segment)', 'Payroll::pegawaiByBagian/$1');
 $routes->match(['get', 'post'], '/c_rekap_gaji_pegawai/tampil_grid', 'Payroll::rekapGajiPegawai');
@@ -461,31 +461,31 @@ $routes->get('/payroll/master-tarif', 'Payroll::masterTarif');
 $routes->post('/payroll/master-tarif/gaji', 'Payroll::saveTarifGaji');
 $routes->post('/payroll/master-tarif/umk', 'Payroll::saveTarifUmk');
 $routes->post('/payroll/master-tarif/potongan', 'Payroll::saveTarifPotongan');
-$routes->post('/payroll/master-tarif/potongan/delete', 'Payroll::deleteTarifPotongan');
-$routes->post('/payroll/master-tarif/potongan/delete/(:num)', 'Payroll::deleteTarifPotongan/$1');
+$routes->match(['post', 'delete'], '/payroll/master-tarif/potongan/delete', 'Payroll::deleteTarifPotongan');
+$routes->match(['post', 'delete'], '/payroll/master-tarif/potongan/delete/(:num)', 'Payroll::deleteTarifPotongan/$1');
 $routes->get('/payroll/koefisien-dasar-gaji', 'Payroll::koefisienDasarGaji');
 $routes->post('/payroll/koefisien-dasar-gaji/save', 'Payroll::saveKoefisienDasarGaji');
-$routes->post('/payroll/koefisien-dasar-gaji/delete', 'Payroll::deleteKoefisienDasarGaji');
-$routes->post('/payroll/koefisien-dasar-gaji/delete/(:num)', 'Payroll::deleteKoefisienDasarGaji/$1');
+$routes->match(['post', 'delete'], '/payroll/koefisien-dasar-gaji/delete', 'Payroll::deleteKoefisienDasarGaji');
+$routes->match(['post', 'delete'], '/payroll/koefisien-dasar-gaji/delete/(:num)', 'Payroll::deleteKoefisienDasarGaji/$1');
 $routes->get('/payroll/kenaikan-golongan/master', 'Payroll::kenaikanGolonganMaster');
 $routes->get('/payroll/kenaikan-golongan', 'Payroll::kenaikanGolongan');
 $routes->post('/payroll/kenaikan-golongan/save', 'Payroll::saveKenaikanGolongan');
-$routes->post('/payroll/kenaikan-golongan/delete', 'Payroll::deleteKenaikanGolongan');
-$routes->post('/payroll/kenaikan-golongan/delete/(:num)', 'Payroll::deleteKenaikanGolongan/$1');
+$routes->match(['post', 'delete'], '/payroll/kenaikan-golongan/delete', 'Payroll::deleteKenaikanGolongan');
+$routes->match(['post', 'delete'], '/payroll/kenaikan-golongan/delete/(:num)', 'Payroll::deleteKenaikanGolongan/$1');
 $routes->get('/payroll/potongan-gaji', 'Payroll::potonganGaji');
 $routes->post('/payroll/potongan-gaji/save', 'Payroll::savePotonganGaji');
-$routes->post('/payroll/potongan-gaji/delete', 'Payroll::deletePotonganGaji');
-$routes->post('/payroll/potongan-gaji/delete/(:num)', 'Payroll::deletePotonganGaji/$1');
+$routes->match(['post', 'delete'], '/payroll/potongan-gaji/delete', 'Payroll::deletePotonganGaji');
+$routes->match(['post', 'delete'], '/payroll/potongan-gaji/delete/(:num)', 'Payroll::deletePotonganGaji/$1');
 $routes->get('/payroll/tunjangan-gaji', 'Payroll::tunjanganGaji');
 $routes->post('/payroll/tunjangan-gaji/save', 'Payroll::saveTunjanganGaji');
-$routes->post('/payroll/tunjangan-gaji/delete', 'Payroll::deleteTunjanganGaji');
-$routes->post('/payroll/tunjangan-gaji/delete/(:num)', 'Payroll::deleteTunjanganGaji/$1');
+$routes->match(['post', 'delete'], '/payroll/tunjangan-gaji/delete', 'Payroll::deleteTunjanganGaji');
+$routes->match(['post', 'delete'], '/payroll/tunjangan-gaji/delete/(:num)', 'Payroll::deleteTunjanganGaji/$1');
 $routes->get('/payroll/resume-payroll', 'Payroll::resumePayroll');
 $routes->match(['get', 'post'], '/payroll/resume-payroll/cetak', 'Payroll::cetakResumePayroll');
 $routes->get('/payroll/remunerasi-index', 'Payroll::remunerasiIndex');
 $routes->post('/payroll/remunerasi-index/save', 'Payroll::saveRemunerasiIndex');
-$routes->post('/payroll/remunerasi-index/delete', 'Payroll::deleteRemunerasiIndex');
-$routes->post('/payroll/remunerasi-index/delete/(:num)', 'Payroll::deleteRemunerasiIndex/$1');
+$routes->match(['post', 'delete'], '/payroll/remunerasi-index/delete', 'Payroll::deleteRemunerasiIndex');
+$routes->match(['post', 'delete'], '/payroll/remunerasi-index/delete/(:num)', 'Payroll::deleteRemunerasiIndex/$1');
 $routes->get('/payroll/slip-gaji', 'Payroll::slipGaji');
 $routes->match(['get', 'post'], '/payroll/slip-gaji/cetak', 'Payroll::cetakSlipGaji');
 
@@ -504,8 +504,10 @@ $routes->post('/konfigurasi/users/delete/(:num)', 'Konfigurasi::deleteUser/$1');
 $routes->delete('/konfigurasi/users/delete/(:num)', 'Konfigurasi::deleteUser/$1');
 
 // Roles
+$routes->get('/konfigurasi/roles', 'Konfigurasi::getRoles');
 $routes->get('/konfigurasi/roles/list', 'Konfigurasi::getRoles');
 $routes->post('/konfigurasi/roles/save', 'Konfigurasi::saveRole');
+$routes->post('/konfigurasi/roles/delete', 'Konfigurasi::deleteRole');
 $routes->post('/konfigurasi/roles/delete/(:num)', 'Konfigurasi::deleteRole/$1');
 $routes->delete('/konfigurasi/roles/delete/(:num)', 'Konfigurasi::deleteRole/$1');
 
@@ -546,18 +548,23 @@ $routes->post('/konfigurasi/administrasi/delete/(:num)', 'Konfigurasi::deleteJad
 $routes->delete('/konfigurasi/administrasi/delete/(:num)', 'Konfigurasi::deleteJadwalAdministrasi/$1');
 
 // Target SKP
+$routes->get('/konfigurasi/target', 'Konfigurasi::getTarget');
 $routes->get('/konfigurasi/target/list', 'Konfigurasi::getTarget');
 $routes->post('/konfigurasi/target/save', 'Konfigurasi::saveTarget');
+$routes->post('/konfigurasi/target/delete', 'Konfigurasi::deleteTarget');
 $routes->post('/konfigurasi/target/delete/(:num)', 'Konfigurasi::deleteTarget/$1');
 $routes->delete('/konfigurasi/target/delete/(:num)', 'Konfigurasi::deleteTarget/$1');
 
 // Setting Pejabat
+$routes->get('/konfigurasi/settings', 'Konfigurasi::getSettings');
 $routes->get('/konfigurasi/settings/list', 'Konfigurasi::getSettings');
 $routes->post('/konfigurasi/settings/save', 'Konfigurasi::saveSetting');
 
 // Approval Routing
+$routes->get('/konfigurasi/approval', 'Konfigurasi::getApproval');
 $routes->get('/konfigurasi/approval/list', 'Konfigurasi::getApproval');
 $routes->post('/konfigurasi/approval/save', 'Konfigurasi::saveApproval');
+$routes->post('/konfigurasi/approval/delete', 'Konfigurasi::deleteApproval');
 $routes->post('/konfigurasi/approval/delete/(:num)', 'Konfigurasi::deleteApproval/$1');
 $routes->delete('/konfigurasi/approval/delete/(:num)', 'Konfigurasi::deleteApproval/$1');
 

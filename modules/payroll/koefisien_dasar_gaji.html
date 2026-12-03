@@ -293,11 +293,9 @@
       </div>
 
       <div class="kdg-form-body" id="kdgFormBody">
-        <input type="hidden" id="kdgEditId" value="">
-
         <div class="kdg-field">
           <label class="kdg-label" for="kdgDasarGaji">Dasar Gaji :</label>
-          <input type="text" class="kdg-input" id="kdgDasarGaji" placeholder="*Masukkan Dasar Gaji..." autocomplete="off">
+          <input type="text" class="kdg-input" id="kdgDasarGaji" maxlength="255" placeholder="*Masukkan Dasar Gaji..." autocomplete="off">
         </div>
 
         <div class="kdg-field">
@@ -327,7 +325,7 @@
                 <th style="width: 160px;">Kode</th>
                 <th>Dasar Gaji</th>
                 <th style="width: 260px;">Koefisien Dasar Gaji</th>
-                <th style="width: 110px; text-align: center;"></th>
+                <th style="width: 110px; text-align: center;">Aksi</th>
               </tr>
             </thead>
             <tbody id="kdgTableBody">
@@ -349,45 +347,9 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
 
   (function initKoefisienDasarGajiModule() {
-    const localLoader = new EvoLoader('kdgLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `kdgDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
     delete window.payroll_koefisien_dasar_gaji;
     delete document.payroll_koefisien_dasar_gaji;
@@ -399,13 +361,13 @@
       editId: 0,
       collapsed: false,
       isLoading: false,
-      isSaving: false
+      isSaving: false,
+      isDeleting: false
     };
 
     const elFormCard = document.getElementById('kdgFormCard');
     const elBtnCollapse = document.getElementById('kdgBtnCollapse');
     const elFormBody = document.getElementById('kdgFormBody');
-    const elEditId = document.getElementById('kdgEditId');
     const elDasarGaji = document.getElementById('kdgDasarGaji');
     const elKoefisien = document.getElementById('kdgKoefisien');
     const elBtnSubmit = document.getElementById('kdgBtnSubmit');
@@ -416,14 +378,7 @@
     const elPagination = document.getElementById('kdgPagination');
     const elPaginationInfo = document.getElementById('kdgPaginationInfo');
 
-    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    }[c]));
-
+    const escHtml = evoEscHtml;
     const numFmt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 6 });
     const fmtKoef = (v) => {
       const n = Number(v);
@@ -514,7 +469,6 @@
 
     function resetForm() {
       state.editId = 0;
-      elEditId.value = '';
       elDasarGaji.value = '';
       elKoefisien.value = '';
       elBtnSubmitLabel.textContent = 'Tambahkan';
@@ -523,6 +477,7 @@
     }
 
     function startEdit(id) {
+      if (state.isSaving || state.isDeleting) return;
       const row = state.rows.find((r) => Number(r.id) === id);
       if (!row) return;
 
@@ -533,7 +488,6 @@
       }
 
       state.editId = id;
-      elEditId.value = String(id);
       elDasarGaji.value = row.dasar_gaji || '';
       elKoefisien.value = row.koefisien_raw !== undefined ? String(row.koefisien_raw) : String(row.koefisien ?? '');
       elBtnSubmitLabel.textContent = 'Simpan';
@@ -543,14 +497,14 @@
       elDasarGaji.focus();
     }
 
-    async function loadData(resetPage = false) {
+    async function loadData(resetPage = false, throwOnError = false) {
       if (state.isLoading) return;
       state.isLoading = true;
       elTableBody.innerHTML = '<tr><td colspan="5" class="kdg-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data koefisien dasar gaji...</td></tr>';
 
       try {
         const res = await httpGet(`${config.api_url}/payroll/koefisien-dasar-gaji`);
-        if (!res || res.code !== 200) {
+        if (!res || Number(res.code) !== 200) {
           throw new Error(res?.message || 'Gagal memuat koefisien dasar gaji');
         }
 
@@ -564,18 +518,23 @@
         elTableBody.innerHTML = '<tr><td colspan="5" class="kdg-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data koefisien dasar gaji</td></tr>';
         elPagination.innerHTML = '';
         elPaginationInfo.textContent = 'Menampilkan 0 data';
-        throw err;
+        if (throwOnError) throw err;
       } finally {
         state.isLoading = false;
       }
     }
 
     async function saveRecord() {
-      if (state.isSaving) return;
+      if (state.isSaving || state.isDeleting) return;
 
       const dasarGaji = (elDasarGaji.value || '').trim();
       if (!dasarGaji) {
-        await showMsg('Dasar Gaji wajib diisi.', 'warning');
+        await evoAlert('Dasar Gaji wajib diisi.', 'warning');
+        elDasarGaji.focus();
+        return;
+      }
+      if (dasarGaji.length > 255) {
+        await evoAlert('Dasar Gaji maksimal 255 karakter.', 'warning');
         elDasarGaji.focus();
         return;
       }
@@ -585,8 +544,8 @@
         koefText = koefText.replace(',', '.');
       }
       const koefNum = Number(koefText);
-      if (!koefText || !Number.isFinite(koefNum)) {
-        await showMsg('Koefisien Dasar Gaji wajib diisi dengan angka yang valid.', 'warning');
+      if (!koefText || !Number.isFinite(koefNum) || koefNum < 0) {
+        await evoAlert('Koefisien Dasar Gaji wajib diisi dengan angka >= 0.', 'warning');
         elKoefisien.focus();
         return;
       }
@@ -594,8 +553,9 @@
       state.isSaving = true;
       elBtnSubmit.disabled = true;
       const isEdit = state.editId > 0;
-      startLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan data...');
+      evoShowLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan data...');
 
+      let notice = null;
       try {
         const payload = {
           dasar_gaji: dasarGaji,
@@ -604,54 +564,68 @@
         if (isEdit) payload.id = state.editId;
 
         const res = await httpPost(`${config.api_url}/payroll/koefisien-dasar-gaji/save`, payload);
-        if (!res || res.code !== 200) {
-          await showMsg(res?.message || 'Gagal menyimpan koefisien dasar gaji.', 'warning');
-          return;
+        if (!res || Number(res.code) !== 200) {
+          notice = { msg: res?.message || 'Gagal menyimpan koefisien dasar gaji.', type: 'warning' };
+        } else {
+          resetForm();
+          await loadData(false, false);
+          notice = {
+            msg: res.message || (isEdit ? 'Koefisien dasar gaji berhasil diperbarui.' : 'Koefisien dasar gaji berhasil ditambahkan.'),
+            type: 'success'
+          };
         }
-
-        resetForm();
-        await loadData(false);
-        await showMsg(res.message || (isEdit ? 'Koefisien dasar gaji berhasil diperbarui.' : 'Koefisien dasar gaji berhasil ditambahkan.'), 'success');
       } catch (err) {
-        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+        notice = { msg: 'Gagal menyimpan: ' + (err?.message || err), type: 'warning' };
       } finally {
         state.isSaving = false;
         elBtnSubmit.disabled = false;
-        stopLoader();
+        evoHideLoader();
+      }
+
+      if (notice) {
+        await evoAlert(notice.msg, notice.type);
       }
     }
 
     async function confirmDelete(id) {
+      if (state.isDeleting || state.isSaving || !Number.isInteger(id) || id <= 0) return;
       const row = state.rows.find((r) => Number(r.id) === id);
       const label = row ? `${row.kode ? row.kode + ' - ' : ''}${row.dasar_gaji}` : `#${id}`;
 
-      const choice = await openDialog({
-        type: 'warning',
-        title: 'Hapus Koefisien Dasar Gaji',
-        label: `Hapus data <b>${escHtml(label)}</b>?`,
-        buttons: [
-          { label: 'Batal', class: 'btn-outline-secondary' },
-          { label: 'Hapus', class: 'btn-danger' }
-        ]
-      });
+      const confirmed = await evoConfirm(
+        `Hapus data <b>${escHtml(label)}</b>?`,
+        {
+          type: 'warning',
+          title: '<span class="text-black">Hapus Koefisien Dasar Gaji</span>',
+          confirmLabel: 'Hapus',
+          confirmClass: 'btn-danger',
+          isHtml: true
+        }
+      );
 
-      if (choice !== 1) return;
+      if (!confirmed) return;
 
-      startLoader('Menghapus koefisien dasar gaji...');
+      state.isDeleting = true;
+      evoShowLoader('Menghapus koefisien dasar gaji...');
+      let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/payroll/koefisien-dasar-gaji/delete/${id}`, { id });
-        if (!res || res.code !== 200) {
-          await showMsg(res?.message || 'Gagal menghapus koefisien dasar gaji.', 'warning');
-          return;
+        if (!res || Number(res.code) !== 200) {
+          notice = { msg: res?.message || 'Gagal menghapus koefisien dasar gaji.', type: 'warning' };
+        } else {
+          if (state.editId === id) resetForm();
+          await loadData(false, false);
+          notice = { msg: res.message || 'Koefisien dasar gaji berhasil dihapus.', type: 'success' };
         }
-
-        if (state.editId === id) resetForm();
-        await loadData(false);
-        await showMsg(res.message || 'Koefisien dasar gaji berhasil dihapus.', 'success');
       } catch (err) {
-        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+        notice = { msg: 'Gagal menghapus: ' + (err?.message || err), type: 'warning' };
       } finally {
-        stopLoader();
+        state.isDeleting = false;
+        evoHideLoader();
+      }
+
+      if (notice) {
+        await evoAlert(notice.msg, notice.type);
       }
     }
 
@@ -683,13 +657,17 @@
     });
 
     (async () => {
-      startLoader('Memuat koefisien dasar gaji...');
+      evoShowLoader('Memuat koefisien dasar gaji...');
+      let errMsg = '';
       try {
-        await loadData(true);
+        await loadData(true, true);
       } catch (err) {
-        await showMsg('Gagal memuat koefisien dasar gaji: ' + (err?.message || err), 'warning');
+        errMsg = 'Gagal memuat koefisien dasar gaji: ' + (err?.message || err);
       } finally {
-        stopLoader();
+        evoHideLoader();
+      }
+      if (errMsg) {
+        await evoAlert(errMsg, 'warning');
       }
     })();
   })();

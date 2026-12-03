@@ -27,6 +27,7 @@ class MPayroll extends Model
     {
         return $this->db->table('bagian')
             ->select('KD_BAGIAN, BAGIAN')
+            ->where('STATUS_AKTIF', '1')
             ->orderBy('BAGIAN', 'ASC')
             ->get()->getResultArray();
     }
@@ -38,7 +39,7 @@ class MPayroll extends Model
     {
         return $this->db->table('jabatan')
             ->select('KD_JABATAN, JABATAN')
-            ->orderBy('JABATAN', 'ASC')
+            ->orderBy('KD_JABATAN', 'ASC')
             ->get()->getResultArray();
     }
 
@@ -54,10 +55,13 @@ class MPayroll extends Model
                    b.BAGIAN, j.JABATAN
             FROM pegawai p
             LEFT JOIN (
-                SELECT * FROM detail_penempatan_pegawai
-                WHERE KD_PENEMPATAN IN (
-                    SELECT MAX(KD_PENEMPATAN) FROM detail_penempatan_pegawai GROUP BY ID_PEGAWAI
-                )
+                SELECT dp1.ID_PEGAWAI, dp1.KD_BAGIAN, dp1.KD_JABATAN
+                FROM detail_penempatan_pegawai dp1
+                INNER JOIN (
+                    SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) AS max_kp
+                    FROM detail_penempatan_pegawai
+                    GROUP BY ID_PEGAWAI
+                ) dp2 ON dp1.ID_PEGAWAI = dp2.ID_PEGAWAI AND dp1.KD_PENEMPATAN = dp2.max_kp
             ) dp ON p.ID_PEGAWAI = dp.ID_PEGAWAI
             LEFT JOIN (
                 SELECT dg1.id_pegawai, dg1.kd_bagian, dg1.kd_jabatan
@@ -70,13 +74,12 @@ class MPayroll extends Model
             ) dg_map ON p.ID_PEGAWAI = dg_map.id_pegawai
             LEFT JOIN bagian b ON COALESCE(NULLIF(dp.KD_BAGIAN, ''), NULLIF(NULLIF(dg_map.kd_bagian, ''), 'null')) = b.KD_BAGIAN
             LEFT JOIN jabatan j ON COALESCE(NULLIF(dp.KD_JABATAN, ''), NULLIF(NULLIF(dg_map.kd_jabatan, ''), 'null')) = j.KD_JABATAN
-            WHERE 1=1
+            WHERE p.status_aktif = 1
         ";
 
         $params = [];
         if (!empty($kdBagian) && $kdBagian !== '-' && $kdBagian !== 'all') {
-            $sql .= " AND (dp.KD_BAGIAN = ? OR dg_map.kd_bagian = ?)";
-            $params[] = $kdBagian;
+            $sql .= " AND COALESCE(NULLIF(dp.KD_BAGIAN, ''), NULLIF(NULLIF(dg_map.kd_bagian, ''), 'null')) = ?";
             $params[] = $kdBagian;
         }
 
@@ -90,35 +93,36 @@ class MPayroll extends Model
      */
     public function getPayrollList(array $filters = [], int $limit = 50, int $offset = 0)
     {
-        $builder = $this->db->table('detail_gaji dg')
-            ->select('dg.*, p.NAMA as nama_pegawai, p.NIP, b.BAGIAN as nama_bagian, j.JABATAN as nama_jabatan,
-                      (COALESCE(dg.gaji_pokok, 0) + COALESCE(dg.tunjangan_bpjs, 0) + COALESCE(dg.tunjangan_jht, 0) + COALESCE(dg.tunjangan_jkk, 0) + COALESCE(dg.tunjangan_jkm, 0) + COALESCE(dg.lembur, 0) + COALESCE(dg.honor, 0)) as total_bruto,
-                      (COALESCE(dg.potongan_bpjs, 0) + COALESCE(dg.potongan_jht, 0)) as total_potongan,
-                      ((COALESCE(dg.gaji_pokok, 0) + COALESCE(dg.lembur, 0) + COALESCE(dg.honor, 0)) - (COALESCE(dg.potongan_bpjs, 0) + COALESCE(dg.potongan_jht, 0))) as gaji_bersih')
+        $baseBuilder = $this->db->table('detail_gaji dg')
             ->join('pegawai p', 'dg.id_pegawai = p.ID_PEGAWAI', 'left')
             ->join('bagian b', 'dg.kd_bagian = b.KD_BAGIAN', 'left')
             ->join('jabatan j', 'dg.kd_jabatan = j.KD_JABATAN', 'left');
 
-        // Apply filters
-        if (!empty($filters['kd_bagian'])) {
-            $builder->where('dg.kd_bagian', $filters['kd_bagian']);
+        if (!empty($filters['kd_bagian']) && $filters['kd_bagian'] !== 'all' && $filters['kd_bagian'] !== '-') {
+            $baseBuilder->where('dg.kd_bagian', $filters['kd_bagian']);
         }
-        if (!empty($filters['id_pegawai'])) {
-            $builder->where('dg.id_pegawai', $filters['id_pegawai']);
+        if (!empty($filters['id_pegawai']) && $filters['id_pegawai'] !== 'all' && $filters['id_pegawai'] !== '-') {
+            $baseBuilder->where('dg.id_pegawai', $filters['id_pegawai']);
         }
-        if (isset($filters['status_approve']) && $filters['status_approve'] !== '') {
-            $builder->where('dg.status_approve', (int)$filters['status_approve']);
+        if (isset($filters['status_approve']) && $filters['status_approve'] !== '' && $filters['status_approve'] !== 'all') {
+            $baseBuilder->where('dg.status_approve', (int)$filters['status_approve']);
         }
-        if (!empty($filters['periode'])) {
-            // format YYYY-MM
-            $builder->like('dg.tgl_gaji_mulai', $filters['periode'], 'after');
-        } elseif (!empty($filters['tgl_mulai']) && !empty($filters['tgl_sampai'])) {
-            $builder->where('dg.tgl_gaji_mulai >=', $filters['tgl_mulai']);
-            $builder->where('dg.tgl_gaji_mulai <=', $filters['tgl_sampai']);
+        if (!empty($filters['periode']) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $filters['periode'])) {
+            $pStart = $filters['periode'] . '-01 00:00:00';
+            $pEnd = date('Y-m-t', strtotime($filters['periode'] . '-01')) . ' 23:59:59';
+            $baseBuilder->where('dg.tgl_gaji_mulai >=', $pStart)
+                ->where('dg.tgl_gaji_mulai <=', $pEnd);
+        } else {
+            if (!empty($filters['tgl_mulai'])) {
+                $baseBuilder->where('dg.tgl_gaji_mulai >=', $filters['tgl_mulai'] . ' 00:00:00');
+            }
+            if (!empty($filters['tgl_sampai'])) {
+                $baseBuilder->where('dg.tgl_gaji_mulai <=', $filters['tgl_sampai'] . ' 23:59:59');
+            }
         }
         if (!empty($filters['search'])) {
             $search = $filters['search'];
-            $builder->groupStart()
+            $baseBuilder->groupStart()
                 ->like('p.NAMA', $search)
                 ->orLike('p.NIP', $search)
                 ->orLike('b.BAGIAN', $search)
@@ -126,12 +130,10 @@ class MPayroll extends Model
                 ->groupEnd();
         }
 
-        // Clone for counting & summary totals
-        $totalBuilder = clone $builder;
+        $totalBuilder = clone $baseBuilder;
         $totalCount = $totalBuilder->countAllResults();
 
-        // Calculate aggregates for current filter
-        $aggBuilder = clone $builder;
+        $aggBuilder = clone $baseBuilder;
         $aggRow = $aggBuilder->select('
             COUNT(dg.id_gaji) as total_pegawai,
             SUM(COALESCE(dg.gaji_pokok, 0)) as sum_gapok,
@@ -141,7 +143,12 @@ class MPayroll extends Model
             SUM(CASE WHEN dg.status_approve = 1 THEN 1 ELSE 0 END) as total_approved
         ')->get()->getRowArray();
 
-        $rows = $builder->orderBy('dg.tgl_input', 'DESC')
+        $listBuilder = clone $baseBuilder;
+        $rows = $listBuilder->select('dg.*, p.NAMA as nama_pegawai, p.NIP, b.BAGIAN as nama_bagian, j.JABATAN as nama_jabatan,
+                      (COALESCE(dg.gaji_pokok, 0) + COALESCE(dg.tunjangan_bpjs, 0) + COALESCE(dg.tunjangan_jht, 0) + COALESCE(dg.tunjangan_jkk, 0) + COALESCE(dg.tunjangan_jkm, 0) + COALESCE(dg.lembur, 0) + COALESCE(dg.honor, 0)) as total_bruto,
+                      (COALESCE(dg.potongan_bpjs, 0) + COALESCE(dg.potongan_jht, 0)) as total_potongan,
+                      ((COALESCE(dg.gaji_pokok, 0) + COALESCE(dg.lembur, 0) + COALESCE(dg.honor, 0)) - (COALESCE(dg.potongan_bpjs, 0) + COALESCE(dg.potongan_jht, 0))) as gaji_bersih')
+            ->orderBy('dg.tgl_input', 'DESC')
             ->orderBy('dg.id_gaji', 'DESC')
             ->limit($limit, $offset)
             ->get()->getResultArray();
@@ -206,18 +213,36 @@ class MPayroll extends Model
      */
     public function generatePayrollBatch(string $periode, ?string $kdBagian = null, float $defaultGapok = 3500000, float $defaultUmk = 3000000, string $nipFilter = 'all')
     {
-        $tglGajiMulai = date('Y-m-01', strtotime($periode . '-01'));
-        $tglGajiSampai = date('Y-m-t', strtotime($periode . '-01'));
-        $tahun = date('Y', strtotime($periode . '-01'));
+        $ts = strtotime($periode . '-01');
+        $tglGajiMulai = date('Y-m-01', $ts);
+        $tglGajiSampai = date('Y-m-t', $ts);
+        $tahun = date('Y', $ts);
+        $pStart = $tglGajiMulai . ' 00:00:00';
+        $pEnd = $tglGajiSampai . ' 23:59:59';
 
-        // Query active employees with latest placement
+        $gapokSql = sprintf('%.2F', max(0.0, $defaultGapok));
+        $umkSql = sprintf('%.2F', max(0.0, $defaultUmk));
+
         $builder = $this->db->table('pegawai pg')
             ->select('pg.ID_PEGAWAI, pg.NIP, pg.NAMA, dp.KD_JABATAN, dp.KD_BAGIAN,
-                      COALESCE(tg.gaji_pokok, ' . $defaultGapok . ') as gaji_pokok,
-                      COALESCE(tu.umk, ' . $defaultUmk . ') as umk')
-            ->join('(SELECT * FROM detail_penempatan_pegawai WHERE KD_PENEMPATAN IN (SELECT MAX(KD_PENEMPATAN) FROM detail_penempatan_pegawai GROUP BY ID_PEGAWAI)) dp', 'pg.ID_PEGAWAI = dp.ID_PEGAWAI', 'left')
-            ->join('tb_gaji tg', 'tg.kd_jabatan = dp.KD_JABATAN', 'left')
-            ->join('tb_umk tu', 'tu.kd_jabatan = dp.KD_JABATAN AND tu.tahun_umk = ' . $this->db->escape($tahun), 'left');
+                      COALESCE(tg.gaji_pokok, ' . $gapokSql . ') as gaji_pokok,
+                      COALESCE(tu.umk, ' . $umkSql . ') as umk', false)
+            ->join('(SELECT dp1.ID_PEGAWAI, dp1.KD_JABATAN, dp1.KD_BAGIAN
+                    FROM detail_penempatan_pegawai dp1
+                    INNER JOIN (SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) AS max_kp FROM detail_penempatan_pegawai GROUP BY ID_PEGAWAI) dp2
+                      ON dp1.ID_PEGAWAI = dp2.ID_PEGAWAI AND dp1.KD_PENEMPATAN = dp2.max_kp) dp',
+                'pg.ID_PEGAWAI = dp.ID_PEGAWAI', 'left')
+            ->join('(SELECT t1.kd_jabatan, t1.gaji_pokok
+                    FROM tb_gaji t1
+                    INNER JOIN (SELECT kd_jabatan, MAX(id_gaji) AS max_id FROM tb_gaji GROUP BY kd_jabatan) t2
+                      ON t1.id_gaji = t2.max_id) tg',
+                'tg.kd_jabatan = dp.KD_JABATAN', 'left')
+            ->join('(SELECT u1.kd_jabatan, u1.umk
+                    FROM tb_umk u1
+                    INNER JOIN (SELECT kd_jabatan, MAX(id_umk) AS max_id FROM tb_umk WHERE tahun_umk = ' . $this->db->escape((int)$tahun) . ' GROUP BY kd_jabatan) u2
+                      ON u1.id_umk = u2.max_id) tu',
+                'tu.kd_jabatan = dp.KD_JABATAN', 'left')
+            ->where('pg.status_aktif', 1);
 
         if (!empty($kdBagian)) {
             $builder->where('dp.KD_BAGIAN', $kdBagian);
@@ -228,65 +253,75 @@ class MPayroll extends Model
             $builder->where("SUBSTR(pg.NIP, 1, 1) = '1'");
         }
 
-        $employees = $builder->groupBy('pg.ID_PEGAWAI')->get()->getResultArray();
+        $employees = $builder->orderBy('pg.ID_PEGAWAI', 'ASC')->get()->getResultArray();
 
         $insertedCount = 0;
         $updatedCount = 0;
 
-        foreach ($employees as $emp) {
-            $idPeg = $emp['ID_PEGAWAI'];
-            $gapok = (float) $emp['gaji_pokok'];
-            $umk = (float) $emp['umk'];
+        $this->db->transBegin();
+        $committed = false;
+        try {
+            foreach ($employees as $emp) {
+                $idPeg = $emp['ID_PEGAWAI'];
+                $gapok = (float) $emp['gaji_pokok'];
+                $umk = (float) $emp['umk'];
 
-            // Official statutory formulas (from legacy cgaji.php):
-            // Tunjangan BPJS Kesehatan Pemberi Kerja = 3% UMK
-            // Tunjangan BPJS Ketenagakerjaan (JHT) = 3.7% UMK
-            // Tunjangan JKK = 0.24% UMK
-            // Tunjangan JKM = 0.30% UMK
-            // Potongan BPJS Kesehatan Karyawan = 2% UMK
-            // Potongan BPJS TK (JHT) Karyawan = 2% UMK
-            $tunjBpjs = round($umk * 0.03, 2);
-            $tunjJht  = round($umk * 0.037, 2);
-            $tunjJkk  = round($umk * 0.0024, 2);
-            $tunjJkm  = round($umk * 0.0030, 2);
-            $potBpjs  = round($umk * 0.02, 2);
-            $potJht   = round($umk * 0.02, 2);
+                $tunjBpjs = round($umk * 0.03, 2);
+                $tunjJht  = round($umk * 0.037, 2);
+                $tunjJkk  = round($umk * 0.0024, 2);
+                $tunjJkm  = round($umk * 0.0030, 2);
+                $potBpjs  = round($umk * 0.02, 2);
+                $potJht   = round($umk * 0.02, 2);
 
-            // Check if record already exists for this employee and period
-            $existing = $this->db->table('detail_gaji')
-                ->where('id_pegawai', $idPeg)
-                ->like('tgl_gaji_mulai', $periode, 'after')
-                ->get()->getRowArray();
+                $existing = $this->db->table('detail_gaji')
+                    ->where('id_pegawai', $idPeg)
+                    ->where('tgl_gaji_mulai >=', $pStart)
+                    ->where('tgl_gaji_mulai <=', $pEnd)
+                    ->get()->getRowArray();
 
-            $payload = [
-                'tgl_input'       => date('Y-m-d H:i:s'),
-                'id_pegawai'      => $idPeg,
-                'gaji_pokok'      => $gapok,
-                'tunjangan_bpjs'  => $tunjBpjs,
-                'tunjangan_jht'   => $tunjJht,
-                'tunjangan_jkk'   => $tunjJkk,
-                'tunjangan_jkm'   => $tunjJkm,
-                'potongan_bpjs'   => $potBpjs,
-                'potongan_jht'    => $potJht,
-                'lembur'          => 0,
-                'honor'           => 0,
-                'tgl_gaji_mulai'  => $tglGajiMulai . ' 00:00:00',
-                'tgl_gaji_sampai' => $tglGajiSampai . ' 23:59:59',
-                'status_approve'  => 0,
-                'kd_bagian'       => $emp['KD_BAGIAN'] ?? null,
-                'kd_jabatan'      => $emp['KD_JABATAN'] ?? null
-            ];
+                $payload = [
+                    'tgl_input'       => date('Y-m-d H:i:s'),
+                    'id_pegawai'      => $idPeg,
+                    'gaji_pokok'      => $gapok,
+                    'tunjangan_bpjs'  => $tunjBpjs,
+                    'tunjangan_jht'   => $tunjJht,
+                    'tunjangan_jkk'   => $tunjJkk,
+                    'tunjangan_jkm'   => $tunjJkm,
+                    'potongan_bpjs'   => $potBpjs,
+                    'potongan_jht'    => $potJht,
+                    'tgl_gaji_mulai'  => $pStart,
+                    'tgl_gaji_sampai' => $pEnd,
+                    'status_approve'  => 0,
+                    'kd_bagian'       => $emp['KD_BAGIAN'] ?? null,
+                    'kd_jabatan'      => $emp['KD_JABATAN'] ?? null
+                ];
 
-            if ($existing) {
-                // If not yet approved, update values
-                if ((int)$existing['status_approve'] === 0) {
-                    $this->db->table('detail_gaji')->where('id_gaji', $existing['id_gaji'])->update($payload);
-                    $updatedCount++;
+                if ($existing) {
+                    if ((int)$existing['status_approve'] === 0) {
+                        $payload['lembur'] = (float) ($existing['lembur'] ?? 0);
+                        $payload['honor'] = (float) ($existing['honor'] ?? 0);
+                        $this->db->table('detail_gaji')->where('id_gaji', $existing['id_gaji'])->update($payload);
+                        $updatedCount++;
+                    }
+                } else {
+                    $payload['lembur'] = 0;
+                    $payload['honor'] = 0;
+                    $this->db->table('detail_gaji')->insert($payload);
+                    $insertedCount++;
                 }
-            } else {
-                $this->db->table('detail_gaji')->insert($payload);
-                $insertedCount++;
             }
+
+            if ($this->db->transStatus() === false) {
+                $this->db->transRollback();
+                throw new \RuntimeException('Gagal memproses generate payroll');
+            }
+            $this->db->transCommit();
+            $committed = true;
+        } catch (\Throwable $e) {
+            if (!$committed) {
+                $this->db->transRollback();
+            }
+            throw $e;
         }
 
         return [
@@ -317,15 +352,43 @@ class MPayroll extends Model
             'potongan_jht'    => (float) ($data['potongan_jht'] ?? 0),
             'lembur'          => (float) ($data['lembur'] ?? 0),
             'honor'           => (float) ($data['honor'] ?? 0),
-            'tgl_gaji_mulai'  => !empty($data['tgl_gaji_mulai']) ? $data['tgl_gaji_mulai'] : date('Y-m-01 00:00:00'),
-            'tgl_gaji_sampai' => !empty($data['tgl_gaji_sampai']) ? $data['tgl_gaji_sampai'] : date('Y-m-t 23:59:59'),
             'status_approve'  => isset($data['status_approve']) ? (int)$data['status_approve'] : 0,
         ];
 
         if ($idGaji) {
+            $existing = $this->db->table('detail_gaji')->where('id_gaji', $idGaji)->get()->getRowArray();
+            if (!$existing) {
+                return ['error' => 'not_found'];
+            }
+            if ((int) ($existing['status_approve'] ?? 0) === 1) {
+                return ['error' => 'approved'];
+            }
+            if (!empty($data['tgl_gaji_mulai'])) {
+                $record['tgl_gaji_mulai'] = $data['tgl_gaji_mulai'];
+            }
+            if (!empty($data['tgl_gaji_sampai'])) {
+                $record['tgl_gaji_sampai'] = $data['tgl_gaji_sampai'];
+            }
             $this->db->table('detail_gaji')->where('id_gaji', $idGaji)->update($record);
             return ['action' => 'update', 'id_gaji' => $idGaji];
         } else {
+            $tglMulai = !empty($data['tgl_gaji_mulai']) ? $data['tgl_gaji_mulai'] : date('Y-m-01 00:00:00');
+            $tglSampai = !empty($data['tgl_gaji_sampai']) ? $data['tgl_gaji_sampai'] : date('Y-m-t 23:59:59');
+            $record['tgl_gaji_mulai'] = $tglMulai;
+            $record['tgl_gaji_sampai'] = $tglSampai;
+
+            $periodePrefix = substr((string) $tglMulai, 0, 7);
+            if (preg_match('/^\d{4}-\d{2}$/', $periodePrefix)) {
+                $dup = $this->db->table('detail_gaji')
+                    ->where('id_pegawai', $data['id_pegawai'])
+                    ->where('tgl_gaji_mulai >=', $periodePrefix . '-01 00:00:00')
+                    ->where('tgl_gaji_mulai <=', date('Y-m-t', strtotime($periodePrefix . '-01')) . ' 23:59:59')
+                    ->countAllResults();
+                if ($dup > 0) {
+                    return ['error' => 'duplicate'];
+                }
+            }
+
             $record['tgl_input'] = date('Y-m-d H:i:s');
             $this->db->table('detail_gaji')->insert($record);
             return ['action' => 'insert', 'id_gaji' => $this->db->insertID()];
@@ -335,20 +398,33 @@ class MPayroll extends Model
     /**
      * 5. DELETE PAYROLL RECORD
      */
-    public function deletePayrollItem(int $idGaji)
+    public function deletePayrollItem(int $idGaji): string
     {
-        return $this->db->table('detail_gaji')->where('id_gaji', $idGaji)->delete();
+        $existing = $this->db->table('detail_gaji')
+            ->select('id_gaji, status_approve')
+            ->where('id_gaji', $idGaji)
+            ->get()->getRowArray();
+        if (!$existing) {
+            return 'not_found';
+        }
+        if ((int) ($existing['status_approve'] ?? 0) === 1) {
+            return 'approved';
+        }
+
+        $this->db->table('detail_gaji')->where('id_gaji', $idGaji)->delete();
+        return $this->db->affectedRows() > 0 ? 'deleted' : 'not_found';
     }
 
     /**
      * 6. APPROVE PAYROLL BATCH
      */
-    public function approvePayroll(array $ids, int $status = 1)
+    public function approvePayroll(array $ids, int $status = 1): int
     {
         if (empty($ids)) return 0;
-        return $this->db->table('detail_gaji')
+        $this->db->table('detail_gaji')
             ->whereIn('id_gaji', $ids)
             ->update(['status_approve' => $status]);
+        return (int) $this->db->affectedRows();
     }
 
     /**
@@ -356,6 +432,9 @@ class MPayroll extends Model
      */
     public function getRekapGaji(string $periode, ?string $kdBagian = null)
     {
+        $pStart = $periode . '-01 00:00:00';
+        $pEnd = date('Y-m-t', strtotime($periode . '-01')) . ' 23:59:59';
+
         $builder = $this->db->table('detail_gaji dg')
             ->select('dg.kd_bagian, b.BAGIAN as nama_bagian,
                       COUNT(dg.id_gaji) as jml_pegawai,
@@ -370,7 +449,8 @@ class MPayroll extends Model
                       SUM(COALESCE(dg.honor, 0)) as total_honor,
                       SUM((COALESCE(dg.gaji_pokok, 0) + COALESCE(dg.lembur, 0) + COALESCE(dg.honor, 0)) - (COALESCE(dg.potongan_bpjs, 0) + COALESCE(dg.potongan_jht, 0))) as total_thp')
             ->join('bagian b', 'dg.kd_bagian = b.KD_BAGIAN', 'left')
-            ->like('dg.tgl_gaji_mulai', $periode, 'after')
+            ->where('dg.tgl_gaji_mulai >=', $pStart)
+            ->where('dg.tgl_gaji_mulai <=', $pEnd)
             ->groupBy('dg.kd_bagian, b.BAGIAN');
 
         if (!empty($kdBagian)) {
@@ -379,7 +459,6 @@ class MPayroll extends Model
 
         $rekapData = $builder->orderBy('b.BAGIAN', 'ASC')->get()->getResultArray();
 
-        // Calculate grand totals
         $grandTotal = [
             'total_pegawai'   => 0,
             'total_gapok'     => 0,
@@ -394,7 +473,7 @@ class MPayroll extends Model
             'total_thp'       => 0,
         ];
 
-        foreach ($rekapData as &$row) {
+        foreach ($rekapData as $row) {
             $grandTotal['total_pegawai']   += (int) $row['jml_pegawai'];
             $grandTotal['total_gapok']     += (float) $row['total_gapok'];
             $grandTotal['total_tunj_bpjs'] += (float) $row['total_tunj_bpjs'];
@@ -421,12 +500,10 @@ class MPayroll extends Model
      */
     public function getPotonganAbsensi(string $startDate, string $endDate, ?string $kdBagian = null)
     {
-        // 1. Fetch deduction brackets from tb_potongan
         $rules = $this->db->table('tb_potongan')->orderBy('menit_awal', 'ASC')->get()->getResultArray();
-        $thpjkRules = array_filter($rules, function($r) { return (int)$r['Jenis_potongan'] === 1; });
-        $pswRules   = array_filter($rules, function($r) { return (int)$r['Jenis_potongan'] === 2; });
+        $thpjkRules = array_values(array_filter($rules, function ($r) { return (int)$r['Jenis_potongan'] === 1; }));
+        $pswRules   = array_values(array_filter($rules, function ($r) { return (int)$r['Jenis_potongan'] === 2; }));
 
-        // 2. Fetch attendance logs from t_perencanaan_harikerja
         $builder = $this->db->table('t_perencanaan_harikerja tph')
             ->select('p.ID_PEGAWAI, p.NIP, p.NAMA, b.KD_BAGIAN, b.BAGIAN,
                       tph.tanggal_jadwal, s.JAM_MASUK, s.JAM_PULANG, s.TOLERANSI,
@@ -436,8 +513,16 @@ class MPayroll extends Model
             ->join('standarisasi s', 'tph.kd_standarisasi = s.KD_STANDARISASI', 'left')
             ->where('tph.tanggal_jadwal >=', $startDate)
             ->where('tph.tanggal_jadwal <=', $endDate)
-            ->where('tph.jam_datang IS NOT NULL')
-            ->where('tph.jam_datang >', '2000-01-01');
+            ->where('tph.jam_datang IS NOT NULL', null, false)
+            ->where('tph.jam_datang >', '2000-01-01')
+            ->groupStart()
+                ->where('tph.keterangan IS NULL', null, false)
+                ->orWhere('tph.keterangan <>', 'JP-HAPUS')
+            ->groupEnd()
+            ->groupStart()
+                ->where('s.STATUS_LIBUR IS NULL', null, false)
+                ->orWhere('s.STATUS_LIBUR', 0)
+            ->groupEnd();
 
         if (!empty($kdBagian)) {
             $builder->where('tph.kd_bagian', $kdBagian);
@@ -445,7 +530,6 @@ class MPayroll extends Model
 
         $records = $builder->get()->getResultArray();
 
-        // 3. Aggregate per employee
         $pegawaiDeductions = [];
 
         foreach ($records as $rec) {
@@ -467,52 +551,53 @@ class MPayroll extends Model
                 ];
             }
 
-            // A. Check Late Arrival (THPJK)
-            $scanIn = date('H:i:s', strtotime($rec['jam_datang']));
-            $scheduledIn = $rec['JAM_MASUK'];
-            $tolerance = $rec['TOLERANSI'] ?? '00:00:00';
-            $toleratedTime = date('H:i:s', strtotime($scheduledIn) + strtotime($tolerance) - strtotime('00:00:00'));
+            $tanggal = !empty($rec['tanggal_jadwal']) ? date('Y-m-d', strtotime($rec['tanggal_jadwal'])) : '';
+            if ($tanggal === '') {
+                continue;
+            }
+            $scheduledIn = trim((string) ($rec['JAM_MASUK'] ?? ''));
+            $scheduledOut = trim((string) ($rec['JAM_PULANG'] ?? ''));
+            $jamDatang = $rec['jam_datang'];
 
-            if ($scanIn > $toleratedTime && $scheduledIn != '00:00:00') {
-                $diffSec = strtotime($scanIn) - strtotime($scheduledIn);
-                $menitLate = max(0, (int) round($diffSec / 60));
+            if ($scheduledIn !== '' && $scheduledIn !== '00:00:00') {
+                $schedIn = $tanggal . ' ' . $scheduledIn;
+                $tolerance = trim((string) ($rec['TOLERANSI'] ?? '00:00:00')) ?: '00:00:00';
+                $tolTs = strtotime('1970-01-01 ' . $tolerance);
+                $baseTs = strtotime('1970-01-01 00:00:00');
+                $tolSec = ($tolTs !== false && $baseTs !== false) ? max(0, $tolTs - $baseTs) : 0;
 
-                $pegawaiDeductions[$idPeg]['frek_terlambat']++;
-                $pegawaiDeductions[$idPeg]['menit_terlambat'] += $menitLate;
-
-                // Match with tb_potongan THPJK rules
-                foreach ($thpjkRules as $rule) {
-                    if ($menitLate >= (float)$rule['menit_awal'] && $menitLate <= (float)$rule['menit_akhir']) {
-                        $pegawaiDeductions[$idPeg]['nominal_thpjk'] += (float)$rule['presentase_pot'];
-                        break;
+                $inTs = strtotime($jamDatang);
+                $schedInTs = strtotime($schedIn);
+                if ($inTs !== false && $schedInTs !== false) {
+                    $lateSec = $inTs - $schedInTs;
+                    if ($lateSec > $tolSec) {
+                        $menitLate = max(0, (int) round($lateSec / 60));
+                        $pegawaiDeductions[$idPeg]['frek_terlambat']++;
+                        $pegawaiDeductions[$idPeg]['menit_terlambat'] += $menitLate;
+                        $pegawaiDeductions[$idPeg]['nominal_thpjk'] += $this->matchPotonganRule($thpjkRules, $menitLate);
                     }
                 }
             }
 
-            // B. Check Early Departure (PSW)
-            if (!empty($rec['jam_keluar']) && $rec['jam_keluar'] > '2000-01-01') {
-                $scanOut = date('H:i:s', strtotime($rec['jam_keluar']));
-                $scheduledOut = $rec['JAM_PULANG'];
-
-                if ($scanOut < $scheduledOut && $scheduledOut != '00:00:00') {
-                    $diffSecOut = strtotime($scheduledOut) - strtotime($scanOut);
-                    $menitEarly = max(0, (int) round($diffSecOut / 60));
-
+            if (!empty($rec['jam_keluar']) && $rec['jam_keluar'] > '2000-01-01' && $scheduledOut !== '' && $scheduledOut !== '00:00:00') {
+                $schedInStr = $scheduledIn !== '' ? ($tanggal . ' ' . $scheduledIn) : ($tanggal . ' 00:00:00');
+                $schedOutStr = $tanggal . ' ' . $scheduledOut;
+                $sInTs = strtotime($schedInStr);
+                $sOutTs = strtotime($schedOutStr);
+                if ($sInTs !== false && $sOutTs !== false && $sOutTs <= $sInTs) {
+                    $schedOutStr = date('Y-m-d H:i:s', strtotime($schedOutStr . ' +1 day'));
+                    $sOutTs = strtotime($schedOutStr);
+                }
+                $outTs = strtotime($rec['jam_keluar']);
+                if ($outTs !== false && $sOutTs !== false && $outTs < $sOutTs) {
+                    $menitEarly = max(0, (int) round(($sOutTs - $outTs) / 60));
                     $pegawaiDeductions[$idPeg]['frek_psw']++;
                     $pegawaiDeductions[$idPeg]['menit_psw'] += $menitEarly;
-
-                    // Match with tb_potongan PSW rules
-                    foreach ($pswRules as $rule) {
-                        if ($menitEarly >= (float)$rule['menit_awal'] && $menitEarly <= (float)$rule['menit_akhir']) {
-                            $pegawaiDeductions[$idPeg]['nominal_psw'] += (float)$rule['presentase_pot'];
-                            break;
-                        }
-                    }
+                    $pegawaiDeductions[$idPeg]['nominal_psw'] += $this->matchPotonganRule($pswRules, $menitEarly);
                 }
             }
         }
 
-        // Calculate total denda
         $summary = [
             'total_pegawai_terdenda' => 0,
             'total_denda_thpjk'      => 0,
@@ -523,7 +608,7 @@ class MPayroll extends Model
 
         foreach ($pegawaiDeductions as &$p) {
             $p['total_denda'] = $p['nominal_thpjk'] + $p['nominal_psw'];
-            if ($p['total_denda'] > 0 || $p['frek_terlambat'] > 0) {
+            if ($p['total_denda'] > 0 || $p['frek_terlambat'] > 0 || $p['frek_psw'] > 0) {
                 $summary['total_pegawai_terdenda']++;
             }
             $summary['total_denda_thpjk']   += $p['nominal_thpjk'];
@@ -531,6 +616,7 @@ class MPayroll extends Model
             $summary['total_seluruh_denda'] += $p['total_denda'];
             $summary['total_frek_terlambat'] += $p['frek_terlambat'];
         }
+        unset($p);
 
         return [
             'periode' => ['start' => $startDate, 'end' => $endDate],
@@ -586,6 +672,10 @@ class MPayroll extends Model
             ->groupStart()
                 ->where('tph.keterangan IS NULL', null, false)
                 ->orWhere('tph.keterangan <>', 'JP-HAPUS')
+            ->groupEnd()
+            ->groupStart()
+                ->where('s.STATUS_LIBUR IS NULL', null, false)
+                ->orWhere('s.STATUS_LIBUR', 0)
             ->groupEnd();
 
         if ($kdBagian !== '') {
@@ -611,6 +701,9 @@ class MPayroll extends Model
 
         foreach ($records as $r) {
             $tanggal = !empty($r['tanggal_jadwal']) ? date('Y-m-d', strtotime($r['tanggal_jadwal'])) : '';
+            if ($tanggal === '') {
+                continue;
+            }
             $jamDatang = $r['jam_datang'];
             $jamKeluar = (!empty($r['jam_keluar']) && $r['jam_keluar'] > '2000-01-01') ? $r['jam_keluar'] : null;
 
@@ -619,7 +712,6 @@ class MPayroll extends Model
 
             $schedIn  = $tanggal . ' ' . $jamMasukJadwal;
             $schedOut = $tanggal . ' ' . $jamPulangJadwal;
-            // Shift malam: jam pulang berada di hari berikutnya
             if (strtotime($schedOut) !== false && strtotime($schedIn) !== false
                 && strtotime($schedOut) <= strtotime($schedIn)) {
                 $schedOut = date('Y-m-d H:i:s', strtotime($schedOut . ' +1 day'));
@@ -631,7 +723,6 @@ class MPayroll extends Model
                 $toleranceSec = 0;
             }
 
-            // Potongan In (terlambat)
             $lateSec = (strtotime($jamDatang) !== false && strtotime($schedIn) !== false)
                 ? strtotime($jamDatang) - strtotime($schedIn)
                 : 0;
@@ -642,7 +733,6 @@ class MPayroll extends Model
                 $potIn   = $this->matchPotonganRule($inRules, $lateMin);
             }
 
-            // Potongan Out (pulang lebih awal)
             $earlyMin = 0;
             $potOut   = 0;
             $durasiSec = 0;
@@ -702,10 +792,17 @@ class MPayroll extends Model
 
     private function matchPotonganRule(array $rules, int $menit)
     {
+        $highestRule = null;
         foreach ($rules as $rule) {
             if ($menit >= (float)$rule['menit_awal'] && $menit <= (float)$rule['menit_akhir']) {
                 return (float)$rule['presentase_pot'];
             }
+            if ($highestRule === null || (float)$rule['menit_akhir'] >= (float)$highestRule['menit_akhir']) {
+                $highestRule = $rule;
+            }
+        }
+        if ($highestRule !== null && $menit > (float)$highestRule['menit_akhir']) {
+            return (float)$highestRule['presentase_pot'];
         }
         return 0;
     }
@@ -726,14 +823,12 @@ class MPayroll extends Model
      */
     public function getMasterTarif()
     {
-        // Gaji Pokok per Jabatan
         $gajiList = $this->db->table('tb_gaji tg')
             ->select('tg.*, j.JABATAN as nama_jabatan')
             ->join('jabatan j', 'tg.kd_jabatan = j.KD_JABATAN', 'left')
             ->orderBy('j.JABATAN', 'ASC')
             ->get()->getResultArray();
 
-        // UMK per Jabatan
         $umkList = $this->db->table('tb_umk tu')
             ->select('tu.*, j.JABATAN as nama_jabatan')
             ->join('jabatan j', 'tu.kd_jabatan = j.KD_JABATAN', 'left')
@@ -741,7 +836,6 @@ class MPayroll extends Model
             ->orderBy('j.JABATAN', 'ASC')
             ->get()->getResultArray();
 
-        // Potongan Keterlambatan
         $potonganList = $this->db->table('tb_potongan')
             ->orderBy('Jenis_potongan', 'ASC')
             ->orderBy('menit_awal', 'ASC')
@@ -754,19 +848,22 @@ class MPayroll extends Model
         ];
     }
 
-    public function saveMasterTarifGaji(array $data)
+    public function saveMasterTarifGaji(array $data): ?array
     {
         $idGaji = !empty($data['id_gaji']) ? (int)$data['id_gaji'] : null;
         $record = [
             'kd_jabatan' => $data['kd_jabatan'],
-            'gaji_pokok' => (int)$data['gaji_pokok']
+            'gaji_pokok' => (float)$data['gaji_pokok']
         ];
 
         if ($idGaji) {
+            $existById = $this->db->table('tb_gaji')->where('id_gaji', $idGaji)->get()->getRowArray();
+            if (!$existById) {
+                return null;
+            }
             $this->db->table('tb_gaji')->where('id_gaji', $idGaji)->update($record);
             return ['action' => 'update', 'id_gaji' => $idGaji];
         } else {
-            // Check if already exists for this kd_jabatan
             $exist = $this->db->table('tb_gaji')->where('kd_jabatan', $data['kd_jabatan'])->get()->getRowArray();
             if ($exist) {
                 $this->db->table('tb_gaji')->where('id_gaji', $exist['id_gaji'])->update($record);
@@ -778,22 +875,27 @@ class MPayroll extends Model
         }
     }
 
-    public function saveMasterTarifUmk(array $data)
+    public function saveMasterTarifUmk(array $data): ?array
     {
         $idUmk = !empty($data['id_umk']) ? (int)$data['id_umk'] : null;
+        $tahunUmk = (int)$data['tahun_umk'];
         $record = [
             'kd_jabatan' => $data['kd_jabatan'],
-            'tahun_umk'  => (float)$data['tahun_umk'],
+            'tahun_umk'  => $tahunUmk,
             'umk'        => (float)$data['umk']
         ];
 
         if ($idUmk) {
+            $existById = $this->db->table('tb_umk')->where('id_umk', $idUmk)->get()->getRowArray();
+            if (!$existById) {
+                return null;
+            }
             $this->db->table('tb_umk')->where('id_umk', $idUmk)->update($record);
             return ['action' => 'update', 'id_umk' => $idUmk];
         } else {
             $exist = $this->db->table('tb_umk')
                 ->where('kd_jabatan', $data['kd_jabatan'])
-                ->where('tahun_umk', (float)$data['tahun_umk'])
+                ->where('tahun_umk', $tahunUmk)
                 ->get()->getRowArray();
             if ($exist) {
                 $this->db->table('tb_umk')->where('id_umk', $exist['id_umk'])->update($record);
@@ -805,7 +907,7 @@ class MPayroll extends Model
         }
     }
 
-    public function saveMasterPotongan(array $data)
+    public function saveMasterPotongan(array $data): ?array
     {
         $idPotongan = !empty($data['id_potongan']) ? (int)$data['id_potongan'] : null;
         $record = [
@@ -817,6 +919,10 @@ class MPayroll extends Model
         ];
 
         if ($idPotongan) {
+            $exist = $this->db->table('tb_potongan')->where('id_potongan', $idPotongan)->get()->getRowArray();
+            if (!$exist) {
+                return null;
+            }
             $this->db->table('tb_potongan')->where('id_potongan', $idPotongan)->update($record);
             return ['action' => 'update', 'id_potongan' => $idPotongan];
         } else {
@@ -825,9 +931,10 @@ class MPayroll extends Model
         }
     }
 
-    public function deleteMasterPotongan(int $idPotongan)
+    public function deleteMasterPotongan(int $idPotongan): bool
     {
-        return $this->db->table('tb_potongan')->where('id_potongan', $idPotongan)->delete();
+        $this->db->table('tb_potongan')->where('id_potongan', $idPotongan)->delete();
+        return $this->db->affectedRows() > 0;
     }
 
     /**
@@ -868,16 +975,21 @@ class MPayroll extends Model
                 COALESCE(dg.tunjangan_jkm, 0) AS jkm,
                 COALESCE(dg.potongan_bpjs, 0) AS potongan_bpjs,
                 COALESCE(dg.potongan_jht, 0) AS potongan_jht,
-                (COALESCE(dg.gaji_pokok, 0) - COALESCE(dg.potongan_bpjs, 0) - COALESCE(dg.potongan_jht, 0)) AS gaji_kirim,
+                COALESCE(dg.lembur, 0) AS lembur,
+                COALESCE(dg.honor, 0) AS honor,
+                ((COALESCE(dg.gaji_pokok, 0) + COALESCE(dg.lembur, 0) + COALESCE(dg.honor, 0)) - COALESCE(dg.potongan_bpjs, 0) - COALESCE(dg.potongan_jht, 0)) AS gaji_kirim,
                 dg.tgl_gaji_mulai,
                 dg.tgl_gaji_sampai
             FROM detail_gaji dg
             INNER JOIN pegawai pg ON dg.id_pegawai = pg.ID_PEGAWAI
             LEFT JOIN (
-                SELECT * FROM detail_penempatan_pegawai
-                WHERE KD_PENEMPATAN IN (
-                    SELECT MAX(KD_PENEMPATAN) FROM detail_penempatan_pegawai GROUP BY ID_PEGAWAI
-                )
+                SELECT dp1.ID_PEGAWAI, dp1.KD_BAGIAN, dp1.TANGGAL_SK_PENGANGKATAN, dp1.TANGGAL_MULAI
+                FROM detail_penempatan_pegawai dp1
+                INNER JOIN (
+                    SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) AS max_kp
+                    FROM detail_penempatan_pegawai
+                    GROUP BY ID_PEGAWAI
+                ) dp2 ON dp1.ID_PEGAWAI = dp2.ID_PEGAWAI AND dp1.KD_PENEMPATAN = dp2.max_kp
             ) dp ON pg.ID_PEGAWAI = dp.ID_PEGAWAI
             LEFT JOIN bagian b ON COALESCE(NULLIF(NULLIF(dg.kd_bagian, ''), 'null'), dp.KD_BAGIAN) = b.KD_BAGIAN
             WHERE 1=1
@@ -887,8 +999,7 @@ class MPayroll extends Model
         $params = [];
 
         if ($kdBagian !== '') {
-            $whereSql .= " AND (dg.kd_bagian = ? OR dp.KD_BAGIAN = ?)";
-            $params[] = $kdBagian;
+            $whereSql .= " AND COALESCE(NULLIF(NULLIF(dg.kd_bagian, ''), 'null'), dp.KD_BAGIAN) = ?";
             $params[] = $kdBagian;
         }
 
@@ -897,18 +1008,19 @@ class MPayroll extends Model
             $params[] = $idPegawai;
         }
 
-        $rows = [];
         if ($tglMulai !== '' && $tglSampai !== '') {
-            $dateWhere = " AND DATE(dg.tgl_gaji_sampai) >= ? AND DATE(dg.tgl_gaji_mulai) <= ?";
-            $dateParams = array_merge($params, [$tglMulai, $tglSampai]);
-            $rows = $this->db->query($baseSql . $whereSql . $dateWhere . " ORDER BY pg.NAMA ASC", $dateParams)->getResultArray();
+            $whereSql .= " AND DATE(dg.tgl_gaji_sampai) >= ? AND DATE(dg.tgl_gaji_mulai) <= ?";
+            $params[] = $tglMulai;
+            $params[] = $tglSampai;
+        } elseif ($tglMulai !== '') {
+            $whereSql .= " AND DATE(dg.tgl_gaji_sampai) >= ?";
+            $params[] = $tglMulai;
+        } elseif ($tglSampai !== '') {
+            $whereSql .= " AND DATE(dg.tgl_gaji_mulai) <= ?";
+            $params[] = $tglSampai;
         }
 
-        // Sesuai c_rekap_gaji_pegawai.php: jika data detail_gaji tidak terfilter tanggal (misal periode di DB historis),
-        // tetap tampilkan berdasarkan filter bagian & pegawai
-        if (empty($rows)) {
-            $rows = $this->db->query($baseSql . $whereSql . " ORDER BY pg.NAMA ASC", $params)->getResultArray();
-        }
+        $rows = $this->db->query($baseSql . $whereSql . " ORDER BY pg.NAMA ASC", $params)->getResultArray();
 
         $summary = [
             'total_pegawai'       => 0,
@@ -926,9 +1038,8 @@ class MPayroll extends Model
         $now = new \DateTime();
 
         foreach ($rows as $r) {
-            // Hitung masa kerja (Tahun & Bulan) dari tanggal masuk/pengangkatan atau default sesuai v_rekap_gaji_pegawai.php (5 thn, 1 bln)
-            $mkTahun = 5;
-            $mkBulan = 1;
+            $mkTahun = 0;
+            $mkBulan = 0;
             $tglAcuan = null;
             foreach (['tanggal_masuk', 'tanggal_sk_pengangkatan', 'tanggal_mulai_penempatan'] as $field) {
                 if (!empty($r[$field]) && $r[$field] !== '0000-00-00' && strpos($r[$field], '1970') === false) {
@@ -938,14 +1049,17 @@ class MPayroll extends Model
             }
             if ($tglAcuan) {
                 try {
+                    $dtEnd = !empty($r['tgl_gaji_sampai']) && $r['tgl_gaji_sampai'] !== '0000-00-00'
+                        ? new \DateTime($r['tgl_gaji_sampai'])
+                        : $now;
                     $dtStart = new \DateTime($tglAcuan);
-                    if ($dtStart <= $now) {
-                        $diff = $now->diff($dtStart);
+                    if ($dtStart <= $dtEnd) {
+                        $diff = $dtEnd->diff($dtStart);
                         $mkTahun = (int)$diff->y;
                         $mkBulan = (int)$diff->m;
                     }
                 } catch (\Throwable $e) {
-                    // keep default
+                    // keep 0
                 }
             }
 
@@ -956,7 +1070,9 @@ class MPayroll extends Model
             $jkm          = (float)($r['jkm'] ?? 0);
             $potBpjs      = (float)($r['potongan_bpjs'] ?? 0);
             $potJht       = (float)($r['potongan_jht'] ?? 0);
-            $gajiKirim    = (float)($r['gaji_kirim'] ?? ($gajiPokok - $potBpjs - $potJht));
+            $lembur       = (float)($r['lembur'] ?? 0);
+            $honor        = (float)($r['honor'] ?? 0);
+            $gajiKirim    = max(0.0, (float)($r['gaji_kirim'] ?? (($gajiPokok + $lembur + $honor) - $potBpjs - $potJht)));
 
             $summary['total_pegawai']++;
             $summary['total_gaji_pokok']    += $gajiPokok;
@@ -1086,11 +1202,9 @@ class MPayroll extends Model
         }
 
         $this->db->transBegin();
+        $committed = false;
         try {
-            $maxRow = $this->db->table('map_konfig')
-                ->selectMax('no', 'max_no')
-                ->get()
-                ->getRowArray();
+            $maxRow = $this->db->query('SELECT COALESCE(MAX(no), 0) AS max_no FROM map_konfig FOR UPDATE')->getRowArray();
             $nextNo = (int) ($maxRow['max_no'] ?? 0) + 1;
 
             $existingCodes = $this->db->table('map_konfig')
@@ -1125,6 +1239,7 @@ class MPayroll extends Model
             }
 
             $this->db->transCommit();
+            $committed = true;
 
             return [
                 'id'            => $nextNo,
@@ -1134,7 +1249,7 @@ class MPayroll extends Model
                 'koefisien_raw' => $koefStr,
             ];
         } catch (\Throwable $e) {
-            if ($this->db->transStatus() === false) {
+            if (!$committed) {
                 $this->db->transRollback();
             }
             throw $e;
@@ -1276,11 +1391,9 @@ class MPayroll extends Model
         }
 
         $this->db->transBegin();
+        $committed = false;
         try {
-            $maxRow = $this->db->table('map_konfig')
-                ->selectMax('no', 'max_no')
-                ->get()
-                ->getRowArray();
+            $maxRow = $this->db->query('SELECT COALESCE(MAX(no), 0) AS max_no FROM map_konfig FOR UPDATE')->getRowArray();
             $nextNo = (int) ($maxRow['max_no'] ?? 0) + 1;
 
             $existingCodes = $this->db->table('map_konfig')
@@ -1317,6 +1430,7 @@ class MPayroll extends Model
             }
 
             $this->db->transCommit();
+            $committed = true;
 
             $rows = $this->fetchKenaikanGolonganRows($nextNo);
             return $rows[0] ?? [
@@ -1330,7 +1444,7 @@ class MPayroll extends Model
                 'nilai_raw'     => $nilaiStr,
             ];
         } catch (\Throwable $e) {
-            if ($this->db->transStatus() === false) {
+            if (!$committed) {
                 $this->db->transRollback();
             }
             throw $e;
@@ -1510,11 +1624,9 @@ class MPayroll extends Model
         }
 
         $this->db->transBegin();
+        $committed = false;
         try {
-            $maxRow = $this->db->table('map_konfig')
-                ->selectMax('no', 'max_no')
-                ->get()
-                ->getRowArray();
+            $maxRow = $this->db->query('SELECT COALESCE(MAX(no), 0) AS max_no FROM map_konfig FOR UPDATE')->getRowArray();
             $nextNo = (int) ($maxRow['max_no'] ?? 0) + 1;
 
             $existingCodes = $this->db->table('map_konfig')
@@ -1551,11 +1663,12 @@ class MPayroll extends Model
             }
 
             $this->db->transCommit();
+            $committed = true;
 
             $rows = $this->fetchPotonganGajiRows($nextNo);
             return $rows[0] ?? null;
         } catch (\Throwable $e) {
-            if ($this->db->transStatus() === false) {
+            if (!$committed) {
                 $this->db->transRollback();
             }
             throw $e;
@@ -1720,11 +1833,9 @@ class MPayroll extends Model
         }
 
         $this->db->transBegin();
+        $committed = false;
         try {
-            $maxRow = $this->db->table('map_konfig')
-                ->selectMax('no', 'max_no')
-                ->get()
-                ->getRowArray();
+            $maxRow = $this->db->query('SELECT COALESCE(MAX(no), 0) AS max_no FROM map_konfig FOR UPDATE')->getRowArray();
             $nextNo = (int) ($maxRow['max_no'] ?? 0) + 1;
 
             $existingCodes = $this->db->table('map_konfig')
@@ -1761,11 +1872,12 @@ class MPayroll extends Model
             }
 
             $this->db->transCommit();
+            $committed = true;
 
             $rows = $this->fetchTunjanganGajiRows($nextNo);
             return $rows[0] ?? null;
         } catch (\Throwable $e) {
-            if ($this->db->transStatus() === false) {
+            if (!$committed) {
                 $this->db->transRollback();
             }
             throw $e;
@@ -1782,10 +1894,7 @@ class MPayroll extends Model
         return $this->db->affectedRows() > 0;
     }
 
-    /**
-     * 9. RESUME PAYROLL PER UNIT KERJA & PERIODE
-     */
-    public function getResumePayroll(?int $tahun = null, ?int $bulan = null): array
+    public function getResumePayrollYears(): array
     {
         $yearRows = $this->db->query(
             "SELECT DISTINCT YEAR(tgl_gaji_mulai) AS thn
@@ -1801,6 +1910,15 @@ class MPayroll extends Model
                 $availableYears[] = $y;
             }
         }
+        return $availableYears;
+    }
+
+    /**
+     * 9. RESUME PAYROLL PER UNIT KERJA & PERIODE
+     */
+    public function getResumePayroll(?int $tahun = null, ?int $bulan = null): array
+    {
+        $availableYears = $this->getResumePayrollYears();
 
         $sql = "
             SELECT
@@ -1850,7 +1968,12 @@ class MPayroll extends Model
             if ($pid === '') {
                 continue;
             }
-            $tunjanganMap[$pid] = ($tunjanganMap[$pid] ?? 0.0) + (float) ($tRow['total_tunjangan'] ?? 0);
+            if (!isset($tunjanganMap[$pid])) {
+                $tunjanganMap[$pid] = ['cash_non_bpjs' => 0.0, 'bpjs_kes' => 0.0, 'bpjs_tk' => 0.0];
+            }
+            $tunjanganMap[$pid]['cash_non_bpjs'] += (float) ($tRow['jabatan'] ?? 0) + (float) ($tRow['kinerja'] ?? 0) + (float) ($tRow['insentif'] ?? 0);
+            $tunjanganMap[$pid]['bpjs_kes'] += (float) ($tRow['bpjs_kesehatan'] ?? 0);
+            $tunjanganMap[$pid]['bpjs_tk'] += (float) ($tRow['bpjs_tenaga_kerja'] ?? 0);
         }
 
         $potonganMap = [];
@@ -1859,7 +1982,17 @@ class MPayroll extends Model
             if ($pid === '') {
                 continue;
             }
-            $potonganMap[$pid] = ($potonganMap[$pid] ?? 0.0) + (float) ($pRow['total_potongan'] ?? 0);
+            if (!isset($potonganMap[$pid])) {
+                $potonganMap[$pid] = ['non_bpjs' => 0.0, 'bpjs_kes' => 0.0, 'bpjs_tk' => 0.0];
+            }
+            $potonganMap[$pid]['non_bpjs'] += (float) ($pRow['keterlambatan'] ?? 0)
+                + (float) ($pRow['asuransi'] ?? 0)
+                + (float) ($pRow['ikamada'] ?? 0)
+                + (float) ($pRow['koperasi'] ?? 0)
+                + (float) ($pRow['pajak'] ?? 0)
+                + (float) ($pRow['potongan_khusus'] ?? 0);
+            $potonganMap[$pid]['bpjs_kes'] += (float) ($pRow['bpjs_kesehatan'] ?? 0);
+            $potonganMap[$pid]['bpjs_tk'] += (float) ($pRow['bpjs_tenaga_kerja'] ?? 0);
         }
 
         $units = [];
@@ -1899,18 +2032,25 @@ class MPayroll extends Model
 
             $pid = trim((string) ($r['id_pegawai'] ?? ''));
             $gapok = (float) ($r['gaji_pokok'] ?? 0);
-            $tunjBpjs = (float) ($r['tunjangan_bpjs'] ?? 0)
-                + (float) ($r['tunjangan_jht'] ?? 0)
+            $dgBpjsKes = (float) ($r['tunjangan_bpjs'] ?? 0);
+            $dgBpjsTk = (float) ($r['tunjangan_jht'] ?? 0)
                 + (float) ($r['tunjangan_jkk'] ?? 0)
                 + (float) ($r['tunjangan_jkm'] ?? 0);
-            $tunjTambahan = (float) ($tunjanganMap[$pid] ?? 0.0);
+            $extraTunj = $tunjanganMap[$pid] ?? ['cash_non_bpjs' => 0.0, 'bpjs_kes' => 0.0, 'bpjs_tk' => 0.0];
+            $tunjBpjs = ($dgBpjsKes > 0 ? $dgBpjsKes : $extraTunj['bpjs_kes'])
+                + ($dgBpjsTk > 0 ? $dgBpjsTk : $extraTunj['bpjs_tk']);
+            $tunjTambahan = $extraTunj['cash_non_bpjs'];
             $lemburHonor = (float) ($r['lembur'] ?? 0) + (float) ($r['honor'] ?? 0);
             $totalBruto = $gapok + $tunjBpjs + $tunjTambahan + $lemburHonor;
 
-            $potBpjs = (float) ($r['potongan_bpjs'] ?? 0) + (float) ($r['potongan_jht'] ?? 0);
-            $potTambahan = (float) ($potonganMap[$pid] ?? 0.0);
+            $dgPotKes = (float) ($r['potongan_bpjs'] ?? 0);
+            $dgPotTk = (float) ($r['potongan_jht'] ?? 0);
+            $extraPot = $potonganMap[$pid] ?? ['non_bpjs' => 0.0, 'bpjs_kes' => 0.0, 'bpjs_tk' => 0.0];
+            $potBpjs = ($extraPot['bpjs_kes'] > 0 ? $extraPot['bpjs_kes'] : $dgPotKes)
+                + ($extraPot['bpjs_tk'] > 0 ? $extraPot['bpjs_tk'] : $dgPotTk);
+            $potTambahan = $extraPot['non_bpjs'];
             $totalPotongan = $potBpjs + $potTambahan;
-            $dibayarkan = ($gapok + $tunjTambahan + $lemburHonor) - $totalPotongan;
+            $dibayarkan = max(0.0, ($gapok + $tunjTambahan + $lemburHonor) - $totalPotongan);
 
             $units[$unitKey]['jml_pegawai']++;
             $units[$unitKey]['gaji_pokok'] += $gapok;
@@ -2083,11 +2223,9 @@ class MPayroll extends Model
         }
 
         $this->db->transBegin();
+        $committed = false;
         try {
-            $maxRow = $this->db->table('map_konfig')
-                ->selectMax('no', 'max_no')
-                ->get()
-                ->getRowArray();
+            $maxRow = $this->db->query('SELECT COALESCE(MAX(no), 0) AS max_no FROM map_konfig FOR UPDATE')->getRowArray();
             $nextNo = (int) ($maxRow['max_no'] ?? 0) + 1;
 
             $existingCodes = $this->db->table('map_konfig')
@@ -2124,11 +2262,12 @@ class MPayroll extends Model
             }
 
             $this->db->transCommit();
+            $committed = true;
 
             $rows = $this->fetchRemunerasiIndexRows($nextNo);
             return $rows[0] ?? null;
         } catch (\Throwable $e) {
-            if ($this->db->transStatus() === false) {
+            if (!$committed) {
                 $this->db->transRollback();
             }
             throw $e;
@@ -2196,10 +2335,13 @@ class MPayroll extends Model
                    j.JABATAN AS nama_jabatan
             FROM pegawai p
             LEFT JOIN (
-                SELECT * FROM detail_penempatan_pegawai
-                WHERE KD_PENEMPATAN IN (
-                    SELECT MAX(KD_PENEMPATAN) FROM detail_penempatan_pegawai GROUP BY ID_PEGAWAI
-                )
+                SELECT dp1.ID_PEGAWAI, dp1.KD_BAGIAN, dp1.KD_JABATAN
+                FROM detail_penempatan_pegawai dp1
+                INNER JOIN (
+                    SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) AS max_kp
+                    FROM detail_penempatan_pegawai
+                    GROUP BY ID_PEGAWAI
+                ) dp2 ON dp1.ID_PEGAWAI = dp2.ID_PEGAWAI AND dp1.KD_PENEMPATAN = dp2.max_kp
             ) dp ON p.ID_PEGAWAI = dp.ID_PEGAWAI
             LEFT JOIN (
                 SELECT dg1.id_pegawai, dg1.kd_bagian, dg1.kd_jabatan
@@ -2222,7 +2364,7 @@ class MPayroll extends Model
 
         $namaLengkap = trim((string) ($pegawai['NAMA'] ?? ''));
 
-        // 2. Query detail_gaji for exact year and month
+        // 2. Query detail_gaji for exact year and month (never fall back to another month)
         $sqlGaji = "
             SELECT * FROM detail_gaji
             WHERE id_pegawai = ?
@@ -2232,16 +2374,8 @@ class MPayroll extends Model
             LIMIT 1
         ";
         $dg = $this->db->query($sqlGaji, [$idPegawai, $tahun, $bulan])->getRowArray();
-
-        // Fallback to latest detail_gaji if specific month record is not yet generated
         if (!$dg) {
-            $sqlLatestDg = "
-                SELECT * FROM detail_gaji
-                WHERE id_pegawai = ?
-                ORDER BY id_gaji DESC
-                LIMIT 1
-            ";
-            $dg = $this->db->query($sqlLatestDg, [$idPegawai])->getRowArray();
+            return null;
         }
 
         $gapok = (float) ($dg['gaji_pokok'] ?? 0);
@@ -2290,19 +2424,18 @@ class MPayroll extends Model
             $potExtraBpjsTk += (float) ($pe['bpjs_tenaga_kerja'] ?? 0);
         }
 
-        $finalTunjBpjsKes = $tunjBpjs + $tunjExtraBpjsKes;
-        $finalTunjBpjsTk = ($tunjJht + $tunjJkk + $tunjJkm) + $tunjExtraBpjsTk;
+        $finalTunjBpjsKes = $tunjBpjs > 0 ? $tunjBpjs : $tunjExtraBpjsKes;
+        $dgTkSum = $tunjJht + $tunjJkk + $tunjJkm;
+        $finalTunjBpjsTk = $dgTkSum > 0 ? $dgTkSum : $tunjExtraBpjsTk;
 
-        $finalPotBpjsKes = $potBpjs + $potExtraBpjsKes;
-        $finalPotBpjsTk = $potJht + $potExtraBpjsTk;
+        $finalPotBpjsKes = $potExtraBpjsKes > 0 ? $potExtraBpjsKes : $potBpjs;
+        $finalPotBpjsTk = $potExtraBpjsTk > 0 ? $potExtraBpjsTk : $potJht;
 
         $penerimaan = [
             ['nama' => 'Gaji Pokok', 'nominal' => $gapok],
             ['nama' => 'Tunjangan Jabatan', 'nominal' => $tunjJabatan],
             ['nama' => 'Tunjangan Kinerja', 'nominal' => $tunjKinerja],
             ['nama' => 'Insentif', 'nominal' => $tunjInsentif],
-            ['nama' => 'Tunjangan BPJS Kesehatan', 'nominal' => $finalTunjBpjsKes],
-            ['nama' => 'Tunjangan BPJS Ketenagakerjaan', 'nominal' => $finalTunjBpjsTk],
             ['nama' => 'Lembur / Honorarium', 'nominal' => ($lembur + $honor)],
         ];
 
@@ -2327,10 +2460,7 @@ class MPayroll extends Model
             $totalPotongan += (float) $item['nominal'];
         }
 
-        $takeHomePay = $totalPenerimaan - $totalPotongan;
-        if ($takeHomePay < 0) {
-            $takeHomePay = 0;
-        }
+        $takeHomePay = max(0.0, $totalPenerimaan - $totalPotongan);
 
         $namaBulan = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
@@ -2354,8 +2484,12 @@ class MPayroll extends Model
             'potongan'         => $potongan,
             'total_potongan'   => $totalPotongan,
             'take_home_pay'    => $takeHomePay,
+            'iuran_perusahaan' => [
+                'bpjs_kesehatan'    => $finalTunjBpjsKes,
+                'bpjs_tenaga_kerja' => $finalTunjBpjsTk,
+            ],
             'terbilang'        => $this->terbilang((int) round($takeHomePay)) . ' Rupiah',
-            'has_detail_gaji'  => !empty($dg),
+            'has_detail_gaji'  => true,
         ];
     }
 

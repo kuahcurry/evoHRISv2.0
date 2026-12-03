@@ -187,10 +187,10 @@
   <div class="sg-wrapper">
     <div class="sg-card" id="sgCard">
       <div class="sg-card-header">
-        <h6 class="sg-card-title">
+        <h2 class="sg-card-title">
           <i class="far fa-money-bill-alt"></i>
           Slip Gaji
-        </h6>
+        </h2>
         <button type="button" class="sg-collapse-btn" id="sgBtnCollapse" aria-expanded="true" title="Minimize / Maximize">
           <span class="sg-icon-minus"><i class="fas fa-minus"></i></span>
           <span class="sg-icon-plus"><i class="fas fa-plus"></i></span>
@@ -200,43 +200,23 @@
       <div class="sg-body" id="sgBody">
         <div class="sg-form-group">
           <label class="sg-label" for="sgBagian">BAGIAN :</label>
-          <div id="sgBagian" class="sg-select" placeholder="--Pilih--">
-            <option value="">--Pilih--</option>
-          </div>
+          <div id="sgBagian" class="sg-select" placeholder="--Pilih--" readonly="true"></div>
         </div>
 
         <div class="sg-form-group">
           <label class="sg-label" for="sgPegawai">PEGAWAI :</label>
-          <div id="sgPegawai" class="sg-select" placeholder="--Pilih--">
-            <option value="">--Pilih--</option>
-          </div>
+          <div id="sgPegawai" class="sg-select" placeholder="--Pilih--" readonly="true"></div>
         </div>
 
         <div class="sg-row-filter">
           <div class="sg-col-filter">
             <label class="sg-label" for="sgTahun">Tahun :</label>
-            <div id="sgTahun" class="sg-select" placeholder="--Pilih Tahun--">
-              <option value="">--Pilih Tahun--</option>
-            </div>
+            <div id="sgTahun" class="sg-select" placeholder="--Pilih Tahun--" readonly="true"></div>
           </div>
 
           <div class="sg-col-filter">
             <label class="sg-label" for="sgBulan">Bulan :</label>
-            <div id="sgBulan" class="sg-select" placeholder="--Pilih Bulan--">
-              <option value="">--Pilih Bulan--</option>
-              <option value="1">Januari</option>
-              <option value="2">Februari</option>
-              <option value="3">Maret</option>
-              <option value="4">April</option>
-              <option value="5">Mei</option>
-              <option value="6">Juni</option>
-              <option value="7">Juli</option>
-              <option value="8">Agustus</option>
-              <option value="9">September</option>
-              <option value="10">Oktober</option>
-              <option value="11">November</option>
-              <option value="12">Desember</option>
-            </div>
+            <div id="sgBulan" class="sg-select" placeholder="--Pilih Bulan--" readonly="true"></div>
           </div>
 
           <div class="sg-col-filter sg-btn-wrapper">
@@ -252,63 +232,45 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initSlipGajiModule() {
-    const localLoader = new EvoLoader('sgLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `sgDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
     delete window.payroll_slip_gaji;
     delete document.payroll_slip_gaji;
 
+    const BULAN_OPTIONS = [
+      { value: '', text: '--Pilih Bulan--' },
+      { value: '1', text: 'Januari' },
+      { value: '2', text: 'Februari' },
+      { value: '3', text: 'Maret' },
+      { value: '4', text: 'April' },
+      { value: '5', text: 'Mei' },
+      { value: '6', text: 'Juni' },
+      { value: '7', text: 'Juli' },
+      { value: '8', text: 'Agustus' },
+      { value: '9', text: 'September' },
+      { value: '10', text: 'Oktober' },
+      { value: '11', text: 'November' },
+      { value: '12', text: 'Desember' }
+    ];
+
+    let pegawaiSeq = 0;
     const state = {
       bagianList: [],
       pegawaiList: [],
       availableYears: [],
-      collapsed: false
+      collapsed: false,
+      isLoading: false
     };
 
     const elBtnCollapse = document.getElementById('sgBtnCollapse');
     const elBody = document.getElementById('sgBody');
-    // Initialize EvoSelector instances
     const evoSelectors = {};
-    ['sgBagian', 'sgPegawai', 'sgTahun', 'sgBulan'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
-
+    ['sgBagian', 'sgPegawai', 'sgTahun', 'sgBulan'].forEach((id) => {
+      evoSelectors[id] = new EvoSelector(id, { readonly: true });
+    });
 
     const elBagian = document.getElementById('sgBagian');
     const elPegawai = document.getElementById('sgPegawai');
@@ -316,13 +278,18 @@
     const elBulan = document.getElementById('sgBulan');
     const elBtnCetak = document.getElementById('sgBtnCetak');
 
-    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    }[c]));
+    const escHtml = (v) => evoEscHtml(String(v ?? ''));
+
+    function fillSelect(id, options) {
+      const sel = evoSelectors[id];
+      const el = document.getElementById(id);
+      if (sel) {
+        sel.clearOptions();
+        sel.addOptions(options);
+      } else if (el) {
+        el.innerHTML = options.map((o) => `<option value="${escHtml(o.value)}">${escHtml(o.text)}</option>`).join('');
+      }
+    }
 
     function populateYears(dbYears = []) {
       const currentYear = new Date().getFullYear();
@@ -338,71 +305,106 @@
       }
       const sorted = [...set].sort((a, b) => b - a);
       state.availableYears = sorted;
-      elTahun.innerHTML = '<option value="">--Pilih Tahun--</option>' +
-        sorted.map((y) => `<option value="${escHtml(y)}">${escHtml(y)}</option>`).join('');
+      fillSelect('sgTahun', [
+        { value: '', text: '--Pilih Tahun--' },
+        ...sorted.map((y) => ({ value: String(y), text: String(y) }))
+      ]);
     }
 
     function renderPegawaiSelect(list) {
       state.pegawaiList = Array.isArray(list) ? list : [];
-      elPegawai.innerHTML = '<option value="">--Pilih--</option>' +
-        state.pegawaiList.map((p) => {
+      fillSelect('sgPegawai', [
+        { value: '', text: '--Pilih--' },
+        ...state.pegawaiList.map((p) => {
           const nama = String(p.NAMA ?? p.ID_PEGAWAI ?? '').trim();
           const nip = String(p.NIP ?? '').trim();
-          const label = nip ? `${nama} (${nip})` : nama;
-          return `<option value="${escHtml(p.ID_PEGAWAI)}">${escHtml(label)}</option>`;
-        }).join('');
+          return {
+            value: String(p.ID_PEGAWAI),
+            text: nip ? `${nama} (${nip})` : nama
+          };
+        })
+      ]);
     }
 
     async function loadPegawaiOptions(kdBagian) {
+      const seq = ++pegawaiSeq;
       const params = {};
       if (kdBagian && kdBagian !== '-' && kdBagian !== 'all') {
         params.kd_bagian = kdBagian;
       }
       const res = await httpGet(`${config.api_url}/payroll/pegawai-by-bagian`, params);
-      if (!res || res.code !== 200) {
+      if (seq !== pegawaiSeq) return false;
+      if (!res || Number(res.code) !== 200) {
         throw new Error(res?.message || 'Gagal memuat daftar pegawai');
       }
       const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.data) ? res.data.data : []);
       renderPegawaiSelect(list);
+      return true;
     }
 
     async function loadMaster() {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      fillSelect('sgBulan', BULAN_OPTIONS);
       populateYears();
-      startLoader('Memuat data master slip gaji...');
+      evoShowLoader('Memuat data master slip gaji...');
+      let warnMsg = '';
       try {
         const [resMaster, resSlipMaster] = await Promise.all([
           httpGet(`${config.api_url}/payroll/master`),
           httpGet(`${config.api_url}/payroll/slip-gaji`)
         ]);
 
-        if (resMaster && resMaster.code === 200) {
-          const payload = resMaster.data || {};
-          state.bagianList = Array.isArray(payload.bagian) ? payload.bagian : [];
-          elBagian.innerHTML = '<option value="">--Pilih--</option>' +
-            state.bagianList.map((b) => `<option value="${escHtml(b.KD_BAGIAN)}">${escHtml(b.BAGIAN)}</option>`).join('');
-          renderPegawaiSelect(payload.pegawai || []);
+        if (!resMaster || Number(resMaster.code) !== 200) {
+          throw new Error(resMaster?.message || 'Gagal memuat master pegawai & bagian');
         }
 
-        if (resSlipMaster && resSlipMaster.code === 200 && Array.isArray(resSlipMaster.data?.available_years)) {
+        const payload = resMaster.data || {};
+        state.bagianList = Array.isArray(payload.bagian) ? payload.bagian : [];
+        fillSelect('sgBagian', [
+          { value: '', text: '--Pilih--' },
+          ...state.bagianList.map((b) => ({
+            value: String(b.KD_BAGIAN),
+            text: String(b.BAGIAN ?? '')
+          }))
+        ]);
+        renderPegawaiSelect(payload.pegawai || []);
+
+        if (resSlipMaster && Number(resSlipMaster.code) === 200 && Array.isArray(resSlipMaster.data?.available_years)) {
           populateYears(resSlipMaster.data.available_years);
+        } else if (!resSlipMaster || Number(resSlipMaster.code) !== 200) {
+          warnMsg = resSlipMaster?.message || 'Daftar tahun slip gaji gagal dimuat; menggunakan daftar tahun standar.';
         }
       } catch (err) {
         console.error('Error load master slip gaji:', err);
-        await showMsg('Gagal memuat data master: ' + (err?.message || err), 'warning');
+        warnMsg = 'Gagal memuat data master: ' + (err?.message || err);
       } finally {
-        stopLoader();
+        state.isLoading = false;
+        evoHideLoader();
+      }
+      if (warnMsg) {
+        await evoAlert(warnMsg, 'warning');
       }
     }
 
     // Bagian changed -> filter Pegawai
     elBagian.addEventListener('change', async () => {
-      startLoader('Memfilter pegawai...');
+      const activeSeq = pegawaiSeq + 1;
+      evoShowLoader('Memfilter pegawai...');
+      let errMsg = '';
       try {
         await loadPegawaiOptions(elBagian.value || '');
       } catch (err) {
-        await showMsg('Gagal memuat pegawai bagian: ' + (err?.message || err), 'warning');
+        if (pegawaiSeq === activeSeq) {
+          errMsg = 'Gagal memuat pegawai bagian: ' + (err?.message || err);
+        }
       } finally {
-        stopLoader();
+        if (pegawaiSeq === activeSeq) {
+          evoHideLoader();
+        }
+      }
+      if (errMsg) {
+        await evoAlert(errMsg, 'warning');
       }
     });
 
@@ -418,28 +420,33 @@
       const idPegawai = String(elPegawai.value || '').trim();
       const tahun = String(elTahun.value || '').trim();
       const bulan = String(elBulan.value || '').trim();
+      const tahunNum = Number(tahun);
+      const bulanNum = Number(bulan);
 
       if (!idPegawai) {
-        await showMsg('Pegawai wajib dipilih terlebih dahulu.', 'warning');
+        await evoAlert('Pegawai wajib dipilih terlebih dahulu.', 'warning');
         elPegawai.focus();
         return;
       }
 
-      if (!tahun) {
-        await showMsg('Tahun wajib dipilih terlebih dahulu.', 'warning');
+      if (!tahun || !Number.isInteger(tahunNum) || tahunNum < 2000 || tahunNum > 2100) {
+        await evoAlert('Tahun wajib dipilih terlebih dahulu (2000 - 2100).', 'warning');
         elTahun.focus();
         return;
       }
 
-      if (!bulan) {
-        await showMsg('Bulan wajib dipilih terlebih dahulu.', 'warning');
+      if (!bulan || !Number.isInteger(bulanNum) || bulanNum < 1 || bulanNum > 12) {
+        await evoAlert('Bulan wajib dipilih terlebih dahulu.', 'warning');
         elBulan.focus();
         return;
       }
 
-      const qs = new URLSearchParams({ id_pegawai: idPegawai, tahun, bulan }).toString();
+      const qs = new URLSearchParams({ id_pegawai: idPegawai, tahun: String(tahunNum), bulan: String(bulanNum) }).toString();
       const printUrl = `${config.api_url}/payroll/slip-gaji/cetak?${qs}`;
-      window.open(printUrl, '_blank', 'noopener');
+      const win = window.open(printUrl, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        await evoAlert('Popup diblokir browser. Izinkan popup untuk mencetak slip gaji.', 'warning');
+      }
     });
 
     loadMaster();

@@ -498,6 +498,24 @@
       const table = document.getElementById('tbl_rekap_gaji_pegawai');
       if (!table) return;
 
+      const clone = table.cloneNode(true);
+      clone.querySelectorAll('th, td').forEach((cell) => {
+        const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+          const raw = node.nodeValue || '';
+          const trimmed = raw.trimStart();
+          if (trimmed && trimmed !== '-' && /^[=+\-@\t\r]/.test(trimmed)) {
+            node.nodeValue = `'${raw}`;
+          }
+        }
+        if (cell.tagName === 'TD' && (cell.cellIndex === 1 || cell.cellIndex === 12 || /\d{8,}/.test(cell.textContent || ''))) {
+          const prevStyle = cell.getAttribute('style') || '';
+          const sep = prevStyle && !prevStyle.trim().endsWith(';') ? '; ' : (prevStyle ? ' ' : '');
+          cell.setAttribute('style', `${prevStyle}${sep}mso-number-format:'\\@';`);
+        }
+      });
+
       const template = `
         <html xmlns:o="urn:schemas-microsoft-com:office:office"
               xmlns:x="urn:schemas-microsoft-com:office:excel"
@@ -515,7 +533,7 @@
         </head>
         <body>
           <h3 style="text-align:center;">REKAP GAJI PEGAWAI</h3>
-          <table>${table.innerHTML}</table>
+          <table>${clone.innerHTML}</table>
         </body>
         </html>`;
 

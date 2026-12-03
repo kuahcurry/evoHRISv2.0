@@ -13,6 +13,54 @@ class Konfigurasi extends BaseController
         $this->mKonfig = new MKonfigurasi();
     }
 
+    private function getRequestInput(): array
+    {
+        $input = null;
+        try {
+            $input = $this->request->getJSON(true);
+        } catch (\Throwable $e) {
+            $input = null;
+        }
+        if (!is_array($input) || empty($input)) {
+            $post = $this->request->getPost();
+            if (is_array($post) && !empty($post)) {
+                $input = $post;
+            }
+        }
+        return is_array($input) ? $input : [];
+    }
+
+    private function toBoolFlag($value): int
+    {
+        if (is_bool($value)) {
+            return $value ? 1 : 0;
+        }
+        if (is_int($value) || is_float($value)) {
+            return $value > 0 ? 1 : 0;
+        }
+        $str = strtolower(trim((string) $value));
+        if ($str === '' || in_array($str, ['0', 'false', 'no', 'off', 'tidak', 'n'], true)) {
+            return 0;
+        }
+        if (in_array($str, ['1', 'true', 'yes', 'on', 'ya', 'y'], true)) {
+            return 1;
+        }
+        return is_numeric($str) && (float) $str > 0 ? 1 : 0;
+    }
+
+    private function handleException(\Throwable $th, string $context)
+    {
+        if ($th instanceof \InvalidArgumentException) {
+            return sendResponse(422, ['message' => $th->getMessage()], $th->getMessage());
+        }
+        if ($th instanceof \DomainException) {
+            $status = ($th->getCode() === 404 || $th->getCode() === 409) ? (int) $th->getCode() : 409;
+            return sendResponse($status, ['message' => $th->getMessage()], $th->getMessage());
+        }
+        log_message('error', 'Konfigurasi::' . $context . ' error: ' . $th->getMessage());
+        return sendResponse(500, ['message' => 'Terjadi kesalahan pada server.'], 'Terjadi kesalahan pada server.');
+    }
+
     /**
      * Master Dropdowns
      * GET /konfigurasi/master
@@ -23,7 +71,7 @@ class Konfigurasi extends BaseController
             $data = $this->mKonfig->getMaster();
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -41,13 +89,14 @@ class Konfigurasi extends BaseController
             $search = trim((string) ($this->request->getGet('search') ?? ''));
             $roleId = $this->request->getGet('role_id') ?? null;
             $status = trim((string) ($this->request->getGet('status') ?? ''));
-            $page = (int) ($this->request->getGet('page') ?? 1);
-            $perPage = (int) ($this->request->getGet('per_page') ?? 0);
+            $page = max(1, (int) ($this->request->getGet('page') ?? 1));
+            $perPageRaw = (int) ($this->request->getGet('per_page') ?? 0);
+            $perPage = $perPageRaw > 0 ? min(1000, max(1, $perPageRaw)) : 0;
 
             $result = $this->mKonfig->getUsers($search, $roleId, $status, $page, $perPage);
             return sendResponse(200, $result['users']);
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -57,13 +106,17 @@ class Konfigurasi extends BaseController
     public function getUserDetail($id)
     {
         try {
-            $data = $this->mKonfig->getUserDetail($id);
+            $idInt = (int) $id;
+            if ($idInt <= 0) {
+                return sendResponse(422, ['message' => 'ID Pengguna tidak valid'], 'ID Pengguna tidak valid');
+            }
+            $data = $this->mKonfig->getUserDetail($idInt);
             if (!$data) {
                 return sendResponse(404, ['message' => 'User tidak ditemukan'], 'User tidak ditemukan');
             }
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -73,18 +126,12 @@ class Konfigurasi extends BaseController
     public function saveUser()
     {
         try {
-            $input = $this->request->getJSON(true);
-            if (!is_array($input) || empty($input)) {
-                $input = $this->request->getPost();
-            }
-            if (!is_array($input)) {
-                $input = [];
-            }
+            $input = $this->getRequestInput();
 
             $nip = trim((string) ($input['nip'] ?? $input['user_nip'] ?? ''));
             $nama = trim((string) ($input['nama_lengkap'] ?? $input['nama'] ?? ''));
             if ($nip === '' || $nama === '') {
-                return sendResponse(400, ['message' => 'NIP dan Nama Lengkap wajib diisi'], 'NIP dan Nama Lengkap wajib diisi');
+                return sendResponse(422, ['message' => 'NIP dan Nama Lengkap wajib diisi'], 'NIP dan Nama Lengkap wajib diisi');
             }
 
             $input['nip'] = $nip;
@@ -92,7 +139,7 @@ class Konfigurasi extends BaseController
             $id = $this->mKonfig->saveUser($input);
             return sendResponse(200, ['id' => $id], 'Data pengguna berhasil disimpan');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -102,24 +149,18 @@ class Konfigurasi extends BaseController
     public function updateUserStatus()
     {
         try {
-            $input = $this->request->getJSON(true);
-            if (!is_array($input) || empty($input)) {
-                $input = $this->request->getPost();
-            }
-            if (!is_array($input)) {
-                $input = [];
-            }
+            $input = $this->getRequestInput();
 
             $id = (int) ($input['id'] ?? 0);
             $statusUser = trim((string) ($input['status_user'] ?? ''));
             if ($id <= 0 || $statusUser === '') {
-                return sendResponse(400, ['message' => 'ID dan Status wajib diisi'], 'ID dan Status wajib diisi');
+                return sendResponse(422, ['message' => 'ID dan Status wajib diisi'], 'ID dan Status wajib diisi');
             }
 
-            $this->mKonfig->updateUserStatus($id, $statusUser);
-            return sendResponse(200, ['id' => $id, 'status_user' => $statusUser], 'Status pengguna berhasil diperbarui');
+            $normalizedStatus = $this->mKonfig->updateUserStatus($id, $statusUser);
+            return sendResponse(200, ['id' => $id, 'status_user' => $normalizedStatus], 'Status pengguna berhasil diperbarui');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -129,24 +170,18 @@ class Konfigurasi extends BaseController
     public function resetPassword()
     {
         try {
-            $input = $this->request->getJSON(true);
-            if (!is_array($input) || empty($input)) {
-                $input = $this->request->getPost();
-            }
-            if (!is_array($input)) {
-                $input = [];
-            }
+            $input = $this->getRequestInput();
 
             $id = (int) ($input['id'] ?? 0);
             $password = trim((string) ($input['password'] ?? ''));
             if ($id <= 0 || $password === '') {
-                return sendResponse(400, ['message' => 'ID dan Password Baru wajib diisi'], 'ID dan Password Baru wajib diisi');
+                return sendResponse(422, ['message' => 'ID dan Password Baru wajib diisi'], 'ID dan Password Baru wajib diisi');
             }
 
             $this->mKonfig->resetPassword($id, $password);
             return sendResponse(200, ['id' => $id], 'Password pengguna berhasil direset');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -158,21 +193,18 @@ class Konfigurasi extends BaseController
     {
         try {
             if ($id === null || trim((string) $id) === '') {
-                $input = $this->request->getJSON(true);
-                if (!is_array($input) || empty($input)) {
-                    $input = $this->request->getPost();
-                }
+                $input = $this->getRequestInput();
                 $id = $input['id'] ?? null;
             }
             $id = (int) $id;
             if ($id <= 0) {
-                return sendResponse(400, ['message' => 'ID Pengguna wajib diisi'], 'ID Pengguna wajib diisi');
+                return sendResponse(422, ['message' => 'ID Pengguna wajib diisi'], 'ID Pengguna wajib diisi');
             }
 
             $this->mKonfig->deleteUser($id);
             return sendResponse(200, ['id' => $id], 'Pengguna berhasil dihapus');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -181,6 +213,7 @@ class Konfigurasi extends BaseController
      * ============================================================ */
 
     /**
+     * GET /konfigurasi/roles
      * GET /konfigurasi/roles/list
      */
     public function getRoles()
@@ -189,7 +222,7 @@ class Konfigurasi extends BaseController
             $roles = $this->mKonfig->getRoles();
             return sendResponse(200, $roles);
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -199,31 +232,40 @@ class Konfigurasi extends BaseController
     public function saveRole()
     {
         try {
-            $input = $this->request->getJSON(true);
-            if (!is_array($input) || empty($input)) {
-                $input = $this->request->getPost();
+            $input = $this->getRequestInput();
+            $level = trim((string) ($input['LEVEL'] ?? $input['level'] ?? ''));
+            if ($level === '') {
+                return sendResponse(422, ['message' => 'Nama Level Role wajib diisi'], 'Nama Level Role wajib diisi');
             }
-            if (empty($input['LEVEL'])) {
-                return sendResponse(400, ['message' => 'Nama Level Role wajib diisi'], 'Nama Level Role wajib diisi');
-            }
+            $input['LEVEL'] = $level;
 
             $id = $this->mKonfig->saveRole($input);
             return sendResponse(200, ['id' => $id], 'Role berhasil disimpan');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
     /**
-     * DELETE /konfigurasi/roles/delete/(:num)
+     * POST/DELETE /konfigurasi/roles/delete/(:num)
+     * POST /konfigurasi/roles/delete
      */
-    public function deleteRole($id)
+    public function deleteRole($id = null)
     {
         try {
+            if ($id === null || trim((string) $id) === '') {
+                $input = $this->getRequestInput();
+                $id = $input['id'] ?? $input['ID'] ?? null;
+            }
+            $id = (int) $id;
+            if ($id <= 0) {
+                return sendResponse(422, ['message' => 'ID Role tidak valid'], 'ID Role tidak valid');
+            }
+
             $this->mKonfig->deleteRole($id);
             return sendResponse(200, ['id' => $id], 'Role berhasil dihapus');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -242,7 +284,7 @@ class Konfigurasi extends BaseController
             $kelompok = $this->mKonfig->getKelompok($search);
             return sendResponse(200, $kelompok);
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -252,24 +294,18 @@ class Konfigurasi extends BaseController
     public function saveKelompok()
     {
         try {
-            $input = $this->request->getJSON(true);
-            if (!is_array($input) || empty($input)) {
-                $input = $this->request->getPost();
-            }
-            if (!is_array($input)) {
-                $input = [];
-            }
+            $input = $this->getRequestInput();
 
             $namaKelompok = trim((string) ($input['KELOMPOK'] ?? $input['kelompok'] ?? $input['nama_kelompok'] ?? ''));
             if ($namaKelompok === '') {
-                return sendResponse(400, ['message' => 'Nama Kelompok wajib diisi'], 'Nama Kelompok wajib diisi');
+                return sendResponse(422, ['message' => 'Nama Kelompok wajib diisi'], 'Nama Kelompok wajib diisi');
             }
 
             $input['KELOMPOK'] = $namaKelompok;
             $id = $this->mKonfig->saveKelompok($input);
             return sendResponse(200, ['id' => $id, 'KD_KELOMPOK' => $id, 'KELOMPOK' => $namaKelompok], 'Data kelompok berhasil disimpan');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -281,22 +317,19 @@ class Konfigurasi extends BaseController
     {
         try {
             if ($id === null || trim((string) $id) === '') {
-                $input = $this->request->getJSON(true);
-                if (!is_array($input) || empty($input)) {
-                    $input = $this->request->getPost();
-                }
+                $input = $this->getRequestInput();
                 $id = $input['id'] ?? $input['kd_kelompok'] ?? $input['KD_KELOMPOK'] ?? null;
             }
 
             $id = trim((string) $id);
             if ($id === '') {
-                return sendResponse(400, ['message' => 'Kode Kelompok wajib diisi'], 'Kode Kelompok wajib diisi');
+                return sendResponse(422, ['message' => 'Kode Kelompok wajib diisi'], 'Kode Kelompok wajib diisi');
             }
 
             $this->mKonfig->deleteKelompok($id);
             return sendResponse(200, ['id' => $id], 'Data kelompok berhasil dihapus');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -314,12 +347,16 @@ class Konfigurasi extends BaseController
             if ($idUserLevel === null || trim((string) $idUserLevel) === '') {
                 $idUserLevel = $this->request->getGet('id_user_level')
                     ?? $this->request->getGet('level')
-                    ?? 13;
+                    ?? null;
             }
-            $matrix = $this->mKonfig->getHakAksesMatrix($idUserLevel);
+            $idInt = filter_var($idUserLevel, FILTER_VALIDATE_INT);
+            if ($idInt === false || $idInt <= 0) {
+                return sendResponse(422, ['message' => 'ID User Level tidak valid'], 'ID User Level tidak valid');
+            }
+            $matrix = $this->mKonfig->getHakAksesMatrix($idInt);
             return sendResponse(200, $matrix);
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -329,21 +366,20 @@ class Konfigurasi extends BaseController
     public function saveHakAkses()
     {
         try {
-            $input = $this->request->getJSON(true);
-            if (!is_array($input) || empty($input)) {
-                $input = $this->request->getPost();
-            }
-            if (!is_array($input)) {
-                $input = [];
+            $input = $this->getRequestInput();
+
+            $idUserLevel = filter_var($input['id_user_level'] ?? null, FILTER_VALIDATE_INT);
+            $idMenu = filter_var($input['id_menu'] ?? null, FILTER_VALIDATE_INT);
+            $field = trim((string) ($input['field'] ?? 'flag_view'));
+            $value = $this->toBoolFlag($input['value'] ?? 0);
+
+            if ($idUserLevel === false || $idUserLevel <= 0 || $idMenu === false || $idMenu <= 0 || $field === '') {
+                return sendResponse(422, ['message' => 'Parameter hak akses tidak valid'], 'Parameter hak akses tidak valid');
             }
 
-            $idUserLevel = $input['id_user_level'] ?? null;
-            $idMenu = $input['id_menu'] ?? null;
-            $field = $input['field'] ?? 'flag_view';
-            $value = $input['value'] ?? 0;
-
-            if (!$idUserLevel || !$idMenu || !$field) {
-                return sendResponse(400, ['message' => 'Parameter hak akses tidak lengkap'], 'Parameter hak akses tidak lengkap');
+            $validFields = ['flag_view', 'flag_add', 'flag_edit', 'flag_delete'];
+            if (!in_array($field, $validFields, true)) {
+                return sendResponse(422, ['message' => 'Field hak akses tidak valid'], 'Field hak akses tidak valid');
             }
 
             $this->mKonfig->saveHakAksesSingle($idUserLevel, $idMenu, $field, $value);
@@ -351,10 +387,10 @@ class Konfigurasi extends BaseController
                 'id_user_level' => (int) $idUserLevel,
                 'id_menu'       => (int) $idMenu,
                 'field'         => $field,
-                'value'         => $value ? 1 : 0,
+                'value'         => $value,
             ], 'Hak akses berhasil diperbarui');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -364,15 +400,9 @@ class Konfigurasi extends BaseController
     public function saveHakAksesBatch()
     {
         try {
-            $input = $this->request->getJSON(true);
-            if (!is_array($input) || empty($input)) {
-                $input = $this->request->getPost();
-            }
-            if (!is_array($input)) {
-                $input = [];
-            }
+            $input = $this->getRequestInput();
 
-            $idUserLevel = $input['id_user_level'] ?? null;
+            $idUserLevel = filter_var($input['id_user_level'] ?? null, FILTER_VALIDATE_INT);
             $items = $input['items'] ?? [];
 
             if (is_string($items)) {
@@ -386,14 +416,17 @@ class Konfigurasi extends BaseController
                 $items = $decodedItems;
             }
 
-            if (!$idUserLevel || !is_array($items)) {
-                return sendResponse(400, ['message' => 'Data batch hak akses tidak valid'], 'Data batch hak akses tidak valid');
+            if ($idUserLevel === false || $idUserLevel <= 0 || !is_array($items)) {
+                return sendResponse(422, ['message' => 'Data batch hak akses tidak valid'], 'Data batch hak akses tidak valid');
+            }
+            if (count($items) > 500) {
+                return sendResponse(422, ['message' => 'Maksimal 500 item hak akses per permintaan'], 'Maksimal 500 item hak akses per permintaan');
             }
 
-            $this->mKonfig->saveHakAksesBatch($idUserLevel, $items);
-            return sendResponse(200, ['id_user_level' => (int) $idUserLevel, 'count' => count($items)], 'Semua perubahan hak akses berhasil disimpan');
+            $savedCount = $this->mKonfig->saveHakAksesBatch($idUserLevel, $items);
+            return sendResponse(200, ['id_user_level' => (int) $idUserLevel, 'count' => $savedCount], 'Semua perubahan hak akses berhasil disimpan');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -412,7 +445,7 @@ class Konfigurasi extends BaseController
             $data = $this->mKonfig->getStandarisasi($search);
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -422,23 +455,17 @@ class Konfigurasi extends BaseController
     public function saveStandarisasi()
     {
         try {
-            $input = $this->request->getJSON(true);
-            if (!is_array($input) || empty($input)) {
-                $input = $this->request->getPost();
-            }
-            if (!is_array($input)) {
-                $input = [];
-            }
+            $input = $this->getRequestInput();
 
             $namaShift = trim((string) ($input['STANDARISASI'] ?? $input['standarisasi'] ?? $input['nama_standarisasi'] ?? ''));
             if ($namaShift === '') {
-                return sendResponse(400, ['message' => 'Standarisasi wajib diisi'], 'Standarisasi wajib diisi');
+                return sendResponse(422, ['message' => 'Standarisasi wajib diisi'], 'Standarisasi wajib diisi');
             }
 
             $id = $this->mKonfig->saveStandarisasi($input);
             return sendResponse(200, ['id' => $id, 'KD_STANDARISASI' => $id], 'Data standarisasi berhasil disimpan');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -450,22 +477,19 @@ class Konfigurasi extends BaseController
     {
         try {
             if ($id === null || trim((string) $id) === '') {
-                $input = $this->request->getJSON(true);
-                if (!is_array($input) || empty($input)) {
-                    $input = $this->request->getPost();
-                }
+                $input = $this->getRequestInput();
                 $id = $input['id'] ?? $input['kd_standarisasi'] ?? $input['KD_STANDARISASI'] ?? null;
             }
 
             $id = trim((string) $id);
             if ($id === '') {
-                return sendResponse(400, ['message' => 'Kode Standarisasi wajib diisi'], 'Kode Standarisasi wajib diisi');
+                return sendResponse(422, ['message' => 'Kode Standarisasi wajib diisi'], 'Kode Standarisasi wajib diisi');
             }
 
             $this->mKonfig->deleteStandarisasi($id);
             return sendResponse(200, ['id' => $id], 'Data standarisasi berhasil dihapus');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -484,7 +508,7 @@ class Konfigurasi extends BaseController
             $data = $this->mKonfig->getJadwalAdministrasi($search);
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -495,24 +519,18 @@ class Konfigurasi extends BaseController
     public function saveJadwalAdministrasi()
     {
         try {
-            $input = $this->request->getJSON(true);
-            if (!is_array($input) || empty($input)) {
-                $input = $this->request->getPost();
-            }
-            if (!is_array($input)) {
-                $input = [];
-            }
+            $input = $this->getRequestInput();
 
             $kdStandarisasi = trim((string) ($input['KD_STANDARISASI'] ?? $input['kd_standarisasi'] ?? $input['shift'] ?? ''));
             $hari = trim((string) ($input['HARI'] ?? $input['hari'] ?? ''));
             if ($kdStandarisasi === '' || $hari === '') {
-                return sendResponse(400, ['message' => 'Shift dan Hari wajib diisi'], 'Shift dan Hari wajib diisi');
+                return sendResponse(422, ['message' => 'Shift dan Hari wajib diisi'], 'Shift dan Hari wajib diisi');
             }
 
             $id = $this->mKonfig->saveJadwalAdministrasi($input);
             return sendResponse(200, ['id' => $id, 'ID' => $id], 'Standarisasi administrasi berhasil disimpan');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -524,21 +542,18 @@ class Konfigurasi extends BaseController
     {
         try {
             if ($id === null || trim((string) $id) === '') {
-                $input = $this->request->getJSON(true);
-                if (!is_array($input) || empty($input)) {
-                    $input = $this->request->getPost();
-                }
+                $input = $this->getRequestInput();
                 $id = $input['id'] ?? $input['ID'] ?? null;
             }
             $id = (int) $id;
             if ($id <= 0) {
-                return sendResponse(400, ['message' => 'ID Standarisasi Administrasi wajib diisi'], 'ID Standarisasi Administrasi wajib diisi');
+                return sendResponse(422, ['message' => 'ID Standarisasi Administrasi wajib diisi'], 'ID Standarisasi Administrasi wajib diisi');
             }
 
             $this->mKonfig->deleteJadwalAdministrasi($id);
             return sendResponse(200, ['id' => $id], 'Standarisasi administrasi berhasil dihapus');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -547,6 +562,7 @@ class Konfigurasi extends BaseController
      * ============================================================ */
 
     /**
+     * GET /konfigurasi/target
      * GET /konfigurasi/target/list
      */
     public function getTarget()
@@ -555,7 +571,7 @@ class Konfigurasi extends BaseController
             $data = $this->mKonfig->getTarget();
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -565,28 +581,38 @@ class Konfigurasi extends BaseController
     public function saveTarget()
     {
         try {
-            $input = $this->request->getJSON(true) ?? $this->request->getPost();
-            if (empty($input['KD_STANDARISASI']) || !isset($input['TARGET'])) {
-                return sendResponse(400, ['message' => 'Shift Standarisasi dan Target Jam Kerja wajib diisi'], 'Shift Standarisasi dan Target Jam Kerja wajib diisi');
+            $input = $this->getRequestInput();
+            if (empty($input['KD_STANDARISASI']) || !isset($input['TARGET']) || trim((string) $input['TARGET']) === '') {
+                return sendResponse(422, ['message' => 'Shift Standarisasi dan Target Jam Kerja wajib diisi'], 'Shift Standarisasi dan Target Jam Kerja wajib diisi');
             }
 
             $id = $this->mKonfig->saveTarget($input);
             return sendResponse(200, ['id' => $id], 'Target jam kerja berhasil disimpan');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
     /**
-     * DELETE /konfigurasi/target/delete/(:num)
+     * POST/DELETE /konfigurasi/target/delete/(:num)
+     * POST /konfigurasi/target/delete
      */
-    public function deleteTarget($id)
+    public function deleteTarget($id = null)
     {
         try {
+            if ($id === null || trim((string) $id) === '') {
+                $input = $this->getRequestInput();
+                $id = $input['id'] ?? $input['KD_TARGET'] ?? $input['kd_target'] ?? null;
+            }
+            $id = (int) $id;
+            if ($id <= 0) {
+                return sendResponse(422, ['message' => 'ID Target tidak valid'], 'ID Target tidak valid');
+            }
+
             $this->mKonfig->deleteTarget($id);
             return sendResponse(200, ['id' => $id], 'Target jam kerja berhasil dihapus');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -595,6 +621,7 @@ class Konfigurasi extends BaseController
      * ============================================================ */
 
     /**
+     * GET /konfigurasi/settings
      * GET /konfigurasi/settings/list
      */
     public function getSettings()
@@ -603,7 +630,7 @@ class Konfigurasi extends BaseController
             $data = $this->mKonfig->getSettings();
             return sendResponse(200, $data);
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -613,11 +640,11 @@ class Konfigurasi extends BaseController
     public function saveSetting()
     {
         try {
-            $input = $this->request->getJSON(true) ?? $this->request->getPost();
+            $input = $this->getRequestInput();
             $this->mKonfig->saveSetting($input);
             return sendResponse(200, ['updated' => true], 'Pengaturan pejabat/sistem berhasil diperbarui');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -626,14 +653,16 @@ class Konfigurasi extends BaseController
      * ============================================================ */
 
     /**
+     * GET /konfigurasi/approval
      * GET /konfigurasi/approval/list
      */
     public function getApproval()
     {
         try {
-            $search = $this->request->getGet('search') ?? '';
-            $page = (int)($this->request->getGet('page') ?? 1);
-            $perPage = (int)($this->request->getGet('per_page') ?? 10);
+            $search = trim((string) ($this->request->getGet('search') ?? ''));
+            $page = max(1, (int) ($this->request->getGet('page') ?? 1));
+            $perPageRaw = (int) ($this->request->getGet('per_page') ?? 10);
+            $perPage = min(200, max(1, $perPageRaw > 0 ? $perPageRaw : 10));
 
             $result = $this->mKonfig->getApprovalRoutes($search, $page, $perPage);
             return sendResponse(200, [
@@ -643,7 +672,7 @@ class Konfigurasi extends BaseController
                 'per_page' => $result['perPage'],
             ]);
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
@@ -653,28 +682,42 @@ class Konfigurasi extends BaseController
     public function saveApproval()
     {
         try {
-            $input = $this->request->getJSON(true) ?? $this->request->getPost();
-            if (empty($input['nip']) || empty($input['nip_atasan'])) {
-                return sendResponse(400, ['message' => 'Pegawai dan Atasan wajib dipilih'], 'Pegawai dan Atasan wajib dipilih');
+            $input = $this->getRequestInput();
+            $nip = trim((string) ($input['nip'] ?? ''));
+            $nipAtasan = trim((string) ($input['nip_atasan'] ?? ''));
+            if ($nip === '' || $nipAtasan === '') {
+                return sendResponse(422, ['message' => 'Pegawai dan Atasan wajib dipilih'], 'Pegawai dan Atasan wajib dipilih');
             }
+            $input['nip'] = $nip;
+            $input['nip_atasan'] = $nipAtasan;
 
             $id = $this->mKonfig->saveApprovalRoute($input);
             return sendResponse(200, ['id' => $id], 'Routing hirarki approval berhasil disimpan');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 
     /**
-     * DELETE /konfigurasi/approval/delete/(:num)
+     * POST/DELETE /konfigurasi/approval/delete/(:num)
+     * POST /konfigurasi/approval/delete
      */
-    public function deleteApproval($id)
+    public function deleteApproval($id = null)
     {
         try {
+            if ($id === null || trim((string) $id) === '') {
+                $input = $this->getRequestInput();
+                $id = $input['id'] ?? $input['id_route'] ?? null;
+            }
+            $id = (int) $id;
+            if ($id <= 0) {
+                return sendResponse(422, ['message' => 'ID Routing approval tidak valid'], 'ID Routing approval tidak valid');
+            }
+
             $this->mKonfig->deleteApprovalRoute($id);
             return sendResponse(200, ['id' => $id], 'Routing approval berhasil dihapus');
         } catch (\Throwable $th) {
-            return sendResponse(500, ['message' => $th->getMessage()], $th->getMessage());
+            return $this->handleException($th, __FUNCTION__);
         }
     }
 }

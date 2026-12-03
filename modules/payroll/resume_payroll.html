@@ -156,28 +156,12 @@
         <div class="rp-toolbar">
           <div class="rp-filter-group">
             <label class="rp-label" for="rpTahun">Tahun :</label>
-            <div class="rp-select" id="rpTahun" placeholder="--Pilih Tahun--">
-              <option value="">--Pilih Tahun--</option>
-            </div>
+            <div class="rp-select" id="rpTahun" placeholder="--Pilih Tahun--" readonly="true"></div>
           </div>
 
           <div class="rp-filter-group">
             <label class="rp-label" for="rpBulan">Bulan :</label>
-            <div class="rp-select" id="rpBulan" placeholder="--Pilih Bulan--">
-              <option value="">--Pilih Bulan--</option>
-              <option value="1">Januari</option>
-              <option value="2">Februari</option>
-              <option value="3">Maret</option>
-              <option value="4">April</option>
-              <option value="5">Mei</option>
-              <option value="6">Juni</option>
-              <option value="7">Juli</option>
-              <option value="8">Agustus</option>
-              <option value="9">September</option>
-              <option value="10">Oktober</option>
-              <option value="11">November</option>
-              <option value="12">Desember</option>
-            </div>
+            <div class="rp-select" id="rpBulan" placeholder="--Pilih Bulan--" readonly="true"></div>
           </div>
 
           <button type="button" class="rp-btn" id="rpBtnCetak">
@@ -191,72 +175,58 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initResumePayrollModule() {
-    const localLoader = new EvoLoader('rpLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `rpDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
     delete window.payroll_resume;
     delete document.payroll_resume;
 
+    const BULAN_OPTIONS = [
+      { value: '', text: '--Pilih Bulan--' },
+      { value: '1', text: 'Januari' },
+      { value: '2', text: 'Februari' },
+      { value: '3', text: 'Maret' },
+      { value: '4', text: 'April' },
+      { value: '5', text: 'Mei' },
+      { value: '6', text: 'Juni' },
+      { value: '7', text: 'Juli' },
+      { value: '8', text: 'Agustus' },
+      { value: '9', text: 'September' },
+      { value: '10', text: 'Oktober' },
+      { value: '11', text: 'November' },
+      { value: '12', text: 'Desember' }
+    ];
+
     const state = {
-      collapsed: false
+      collapsed: false,
+      isLoading: false
     };
 
     const elBtnCollapse = document.getElementById('rpBtnCollapse');
     const elBody = document.getElementById('rpBody');
-    // Initialize EvoSelector instances
     const evoSelectors = {};
-    ['rpTahun', 'rpBulan'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
-
+    ['rpTahun', 'rpBulan'].forEach((id) => {
+      evoSelectors[id] = new EvoSelector(id, { readonly: true });
+    });
 
     const elTahun = document.getElementById('rpTahun');
     const elBulan = document.getElementById('rpBulan');
     const elBtnCetak = document.getElementById('rpBtnCetak');
 
-    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    }[c]));
+    const escHtml = (v) => evoEscHtml(String(v ?? ''));
+
+    function fillSelect(id, options) {
+      const sel = evoSelectors[id];
+      const el = document.getElementById(id);
+      if (sel) {
+        sel.clearOptions();
+        sel.addOptions(options);
+      } else if (el) {
+        el.innerHTML = options.map((o) => `<option value="${escHtml(o.value)}">${escHtml(o.text)}</option>`).join('');
+      }
+    }
 
     function populateYears(dbYears = []) {
       const currentYear = new Date().getFullYear();
@@ -271,8 +241,10 @@
         });
       }
       const sorted = [...set].sort((a, b) => b - a);
-      elTahun.innerHTML = '<option value="">--Pilih Tahun--</option>' +
-        sorted.map((y) => `<option value="${escHtml(y)}">${escHtml(y)}</option>`).join('');
+      fillSelect('rpTahun', [
+        { value: '', text: '--Pilih Tahun--' },
+        ...sorted.map((y) => ({ value: String(y), text: String(y) }))
+      ]);
     }
 
     elBtnCollapse.addEventListener('click', () => {
@@ -284,35 +256,51 @@
     elBtnCetak.addEventListener('click', async () => {
       const tahun = String(elTahun.value || '').trim();
       const bulan = String(elBulan.value || '').trim();
+      const tahunNum = Number(tahun);
+      const bulanNum = Number(bulan);
 
-      if (!tahun) {
-        await showMsg('Tahun wajib dipilih terlebih dahulu.', 'warning');
+      if (!tahun || !Number.isInteger(tahunNum) || tahunNum < 2000 || tahunNum > 2100) {
+        await evoAlert('Tahun wajib dipilih terlebih dahulu (2000 - 2100).', 'warning');
         elTahun.focus();
         return;
       }
-      if (!bulan) {
-        await showMsg('Bulan wajib dipilih terlebih dahulu.', 'warning');
+      if (!bulan || !Number.isInteger(bulanNum) || bulanNum < 1 || bulanNum > 12) {
+        await evoAlert('Bulan wajib dipilih terlebih dahulu.', 'warning');
         elBulan.focus();
         return;
       }
 
-      const qs = new URLSearchParams({ tahun, bulan }).toString();
+      const qs = new URLSearchParams({ tahun: String(tahunNum), bulan: String(bulanNum) }).toString();
       const url = `${config.api_url}/payroll/resume-payroll/cetak?${qs}`;
-      window.open(url, '_blank', 'noopener');
+      const win = window.open(url, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        await evoAlert('Popup diblokir browser. Izinkan popup untuk mencetak resume payroll.', 'warning');
+      }
     });
 
     (async () => {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      fillSelect('rpBulan', BULAN_OPTIONS);
       populateYears();
-      startLoader('Memuat resume payroll...');
+      evoShowLoader('Memuat resume payroll...');
+      let warnMsg = '';
       try {
-        const res = await httpGet(`${config.api_url}/payroll/resume-payroll`);
-        if (res && res.code === 200 && Array.isArray(res.data?.available_years)) {
+        const res = await httpGet(`${config.api_url}/payroll/resume-payroll`, { meta_only: 1 });
+        if (!res || Number(res.code) !== 200) {
+          warnMsg = res?.message || 'Gagal memuat daftar tahun resume payroll.';
+        } else if (Array.isArray(res.data?.available_years)) {
           populateYears(res.data.available_years);
         }
       } catch (err) {
         console.error('Error load tahun resume payroll:', err);
+        warnMsg = 'Gagal memuat daftar tahun resume payroll: ' + (err?.message || err);
       } finally {
-        stopLoader();
+        state.isLoading = false;
+        evoHideLoader();
+      }
+      if (warnMsg) {
+        await evoAlert(warnMsg, 'warning');
       }
     })();
   })();

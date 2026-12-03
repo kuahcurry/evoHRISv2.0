@@ -12,9 +12,13 @@ if ($requestOrigin !== '' && in_array($requestOrigin, $allowedOrigins, true)) {
     header('Access-Control-Allow-Origin: ' . $requestOrigin);
     header('Vary: Origin');
 }
-header("Access-Control-Allow-Headers: X-Token, Accept, Authorization-Key");
+header("Access-Control-Allow-Headers: X-Token, Accept, Authorization-Key, Content-Type");
 header("Access-Control-Allow-Methods: OPTIONS, POST, GET, DELETE");
-$method = $_SERVER['REQUEST_METHOD'];
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+if ($method === 'OPTIONS') {
+    http_response_code(204);
+    exit(0);
+}
 
 // Check PHP version.
 $minPhpVersion = '7.4'; // If you update this, don't forget to update `spark`.

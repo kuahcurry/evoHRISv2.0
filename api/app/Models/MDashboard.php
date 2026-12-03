@@ -40,12 +40,12 @@ class MDashboard extends Model
             $naikPangkatNext = (int)($row->n ?? 0);
         }
 
-        // 4. Pegawai Akan Pensiun (usia >= 57 tahun)
+        // 4. Pegawai Akan Pensiun (usia >= 56 tahun)
         $akanPensiun = (int)($this->db->query(
             "SELECT COUNT(*) AS n FROM pegawai 
              WHERE status_aktif = 1 
                AND TANGGAL_LAHIR IS NOT NULL 
-               AND TIMESTAMPDIFF(YEAR, TANGGAL_LAHIR, CURDATE()) >= 57"
+               AND TIMESTAMPDIFF(YEAR, TANGGAL_LAHIR, CURDATE()) >= 56"
         )->getRow()->n ?? 0);
 
         // 5. Gender
@@ -63,6 +63,7 @@ class MDashboard extends Model
                 "SELECT COUNT(*) AS n FROM detail_str_pegawai s
                  INNER JOIN pegawai p ON p.ID_PEGAWAI = s.ID_PEGAWAI AND p.status_aktif = 1
                  WHERE s.SAMPAI IS NOT NULL 
+                   AND s.SAMPAI > '1900-01-01'
                    AND s.SAMPAI <= DATE_ADD(CURDATE(), INTERVAL 6 MONTH)"
             )->getRow();
             $strExpiring = (int)($r->n ?? 0);
@@ -74,6 +75,7 @@ class MDashboard extends Model
                 "SELECT COUNT(*) AS n FROM detail_sip_pegawai s
                  INNER JOIN pegawai p ON p.ID_PEGAWAI = s.ID_PEGAWAI AND p.status_aktif = 1
                  WHERE s.SAMPAI IS NOT NULL 
+                   AND s.SAMPAI > '1900-01-01'
                    AND s.SAMPAI <= DATE_ADD(CURDATE(), INTERVAL 6 MONTH)"
             )->getRow();
             $sipExpiring = (int)($r->n ?? 0);
@@ -99,11 +101,19 @@ class MDashboard extends Model
                 COALESCE(b.BAGIAN, 'Lain-lain') AS unit_nama,
                 COALESCE(i.INSTALASI, 'Lain-lain') AS instalasi,
                 COUNT(DISTINCT dp.ID_PEGAWAI) AS total
-             FROM detail_penempatan_pegawai dp
-             INNER JOIN pegawai p ON p.ID_PEGAWAI = dp.ID_PEGAWAI AND p.status_aktif = 1
+             FROM pegawai p
+             INNER JOIN (
+                 SELECT dp1.ID_PEGAWAI, dp1.KD_BAGIAN
+                 FROM detail_penempatan_pegawai dp1
+                 INNER JOIN (
+                     SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) AS max_kp
+                     FROM detail_penempatan_pegawai
+                     GROUP BY ID_PEGAWAI
+                 ) dp2 ON dp1.ID_PEGAWAI = dp2.ID_PEGAWAI AND dp1.KD_PENEMPATAN = dp2.max_kp
+             ) dp ON dp.ID_PEGAWAI = p.ID_PEGAWAI
              LEFT JOIN bagian b ON b.KD_BAGIAN = dp.KD_BAGIAN
              LEFT JOIN instalasi i ON i.KD_INSTALASI = b.KD_INSTALASI
-             WHERE b.BAGIAN IS NOT NULL
+             WHERE p.status_aktif = 1 AND b.BAGIAN IS NOT NULL
              GROUP BY b.KD_BAGIAN, b.BAGIAN, i.INSTALASI
              ORDER BY total DESC
              LIMIT 10"
@@ -170,13 +180,13 @@ class MDashboard extends Model
                 COUNT(*) AS total
              FROM pegawai p
              LEFT JOIN (
-                 SELECT ID_PEGAWAI, KD_STATUS_PEGAWAI
-                 FROM detail_penempatan_pegawai
-                 WHERE KD_PENEMPATAN IN (
-                     SELECT MAX(KD_PENEMPATAN) 
-                     FROM detail_penempatan_pegawai 
+                 SELECT dp1.ID_PEGAWAI, dp1.KD_STATUS_PEGAWAI
+                 FROM detail_penempatan_pegawai dp1
+                 INNER JOIN (
+                     SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) AS max_kp
+                     FROM detail_penempatan_pegawai
                      GROUP BY ID_PEGAWAI
-                 )
+                 ) dp2 ON dp1.ID_PEGAWAI = dp2.ID_PEGAWAI AND dp1.KD_PENEMPATAN = dp2.max_kp
              ) dp ON dp.ID_PEGAWAI = p.ID_PEGAWAI
              LEFT JOIN status_pegawai s ON s.KD_STATUS_PEGAWAI = dp.KD_STATUS_PEGAWAI
              WHERE p.status_aktif = 1
@@ -223,8 +233,7 @@ class MDashboard extends Model
              FROM att_log
              WHERE DATE_FORMAT(scan_date, '%Y-%m') = ?
              GROUP BY DAY(scan_date)
-             ORDER BY hari ASC
-             LIMIT 15",
+             ORDER BY hari ASC",
             [$lastLog->ym]
         )->getResultArray();
 
@@ -236,11 +245,17 @@ class MDashboard extends Model
         ];
     }
 
-    public function getDetailUltah(bool $bulanIni = true): array
+    public function getDetailUltah($bulanIni = true): array
     {
-        $whereClause = $bulanIni 
-            ? "MONTH(p.TANGGAL_LAHIR) = MONTH(CURDATE())"
-            : "DATE_FORMAT(p.TANGGAL_LAHIR, '%m-%d') = DATE_FORMAT(CURDATE(), '%m-%d')";
+        $params = [];
+        if (is_int($bulanIni)) {
+            $whereClause = "MONTH(p.TANGGAL_LAHIR) = ?";
+            $params[] = $bulanIni;
+        } elseif ($bulanIni) {
+            $whereClause = "MONTH(p.TANGGAL_LAHIR) = MONTH(CURDATE())";
+        } else {
+            $whereClause = "DATE_FORMAT(p.TANGGAL_LAHIR, '%m-%d') = DATE_FORMAT(CURDATE(), '%m-%d')";
+        }
 
         return $this->db->query(
             "SELECT 
@@ -249,13 +264,21 @@ class MDashboard extends Model
                 TIMESTAMPDIFF(YEAR, p.TANGGAL_LAHIR, CURDATE()) AS UMUR,
                 COALESCE(b.BAGIAN, '-') AS BAGIAN
              FROM pegawai p
-             LEFT JOIN detail_penempatan_pegawai dp ON dp.ID_PEGAWAI = p.ID_PEGAWAI
+             LEFT JOIN (
+                 SELECT dp1.ID_PEGAWAI, dp1.KD_BAGIAN
+                 FROM detail_penempatan_pegawai dp1
+                 INNER JOIN (
+                     SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) AS max_kp
+                     FROM detail_penempatan_pegawai
+                     GROUP BY ID_PEGAWAI
+                 ) dp2 ON dp1.ID_PEGAWAI = dp2.ID_PEGAWAI AND dp1.KD_PENEMPATAN = dp2.max_kp
+             ) dp ON dp.ID_PEGAWAI = p.ID_PEGAWAI
              LEFT JOIN bagian b ON b.KD_BAGIAN = dp.KD_BAGIAN
              WHERE p.status_aktif = 1 
                AND p.TANGGAL_LAHIR IS NOT NULL
                AND $whereClause
-             GROUP BY p.ID_PEGAWAI, p.NIP, p.NAMA, p.JENIS_KELAMIN, p.TANGGAL_LAHIR, b.BAGIAN
-             ORDER BY DATE_FORMAT(p.TANGGAL_LAHIR, '%m-%d') ASC"
+             ORDER BY DATE_FORMAT(p.TANGGAL_LAHIR, '%m-%d') ASC",
+            $params
         )->getResultArray();
     }
 
@@ -269,13 +292,20 @@ class MDashboard extends Model
                 COALESCE(b.BAGIAN, '-') AS BAGIAN,
                 COALESCE(s.STATUS_PEGAWAI, '-') AS STATUS_PEGAWAI
              FROM pegawai p
-             LEFT JOIN detail_penempatan_pegawai dp ON dp.ID_PEGAWAI = p.ID_PEGAWAI
+             LEFT JOIN (
+                 SELECT dp1.ID_PEGAWAI, dp1.KD_BAGIAN, dp1.KD_STATUS_PEGAWAI
+                 FROM detail_penempatan_pegawai dp1
+                 INNER JOIN (
+                     SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) AS max_kp
+                     FROM detail_penempatan_pegawai
+                     GROUP BY ID_PEGAWAI
+                 ) dp2 ON dp1.ID_PEGAWAI = dp2.ID_PEGAWAI AND dp1.KD_PENEMPATAN = dp2.max_kp
+             ) dp ON dp.ID_PEGAWAI = p.ID_PEGAWAI
              LEFT JOIN bagian b ON b.KD_BAGIAN = dp.KD_BAGIAN
              LEFT JOIN status_pegawai s ON s.KD_STATUS_PEGAWAI = dp.KD_STATUS_PEGAWAI
              WHERE p.status_aktif = 1 
                AND p.TANGGAL_LAHIR IS NOT NULL
                AND TIMESTAMPDIFF(YEAR, p.TANGGAL_LAHIR, CURDATE()) >= 56
-             GROUP BY p.ID_PEGAWAI, p.NIP, p.NAMA, p.JENIS_KELAMIN, p.TANGGAL_LAHIR, b.BAGIAN, s.STATUS_PEGAWAI
              ORDER BY UMUR DESC, p.TANGGAL_LAHIR ASC"
         )->getResultArray();
     }
@@ -293,9 +323,10 @@ class MDashboard extends Model
                  FROM detail_str_pegawai s
                  INNER JOIN pegawai p ON p.ID_PEGAWAI = s.ID_PEGAWAI AND p.status_aktif = 1
                  WHERE s.SAMPAI IS NOT NULL 
+                   AND s.SAMPAI > '1900-01-01'
                    AND s.SAMPAI <= DATE_ADD(CURDATE(), INTERVAL 6 MONTH)
                  ORDER BY s.SAMPAI ASC
-                 LIMIT 20"
+                 LIMIT 200"
             )->getResultArray();
         }
 
@@ -310,9 +341,10 @@ class MDashboard extends Model
                  FROM detail_sip_pegawai s
                  INNER JOIN pegawai p ON p.ID_PEGAWAI = s.ID_PEGAWAI AND p.status_aktif = 1
                  WHERE s.SAMPAI IS NOT NULL 
+                   AND s.SAMPAI > '1900-01-01'
                    AND s.SAMPAI <= DATE_ADD(CURDATE(), INTERVAL 6 MONTH)
                  ORDER BY s.SAMPAI ASC
-                 LIMIT 20"
+                 LIMIT 200"
             )->getResultArray();
         }
 
