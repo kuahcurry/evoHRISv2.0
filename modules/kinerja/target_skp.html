@@ -258,7 +258,7 @@
           </div>
           <div class="col-6 col-md-1">
             <label class="tskp-label" for="tskpBiaya">Biaya :</label>
-            <input type="text" class="form-control tskp-input" id="tskpBiaya" placeholder="*Satuan">
+            <input type="text" class="form-control tskp-input" id="tskpBiaya" placeholder="*Biaya...">
           </div>
           <div class="col-6 col-md-1">
             <button type="button" class="tskp-btn tskp-btn-primary w-100 justify-content-center" id="tskpBtnSave">
@@ -310,60 +310,27 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initTargetSkpModule() {
-    const localLoader = new EvoLoader('tskpLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `tskpDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     const PAGE_SIZE = 10;
 
     const state = {
       rows: [],
       page: 1,
       editId: null,
+      editPegawaiId: '',
       outputSatuan: [],
-      waktuSatuan: []
+      waktuSatuan: [],
+      isSaving: false,
+      isDeleting: false
     };
-    // Initialize EvoSelector instances
+
     const evoSelectors = {};
-    ['tskpJabatan', 'tskpProgram', 'tskpSatuanOutput', 'tskpSatuanWaktu'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
-
-
+    ['tskpJabatan', 'tskpProgram', 'tskpSatuanOutput', 'tskpSatuanWaktu'].forEach((id) => {
+      evoSelectors[id] = new EvoSelector(id, { readonly: true });
+    });
 
     const elJabatan = document.getElementById('tskpJabatan');
     const elProgram = document.getElementById('tskpProgram');
@@ -384,7 +351,20 @@
     const elPagination = document.getElementById('tskpPagination');
     const elPaginationInfo = document.getElementById('tskpPaginationInfo');
 
-    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esc = evoEscHtml;
+
+    function resolveCurrentPegawaiId() {
+      try {
+        const curr = (typeof getCurrentUser === 'function') ? (getCurrentUser() || {}) : {};
+        const sess = (typeof loadSession === 'function') ? (loadSession({ id: 'app' }) || {}) : {};
+        return String(
+          curr.id_pegawai || curr.ID_PEGAWAI || curr.nip || curr.NIP || curr.kd_paramedis || curr.kd_user ||
+          sess.id_pegawai || sess.ID_PEGAWAI || sess.nip || sess.NIP || sess.kd_paramedis || sess.kd_user || ''
+        ).trim();
+      } catch (e) {
+        return '';
+      }
+    }
 
     function fillSelect(el, options, placeholder) {
       if (!el) return;
@@ -416,8 +396,12 @@
         httpGet(`${config.api_url}/kinerja/program-kerja?limit=1000`)
       ]);
 
-      const master = masterRes?.data || {};
-      const programPayload = programRes?.data || {};
+      if (!masterRes || Number(masterRes.code) !== 200) {
+        throw new Error(masterRes?.message || 'Gagal memuat master target SKP.');
+      }
+
+      const master = masterRes.data || {};
+      const programPayload = (programRes && Number(programRes.code) === 200) ? (programRes.data || {}) : {};
       const programs = Array.isArray(programPayload) ? programPayload : (programPayload.data || []);
 
       const jabatan = (master.jabatan || []).map((row) => ({
@@ -436,7 +420,7 @@
       state.outputSatuan = output;
       state.waktuSatuan = waktu;
 
-      fillSelect(elJabatan, jabatan);
+      fillSelect(elJabatan, jabatan, '-Pilih Jabatan-');
       fillSelect(elProgram, programs.map((row) => ({
         value: String(row.ID_KGT),
         text: row.DESC_KGT
@@ -447,14 +431,17 @@
       if (elJabatan && jabatan.length) elJabatan.value = jabatan[0].value;
     }
 
-    async function loadData() {
+    async function loadData(preservePage = false) {
       elTableBody.innerHTML = '<tr><td colspan="7" class="tskp-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data target SKP...</td></tr>';
 
       try {
         const res = await httpGet(`${config.api_url}/kinerja/target-skp?limit=1000`);
-        const payload = res?.data || {};
+        if (!res || Number(res.code) !== 200) {
+          throw new Error(res?.message || 'Gagal memuat data target SKP.');
+        }
+        const payload = res.data || {};
         state.rows = Array.isArray(payload) ? payload : (payload.data || []);
-        state.page = 1;
+        if (!preservePage) state.page = 1;
         renderTable();
       } catch (err) {
         elTableBody.innerHTML = '<tr><td colspan="7" class="tskp-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data target SKP</td></tr>';
@@ -564,6 +551,7 @@
 
     function resetForm() {
       state.editId = null;
+      state.editPegawaiId = '';
       elUraian.value = '';
       elAk.value = '';
       elOutput.value = '';
@@ -584,6 +572,7 @@
       if (!row) return;
 
       state.editId = id;
+      state.editPegawaiId = String(row.id_pegawai ?? '').trim();
       elUraian.value = row.uraian || '';
       elAk.value = row.ak ?? '';
       elOutput.value = row.output ?? '';
@@ -593,28 +582,38 @@
       if (elJabatan) elJabatan.value = row.kd_jabatan != null ? String(row.kd_jabatan) : '';
       if (elProgram) elProgram.value = row.kd_programkerja ? String(row.kd_programkerja) : '';
 
-      const idOutput = row.id_output != null ? String(row.id_output) : '';
+      const rawIdOutput = row.id_output != null ? String(row.id_output).trim() : '';
+      const idOutput = (rawIdOutput && rawIdOutput !== '0') ? rawIdOutput : '';
       if (elSatuanOutput) {
         const matchOutput = state.outputSatuan.find((o) => o.text === row.output_satuan);
         elSatuanOutput.value = idOutput || (matchOutput?.value ?? '');
       }
 
-      const idWaktu = row.id_waktu != null ? String(row.id_waktu) : '';
+      const rawIdWaktu = row.id_waktu != null ? String(row.id_waktu).trim() : '';
+      const idWaktu = (rawIdWaktu && rawIdWaktu !== '0') ? rawIdWaktu : '';
       if (elSatuanWaktu) {
         const matchWaktu = state.waktuSatuan.find((o) => o.text === row.waktu_satuan);
         elSatuanWaktu.value = idWaktu || (matchWaktu?.value ?? '');
       }
 
-      elBtnSaveLabel.textContent = 'Save';
+      elBtnSaveLabel.textContent = 'Update';
       elBtnBatal.classList.remove('d-none');
       elFormHint.textContent = `Mode edit target #${id}`;
       elFormCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
+    function parseNumInput(val) {
+      const s = String(val ?? '').trim();
+      if (s === '') return null;
+      const n = Number(s.replace(',', '.'));
+      return Number.isFinite(n) ? n : NaN;
+    }
+
     async function simpan() {
+      if (state.isSaving) return;
       const uraian = (elUraian.value || '').trim();
       if (!uraian) {
-        await showMsg('Uraian target SKP wajib diisi.', 'warning');
+        await evoAlert('Uraian target SKP wajib diisi.', 'warning');
         elUraian.focus();
         return;
       }
@@ -622,81 +621,132 @@
       const outputText = (elOutput.value || '').trim();
       const waktuText = (elWaktu.value || '').trim();
       if (outputText === '' || waktuText === '') {
-        await showMsg('Output dan Waktu target wajib diisi.', 'warning');
+        await evoAlert('Output dan Waktu target wajib diisi.', 'warning');
+        return;
+      }
+
+      const akNum = parseNumInput(elAk.value);
+      const outputNum = parseNumInput(outputText);
+      const mutuNum = parseNumInput(elMutu.value);
+      const waktuNum = parseNumInput(waktuText);
+      const biayaNum = parseNumInput(elBiaya.value);
+
+      if (akNum !== null && (Number.isNaN(akNum) || akNum < 0)) {
+        await evoAlert('Nilai AK harus berupa angka >= 0.', 'warning');
+        elAk.focus();
+        return;
+      }
+      if (Number.isNaN(outputNum) || outputNum < 0) {
+        await evoAlert('Nilai Output harus berupa angka >= 0.', 'warning');
+        elOutput.focus();
+        return;
+      }
+      if (mutuNum !== null && (Number.isNaN(mutuNum) || mutuNum < 0 || mutuNum > 100)) {
+        await evoAlert('Nilai Mutu harus antara 0 hingga 100.', 'warning');
+        elMutu.focus();
+        return;
+      }
+      if (Number.isNaN(waktuNum) || waktuNum <= 0) {
+        await evoAlert('Nilai Waktu harus berupa angka > 0.', 'warning');
+        elWaktu.focus();
+        return;
+      }
+      if (biayaNum !== null && (Number.isNaN(biayaNum) || biayaNum < 0)) {
+        await evoAlert('Nilai Biaya harus berupa angka >= 0.', 'warning');
+        elBiaya.focus();
         return;
       }
 
       const satuanOutputRow = state.outputSatuan.find((o) => o.value === elSatuanOutput?.value);
       const satuanWaktuRow = state.waktuSatuan.find((o) => o.value === elSatuanWaktu?.value);
+      const pegawaiId = state.editId
+        ? (state.editPegawaiId || resolveCurrentPegawaiId())
+        : resolveCurrentPegawaiId();
 
       const payload = {
         uraian,
-        ak: elAk.value || '0',
-        output: outputText,
+        ak: akNum !== null ? String(akNum) : '0',
+        output: String(Math.round(outputNum)),
         output_satuan: satuanOutputRow?.text || '',
         id_output: elSatuanOutput?.value || '',
-        mutu: elMutu.value || '100',
-        waktu: waktuText,
+        mutu: mutuNum !== null ? String(mutuNum) : '100',
+        waktu: String(Math.round(waktuNum)),
         waktu_satuan: satuanWaktuRow?.text || '',
         id_waktu: elSatuanWaktu?.value || '',
-        biaya: elBiaya.value || '0',
+        biaya: biayaNum !== null ? String(biayaNum) : '0',
         kd_jabatan: elJabatan?.value || '',
         kd_programkerja: elProgram?.value || ''
       };
+      if (pegawaiId) payload.id_pegawai = pegawaiId;
       if (state.editId) payload.id_targetskp = state.editId;
 
+      state.isSaving = true;
       elBtnSave.disabled = true;
-      startLoader(state.editId ? 'Menyimpan perubahan target...' : 'Menyimpan target SKP...');
+      evoShowLoader(state.editId ? 'Menyimpan perubahan target...' : 'Menyimpan target SKP...');
+      let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/kinerja/target-skp/save`, payload);
-        if (res?.code !== 200) {
-          await showMsg(res?.message || 'Target SKP gagal disimpan.', 'warning');
-          return;
+        if (Number(res?.code) !== 200) {
+          notice = { msg: res?.message || 'Target SKP gagal disimpan.', type: 'warning' };
+        } else {
+          const wasEdit = !!state.editId;
+          resetForm();
+          await loadData(wasEdit);
+          notice = { msg: wasEdit ? 'Target SKP berhasil diperbarui.' : 'Target SKP berhasil disimpan.', type: 'success' };
         }
-
-        const wasEdit = !!state.editId;
-        resetForm();
-        await loadData();
-        await showMsg(wasEdit ? 'Target SKP berhasil diperbarui.' : 'Target SKP berhasil disimpan.', 'success');
       } catch (err) {
-        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+        notice = { msg: 'Gagal menyimpan: ' + (err?.message || err), type: 'warning' };
       } finally {
+        state.isSaving = false;
         elBtnSave.disabled = false;
-        stopLoader();
+        evoHideLoader();
+      }
+
+      if (notice) {
+        await evoAlert(notice.msg, notice.type);
       }
     }
 
     async function confirmDelete(id) {
+      if (state.isDeleting) return;
       const row = state.rows.find((r) => Number(r.id_targetskp) === id);
       const uraian = row?.uraian || `#${id}`;
 
-      const choice = await openDialog({
-        type: 'warning',
-        title: 'Hapus Target SKP',
-        label: `Hapus target <b>${esc(uraian)}</b>? Data yang berkaitan dengan target ini akan terhapus.`,
-        buttons: [
-          { label: 'Tidak', class: 'btn-outline-secondary' },
-          { label: 'Hapus', class: 'btn-danger' }
-        ]
-      });
+      const confirmed = await evoConfirm(
+        `Hapus target <b>${esc(uraian)}</b>? Data yang berkaitan dengan target ini akan terhapus.`,
+        {
+          type: 'warning',
+          title: '<span class="text-black">Hapus Target SKP</span>',
+          confirmLabel: 'Hapus',
+          confirmClass: 'btn-danger',
+          cancelLabel: 'Tidak',
+          isHtml: true
+        }
+      );
 
-      if (choice !== 1) return;
+      if (!confirmed) return;
 
-      startLoader('Menghapus target SKP...');
+      state.isDeleting = true;
+      evoShowLoader('Menghapus target SKP...');
+      let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/kinerja/target-skp/delete`, { id_targetskp: id });
-        if (res?.code !== 200) {
-          await showMsg(res?.message || 'Target SKP gagal dihapus.', 'warning');
-          return;
+        if (Number(res?.code) !== 200) {
+          notice = { msg: res?.message || 'Target SKP gagal dihapus.', type: 'warning' };
+        } else {
+          if (state.editId === id) resetForm();
+          await loadData(true);
+          notice = { msg: 'Target SKP berhasil dihapus.', type: 'success' };
         }
-
-        if (state.editId === id) resetForm();
-        await loadData();
-        await showMsg('Target SKP berhasil dihapus.', 'success');
       } catch (err) {
-        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+        notice = { msg: 'Gagal menghapus: ' + (err?.message || err), type: 'warning' };
       } finally {
-        stopLoader();
+        state.isDeleting = false;
+        evoHideLoader();
+      }
+
+      if (notice) {
+        await evoAlert(notice.msg, notice.type);
       }
     }
 
@@ -710,14 +760,18 @@
     });
 
     (async () => {
-      startLoader('Memuat master target SKP...');
+      evoShowLoader('Memuat master target SKP...');
+      let errMsg = '';
       try {
         await loadMaster();
         await loadData();
       } catch (err) {
-        await showMsg('Gagal memuat master target SKP: ' + (err?.message || err), 'warning');
+        errMsg = 'Gagal memuat master target SKP: ' + (err?.message || err);
       } finally {
-        stopLoader();
+        evoHideLoader();
+      }
+      if (errMsg) {
+        await evoAlert(errMsg, 'warning');
       }
     })();
   })();

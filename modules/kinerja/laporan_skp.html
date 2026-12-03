@@ -287,46 +287,10 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initLaporanSkpModule() {
-    const localLoader = new EvoLoader('lsLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `lsDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
     delete window.kinerja_laporan_skp;
     delete document.kinerja_laporan_skp;
@@ -343,13 +307,15 @@
       optionsBuilt: false,
       allYears: [],
       allEmployees: [],
-      isLoading: false
+      isLoading: false,
+      pendingReload: false
     };
-    // Initialize EvoSelector instances
+    let loadSeq = 0;
+
     const evoSelectors = {};
-    ['lsFilterTahun', 'lsFilterPegawai'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
-
-
+    ['lsFilterTahun', 'lsFilterPegawai'].forEach((id) => {
+      evoSelectors[id] = new EvoSelector(id, { readonly: true });
+    });
 
     const elTahun = document.getElementById('lsFilterTahun');
     const elPegawai = document.getElementById('lsFilterPegawai');
@@ -359,7 +325,7 @@
     const elPagination = document.getElementById('lsPagination');
     const elPaginationInfo = document.getElementById('lsPaginationInfo');
 
-    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esc = evoEscHtml;
     const cleanUnit = (v) => {
       const s = String(v ?? '').trim();
       return (!s || s === '0' || s.toLowerCase() === 'null') ? '' : s;
@@ -372,6 +338,27 @@
       const n = Number(v || 0);
       return Number.isFinite(n) ? n.toLocaleString('id-ID') : esc(v ?? 0);
     };
+
+    function fillSelect(el, options, placeholder) {
+      if (!el) return;
+      const sel = evoSelectors[el.id] || el.evoSelector;
+      const opts = [{ value: '', text: placeholder }];
+      options.forEach((opt) => {
+        opts.push({ value: String(opt.value ?? ''), text: String(opt.text ?? '') });
+      });
+      if (sel) {
+        sel.clearOptions();
+        sel.addOptions(opts);
+        return;
+      }
+      el.innerHTML = '';
+      opts.forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.text;
+        el.appendChild(o);
+      });
+    }
 
     function buildOptionsOnce(rows) {
       if (state.optionsBuilt) return;
@@ -387,14 +374,17 @@
         const id = String(r.id_pegawai ?? '').trim();
         if (!id) return;
         const nama = String(r.nama_pegawai ?? id).trim() || id;
-        if (!map.has(id)) map.set(id, nama);
+        const dedupKey = String(r.NIP ?? '').replace(/\./g, '').trim() || id;
+        if (![...map.values()].some((v) => v.dedupKey === dedupKey)) {
+          map.set(id, { nama, dedupKey });
+        }
       });
-      state.allEmployees = [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], 'id'));
+      state.allEmployees = [...map.entries()]
+        .map(([id, info]) => [id, info.nama])
+        .sort((a, b) => a[1].localeCompare(b[1], 'id'));
 
-      elTahun.innerHTML = '<option value="">--Pilih Tahun--</option>' +
-        state.allYears.map((y) => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
-      elPegawai.innerHTML = '<option value="">--Pilih Pegawai--</option>' +
-        state.allEmployees.map(([id, nama]) => `<option value="${esc(id)}">${esc(nama)}</option>`).join('');
+      fillSelect(elTahun, state.allYears.map((y) => ({ value: y, text: y })), '--Pilih Tahun--');
+      fillSelect(elPegawai, state.allEmployees.map(([id, nama]) => ({ value: id, text: nama })), '--Pilih Pegawai--');
     }
 
     function getPageItems(current, total) {
@@ -500,9 +490,14 @@
       });
     }
 
-    async function loadData(resetPage = true) {
-      if (state.isLoading) return;
+    async function loadData(resetPage = true, throwOnError = false) {
+      if (state.isLoading) {
+        state.pendingReload = true;
+        return;
+      }
+      const seq = ++loadSeq;
       state.isLoading = true;
+      state.pendingReload = false;
       elTableBody.innerHTML = '<tr><td colspan="14" class="ls-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat laporan SKP...</td></tr>';
       try {
         const params = {};
@@ -510,7 +505,8 @@
         if (state.pegawai) params.id_pegawai = state.pegawai;
 
         const res = await httpGet(`${config.api_url}/kinerja/laporan-skp`, params);
-        if (!res || res.code !== 200) {
+        if (seq !== loadSeq) return;
+        if (!res || Number(res.code) !== 200) {
           throw new Error(res?.message || 'Gagal memuat laporan SKP');
         }
 
@@ -524,6 +520,7 @@
         if (resetPage) state.page = 1;
         renderTable();
       } catch (err) {
+        if (seq !== loadSeq) return;
         console.error('Error load laporan SKP:', err);
         state.rows = [];
         state.total = 0;
@@ -533,8 +530,13 @@
         renderSummaryFoot();
         elPagination.innerHTML = '';
         elPaginationInfo.textContent = 'Menampilkan 0 data';
+        if (throwOnError) throw err;
       } finally {
         state.isLoading = false;
+        if (state.pendingReload) {
+          state.pendingReload = false;
+          loadData(true);
+        }
       }
     }
 
@@ -547,23 +549,41 @@
     elTahun.addEventListener('change', onFilterChange);
     elPegawai.addEventListener('change', onFilterChange);
 
-    elBtnCetak.addEventListener('click', () => {
+    elBtnCetak.addEventListener('click', async () => {
+      if (state.isLoading) {
+        await evoAlert('Mohon tunggu hingga data laporan SKP selesai dimuat.', 'info');
+        return;
+      }
+      if (!state.rows.length) {
+        await evoAlert('Tidak ada data realisasi SKP untuk dicetak pada filter ini.', 'warning');
+        return;
+      }
       const q = new URLSearchParams();
       if (state.tahun) q.set('tahun', state.tahun);
       if (state.pegawai) q.set('id_pegawai', state.pegawai);
       const qs = q.toString();
       const url = `${config.api_url}/kinerja/laporan-skp/cetak${qs ? '?' + qs : ''}`;
-      window.open(url, '_blank', 'noopener');
+      const win = window.open(url, '_blank', 'noopener');
+      if (!win) {
+        await evoAlert('Popup cetak diblokir oleh browser. Izinkan popup untuk situs ini lalu coba lagi.', 'warning');
+      }
     });
 
+    fillSelect(elTahun, [], '--Pilih Tahun--');
+    fillSelect(elPegawai, [], '--Pilih Pegawai--');
+
     (async () => {
-      startLoader('Memuat laporan SKP...');
+      evoShowLoader('Memuat laporan SKP...');
+      let errMsg = '';
       try {
-        await loadData();
+        await loadData(true, true);
       } catch (err) {
-        await showMsg('Gagal memuat laporan SKP: ' + (err?.message || err), 'warning');
+        errMsg = 'Gagal memuat laporan SKP: ' + (err?.message || err);
       } finally {
-        stopLoader();
+        evoHideLoader();
+      }
+      if (errMsg) {
+        await evoAlert(errMsg, 'warning');
       }
     })();
   })();

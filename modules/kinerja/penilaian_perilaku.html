@@ -268,46 +268,10 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initPenilaianPerilakuModule() {
-    const localLoader = new EvoLoader('ppLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `ppDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning', title) => openDialog({ label, type, title });
-
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
     delete window.kinerja_penilaian_perilaku;
     delete document.kinerja_penilaian_perilaku;
@@ -316,13 +280,15 @@
       aspects: [],
       pegawai: [],
       scores: new Map(),
-      isLoading: false
+      isLoading: false,
+      isSaving: false
     };
-    // Initialize EvoSelector instances
+    let loadSeq = 0;
+
     const evoSelectors = {};
-    ['ppFilterTahun', 'ppFilterPegawai'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
-
-
+    ['ppFilterTahun', 'ppFilterPegawai'].forEach((id) => {
+      evoSelectors[id] = new EvoSelector(id, { readonly: true });
+    });
 
     const elTahun = document.getElementById('ppFilterTahun');
     const elPegawai = document.getElementById('ppFilterPegawai');
@@ -331,28 +297,55 @@
     const elBtnCollapse = document.getElementById('ppBtnCollapse');
     const elCardBody = document.getElementById('ppCardBody');
 
-    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esc = evoEscHtml;
+
+    function fillSelect(el, options, placeholder) {
+      if (!el) return;
+      const sel = evoSelectors[el.id] || el.evoSelector;
+      const opts = [{ value: '', text: placeholder }];
+      options.forEach((opt) => {
+        opts.push({ value: String(opt.value ?? ''), text: String(opt.text ?? '') });
+      });
+      if (sel) {
+        sel.clearOptions();
+        sel.addOptions(opts);
+        return;
+      }
+      el.innerHTML = '';
+      opts.forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.text;
+        el.appendChild(o);
+      });
+    }
 
     function populateTahun() {
       const currentYear = new Date().getFullYear();
       const years = [];
-      for (let y = currentYear; y >= 2018; y--) {
-        years.push(String(y));
+      for (let y = currentYear + 1; y >= 2018; y--) {
+        years.push({ value: String(y), text: String(y) });
       }
-      elTahun.innerHTML = '<option value="">--Pilih Tahun--</option>' +
-        years.map((y) => `<option value="${y}">${y}</option>`).join('');
+      fillSelect(elTahun, years, '--Pilih Tahun--');
     }
 
     function populatePegawai() {
-      const list = [...state.pegawai].sort((a, b) =>
-        String(a.NAMA || '').localeCompare(String(b.NAMA || ''), 'id')
-      );
-      elPegawai.innerHTML = '<option value="">--Pilih Pegawai--</option>' +
-        list.map((p) => {
-          const id = String(p.ID_PEGAWAI ?? '').trim();
-          const nama = String(p.NAMA ?? id).trim();
-          return `<option value="${esc(id)}">${esc(nama)}</option>`;
-        }).join('');
+      const list = [...state.pegawai]
+        .filter((p) => p && p.ID_PEGAWAI != null && String(p.ID_PEGAWAI).trim() !== '')
+        .sort((a, b) => String(a.NAMA || '').localeCompare(String(b.NAMA || ''), 'id'));
+      fillSelect(elPegawai, list.map((p) => {
+        const id = String(p.ID_PEGAWAI).trim();
+        const nama = String(p.NAMA ?? id).trim() || id;
+        const nip = String(p.NIP ?? '').trim();
+        return { value: id, text: nip ? `${nama} (${nip})` : nama };
+      }), '--Pilih Pegawai--');
+    }
+
+    function setInputsDisabled(disabled) {
+      elTbody.querySelectorAll('.pp-input[data-id]').forEach((inp) => {
+        inp.disabled = disabled;
+      });
+      if (elBtnSimpan) elBtnSimpan.disabled = disabled || state.isSaving;
     }
 
     function renderRows() {
@@ -371,7 +364,7 @@
           <td>
             <div class="pp-nilai-cell">
               <input type="text" inputmode="decimal" class="pp-input" data-id="${esc(id)}" data-name="${esc(nama)}" value="${esc(saved)}" placeholder="Masukkan nilai (0 - 100)...">
-              <button type="button" class="pp-info-btn" data-info="${esc(nama)}" title="Panduan Skala Nilai (0-100): 91-100 Sangat Baik, 76-90 Baik, 61-75 Cukup, 51-60 Kurang, <=50 Buruk">
+              <button type="button" class="pp-info-btn" data-info="${esc(nama)}" title="Panduan Skala Nilai (0-100): >=91 Sangat Baik, >=76 Baik, >=61 Cukup, >=51 Kurang, <=50 Buruk">
                 <i class="fas fa-info-circle"></i>
               </button>
             </div>
@@ -388,19 +381,23 @@
     }
 
     async function loadScores() {
+      const seq = ++loadSeq;
       const tahun = elTahun.value;
       const idPegawai = elPegawai.value;
       if (!tahun || !idPegawai) {
         clearInputs();
+        setInputsDisabled(false);
         return;
       }
 
+      setInputsDisabled(true);
+      let errMsg = '';
       try {
-        const res = await httpGet(`${config.api_url}/kinerja/penilaian/perilaku`, {
-          id_pegawai: idPegawai,
-          tahun
-        });
-        if (!res || res.code !== 200) {
+        const qs = new URLSearchParams({ id_pegawai: idPegawai, tahun }).toString();
+        const res = await httpGet(`${config.api_url}/kinerja/penilaian/perilaku?${qs}`);
+        if (seq !== loadSeq) return;
+
+        if (!res || Number(res.code) !== 200) {
           throw new Error(res?.message || 'Gagal memuat nilai perilaku');
         }
         const rows = Array.isArray(res.data) ? res.data : [];
@@ -416,25 +413,34 @@
           inp.value = state.scores.has(id) ? state.scores.get(id) : '';
         });
       } catch (err) {
+        if (seq !== loadSeq) return;
         console.error('Error load perilaku:', err);
         clearInputs();
-        await showMsg('Gagal memuat nilai perilaku: ' + (err?.message || err), 'warning');
+        errMsg = 'Gagal memuat nilai perilaku: ' + (err?.message || err);
+      } finally {
+        if (seq === loadSeq) {
+          setInputsDisabled(false);
+        }
+      }
+
+      if (errMsg) {
+        await evoAlert(errMsg, 'warning');
       }
     }
 
-    async function loadMaster() {
+    async function loadMaster(throwOnError = false) {
       if (state.isLoading) return;
       state.isLoading = true;
       try {
         const [masterRes, pegRes] = await Promise.all([
           httpGet(`${config.api_url}/kinerja/master`),
-          httpGet(`${config.api_url}/pegawai/lookup`, { limit: 1000 })
+          httpGet(`${config.api_url}/pegawai/lookup?limit=1000`)
         ]);
 
-        if (!masterRes || masterRes.code !== 200) {
+        if (!masterRes || Number(masterRes.code) !== 200) {
           throw new Error(masterRes?.message || 'Gagal memuat master perilaku');
         }
-        if (!pegRes || pegRes.code !== 200) {
+        if (!pegRes || Number(pegRes.code) !== 200) {
           throw new Error(pegRes?.message || 'Gagal memuat data pegawai');
         }
 
@@ -447,22 +453,24 @@
       } catch (err) {
         console.error('Error init penilaian perilaku:', err);
         elTbody.innerHTML = '<tr><td colspan="3" class="pp-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat master penilaian perilaku</td></tr>';
+        if (throwOnError) throw err;
       } finally {
         state.isLoading = false;
       }
     }
 
     async function simpan() {
+      if (state.isSaving) return;
       const tahun = elTahun.value;
       const idPegawai = elPegawai.value;
 
       if (!tahun) {
-        await showMsg('Pilih tahun penilaian terlebih dahulu.', 'warning');
+        await evoAlert('Pilih tahun penilaian terlebih dahulu.', 'warning');
         elTahun.focus();
         return;
       }
       if (!idPegawai) {
-        await showMsg('Pilih pegawai terlebih dahulu.', 'warning');
+        await evoAlert('Pilih pegawai terlebih dahulu.', 'warning');
         elPegawai.focus();
         return;
       }
@@ -476,7 +484,7 @@
         const parsed = Number(raw.replace(',', '.'));
         if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
           const nama = inp.dataset.name || 'Aspek Perilaku';
-          await showMsg(`Nilai <b>${esc(nama)}</b> harus berupa angka antara 0 sampai 100.`, 'warning');
+          await evoAlert(`Nilai ${nama} harus berupa angka antara 0 sampai 100.`, 'warning');
           inp.focus();
           return;
         }
@@ -487,31 +495,37 @@
       }
 
       if (!scores.length) {
-        await showMsg('Masukkan minimal satu nilai perilaku terlebih dahulu.', 'warning');
+        await evoAlert('Masukkan minimal satu nilai perilaku terlebih dahulu.', 'warning');
         if (inputs[0]) inputs[0].focus();
         return;
       }
 
+      state.isSaving = true;
       elBtnSimpan.disabled = true;
-      startLoader('Menyimpan nilai perilaku...');
+      evoShowLoader('Menyimpan nilai perilaku...');
+      let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/kinerja/penilaian/perilaku/save`, {
           id_pegawai: idPegawai,
           tahun,
           perilaku_scores: scores
         });
-        if (res?.code !== 200) {
-          await showMsg(res?.message || 'Gagal menyimpan nilai perilaku.', 'warning');
-          return;
+        if (Number(res?.code) !== 200) {
+          notice = { msg: res?.message || 'Gagal menyimpan nilai perilaku.', type: 'warning' };
+        } else {
+          await loadScores();
+          notice = { msg: res?.message || 'Nilai perilaku pegawai berhasil disimpan.', type: 'success' };
         }
-
-        await loadScores();
-        await showMsg(res?.message || 'Nilai perilaku pegawai berhasil disimpan.', 'success');
       } catch (err) {
-        await showMsg('Terjadi kesalahan: ' + (err?.message || err), 'warning');
+        notice = { msg: 'Terjadi kesalahan: ' + (err?.message || err), type: 'warning' };
       } finally {
+        state.isSaving = false;
         elBtnSimpan.disabled = false;
-        stopLoader();
+        evoHideLoader();
+      }
+
+      if (notice) {
+        await evoAlert(notice.msg, notice.type);
       }
     }
 
@@ -523,17 +537,18 @@
       const btn = e.target.closest('.pp-info-btn');
       if (!btn) return;
       const aspect = btn.dataset.info || 'Aspek Perilaku';
-      showMsg(
+      evoAlert(
         `<div style="text-align:left;line-height:1.55;">
           <div style="font-weight:700;margin-bottom:0.35rem;">${esc(aspect)}</div>
-          <div><b>91 – 100</b> : Sangat Baik</div>
-          <div><b>76 – 90</b> : Baik</div>
-          <div><b>61 – 75</b> : Cukup</div>
-          <div><b>51 – 60</b> : Kurang</div>
-          <div><b>&le; 50</b> : Buruk</div>
+          <div><b>&ge; 91 – 100</b> : Sangat Baik</div>
+          <div><b>76 – &lt; 91</b> : Baik</div>
+          <div><b>61 – &lt; 76</b> : Cukup</div>
+          <div><b>51 – &lt; 61</b> : Kurang</div>
+          <div><b>&lt; 51</b> : Buruk</div>
         </div>`,
         'info',
-        'Panduan Nilai Perilaku'
+        '<span class="text-black">Panduan Nilai Perilaku</span>',
+        true
       );
     });
 
@@ -544,13 +559,17 @@
     });
 
     (async () => {
-      startLoader('Memuat master penilaian perilaku...');
+      evoShowLoader('Memuat master penilaian perilaku...');
+      let errMsg = '';
       try {
-        await loadMaster();
+        await loadMaster(true);
       } catch (err) {
-        await showMsg('Gagal memuat data penilaian perilaku: ' + (err?.message || err), 'warning');
+        errMsg = 'Gagal memuat data penilaian perilaku: ' + (err?.message || err);
       } finally {
-        stopLoader();
+        evoHideLoader();
+      }
+      if (errMsg) {
+        await evoAlert(errMsg, 'warning');
       }
     })();
   })();

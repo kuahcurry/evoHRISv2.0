@@ -324,46 +324,10 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initRealisasiModule() {
-    const localLoader = new EvoLoader('realLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `realDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     delete window.kinerja_realisasi;
     delete document.kinerja_realisasi;
 
@@ -373,15 +337,19 @@
       page: 1,
       tahun: '',
       tahunInitialized: false,
-      isLoading: false
+      isLoading: false,
+      isSaving: false
     };
-    // Initialize EvoSelector instances
+
     const evoSelectors = {};
-    ['realFilterTahun'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
-
-
+    ['realFilterTahun'].forEach((id) => {
+      evoSelectors[id] = new EvoSelector(id, { readonly: true });
+    });
 
     const elTahun = document.getElementById('realFilterTahun');
+    if (elTahun && elTahun.parentElement) {
+      elTahun.style.minWidth = '130px';
+    }
     const elTbody = document.getElementById('realTableBody');
     const elPagination = document.getElementById('realPagination');
     const elPaginationInfo = document.getElementById('realPaginationInfo');
@@ -389,10 +357,16 @@
     const elBtnCollapse = document.getElementById('realBtnCollapse');
     const elCardBody = document.getElementById('realCardBody');
 
-    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esc = evoEscHtml;
     const toNum = (v, fallback = 0) => {
       const n = parseFloat(String(v ?? '').replace(',', '.'));
       return Number.isFinite(n) ? n : fallback;
+    };
+    const parseStrictNum = (v) => {
+      const s = String(v ?? '').trim();
+      if (s === '') return null;
+      const n = Number(s.replace(',', '.'));
+      return Number.isFinite(n) ? n : NaN;
     };
     const fmt2 = (v) => (Math.round(toNum(v) * 100) / 100).toFixed(2);
     const cleanUnit = (v) => {
@@ -400,10 +374,31 @@
       return (!s || s === '0' || s.toLowerCase() === 'null') ? '' : s;
     };
 
+    function fillSelect(el, options, placeholder) {
+      if (!el) return;
+      const sel = evoSelectors[el.id] || el.evoSelector;
+      const opts = [{ value: '', text: placeholder }];
+      options.forEach((opt) => {
+        opts.push({ value: String(opt.value ?? ''), text: String(opt.text ?? '') });
+      });
+      if (sel) {
+        sel.clearOptions();
+        sel.addOptions(opts);
+        return;
+      }
+      el.innerHTML = '';
+      opts.forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.text;
+        el.appendChild(o);
+      });
+    }
+
     function buildYearOptions() {
       const years = [...new Set(state.rows
         .map((r) => String(r.tgl_entri || '').slice(0, 4))
-        .filter((y) => y && y !== '0000'))]
+        .filter((y) => /^\d{4}$/.test(y) && y !== '0000'))]
         .sort((a, b) => Number(b) - Number(a));
 
       const currentYear = String(new Date().getFullYear());
@@ -417,8 +412,7 @@
         selected = years.includes(currentYear) ? currentYear : (years[0] || '');
       }
 
-      elTahun.innerHTML = '<option value="">-- Semua Tahun --</option>' +
-        years.map((y) => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
+      fillSelect(elTahun, years.map((y) => ({ value: y, text: y })), '-- Semua Tahun --');
       elTahun.value = selected;
       state.tahun = selected;
     }
@@ -436,12 +430,20 @@
       const rawWkt = toNum(row.target_waktu, 1);
       const tgtWkt = rawWkt > 0 ? rawWkt : 1;
 
-      const hitungOut = (toNum(row._output) / tgtOut) * 100;
-      const hitungMutu = (toNum(row._mutu) / tgtMutu) * 100;
-      const hitungWaktu = (((1.76 * tgtWkt) - toNum(row._waktu)) / tgtWkt) * 100;
+      const relOut = Math.max(0, Math.round(toNum(row._output)));
+      const hitungOut = Math.max(0, Math.round(((relOut / tgtOut) * 100) * 100) / 100);
 
-      const perhitungan = hitungOut + hitungMutu + hitungWaktu;
-      const capaian = perhitungan / 3;
+      const relMutu = Math.max(0, toNum(row._mutu));
+      const hitungMutu = Math.max(0, Math.round(((relMutu / tgtMutu) * 100) * 100) / 100);
+
+      const wktRaw = String(row._waktu ?? '').trim();
+      const relWkt = wktRaw === '' ? 0 : Math.max(0, Math.round(toNum(row._waktu)));
+      const hitungWaktu = relWkt <= 0
+        ? 0
+        : Math.max(0, Math.round(((((1.76 * tgtWkt) - relWkt) / tgtWkt) * 100) * 100) / 100);
+
+      const perhitungan = Math.round((hitungOut + hitungMutu + hitungWaktu) * 100) / 100;
+      const capaian = Math.round((perhitungan / 3) * 100) / 100;
       return { perhitungan, capaian };
     }
 
@@ -449,7 +451,7 @@
       const { perhitungan, capaian } = calcRow(row);
       const statusIcon = String(row.realisasi_status) === '1'
         ? '<i class="fas fa-check-circle real-status-ok" title="Disetujui"></i>'
-        : (String(row.status_tolak) === '1'
+        : ((String(row.status_tolak) === '1' || String(row.realisasi_status) === '2')
           ? '<i class="fas fa-ban real-status-reject" title="Ditolak"></i>'
           : '');
       const dis = locked ? 'disabled' : '';
@@ -504,7 +506,9 @@
       }
 
       elTbody.innerHTML = pageRows.map((row, idx) => {
-        const locked = String(row.realisasi_status) === '1' || String(row.status_tolak) === '1';
+        const locked = String(row.realisasi_status) === '1'
+          || String(row.realisasi_status) === '2'
+          || String(row.status_tolak) === '1';
         return rowMarkup(row, start + idx + 1, locked);
       }).join('');
 
@@ -551,13 +555,13 @@
       });
     }
 
-    async function loadData(resetPage = true) {
+    async function loadData(resetPage = true, throwOnError = false) {
       if (state.isLoading) return;
       state.isLoading = true;
       elTbody.innerHTML = '<tr><td colspan="9" class="real-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data realisasi SKP...</td></tr>';
       try {
         const res = await httpGet(`${config.api_url}/kinerja/realisasi-skp?limit=1000`);
-        if (!res || res.code !== 200) {
+        if (!res || Number(res.code) !== 200) {
           throw new Error(res?.message || 'Gagal memuat data realisasi SKP');
         }
         const payload = res.data || {};
@@ -580,6 +584,7 @@
         elTbody.innerHTML = '<tr><td colspan="9" class="real-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data realisasi SKP</td></tr>';
         elPagination.innerHTML = '';
         elPaginationInfo.textContent = 'Menampilkan 0 data';
+        if (throwOnError) throw err;
       } finally {
         state.isLoading = false;
       }
@@ -618,52 +623,89 @@
     });
 
     elBtnProses.addEventListener('click', async () => {
-      const dirty = state.rows.filter((r) => r._dirty);
+      if (state.isSaving) return;
+      const dirty = filteredRows().filter((r) => r._dirty);
       if (!dirty.length) {
-        await showMsg('Tidak ada perubahan realisasi untuk diproses.', 'info');
+        await evoAlert('Tidak ada perubahan realisasi pada filter aktif untuk diproses.', 'info');
         return;
       }
 
-      const rows = dirty.map((r) => ({
-        id_realisasiskp: r.id_realisasiskp,
-        output: toNum(r._output),
-        mutu: toNum(r._mutu),
-        waktu: toNum(r._waktu),
-        biaya: toNum(r._biaya)
-      }));
+      const rows = [];
+      for (const r of dirty) {
+        const outNum = parseStrictNum(r._output);
+        const mutuNum = parseStrictNum(r._mutu);
+        const wktNum = parseStrictNum(r._waktu);
+        const biayaNum = parseStrictNum(r._biaya);
+        const label = (r.nama_target_skp || `#${r.id_realisasiskp}`).trim();
 
-      elBtnProses.disabled = true;
-      startLoader('Memproses realisasi SKP...');
-      try {
-        const res = await httpPost(`${config.api_url}/kinerja/realisasi-skp/save`, { rows });
-        if (res?.code !== 200) {
-          await showMsg(res?.message || 'Realisasi SKP gagal diproses.', 'warning');
+        if (outNum === null || Number.isNaN(outNum) || outNum < 0) {
+          await evoAlert(`Realisasi Output "${label}" harus berupa angka >= 0.`, 'warning');
+          return;
+        }
+        if (mutuNum === null || Number.isNaN(mutuNum) || mutuNum < 0 || mutuNum > 100) {
+          await evoAlert(`Realisasi Mutu "${label}" harus antara 0 hingga 100.`, 'warning');
+          return;
+        }
+        if (wktNum === null || Number.isNaN(wktNum) || wktNum < 0) {
+          await evoAlert(`Realisasi Waktu "${label}" harus berupa angka >= 0.`, 'warning');
+          return;
+        }
+        if (biayaNum === null || Number.isNaN(biayaNum) || biayaNum < 0) {
+          await evoAlert(`Realisasi Biaya "${label}" harus berupa angka >= 0.`, 'warning');
           return;
         }
 
-        const updated = Number(res?.data?.updated ?? rows.length);
-        await loadData(false);
-        if (updated > 0) {
-          await showMsg(`${updated} realisasi SKP berhasil diproses.`, 'success');
+        rows.push({
+          id_realisasiskp: r.id_realisasiskp,
+          output: Math.round(outNum),
+          mutu: Math.round(mutuNum * 100) / 100,
+          waktu: Math.round(wktNum),
+          biaya: Math.round(biayaNum * 100) / 100
+        });
+      }
+
+      state.isSaving = true;
+      elBtnProses.disabled = true;
+      evoShowLoader('Memproses realisasi SKP...');
+      let notice = null;
+      try {
+        const res = await httpPost(`${config.api_url}/kinerja/realisasi-skp/save`, { rows });
+        if (Number(res?.code) !== 200) {
+          notice = { msg: res?.message || 'Realisasi SKP gagal diproses.', type: 'warning' };
         } else {
-          await showMsg('Tidak ada data realisasi yang dapat diproses (data sudah disetujui/ditolak).', 'warning');
+          const updated = Number(res?.data?.updated ?? rows.length);
+          await loadData(false);
+          if (updated > 0) {
+            notice = { msg: `${updated} realisasi SKP berhasil diproses.`, type: 'success' };
+          } else {
+            notice = { msg: 'Tidak ada data realisasi yang dapat diproses (data sudah disetujui/ditolak).', type: 'warning' };
+          }
         }
       } catch (err) {
-        await showMsg('Gagal memproses: ' + (err?.message || err), 'warning');
+        notice = { msg: 'Gagal memproses: ' + (err?.message || err), type: 'warning' };
       } finally {
+        state.isSaving = false;
         elBtnProses.disabled = false;
-        stopLoader();
+        evoHideLoader();
+      }
+
+      if (notice) {
+        await evoAlert(notice.msg, notice.type);
       }
     });
 
     (async () => {
-      startLoader('Memuat data realisasi SKP...');
+      evoShowLoader('Memuat data realisasi SKP...');
+      let errMsg = '';
       try {
-        await loadData();
+        await loadData(true, true);
       } catch (err) {
-        await showMsg('Gagal memuat data realisasi SKP: ' + (err?.message || err), 'warning');
+        errMsg = 'Gagal memuat data realisasi SKP: ' + (err?.message || err);
       } finally {
-        stopLoader();
+        evoHideLoader();
+      }
+      if (errMsg) {
+        await evoAlert(errMsg, 'warning');
       }
     })();
   })();

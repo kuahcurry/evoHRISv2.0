@@ -114,7 +114,16 @@ export default class EvoSelector extends BaseComponent {
   const mode = this.#config.dropdownMode;
   if (mode == 'list') {
    let li = document.createElement('li');
-   li.innerHTML = `<a class="dropdown-item" href="#" data-text="${item.text}" data-value="${item.value}"${values}>${item.text}</a>`;
+   const a = document.createElement('a');
+   a.className = 'dropdown-item';
+   a.href = '#';
+   a.dataset.text = String(item.text ?? '');
+   a.dataset.value = String(item.value ?? '');
+   if (item.values !== undefined) {
+    a.dataset.values = JSON.stringify(item.values);
+   }
+   a.textContent = String(item.text ?? '');
+   li.appendChild(a);
    return li;
   }else if (mode == 'grid') {
    const tblgrid = this.#element.querySelector('div[class^="grid-body"]');

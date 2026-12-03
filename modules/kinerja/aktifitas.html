@@ -237,7 +237,7 @@
             <label class="akt-label" for="aktCatatan">Catatan</label>
           </div>
           <div class="col-md-6">
-            <input type="text" class="form-control akt-input" id="aktCatatan" placeholder="*Masukkan Jenis kegiatan..." autocomplete="off">
+            <input type="text" class="form-control akt-input" id="aktCatatan" placeholder="*Masukkan catatan..." autocomplete="off">
           </div>
         </div>
 
@@ -313,13 +313,15 @@
               <th style="width: 140px;">Tanggal</th>
               <th>Aktifitas</th>
               <th style="width: 150px;">Output</th>
-              <th style="width: 120px;">Jam Mulai</th>
-              <th style="width: 120px;">Jam Selesai</th>
-              <th style="width: 150px;">Durasi(Menit)</th>
+              <th style="width: 110px;">Jam Mulai</th>
+              <th style="width: 110px;">Jam Selesai</th>
+              <th style="width: 130px;">Durasi(Menit)</th>
+              <th style="width: 110px;">Status</th>
+              <th style="width: 80px;">Aksi</th>
             </tr>
           </thead>
           <tbody id="aktTableBody">
-            <tr><td colspan="7" class="akt-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data aktifitas...</td></tr>
+            <tr><td colspan="9" class="akt-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data aktifitas...</td></tr>
           </tbody>
         </table>
       </div>
@@ -334,46 +336,10 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initAktivitasModule() {
-    const localLoader = new EvoLoader('aktLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `aktDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     const PAGE_SIZE = 10;
     const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
@@ -382,18 +348,21 @@
       filtered: [],
       page: 1,
       editId: null,
+      editPegawaiId: '',
       targets: [],
-      tahunOptions: []
+      satuanOutput: [],
+      tahunOptions: [],
+      isSaving: false
     };
 
     const elTanggal = document.getElementById('aktTanggal');
     const elAktivitas = document.getElementById('aktAktivitas');
     const elCatatan = document.getElementById('aktCatatan');
     const elRelasi = document.getElementById('aktRelasiTarget');
-    // Initialize EvoSelector instances
     const evoSelectors = {};
-    ['aktTarget', 'aktSatuanOutput', 'aktFilterTahun', 'aktFilterBulan'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
-
+    ['aktTarget', 'aktSatuanOutput', 'aktFilterTahun', 'aktFilterBulan'].forEach((id) => {
+      evoSelectors[id] = new EvoSelector(id, { readonly: true });
+    });
 
     const elTarget = document.getElementById('aktTarget');
     const elOutput = document.getElementById('aktOutput');
@@ -410,7 +379,20 @@
     const elFilterTahun = document.getElementById('aktFilterTahun');
     const elFilterBulan = document.getElementById('aktFilterBulan');
 
-    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esc = evoEscHtml;
+
+    function resolveCurrentPegawaiId() {
+      try {
+        const curr = (typeof getCurrentUser === 'function') ? (getCurrentUser() || {}) : {};
+        const sess = (typeof loadSession === 'function') ? (loadSession({ id: 'app' }) || {}) : {};
+        return String(
+          curr.id_pegawai || curr.ID_PEGAWAI || curr.nip || curr.NIP || curr.kd_paramedis || curr.kd_user ||
+          sess.id_pegawai || sess.ID_PEGAWAI || sess.nip || sess.NIP || sess.kd_paramedis || sess.kd_user || ''
+        ).trim();
+      } catch (e) {
+        return '';
+      }
+    }
 
     function fillSelect(el, options, placeholder) {
       if (!el) return;
@@ -439,22 +421,27 @@
     function pad(n) { return String(n).padStart(2, '0'); }
 
     function formatTanggal(value) {
-      if (!value) return '-';
-      const d = new Date(String(value).replace(' ', 'T'));
-      if (Number.isNaN(d.getTime())) return String(value);
-      return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+      if (!value || String(value).startsWith('0000')) return '-';
+      const clean = String(value).slice(0, 10);
+      const parts = clean.split('-');
+      if (parts.length === 3 && /^\d{4}$/.test(parts[0])) {
+        return `${parts[2]}-${parts[1]}-${parts[0]}`;
+      }
+      return String(value);
     }
 
     function formatJam(value) {
-      if (!value) return '-';
-      const raw = String(value);
-      const timePart = raw.includes(' ') ? raw.split(' ')[1] : raw;
-      if (!timePart || timePart.startsWith('00:00:00')) return '-';
+      if (!value || String(value).startsWith('0000')) return '-';
+      const raw = String(value).trim();
+      const timePart = raw.includes(' ')
+        ? raw.split(' ')[1]
+        : (raw.includes('T') ? raw.split('T')[1] : raw);
+      if (!timePart) return '-';
       return timePart.slice(0, 5);
     }
 
     function durasiMenit(mulai, selesai) {
-      if (!mulai || !selesai) return 0;
+      if (!mulai || !selesai || String(mulai).startsWith('0000') || String(selesai).startsWith('0000')) return 0;
       const a = new Date(String(mulai).replace(' ', 'T'));
       const b = new Date(String(selesai).replace(' ', 'T'));
       if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return 0;
@@ -468,19 +455,26 @@
         httpGet(`${config.api_url}/kinerja/target-skp?limit=1000`)
       ]);
 
-      const master = masterRes?.data || {};
+      if (!masterRes || Number(masterRes.code) !== 200) {
+        throw new Error(masterRes?.message || 'Gagal memuat master aktifitas.');
+      }
+
+      const master = masterRes.data || {};
       const output = (master.satuan_output || []).map((row) => ({
         value: String(row.id_output),
         text: row.nama_output
       }));
+      state.satuanOutput = output;
 
-      const targetPayload = targetRes?.data || {};
+      const targetPayload = (targetRes && Number(targetRes.code) === 200) ? (targetRes.data || {}) : {};
       state.targets = Array.isArray(targetPayload) ? targetPayload : (targetPayload.data || []);
 
       fillSelect(elSatuanOutput, output, '~ PILIH ~');
       fillSelect(elTarget, state.targets.map((row) => ({
         value: String(row.id_targetskp),
-        text: row.uraian || `Target #${row.id_targetskp}`
+        text: row.nama_pegawai
+          ? `${row.uraian || `Target #${row.id_targetskp}`} — ${row.nama_pegawai}`
+          : (row.uraian || `Target #${row.id_targetskp}`)
       })), '~ PILIH ~');
 
       if (elTanggal) {
@@ -491,11 +485,12 @@
       if (elJamSelesai) elJamSelesai.value = '09:00';
 
       syncRelasi();
-      buildFilterOptions();
     }
 
     function buildFilterOptions() {
-      const years = [...new Set(state.rows.map((r) => String(r.tgl_aktifitas || '').slice(0, 4)).filter((y) => y && y !== '0000'))]
+      const years = [...new Set(state.rows
+        .map((r) => String(r.tgl_aktifitas || '').slice(0, 4))
+        .filter((y) => /^\d{4}$/.test(y) && y !== '0000'))]
         .sort((a, b) => Number(b) - Number(a));
       state.tahunOptions = years;
 
@@ -503,7 +498,7 @@
       const prevBulan = elFilterBulan.value;
       fillSelect(elFilterTahun, years.map((y) => ({ value: y, text: y })), '--Pilih Tahun--');
       fillSelect(elFilterBulan, BULAN.map((name, idx) => ({ value: pad(idx + 1), text: name })), '--Pilih Bulan--');
-      if (prevYear) elFilterTahun.value = prevYear;
+      if (prevYear && years.includes(prevYear)) elFilterTahun.value = prevYear;
       if (prevBulan) elFilterBulan.value = prevBulan;
     }
 
@@ -511,28 +506,31 @@
       const checked = !!elRelasi?.checked;
       if (elTarget) {
         elTarget.disabled = !checked;
-        elTarget.value = checked ? elTarget.value : '';
+        if (!checked) elTarget.value = '';
       }
     }
 
-    async function loadData() {
-      elTableBody.innerHTML = '<tr><td colspan="7" class="akt-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data aktifitas...</td></tr>';
+    async function loadData(preservePage = false) {
+      elTableBody.innerHTML = '<tr><td colspan="9" class="akt-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data aktifitas...</td></tr>';
 
       try {
         const res = await httpGet(`${config.api_url}/kinerja/aktifitas?limit=1000`);
-        const payload = res?.data || {};
+        if (!res || Number(res.code) !== 200) {
+          throw new Error(res?.message || 'Gagal memuat data aktifitas.');
+        }
+        const payload = res.data || {};
         state.rows = Array.isArray(payload) ? payload : (payload.data || []);
         buildFilterOptions();
-        applyFilter();
+        applyFilter(!preservePage);
       } catch (err) {
-        elTableBody.innerHTML = '<tr><td colspan="7" class="akt-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data aktifitas</td></tr>';
+        elTableBody.innerHTML = '<tr><td colspan="9" class="akt-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data aktifitas</td></tr>';
         elPagination.innerHTML = '';
         elPaginationInfo.textContent = 'Menampilkan 0 data';
         console.error('Error load aktifitas:', err);
       }
     }
 
-    function applyFilter() {
+    function applyFilter(resetPage = true) {
       const tahun = elFilterTahun?.value || '';
       const bulan = elFilterBulan?.value || '';
 
@@ -543,8 +541,15 @@
         return true;
       });
 
-      state.page = 1;
+      if (resetPage) state.page = 1;
       renderTable();
+    }
+
+    function renderStatusBadge(status) {
+      const s = String(status ?? '0').trim();
+      if (s === '1') return '<span class="badge bg-success">Disetujui</span>';
+      if (s === '2') return '<span class="badge bg-danger">Ditolak</span>';
+      return '<span class="badge bg-warning text-dark">Menunggu</span>';
     }
 
     function renderTable() {
@@ -556,7 +561,7 @@
       const pageRows = state.filtered.slice(start, start + PAGE_SIZE);
 
       if (!pageRows.length) {
-        elTableBody.innerHTML = '<tr><td colspan="7" class="akt-empty"><i class="fas fa-folder-open me-2"></i>Tidak ada data aktifitas</td></tr>';
+        elTableBody.innerHTML = '<tr><td colspan="9" class="akt-empty"><i class="fas fa-folder-open me-2"></i>Tidak ada data aktifitas</td></tr>';
         elPagination.innerHTML = '';
         elPaginationInfo.textContent = 'Menampilkan 0 data';
         return;
@@ -564,19 +569,30 @@
 
       elTableBody.innerHTML = pageRows.map((row, idx) => {
         const no = start + idx + 1;
+        const id = Number(row.id_aktifitas);
         const output = `${row.aktifitas_output ?? ''}${row.aktifitas_output_satuan ? ' ' + row.aktifitas_output_satuan : ''}`.trim();
         const durasi = row.durasi_menit != null ? Number(row.durasi_menit) : durasiMenit(row.jam_mulai, row.jam_selesai);
+        const st = String(row.aktifitas_status ?? '0').trim();
+        const editBtn = (st !== '1' && st !== '2' && id > 0)
+          ? `<button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" data-edit="${id}" title="Edit Aktifitas"><i class="fas fa-pen"></i></button>`
+          : '-';
 
         return `<tr>
           <td class="akt-center">${no}.</td>
           <td>${esc(formatTanggal(row.tgl_aktifitas))}</td>
-          <td>${esc(row.aktifitas)}</td>
+          <td>${esc(row.aktifitas)}${row.catatan ? `<div class="text-muted small">${esc(row.catatan)}</div>` : ''}</td>
           <td class="akt-center">${esc(output || '-')}</td>
           <td class="akt-center">${esc(formatJam(row.jam_mulai))}</td>
           <td class="akt-center">${esc(formatJam(row.jam_selesai))}</td>
           <td class="akt-center">${durasi}</td>
+          <td class="akt-center">${renderStatusBadge(st)}</td>
+          <td class="akt-center">${editBtn}</td>
         </tr>`;
       }).join('');
+
+      elTableBody.querySelectorAll('[data-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => startEdit(Number(btn.dataset.edit)));
+      });
 
       renderPagination(total, totalPages, start, pageRows.length);
     }
@@ -621,15 +637,50 @@
       });
     }
 
+    function startEdit(id) {
+      const row = state.rows.find((r) => Number(r.id_aktifitas) === id);
+      if (!row) return;
+
+      state.editId = id;
+      state.editPegawaiId = String(row.id_pegawai ?? '').trim();
+      if (elTanggal && row.tgl_aktifitas && !String(row.tgl_aktifitas).startsWith('0000')) {
+        elTanggal.value = String(row.tgl_aktifitas).slice(0, 10);
+      }
+      elAktivitas.value = row.aktifitas || '';
+      elCatatan.value = row.catatan || '';
+      elOutput.value = row.aktifitas_output ?? '';
+
+      const rawOutputId = row.id_output != null ? String(row.id_output).trim() : '';
+      const validOutId = (rawOutputId && rawOutputId !== '0') ? rawOutputId : '';
+      const matchOut = state.satuanOutput.find((o) => o.text === row.aktifitas_output_satuan);
+      if (elSatuanOutput) elSatuanOutput.value = validOutId || (matchOut?.value ?? '');
+
+      const hasTarget = row.id_target != null && String(row.id_target).trim() !== '' && String(row.id_target) !== '0';
+      if (elRelasi) elRelasi.checked = hasTarget;
+      syncRelasi();
+      if (elTarget) elTarget.value = hasTarget ? String(row.id_target) : '';
+
+      const jm = formatJam(row.jam_mulai);
+      const js = formatJam(row.jam_selesai);
+      if (elJamMulai && jm !== '-') elJamMulai.value = jm;
+      if (elJamSelesai && js !== '-') elJamSelesai.value = js;
+
+      elBtnSimpanLabel.textContent = 'Update';
+      elBtnBatal.classList.remove('d-none');
+      elFormHint.textContent = `Mode edit aktifitas #${id}`;
+      elAktivitas.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
     function resetForm() {
       state.editId = null;
+      state.editPegawaiId = '';
       elAktivitas.value = '';
       elCatatan.value = '';
       elOutput.value = '';
-      elSatuanOutput.selectedIndex = 0;
+      if (elSatuanOutput) elSatuanOutput.value = '';
       if (elRelasi) elRelasi.checked = true;
       syncRelasi();
-      if (elTarget) elTarget.selectedIndex = 0;
+      if (elTarget) elTarget.value = '';
       elJamMulai.value = '08:00';
       elJamSelesai.value = '09:00';
       elBtnSimpanLabel.textContent = 'Simpan';
@@ -638,66 +689,102 @@
     }
 
     async function simpan() {
+      if (state.isSaving) return;
       const tanggal = elTanggal.value || '';
       if (!tanggal) {
-        await showMsg('Tanggal aktivitas wajib diisi.', 'warning');
+        await evoAlert('Tanggal aktivitas wajib diisi.', 'warning');
         elTanggal.focus();
         return;
       }
 
       const aktivitas = (elAktivitas.value || '').trim();
       if (!aktivitas) {
-        await showMsg('Aktivitas / jenis kegiatan wajib diisi.', 'warning');
+        await evoAlert('Aktivitas / jenis kegiatan wajib diisi.', 'warning');
         elAktivitas.focus();
         return;
       }
 
-      const jamMulai = elJamMulai.value || '00:00';
-      const jamSelesai = elJamSelesai.value || '00:00';
-      const satuanRow = [...(elSatuanOutput?.options || [])].find((o) => o.value === elSatuanOutput.value);
-      const targetId = elRelasi?.checked ? (elTarget?.value || '') : '';
+      const relasiChecked = !!elRelasi?.checked;
+      const targetId = relasiChecked ? (elTarget?.value || '') : '';
+      if (relasiChecked && !targetId) {
+        await evoAlert('Pilih Target SKP rujukan atau nonaktifkan Relasi Target.', 'warning');
+        return;
+      }
+
+      const outputRaw = String(elOutput.value || '').trim();
+      if (outputRaw !== '') {
+        const outNum = Number(outputRaw.replace(',', '.'));
+        if (!Number.isFinite(outNum) || outNum < 0) {
+          await evoAlert('Nilai aktivitas / output harus berupa angka >= 0.', 'warning');
+          elOutput.focus();
+          return;
+        }
+      }
+
+      const jamMulai = String(elJamMulai.value || '').trim();
+      const jamSelesai = String(elJamSelesai.value || '').trim();
+      if (!jamMulai || !jamSelesai) {
+        await evoAlert('Jam mulai dan jam selesai wajib diisi.', 'warning');
+        return;
+      }
+      if (jamSelesai <= jamMulai) {
+        await evoAlert('Jam selesai harus lebih besar dari jam mulai.', 'warning');
+        elJamSelesai.focus();
+        return;
+      }
+
+      const satuanRow = state.satuanOutput.find((o) => o.value === elSatuanOutput?.value);
       const targetRow = state.targets.find((t) => String(t.id_targetskp) === String(targetId));
+      const pegawaiId = state.editId
+        ? (state.editPegawaiId || targetRow?.id_pegawai || resolveCurrentPegawaiId())
+        : (targetRow?.id_pegawai || resolveCurrentPegawaiId());
 
       const payload = {
         tgl_aktifitas: `${tanggal} 00:00:00`,
         aktifitas: aktivitas,
         catatan: elCatatan.value || '',
         id_target: targetId,
-        aktifitas_output: elOutput.value || '',
+        aktifitas_output: outputRaw || '1',
         id_output: elSatuanOutput?.value || '',
-        aktifitas_output_satuan: (satuanRow && satuanRow.value) ? satuanRow.text : '',
+        aktifitas_output_satuan: satuanRow?.text || '',
         jam_mulai: `${tanggal} ${jamMulai}:00`,
         jam_selesai: `${tanggal} ${jamSelesai}:00`
       };
-      if (targetRow?.id_pegawai) payload.id_pegawai = targetRow.id_pegawai;
+      if (pegawaiId) payload.id_pegawai = pegawaiId;
       if (state.editId) payload.id_aktifitas = state.editId;
 
+      state.isSaving = true;
       elBtnSimpan.disabled = true;
-      startLoader('Menyimpan aktivitas...');
+      evoShowLoader('Menyimpan aktivitas...');
+      let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/kinerja/aktifitas/save`, payload);
-        if (res?.code !== 200) {
-          await showMsg(res?.message || 'Aktivitas gagal disimpan.', 'warning');
-          return;
+        if (Number(res?.code) !== 200) {
+          notice = { msg: res?.message || 'Aktivitas gagal disimpan.', type: 'warning' };
+        } else {
+          const wasEdit = !!state.editId;
+          resetForm();
+          await loadData(wasEdit);
+          notice = { msg: wasEdit ? 'Aktivitas berhasil diperbarui.' : 'Aktivitas berhasil disimpan.', type: 'success' };
         }
-
-        const wasEdit = !!state.editId;
-        resetForm();
-        await loadData();
-        await showMsg(wasEdit ? 'Aktivitas berhasil diperbarui.' : 'Aktivitas berhasil disimpan.', 'success');
       } catch (err) {
-        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+        notice = { msg: 'Gagal menyimpan: ' + (err?.message || err), type: 'warning' };
       } finally {
+        state.isSaving = false;
         elBtnSimpan.disabled = false;
-        stopLoader();
+        evoHideLoader();
+      }
+
+      if (notice) {
+        await evoAlert(notice.msg, notice.type);
       }
     }
 
     elBtnSimpan.addEventListener('click', simpan);
     elBtnBatal.addEventListener('click', resetForm);
     elRelasi.addEventListener('change', syncRelasi);
-    elFilterTahun.addEventListener('change', applyFilter);
-    elFilterBulan.addEventListener('change', applyFilter);
+    elFilterTahun.addEventListener('change', () => applyFilter(true));
+    elFilterBulan.addEventListener('change', () => applyFilter(true));
     elAktivitas.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -706,14 +793,18 @@
     });
 
     (async () => {
-      startLoader('Memuat data aktifitas...');
+      evoShowLoader('Memuat data aktifitas...');
+      let errMsg = '';
       try {
         await loadMaster();
         await loadData();
       } catch (err) {
-        await showMsg('Gagal memuat data aktifitas: ' + (err?.message || err), 'warning');
+        errMsg = 'Gagal memuat data aktifitas: ' + (err?.message || err);
       } finally {
-        stopLoader();
+        evoHideLoader();
+      }
+      if (errMsg) {
+        await evoAlert(errMsg, 'warning');
       }
     })();
   })();

@@ -291,46 +291,10 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initLaporanAktifitasModule() {
-    const localLoader = new EvoLoader('laLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `laDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
     delete window.kinerja_laporan_aktifitas;
     delete document.kinerja_laporan_aktifitas;
@@ -350,13 +314,15 @@
       optionsBuilt: false,
       allYears: [],
       allEmployees: [],
-      isLoading: false
+      isLoading: false,
+      pendingReload: false
     };
-    // Initialize EvoSelector instances
+    let loadSeq = 0;
+
     const evoSelectors = {};
-    ['laFilterTahun', 'laFilterBulan', 'laFilterPegawai'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
-
-
+    ['laFilterTahun', 'laFilterBulan', 'laFilterPegawai'].forEach((id) => {
+      evoSelectors[id] = new EvoSelector(id, { readonly: true });
+    });
 
     const elTahun = document.getElementById('laFilterTahun');
     const elBulan = document.getElementById('laFilterBulan');
@@ -368,26 +334,58 @@
     const elPagination = document.getElementById('laPagination');
     const elPaginationInfo = document.getElementById('laPaginationInfo');
 
-    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esc = evoEscHtml;
     const pad = (n) => String(n).padStart(2, '0');
     const cleanUnit = (v) => {
       const s = String(v ?? '').trim();
       return (!s || s === '0' || s.toLowerCase() === 'null') ? '' : s;
     };
 
+    function fillSelect(el, options, placeholder) {
+      if (!el) return;
+      const sel = evoSelectors[el.id] || el.evoSelector;
+      const opts = [{ value: '', text: placeholder }];
+      options.forEach((opt) => {
+        opts.push({ value: String(opt.value ?? ''), text: String(opt.text ?? '') });
+      });
+      if (sel) {
+        sel.clearOptions();
+        sel.addOptions(opts);
+        return;
+      }
+      el.innerHTML = '';
+      opts.forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.text;
+        el.appendChild(o);
+      });
+    }
+
     function formatTanggal(value) {
       if (!value || String(value).startsWith('0000')) return '-';
-      const d = new Date(String(value).replace(' ', 'T'));
-      if (Number.isNaN(d.getTime())) return String(value);
-      return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+      const clean = String(value).slice(0, 10);
+      const parts = clean.split('-');
+      if (parts.length === 3 && /^\d{4}$/.test(parts[0])) {
+        return `${parts[2]}-${parts[1]}-${parts[0]}`;
+      }
+      return String(value);
     }
 
     function formatJam(value) {
       if (!value || String(value).startsWith('0000')) return '-';
-      const raw = String(value);
-      const timePart = raw.includes(' ') ? raw.split(' ')[1] : raw;
-      if (!timePart || timePart.startsWith('00:00:00')) return '-';
+      const raw = String(value).trim();
+      const timePart = raw.includes(' ')
+        ? raw.split(' ')[1]
+        : (raw.includes('T') ? raw.split('T')[1] : raw);
+      if (!timePart) return '-';
       return timePart.slice(0, 5);
+    }
+
+    function initStaticFilters() {
+      fillSelect(elBulan, BULAN.map((name, idx) => ({ value: pad(idx + 1), text: name })), '--Pilih Bulan--');
+      fillSelect(elTahun, [], '--Pilih Tahun--');
+      fillSelect(elPegawai, [], '--Pilih Pegawai--');
     }
 
     function buildOptionsOnce(rows) {
@@ -404,16 +402,17 @@
         const id = String(r.id_pegawai ?? '').trim();
         if (!id) return;
         const nama = String(r.nama_pegawai ?? id).trim() || id;
-        if (!map.has(id)) map.set(id, nama);
+        const dedupKey = String(r.NIP ?? '').replace(/\./g, '').trim() || id;
+        if (![...map.values()].some((v) => v.dedupKey === dedupKey)) {
+          map.set(id, { nama, dedupKey });
+        }
       });
-      state.allEmployees = [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], 'id'));
+      state.allEmployees = [...map.entries()]
+        .map(([id, info]) => [id, info.nama])
+        .sort((a, b) => a[1].localeCompare(b[1], 'id'));
 
-      elTahun.innerHTML = '<option value="">--Pilih Tahun--</option>' +
-        state.allYears.map((y) => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
-      elBulan.innerHTML = '<option value="">--Pilih Bulan--</option>' +
-        BULAN.map((name, idx) => `<option value="${pad(idx + 1)}">${esc(name)}</option>`).join('');
-      elPegawai.innerHTML = '<option value="">--Pilih Pegawai--</option>' +
-        state.allEmployees.map(([id, nama]) => `<option value="${esc(id)}">${esc(nama)}</option>`).join('');
+      fillSelect(elTahun, state.allYears.map((y) => ({ value: y, text: y })), '--Pilih Tahun--');
+      fillSelect(elPegawai, state.allEmployees.map(([id, nama]) => ({ value: id, text: nama })), '--Pilih Pegawai--');
     }
 
     function renderIdentity() {
@@ -471,7 +470,8 @@
         const no = start + idx + 1;
         const unit = cleanUnit(row.aktifitas_output_satuan);
         const output = `${row.aktifitas_output ?? ''}${unit ? ' ' + unit : ''}`.trim();
-        const durasi = Number(row.durasi_menit ?? 0);
+        const rawDurasi = Number(row.durasi_menit ?? 0);
+        const durasi = Number.isFinite(rawDurasi) ? rawDurasi : 0;
         const subPegawai = !state.pegawai && row.nama_pegawai
           ? `<div class="la-sub">${esc(row.nama_pegawai)}</div>`
           : '';
@@ -489,7 +489,7 @@
 
       elTableFoot.innerHTML = `<tr class="la-total-row">
         <td colspan="6" class="la-right">Total Durasi</td>
-        <td class="la-center">${state.totalDurasi} Menit</td>
+        <td class="la-center">${Number.isFinite(state.totalDurasi) ? state.totalDurasi : 0} Menit</td>
       </tr>`;
 
       renderPagination(total, totalPages, start, pageRows.length);
@@ -521,9 +521,14 @@
       });
     }
 
-    async function loadData(resetPage = true) {
-      if (state.isLoading) return;
+    async function loadData(resetPage = true, throwOnError = false) {
+      if (state.isLoading) {
+        state.pendingReload = true;
+        return;
+      }
+      const seq = ++loadSeq;
       state.isLoading = true;
+      state.pendingReload = false;
       elTableBody.innerHTML = '<tr><td colspan="7" class="la-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat laporan aktifitas...</td></tr>';
       try {
         const params = {};
@@ -532,7 +537,8 @@
         if (state.pegawai) params.id_pegawai = state.pegawai;
 
         const res = await httpGet(`${config.api_url}/kinerja/laporan-aktifitas`, params);
-        if (!res || res.code !== 200) {
+        if (seq !== loadSeq) return;
+        if (!res || Number(res.code) !== 200) {
           throw new Error(res?.message || 'Gagal memuat laporan aktifitas');
         }
 
@@ -540,20 +546,29 @@
         state.rows = Array.isArray(payload.data) ? payload.data : [];
         state.penilai = payload.penilai || null;
         state.pegawaiProfile = payload.pegawai || null;
-        state.totalDurasi = Number(payload.total_durasi ?? 0);
+        const totDur = Number(payload.total_durasi ?? 0);
+        state.totalDurasi = Number.isFinite(totDur) ? totDur : 0;
 
         buildOptionsOnce(state.rows);
         if (resetPage) state.page = 1;
         renderIdentity();
         renderTable();
       } catch (err) {
+        if (seq !== loadSeq) return;
         console.error('Error load laporan aktifitas:', err);
+        state.rows = [];
+        state.totalDurasi = 0;
         elTableBody.innerHTML = '<tr><td colspan="7" class="la-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat laporan aktifitas</td></tr>';
         elTableFoot.innerHTML = '';
         elPagination.innerHTML = '';
         elPaginationInfo.textContent = 'Menampilkan 0 data';
+        if (throwOnError) throw err;
       } finally {
         state.isLoading = false;
+        if (state.pendingReload) {
+          state.pendingReload = false;
+          loadData(true);
+        }
       }
     }
 
@@ -568,24 +583,40 @@
     elBulan.addEventListener('change', onFilterChange);
     elPegawai.addEventListener('change', onFilterChange);
 
-    elBtnCetak.addEventListener('click', () => {
+    elBtnCetak.addEventListener('click', async () => {
+      if (state.isLoading) {
+        await evoAlert('Mohon tunggu hingga data laporan selesai dimuat.', 'info');
+        return;
+      }
+      if (!state.rows.length) {
+        await evoAlert('Tidak ada data aktifitas untuk dicetak pada filter ini.', 'warning');
+        return;
+      }
       const q = new URLSearchParams();
       if (state.tahun) q.set('tahun', state.tahun);
       if (state.bulan) q.set('bulan', state.bulan);
       if (state.pegawai) q.set('id_pegawai', state.pegawai);
       const qs = q.toString();
       const url = `${config.api_url}/kinerja/laporan-aktifitas/cetak${qs ? '?' + qs : ''}`;
-      window.open(url, '_blank', 'noopener');
+      const win = window.open(url, '_blank', 'noopener');
+      if (!win) {
+        await evoAlert('Popup cetak diblokir oleh browser. Izinkan popup untuk situs ini lalu coba lagi.', 'warning');
+      }
     });
 
+    initStaticFilters();
     (async () => {
-      startLoader('Memuat laporan aktifitas...');
+      evoShowLoader('Memuat laporan aktifitas...');
+      let errMsg = '';
       try {
-        await loadData();
+        await loadData(true, true);
       } catch (err) {
-        await showMsg('Gagal memuat laporan aktifitas: ' + (err?.message || err), 'warning');
+        errMsg = 'Gagal memuat laporan aktifitas: ' + (err?.message || err);
       } finally {
-        stopLoader();
+        evoHideLoader();
+      }
+      if (errMsg) {
+        await evoAlert(errMsg, 'warning');
       }
     })();
   })();

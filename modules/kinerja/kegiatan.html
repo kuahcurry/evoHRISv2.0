@@ -270,59 +270,26 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initProgramKerjaModule() {
-    const localLoader = new EvoLoader('pkjLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `pkjDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     const PAGE_SIZE = 10;
 
     const state = {
       rows: [],
       page: 1,
-      editId: null
+      editId: null,
+      defaultInstansi: '',
+      isSaving: false,
+      isDeleting: false
     };
 
     const elNama = document.getElementById('pkjNama');
-    // Initialize EvoSelector instances
     const evoSelectors = {};
-    ['pkjInstansi', 'pkjBagian'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
-
+    ['pkjInstansi', 'pkjBagian'].forEach((id) => {
+      evoSelectors[id] = new EvoSelector(id, { readonly: true });
+    });
 
     const elInstansi = document.getElementById('pkjInstansi');
     const elBagian = document.getElementById('pkjBagian');
@@ -335,7 +302,7 @@
     const elPagination = document.getElementById('pkjPagination');
     const elPaginationInfo = document.getElementById('pkjPaginationInfo');
 
-    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esc = evoEscHtml;
 
     function fillSelect(el, options, placeholder) {
       if (!el) return;
@@ -363,7 +330,10 @@
 
     async function loadMaster() {
       const res = await httpGet(`${config.api_url}/kinerja/master`);
-      const data = res?.data || {};
+      if (!res || Number(res.code) !== 200) {
+        throw new Error(res?.message || 'Gagal memuat master program kerja.');
+      }
+      const data = res.data || {};
 
       const instansi = (data.instansi || []).map((row) => ({
         value: String(row.cab_id_auto),
@@ -374,20 +344,24 @@
         text: row.BAGIAN
       }));
 
-      fillSelect(elInstansi, instansi);
+      fillSelect(elInstansi, instansi, '-- Pilih Instansi --');
       fillSelect(elBagian, bagian, '~ PILIH ~');
 
-      if (elInstansi && instansi.length) elInstansi.value = instansi[0].value;
+      state.defaultInstansi = instansi.length ? instansi[0].value : '';
+      if (elInstansi && state.defaultInstansi) elInstansi.value = state.defaultInstansi;
     }
 
-    async function loadData() {
+    async function loadData(preservePage = false) {
       elTableBody.innerHTML = '<tr><td colspan="4" class="pkj-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data program kerja...</td></tr>';
 
       try {
         const res = await httpGet(`${config.api_url}/kinerja/program-kerja?limit=1000`);
-        const payload = res?.data || {};
+        if (!res || Number(res.code) !== 200) {
+          throw new Error(res?.message || 'Gagal memuat data program kerja.');
+        }
+        const payload = res.data || {};
         state.rows = Array.isArray(payload) ? payload : (payload.data || []);
-        state.page = 1;
+        if (!preservePage) state.page = 1;
         renderTable();
       } catch (err) {
         elTableBody.innerHTML = '<tr><td colspan="4" class="pkj-empty text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data program kerja</td></tr>';
@@ -485,6 +459,7 @@
     function resetForm() {
       state.editId = null;
       elNama.value = '';
+      if (elInstansi) elInstansi.value = state.defaultInstansi || '';
       if (elBagian) elBagian.value = '';
       elBtnSimpanLabel.textContent = 'Tambahkan';
       elBtnBatal.classList.add('d-none');
@@ -497,7 +472,10 @@
 
       state.editId = id;
       elNama.value = row.DESC_KGT || '';
-      if (elInstansi) elInstansi.value = row.ID_INSTANSI != null ? String(row.ID_INSTANSI) : '';
+      if (elInstansi) {
+        const instVal = row.ID_INSTANSI != null && String(row.ID_INSTANSI) !== '0' ? String(row.ID_INSTANSI) : state.defaultInstansi;
+        elInstansi.value = instVal || '';
+      }
       if (elBagian) elBagian.value = row.KD_BAGIAN ? String(row.KD_BAGIAN) : '';
       elBtnSimpanLabel.textContent = 'Simpan Perubahan';
       elBtnBatal.classList.remove('d-none');
@@ -506,9 +484,10 @@
     }
 
     async function simpan() {
+      if (state.isSaving) return;
       const nama = (elNama.value || '').trim();
       if (!nama) {
-        await showMsg('Program kerja / jenis kegiatan wajib diisi.', 'warning');
+        await evoAlert('Program kerja / jenis kegiatan wajib diisi.', 'warning');
         elNama.focus();
         return;
       }
@@ -520,58 +499,72 @@
       };
       if (state.editId) payload.ID_KGT = state.editId;
 
+      state.isSaving = true;
       elBtnSimpan.disabled = true;
-      startLoader(state.editId ? 'Menyimpan perubahan...' : 'Menambahkan program kerja...');
+      evoShowLoader(state.editId ? 'Menyimpan perubahan...' : 'Menambahkan program kerja...');
+      let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/kinerja/program-kerja/save`, payload);
-        if (res?.code !== 200) {
-          await showMsg(res?.message || 'Program kerja gagal disimpan.', 'warning');
-          return;
+        if (Number(res?.code) !== 200) {
+          notice = { msg: res?.message || 'Program kerja gagal disimpan.', type: 'warning' };
+        } else {
+          const wasEdit = !!state.editId;
+          resetForm();
+          await loadData(wasEdit);
+          notice = { msg: wasEdit ? 'Program kerja berhasil diperbarui.' : 'Program kerja berhasil ditambahkan.', type: 'success' };
         }
-
-        const wasEdit = !!state.editId;
-        resetForm();
-        await loadData();
-        await showMsg(wasEdit ? 'Program kerja berhasil diperbarui.' : 'Program kerja berhasil ditambahkan.', 'success');
       } catch (err) {
-        await showMsg('Gagal menyimpan: ' + (err?.message || err), 'warning');
+        notice = { msg: 'Gagal menyimpan: ' + (err?.message || err), type: 'warning' };
       } finally {
+        state.isSaving = false;
         elBtnSimpan.disabled = false;
-        stopLoader();
+        evoHideLoader();
+      }
+
+      if (notice) {
+        await evoAlert(notice.msg, notice.type);
       }
     }
 
     async function confirmDelete(id) {
+      if (state.isDeleting) return;
       const row = state.rows.find((r) => Number(r.ID_KGT) === id);
       const nama = row?.DESC_KGT || `#${id}`;
 
-      const choice = await openDialog({
-        type: 'warning',
-        title: 'Hapus Program Kerja',
-        label: `Hapus program kerja <b>${esc(nama)}</b>? Data yang dihapus tidak akan tampil pada daftar.`,
-        buttons: [
-          { label: 'Batal', class: 'btn-outline-secondary' },
-          { label: 'Hapus', class: 'btn-danger' }
-        ]
-      });
+      const confirmed = await evoConfirm(
+        `Hapus program kerja <b>${esc(nama)}</b>? Data yang dihapus tidak akan tampil pada daftar.`,
+        {
+          type: 'warning',
+          title: '<span class="text-black">Hapus Program Kerja</span>',
+          confirmLabel: 'Hapus',
+          confirmClass: 'btn-danger',
+          isHtml: true
+        }
+      );
 
-      if (choice !== 1) return;
+      if (!confirmed) return;
 
-      startLoader('Menghapus program kerja...');
+      state.isDeleting = true;
+      evoShowLoader('Menghapus program kerja...');
+      let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/kinerja/program-kerja/delete`, { ID_KGT: id });
-        if (res?.code !== 200) {
-          await showMsg(res?.message || 'Program kerja gagal dihapus.', 'warning');
-          return;
+        if (Number(res?.code) !== 200) {
+          notice = { msg: res?.message || 'Program kerja gagal dihapus.', type: 'warning' };
+        } else {
+          if (state.editId === id) resetForm();
+          await loadData(true);
+          notice = { msg: 'Program kerja berhasil dihapus.', type: 'success' };
         }
-
-        if (state.editId === id) resetForm();
-        await loadData();
-        await showMsg('Program kerja berhasil dihapus.', 'success');
       } catch (err) {
-        await showMsg('Gagal menghapus: ' + (err?.message || err), 'warning');
+        notice = { msg: 'Gagal menghapus: ' + (err?.message || err), type: 'warning' };
       } finally {
-        stopLoader();
+        state.isDeleting = false;
+        evoHideLoader();
+      }
+
+      if (notice) {
+        await evoAlert(notice.msg, notice.type);
       }
     }
 
@@ -585,14 +578,18 @@
     });
 
     (async () => {
-      startLoader('Memuat master program kerja...');
+      evoShowLoader('Memuat master program kerja...');
+      let errMsg = '';
       try {
         await loadMaster();
         await loadData();
       } catch (err) {
-        await showMsg('Gagal memuat master program kerja: ' + (err?.message || err), 'warning');
+        errMsg = 'Gagal memuat master program kerja: ' + (err?.message || err);
       } finally {
-        stopLoader();
+        evoHideLoader();
+      }
+      if (errMsg) {
+        await evoAlert(errMsg, 'warning');
       }
     })();
   })();

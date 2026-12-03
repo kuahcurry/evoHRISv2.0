@@ -201,45 +201,9 @@
 
 <script type="module" defer>
   import { httpGet, httpGetBlob } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
 
   (function initProfilModule() {
-    const localLoader = new EvoLoader('prLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `prDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
     delete window.kinerja_profil;
     delete document.kinerja_profil;
@@ -259,13 +223,7 @@
     const elKetList = document.getElementById('prKeteranganList');
     const elBtnExcel = document.getElementById('prBtnExcel');
 
-    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    }[c]));
+    const escHtml = evoEscHtml;
 
     const numFormatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
     const fmtNum = (v) => {
@@ -304,9 +262,10 @@
         elTableHead.innerHTML = `<tr>${row1}</tr><tr>${row2}</tr>`;
       }
 
-      if (!rows.length) {
-        const colspan = 1 + hakList.length * 4;
+      if (!hakList.length || !rows.length) {
+        const colspan = Math.max(1, 1 + hakList.length * 4);
         elTableBody.innerHTML = `<tr><td colspan="${colspan}" class="pr-empty"><i class="fas fa-folder-open me-2"></i>Tidak ada data buku tanah</td></tr>`;
+        renderKeterangan();
         return;
       }
 
@@ -338,11 +297,12 @@
     async function loadData() {
       if (state.isLoading) return;
       state.isLoading = true;
-      elTableBody.innerHTML = '<tr><td class="pr-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat laporan buku tanah...</td></tr>';
+      const colspan = Math.max(1, 1 + state.hakList.length * 4);
+      elTableBody.innerHTML = `<tr><td colspan="${colspan}" class="pr-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat laporan buku tanah...</td></tr>`;
 
       try {
         const res = await httpGet(`${config.api_url}/kinerja/laporan-buku-tanah`);
-        if (!res || res.code !== 200) {
+        if (!res || Number(res.code) !== 200) {
           throw new Error(res?.message || 'Gagal memuat laporan buku tanah');
         }
 
@@ -369,19 +329,31 @@
 
     async function exportExcel() {
       if (state.isExporting) return;
+      if (!state.hakList.length || !state.rows.length) {
+        await evoAlert('Tidak ada data buku tanah untuk diekspor ke Excel.', 'warning');
+        return;
+      }
+
       state.isExporting = true;
       const origHtml = elBtnExcel.innerHTML;
       elBtnExcel.disabled = true;
       elBtnExcel.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Mengunduh...';
-
+      let errMsg = '';
       try {
         const resp = await httpGetBlob(`${config.api_url}/kinerja/laporan-buku-tanah/excel`);
 
         if (!resp.ok) {
           throw new Error(`HTTP ${resp.status}`);
         }
+        const contentType = String(resp.headers?.get('content-type') || '').toLowerCase();
+        if (contentType.includes('application/json')) {
+          throw new Error('Server mengembalikan respon error saat membuat file Excel.');
+        }
 
         const blob = resp.blob;
+        if (!blob || blob.size === 0) {
+          throw new Error('Berkas Excel yang diterima kosong.');
+        }
         const url = URL.createObjectURL(blob);
         const now = new Date();
         const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
@@ -394,24 +366,32 @@
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       } catch (err) {
         console.error('Error export Excel buku tanah:', err);
-        await showMsg('Gagal mengekspor Excel: ' + (err?.message || err), 'warning');
+        errMsg = 'Gagal mengekspor Excel: ' + (err?.message || err);
       } finally {
         elBtnExcel.disabled = false;
         elBtnExcel.innerHTML = origHtml;
         state.isExporting = false;
+      }
+
+      if (errMsg) {
+        await evoAlert(errMsg, 'warning');
       }
     }
 
     elBtnExcel.addEventListener('click', exportExcel);
 
     (async () => {
-      startLoader('Memuat laporan buku tanah...');
+      evoShowLoader('Memuat laporan buku tanah...');
+      let errMsg = '';
       try {
         await loadData();
       } catch (err) {
-        await showMsg('Gagal memuat laporan buku tanah: ' + (err?.message || err), 'warning');
+        errMsg = 'Gagal memuat laporan buku tanah: ' + (err?.message || err);
       } finally {
-        stopLoader();
+        evoHideLoader();
+      }
+      if (errMsg) {
+        await evoAlert(errMsg, 'warning');
       }
     })();
   })();

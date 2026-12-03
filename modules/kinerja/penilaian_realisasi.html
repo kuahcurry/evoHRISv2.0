@@ -343,46 +343,10 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import EvoLoader from './components/EvoLoader.js';
-  import EvoDialog from './components/EvoDialog.js';
+  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initPenilaianRealisasiModule() {
-    const localLoader = new EvoLoader('prLocalLoader');
-    const startLoader = (label = 'Memuat data...') => {
-      if (typeof window.showLoader === 'function') window.showLoader();
-      else localLoader.show({ label });
-    };
-    const stopLoader = () => {
-      if (typeof window.hideLoader === 'function') window.hideLoader();
-      else localLoader.hide();
-    };
-
-    let dialogSeq = 0;
-    const openDialog = (params) => new Promise((resolve) => {
-      const id = `prDialog${++dialogSeq}`;
-      const instance = new EvoDialog(id);
-      const closeWith = (index) => {
-        instance.close();
-        setTimeout(() => {
-          const el = document.getElementById(id);
-          if (el) el.remove();
-        }, 400);
-        resolve(index);
-      };
-      const buttons = (params.buttons || [{ label: 'OK', class: 'btn-primary' }]).map((btn, idx) => ({
-        ...btn,
-        onClick: () => closeWith(idx)
-      }));
-      instance.open({ size: params.size || 'small', theme: 'onleftborder' }, {
-        type: params.type || 'info',
-        title: params.title,
-        label: params.label,
-        buttons
-      });
-    });
-    const showMsg = (label, type = 'warning') => openDialog({ label, type });
-
     // Prevent sidebar-menu.html from triggering a duplicate concurrent loadData().
     delete window.kinerja_penilaian_realisasi;
     delete document.kinerja_penilaian_realisasi;
@@ -394,13 +358,14 @@
       tahun: '',
       pegawai: '',
       selected: new Set(),
-      isLoading: false
+      isLoading: false,
+      isSubmitting: false
     };
-    // Initialize EvoSelector instances
+
     const evoSelectors = {};
-    ['prFilterTahun', 'prFilterPegawai'].forEach((id) => { evoSelectors[id] = new EvoSelector(id); });
-
-
+    ['prFilterTahun', 'prFilterPegawai'].forEach((id) => {
+      evoSelectors[id] = new EvoSelector(id, { readonly: true });
+    });
 
     const elTahun = document.getElementById('prFilterTahun');
     const elPegawai = document.getElementById('prFilterPegawai');
@@ -413,7 +378,7 @@
     const elBtnCollapse = document.getElementById('prBtnCollapse');
     const elCardBody = document.getElementById('prCardBody');
 
-    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esc = evoEscHtml;
     const cleanUnit = (v) => {
       const s = String(v ?? '').trim();
       return (!s || s === '0' || s.toLowerCase() === 'null') ? '' : s;
@@ -427,6 +392,39 @@
         && String(row?.realisasi_status ?? '') !== '2'
         && String(row?.status_tolak ?? '') !== '1';
     };
+    const rowPegawaiKey = (row) => {
+      const nip = String(row?.NIP ?? '').replace(/\./g, '').trim();
+      if (nip && nip !== '-') return `nip:${nip}`;
+      return `id:${String(row?.id_pegawai ?? '').trim()}`;
+    };
+
+    function fillSelect(el, options, placeholder) {
+      if (!el) return;
+      const sel = evoSelectors[el.id] || el.evoSelector;
+      const opts = [{ value: '', text: placeholder }];
+      options.forEach((opt) => {
+        opts.push({ value: String(opt.value ?? ''), text: String(opt.text ?? '') });
+      });
+      if (sel) {
+        sel.clearOptions();
+        sel.addOptions(opts);
+        return;
+      }
+      el.innerHTML = '';
+      opts.forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.text;
+        el.appendChild(o);
+      });
+    }
+
+    function updateActionButtons() {
+      const count = state.selected.size;
+      const badge = count > 0 ? ` (${count})` : '';
+      if (elBtnBatal) elBtnBatal.innerHTML = `Batal Realisasi${badge} <i class="fas fa-edit"></i>`;
+      if (elBtnKonfirmasi) elBtnKonfirmasi.innerHTML = `Konfirmasi${badge} <i class="fas fa-edit"></i>`;
+    }
 
     function buildYearOptions() {
       const years = [...new Set(state.rows
@@ -437,8 +435,7 @@
       const prev = state.tahun;
       const selected = (prev && years.includes(prev)) ? prev : '';
 
-      elTahun.innerHTML = '<option value="">--Pilih Tahun--</option>' +
-        years.map((y) => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
+      fillSelect(elTahun, years.map((y) => ({ value: y, text: y })), '--Pilih Tahun--');
       elTahun.value = selected;
       state.tahun = selected;
     }
@@ -450,17 +447,17 @@
 
       const map = new Map();
       source.forEach((r) => {
-        const id = String(r.id_pegawai ?? '').trim();
-        if (!id) return;
-        const nama = String(r.nama_pegawai ?? id).trim() || id;
-        if (!map.has(id)) map.set(id, nama);
+        const rawId = String(r.id_pegawai ?? '').trim();
+        if (!rawId) return;
+        const key = rowPegawaiKey(r);
+        const nama = String(r.nama_pegawai ?? rawId).trim() || rawId;
+        if (!map.has(key)) map.set(key, nama);
       });
 
       const list = [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], 'id'));
       const selected = (state.pegawai && map.has(state.pegawai)) ? state.pegawai : '';
 
-      elPegawai.innerHTML = '<option value="">--Pilih Pegawai--</option>' +
-        list.map(([id, nama]) => `<option value="${esc(id)}">${esc(nama)}</option>`).join('');
+      fillSelect(elPegawai, list.map(([key, nama]) => ({ value: key, text: nama })), '--Pilih Pegawai--');
       elPegawai.value = selected;
       state.pegawai = selected;
     }
@@ -468,7 +465,7 @@
     function filteredRows() {
       return state.rows.filter((r) => {
         if (state.tahun && String(r.tgl_entri || '').slice(0, 4) !== state.tahun) return false;
-        if (state.pegawai && String(r.id_pegawai ?? '').trim() !== state.pegawai) return false;
+        if (state.pegawai && rowPegawaiKey(r) !== state.pegawai) return false;
         return true;
       });
     }
@@ -488,6 +485,7 @@
     }
 
     function syncCheckAll(pageRows) {
+      updateActionButtons();
       if (!elCheckAll) return;
       const pending = pageRows.filter(isPending);
       if (!pending.length) {
@@ -524,7 +522,7 @@
         const output = `${row.realisasi_output ?? 0}${unitOut ? ' ' + unitOut : ''}`.trim();
         const waktu = `${row.realisasi_waktu ?? 0}${unitWkt ? ' ' + unitWkt : ''}`.trim();
         const biayaNum = Number(row.realisasi_biaya || 0);
-        const biaya = Number.isFinite(biayaNum) ? biayaNum.toLocaleString('id-ID') : esc(row.realisasi_biaya ?? 0);
+        const biaya = Number.isFinite(biayaNum) ? biayaNum.toLocaleString('id-ID') : String(row.realisasi_biaya ?? 0);
 
         let actionCell;
         if (String(row.realisasi_status) === '1') {
@@ -583,13 +581,13 @@
       });
     }
 
-    async function loadData(resetPage = true) {
+    async function loadData(resetPage = true, throwOnError = false) {
       if (state.isLoading) return;
       state.isLoading = true;
       elTbody.innerHTML = '<tr><td colspan="9" class="pr-empty"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data penilaian realisasi...</td></tr>';
       try {
         const res = await httpGet(`${config.api_url}/kinerja/realisasi-skp?limit=1000`);
-        if (!res || res.code !== 200) {
+        if (!res || Number(res.code) !== 200) {
           throw new Error(res?.message || 'Gagal memuat data penilaian realisasi');
         }
         const payload = res.data || {};
@@ -605,15 +603,17 @@
         elPagination.innerHTML = '';
         elPaginationInfo.textContent = 'Menampilkan 0 data';
         syncCheckAll([]);
+        if (throwOnError) throw err;
       } finally {
         state.isLoading = false;
       }
     }
 
     async function submitApproval(status) {
+      if (state.isSubmitting) return;
       const ids = [...state.selected].map((id) => Number(id)).filter((id) => id > 0);
       if (!ids.length) {
-        await showMsg(
+        await evoAlert(
           status === '1'
             ? 'Pilih minimal satu realisasi SKP untuk dikonfirmasi.'
             : 'Pilih minimal satu realisasi SKP untuk dibatalkan.',
@@ -623,42 +623,50 @@
       }
 
       const isApprove = status === '1';
-      const choice = await openDialog({
-        type: isApprove ? 'info' : 'warning',
-        title: isApprove ? 'Konfirmasi Realisasi SKP' : 'Batal Realisasi SKP',
-        label: isApprove
+      const confirmed = await evoConfirm(
+        isApprove
           ? `Konfirmasi penilaian <b>${ids.length}</b> realisasi SKP terpilih?`
           : `Batalkan / tolak <b>${ids.length}</b> realisasi SKP terpilih?`,
-        buttons: [
-          { label: 'Batal', class: 'btn-outline-secondary' },
-          { label: isApprove ? 'Konfirmasi' : 'Batal Realisasi', class: isApprove ? 'btn-primary' : 'btn-danger' }
-        ]
-      });
+        {
+          type: isApprove ? 'info' : 'warning',
+          title: isApprove ? '<span class="text-black">Konfirmasi Realisasi SKP</span>' : '<span class="text-black">Batal Realisasi SKP</span>',
+          confirmLabel: isApprove ? 'Konfirmasi' : 'Batal Realisasi',
+          confirmClass: isApprove ? 'btn-primary' : 'btn-danger',
+          isHtml: true
+        }
+      );
 
-      if (choice !== 1) return;
+      if (!confirmed) return;
 
+      state.isSubmitting = true;
       elBtnBatal.disabled = true;
       elBtnKonfirmasi.disabled = true;
-      startLoader(isApprove ? 'Mengonfirmasi realisasi SKP...' : 'Membatalkan realisasi SKP...');
+      evoShowLoader(isApprove ? 'Mengonfirmasi realisasi SKP...' : 'Membatalkan realisasi SKP...');
+      let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/kinerja/realisasi-skp/approve`, { ids, status });
-        if (res?.code !== 200) {
-          await showMsg(res?.message || 'Gagal memperbarui status realisasi SKP.', 'warning');
-          return;
+        if (Number(res?.code) !== 200) {
+          notice = { msg: res?.message || 'Gagal memperbarui status realisasi SKP.', type: 'warning' };
+        } else {
+          state.selected.clear();
+          await loadData(false);
+          notice = {
+            msg: res?.message || (isApprove ? 'Realisasi SKP berhasil dikonfirmasi.' : 'Realisasi SKP berhasil dibatalkan.'),
+            type: 'success'
+          };
         }
-
-        state.selected.clear();
-        await loadData(false);
-        await showMsg(
-          res?.message || (isApprove ? 'Realisasi SKP berhasil dikonfirmasi.' : 'Realisasi SKP berhasil dibatalkan.'),
-          'success'
-        );
       } catch (err) {
-        await showMsg('Terjadi kesalahan: ' + (err?.message || err), 'warning');
+        notice = { msg: 'Terjadi kesalahan: ' + (err?.message || err), type: 'warning' };
       } finally {
+        state.isSubmitting = false;
         elBtnBatal.disabled = false;
         elBtnKonfirmasi.disabled = false;
-        stopLoader();
+        updateActionButtons();
+        evoHideLoader();
+      }
+
+      if (notice) {
+        await evoAlert(notice.msg, notice.type);
       }
     }
 
@@ -711,13 +719,17 @@
     elBtnBatal.addEventListener('click', () => submitApproval('2'));
 
     (async () => {
-      startLoader('Memuat data penilaian realisasi...');
+      evoShowLoader('Memuat data penilaian realisasi...');
+      let errMsg = '';
       try {
-        await loadData();
+        await loadData(true, true);
       } catch (err) {
-        await showMsg('Gagal memuat data penilaian realisasi: ' + (err?.message || err), 'warning');
+        errMsg = 'Gagal memuat data penilaian realisasi: ' + (err?.message || err);
       } finally {
-        stopLoader();
+        evoHideLoader();
+      }
+      if (errMsg) {
+        await evoAlert(errMsg, 'warning');
       }
     })();
   })();
