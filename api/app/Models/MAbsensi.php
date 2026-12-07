@@ -956,36 +956,66 @@ class MAbsensi extends Model
      */
     public function getPegawaiPerBagian(?string $kdBagian = null)
     {
-        $sql = "SELECT pg.ID_PEGAWAI, pg.NIP, pg.NAMA, dpp.KD_BAGIAN, b.BAGIAN
-                FROM pegawai pg
-                LEFT JOIN (
-                    SELECT d1.ID_PEGAWAI, d1.KD_BAGIAN
-                    FROM detail_penempatan_pegawai d1
-                    INNER JOIN (
-                        SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) as max_kp
-                        FROM detail_penempatan_pegawai
-                        GROUP BY ID_PEGAWAI
-                    ) d2 ON d1.ID_PEGAWAI = d2.ID_PEGAWAI AND d1.KD_PENEMPATAN = d2.max_kp
-                ) dpp ON dpp.ID_PEGAWAI = pg.ID_PEGAWAI
-                LEFT JOIN bagian b ON b.KD_BAGIAN = dpp.KD_BAGIAN
-                WHERE 1=1";
-        $binds = [];
-        if (!empty($kdBagian) && $kdBagian !== 'all') {
-            $sql .= " AND dpp.KD_BAGIAN = ?";
-            $binds[] = $kdBagian;
-        }
-        $sql .= " ORDER BY pg.NAMA ASC";
-        $rows = $this->db->query($sql, $binds)->getResultArray();
+        $resolvedBagian = "COALESCE(NULLIF(NULLIF(dp.KD_BAGIAN, ''), '0'), NULLIF(NULLIF(jp.kd_bagian, ''), '0'), NULLIF(NULLIF(NULLIF(dg_map.kd_bagian, ''), 'null'), '0'))";
 
-        // If a specific bagian has no placement rows yet in detail_penempatan_pegawai, return all active employees so selector stays usable
-        if (empty($rows) && !empty($kdBagian)) {
-            $rows = $this->db->query(
-                "SELECT pg.ID_PEGAWAI, pg.NIP, pg.NAMA, ? as KD_BAGIAN, '' as BAGIAN FROM pegawai pg ORDER BY pg.NAMA ASC",
-                [$kdBagian]
-            )->getResultArray();
+        $fromJoins = "
+            FROM pegawai pg
+            LEFT JOIN (
+                SELECT d1.ID_PEGAWAI, d1.KD_BAGIAN
+                FROM detail_penempatan_pegawai d1
+                INNER JOIN (
+                    SELECT ID_PEGAWAI, MAX(KD_PENEMPATAN) as max_kp
+                    FROM detail_penempatan_pegawai
+                    GROUP BY ID_PEGAWAI
+                ) d2 ON d1.ID_PEGAWAI = d2.ID_PEGAWAI AND d1.KD_PENEMPATAN = d2.max_kp
+            ) dp ON dp.ID_PEGAWAI = pg.ID_PEGAWAI
+            LEFT JOIN (
+                SELECT t1.id_pegawai, t1.kd_bagian
+                FROM t_perencanaan_harikerja t1
+                INNER JOIN (
+                    SELECT id_pegawai, MAX(kd_jadwal) AS max_kj
+                    FROM t_perencanaan_harikerja
+                    WHERE (keterangan IS NULL OR keterangan <> 'JP-HAPUS')
+                      AND kd_bagian IS NOT NULL AND kd_bagian <> 0
+                    GROUP BY id_pegawai
+                ) t2 ON t1.id_pegawai = t2.id_pegawai AND t1.kd_jadwal = t2.max_kj
+                GROUP BY t1.id_pegawai, t1.kd_bagian
+            ) jp ON pg.ID_PEGAWAI = jp.id_pegawai
+            LEFT JOIN (
+                SELECT dg1.id_pegawai, dg1.kd_bagian
+                FROM detail_gaji dg1
+                INNER JOIN (
+                    SELECT id_pegawai, MAX(id_gaji) AS max_id_gaji
+                    FROM detail_gaji
+                    GROUP BY id_pegawai
+                ) dg2 ON dg1.id_gaji = dg2.max_id_gaji
+            ) dg_map ON pg.ID_PEGAWAI = dg_map.id_pegawai
+            LEFT JOIN bagian b ON b.KD_BAGIAN = {$resolvedBagian}
+            WHERE pg.status_aktif = 1
+        ";
+
+        $baseSql = "
+            SELECT pg.ID_PEGAWAI, pg.NIP, pg.NAMA, {$resolvedBagian} AS KD_BAGIAN, b.BAGIAN, 0 AS is_fallback
+            {$fromJoins}
+        ";
+
+        if (!empty($kdBagian) && $kdBagian !== 'all' && $kdBagian !== '-') {
+            $rows = $this->db->query($baseSql . " AND {$resolvedBagian} = ? ORDER BY pg.NAMA ASC", [$kdBagian])->getResultArray();
+
+            // If a specific bagian has no correlated employees yet, return all active employees with their real KD_BAGIAN & BAGIAN
+            if (empty($rows)) {
+                $fallbackSql = "
+                    SELECT pg.ID_PEGAWAI, pg.NIP, pg.NAMA, {$resolvedBagian} AS KD_BAGIAN, b.BAGIAN, 1 AS is_fallback
+                    {$fromJoins}
+                    ORDER BY pg.NAMA ASC
+                ";
+                $rows = $this->db->query($fallbackSql)->getResultArray();
+            }
+
+            return $rows;
         }
 
-        return $rows;
+        return $this->db->query($baseSql . " ORDER BY pg.NAMA ASC")->getResultArray();
     }
 
     /**

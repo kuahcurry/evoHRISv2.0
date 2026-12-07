@@ -48,11 +48,10 @@ class MPayroll extends Model
      */
     public function getPegawaiList(?string $kdBagian = null)
     {
-        $sql = "
-            SELECT p.ID_PEGAWAI, p.NIP, p.NAMA,
-                   COALESCE(NULLIF(dp.KD_BAGIAN, ''), NULLIF(NULLIF(dg_map.kd_bagian, ''), 'null')) AS KD_BAGIAN,
-                   COALESCE(NULLIF(dp.KD_JABATAN, ''), NULLIF(NULLIF(dg_map.kd_jabatan, ''), 'null')) AS KD_JABATAN,
-                   b.BAGIAN, j.JABATAN
+        $resolvedBagian = "COALESCE(NULLIF(NULLIF(dp.KD_BAGIAN, ''), '0'), NULLIF(NULLIF(jp.kd_bagian, ''), '0'), NULLIF(NULLIF(NULLIF(dg_map.kd_bagian, ''), 'null'), '0'))";
+        $resolvedJabatan = "COALESCE(NULLIF(NULLIF(dp.KD_JABATAN, ''), '0'), NULLIF(NULLIF(NULLIF(dg_map.kd_jabatan, ''), 'null'), '0'))";
+
+        $fromJoins = "
             FROM pegawai p
             LEFT JOIN (
                 SELECT dp1.ID_PEGAWAI, dp1.KD_BAGIAN, dp1.KD_JABATAN
@@ -64,6 +63,18 @@ class MPayroll extends Model
                 ) dp2 ON dp1.ID_PEGAWAI = dp2.ID_PEGAWAI AND dp1.KD_PENEMPATAN = dp2.max_kp
             ) dp ON p.ID_PEGAWAI = dp.ID_PEGAWAI
             LEFT JOIN (
+                SELECT t1.id_pegawai, t1.kd_bagian
+                FROM t_perencanaan_harikerja t1
+                INNER JOIN (
+                    SELECT id_pegawai, MAX(kd_jadwal) AS max_kj
+                    FROM t_perencanaan_harikerja
+                    WHERE (keterangan IS NULL OR keterangan <> 'JP-HAPUS')
+                      AND kd_bagian IS NOT NULL AND kd_bagian <> 0
+                    GROUP BY id_pegawai
+                ) t2 ON t1.id_pegawai = t2.id_pegawai AND t1.kd_jadwal = t2.max_kj
+                GROUP BY t1.id_pegawai, t1.kd_bagian
+            ) jp ON p.ID_PEGAWAI = jp.id_pegawai
+            LEFT JOIN (
                 SELECT dg1.id_pegawai, dg1.kd_bagian, dg1.kd_jabatan
                 FROM detail_gaji dg1
                 INNER JOIN (
@@ -72,20 +83,41 @@ class MPayroll extends Model
                     GROUP BY id_pegawai
                 ) dg2 ON dg1.id_gaji = dg2.max_id_gaji
             ) dg_map ON p.ID_PEGAWAI = dg_map.id_pegawai
-            LEFT JOIN bagian b ON COALESCE(NULLIF(dp.KD_BAGIAN, ''), NULLIF(NULLIF(dg_map.kd_bagian, ''), 'null')) = b.KD_BAGIAN
-            LEFT JOIN jabatan j ON COALESCE(NULLIF(dp.KD_JABATAN, ''), NULLIF(NULLIF(dg_map.kd_jabatan, ''), 'null')) = j.KD_JABATAN
+            LEFT JOIN bagian b ON {$resolvedBagian} = b.KD_BAGIAN
+            LEFT JOIN jabatan j ON {$resolvedJabatan} = j.KD_JABATAN
             WHERE p.status_aktif = 1
         ";
 
-        $params = [];
+        $baseSql = "
+            SELECT p.ID_PEGAWAI, p.NIP, p.NAMA,
+                   {$resolvedBagian} AS KD_BAGIAN,
+                   {$resolvedJabatan} AS KD_JABATAN,
+                   b.BAGIAN, j.JABATAN,
+                   0 AS is_fallback
+            {$fromJoins}
+        ";
+
         if (!empty($kdBagian) && $kdBagian !== '-' && $kdBagian !== 'all') {
-            $sql .= " AND COALESCE(NULLIF(dp.KD_BAGIAN, ''), NULLIF(NULLIF(dg_map.kd_bagian, ''), 'null')) = ?";
-            $params[] = $kdBagian;
+            $filteredSql = $baseSql . " AND {$resolvedBagian} = ? ORDER BY p.NAMA ASC";
+            $rows = $this->db->query($filteredSql, [$kdBagian])->getResultArray();
+
+            if (empty($rows)) {
+                $fallbackSql = "
+                    SELECT p.ID_PEGAWAI, p.NIP, p.NAMA,
+                           {$resolvedBagian} AS KD_BAGIAN,
+                           {$resolvedJabatan} AS KD_JABATAN,
+                           b.BAGIAN, j.JABATAN,
+                           1 AS is_fallback
+                    {$fromJoins}
+                    ORDER BY p.NAMA ASC
+                ";
+                $rows = $this->db->query($fallbackSql)->getResultArray();
+            }
+
+            return $rows;
         }
 
-        $sql .= " ORDER BY p.NAMA ASC";
-
-        return $this->db->query($sql, $params)->getResultArray();
+        return $this->db->query($baseSql . " ORDER BY p.NAMA ASC")->getResultArray();
     }
 
     /**

@@ -176,17 +176,19 @@
 
     function rebuildNama(kdBagian) {
       const semua = master.pegawai || [];
-      const filtered = kdBagian
+      const hasBagian = Boolean(kdBagian && kdBagian !== '-');
+      const filtered = hasBagian
         ? semua.filter(p => String(p.KD_BAGIAN) === String(kdBagian))
         : semua;
-      // Bila data penempatan pada bagian tersebut belum tersedia, tampilkan seluruh pegawai
+      const isFallback = hasBagian && filtered.length === 0 && semua.length > 0;
       const list = filtered.length > 0 ? filtered : semua;
       pegawaiMap = {};
       const options = list.map(p => {
         const id = String(p.ID_PEGAWAI);
         pegawaiMap[id] = p;
         const nip = p.NIP ? ` - ${p.NIP}` : '';
-        return { text: `${p.NAMA || '(tanpa nama)'}${nip}`, value: id };
+        const bagianSuffix = isFallback && p.BAGIAN ? ` [${p.BAGIAN}]` : '';
+        return { text: `${p.NAMA || '(tanpa nama)'}${nip}${bagianSuffix}`, value: id };
       });
       const placeholder = options.length > 0 ? 'Pilih Pegawai' : 'Tidak ada data pegawai';
       selNama.clearOptions();
@@ -195,8 +197,8 @@
 
       const help = document.getElementById('jpfNamaHelp');
       if (help) {
-        if (kdBagian && filtered.length === 0 && semua.length > 0) {
-          help.textContent = 'Data penempatan bagian ini belum tersedia, ditampilkan seluruh pegawai.';
+        if (isFallback) {
+          help.textContent = 'Belum ada pegawai terhubung di bagian ini — menampilkan seluruh pegawai aktif.';
         } else {
           help.textContent = 'Ketik untuk mencari nama pegawai.';
         }
@@ -244,6 +246,17 @@
       rebuildNama(value && value !== '-' ? value : '');
     });
     selBagian.on('cleared', () => rebuildNama(''));
+    selNama.on('selected', () => {
+      const idPeg = selNama.value;
+      if (!idPeg || idPeg === '-') return;
+      if (!selBagian.value || selBagian.value === '-') {
+        const found = pegawaiMap[String(idPeg)] || (master.pegawai || []).find(p => String(p.ID_PEGAWAI) === String(idPeg));
+        const pegBagian = String(found?.KD_BAGIAN ?? '').trim();
+        if (pegBagian && (master.bagian || []).some(b => String(b.KD_BAGIAN) === pegBagian)) {
+          selBagian.value = pegBagian;
+        }
+      }
+    });
 
     selJenisShift.value = 'NONSHIFT';
 

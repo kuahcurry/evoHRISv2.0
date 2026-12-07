@@ -1119,7 +1119,6 @@ class MKinerja extends Model
      * 5. PENILAIAN PERILAKU & PRESTASI KERJA
      */
     public function getPenilaian(array $filters = [], int $limit = 50, int $offset = 0)
-    public function getPenilaian(array $filters = [], int $limit = 50, int $offset = 0)
     {
         $mode = $filters['mode'] ?? 'rekap';
 

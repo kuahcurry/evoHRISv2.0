@@ -143,9 +143,40 @@ class MPegawai extends Model
             ->orderBy('KD_PENEMPATAN', 'DESC')
             ->get()->getRowArray();
 
+        $resolvedKdBagian = !empty($penempatan['KD_BAGIAN']) ? (int)$penempatan['KD_BAGIAN'] : 0;
+        if ($resolvedKdBagian <= 0) {
+            $jadwalRow = $this->db->table('t_perencanaan_harikerja')
+                ->select('kd_bagian')
+                ->where('id_pegawai', $idPegawai)
+                ->where('kd_bagian >', 0)
+                ->groupStart()
+                    ->where('keterangan IS NULL', null, false)
+                    ->orWhere('keterangan <>', 'JP-HAPUS')
+                ->groupEnd()
+                ->orderBy('kd_jadwal', 'DESC')
+                ->get()->getRowArray();
+            if (!empty($jadwalRow['kd_bagian'])) {
+                $resolvedKdBagian = (int)$jadwalRow['kd_bagian'];
+            }
+        }
+        if ($resolvedKdBagian <= 0) {
+            $gajiRow = $this->db->table('detail_gaji')
+                ->select('kd_bagian')
+                ->where('id_pegawai', $idPegawai)
+                ->where('kd_bagian IS NOT NULL', null, false)
+                ->where('kd_bagian !=', '')
+                ->where('kd_bagian !=', '0')
+                ->where('kd_bagian !=', 'null')
+                ->orderBy('id_gaji', 'DESC')
+                ->get()->getRowArray();
+            if (!empty($gajiRow['kd_bagian']) && is_numeric($gajiRow['kd_bagian'])) {
+                $resolvedKdBagian = (int)$gajiRow['kd_bagian'];
+            }
+        }
+
         $kdPangkat       = !empty($penempatan['KD_PANGKAT']) ? (int)$penempatan['KD_PANGKAT'] : 1;
         $kdGolongan      = !empty($penempatan['KD_GOLONGAN']) ? (int)$penempatan['KD_GOLONGAN'] : 1;
-        $kdBagian        = !empty($penempatan['KD_BAGIAN']) ? (int)$penempatan['KD_BAGIAN'] : 1;
+        $kdBagian        = $resolvedKdBagian > 0 ? $resolvedKdBagian : 1;
         $kdJabatan       = isset($penempatan['KD_JABATAN']) && $penempatan['KD_JABATAN'] !== null && $penempatan['KD_JABATAN'] !== '' ? (int)$penempatan['KD_JABATAN'] : 0;
         $kdEkselon       = !empty($penempatan['KD_EKSELON']) ? (int)$penempatan['KD_EKSELON'] : 1;
         $kdStatusPegawai = isset($penempatan['KD_STATUS_PEGAWAI']) && $penempatan['KD_STATUS_PEGAWAI'] !== null && $penempatan['KD_STATUS_PEGAWAI'] !== '' ? (int)$penempatan['KD_STATUS_PEGAWAI'] : 1;
