@@ -1,4 +1,28 @@
 const environment = config.environment;
+
+const getAuthToken = () => {
+    try {
+        const raw = sessionStorage.getItem('app');
+        if (!raw) return '';
+        const parsed = JSON.parse(raw);
+        return parsed?.token || '';
+    } catch (e) {
+        return '';
+    }
+};
+
+const handleUnauthorized = (response, url = '') => {
+    if (!response || response.status !== 401) return;
+    const targetUrl = String(url || '');
+    if (targetUrl.includes('/login/auth') || targetUrl.includes('/login/check')) return;
+    try {
+        sessionStorage.clear();
+    } catch (e) {}
+    if (typeof window !== 'undefined' && !window.location.pathname.endsWith('login.html')) {
+        window.location.replace('login.html');
+    }
+};
+
 const options = (method, key, token, params = {}) => {
     let opts = {};
     let oKeys = Object.keys(params);
@@ -14,41 +38,46 @@ const options = (method, key, token, params = {}) => {
         opts = {
             method: 'POST',
             body: frmData.join('&'),
+            credentials: 'same-origin',
             headers: {
                 'Accept': 'application/json',
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'Authorization-Key': environment == 'production' && (config.debug == undefined || config.debug == false) ? btoa(key) : key,
-                'X-Token': token
+                'X-Token': token || getAuthToken()
             }
         }
     } else {
+        const effectiveToken = token || getAuthToken();
         if (method == 'get') {
             opts = {
                 method: 'GET',
+                credentials: 'same-origin',
                 headers: {
                     'Accept': 'application/json',
                     'Authorization-Key': environment == 'production' && (config.debug == undefined || config.debug == false) ? btoa(key) : key,
-                    'X-Token': token
+                    'X-Token': effectiveToken
                 }
             }
         } else if (method == 'post') {
             opts = {
                 method: 'POST',
                 body: '',
+                credentials: 'same-origin',
                 headers: {
                     'Accept': 'application/json',
                     'Content-Type': 'application/x-www-form-urlencoded',
                     'Authorization-Key': environment == 'production' && (config.debug == undefined || config.debug == false) ? btoa(key) : key,
-                    'X-Token': token
+                    'X-Token': effectiveToken
                 }
             }
         } else if (method == 'delete') {
             opts = {
                 method: 'DELETE',
+                credentials: 'same-origin',
                 headers: {
                     'Accept': 'application/json',
                     'Authorization-Key': environment == 'production' && (config.debug == undefined || config.debug == false) ? btoa(key) : key,
-                    'X-Token': token
+                    'X-Token': effectiveToken
                 }
             }
         }
@@ -69,7 +98,8 @@ const get = async(url) => {
     const key = config.auth_key;
     if (url.includes('undefined')) return false;
     try {
-        let response = await fetch(url, options('get', key, null));
+        let response = await fetch(url, options('get', key, getAuthToken()));
+        handleUnauthorized(response, url);
         let results = await response.text();
         return environment == 'production' && (config.debug == undefined || config.debug == false) ? JSON.parse(atob(results)) : JSON.parse(results);
     } catch (err) {
@@ -80,7 +110,8 @@ const post = async(url, parameters) => {
     const key = config.auth_key;
     if (Object.values(parameters).includes(undefined)) return false;
     try {
-        let response = await fetch(url, options('post', key, null, parameters));
+        let response = await fetch(url, options('post', key, getAuthToken(), parameters));
+        handleUnauthorized(response, url);
         let results = await response.text();
         return environment == 'production' && (config.debug == undefined || config.debug == false) ? JSON.parse(atob(results)) : JSON.parse(results);
     } catch (err) {
@@ -91,7 +122,8 @@ const del = async(url) => {
     const key = config.auth_key;
     if (url.includes('undefined')) return false;
     try {
-        let response = await fetch(url, options('delete', key, null));
+        let response = await fetch(url, options('delete', key, getAuthToken()));
+        handleUnauthorized(response, url);
         let results = await response.text();
         return environment == 'production' && (config.debug == undefined || config.debug == false) ? JSON.parse(atob(results)) : JSON.parse(results);
     } catch (err) {
@@ -117,13 +149,16 @@ export const httpPostJson = async(url, params = {}) => {
  try {
   const response = await fetch(url, {
    method: 'POST',
+   credentials: 'same-origin',
    headers: {
     'Accept': 'application/json',
     'Content-Type': 'application/json',
-    'Authorization-Key': getAuthKeyHeader()
+    'Authorization-Key': getAuthKeyHeader(),
+    'X-Token': getAuthToken()
    },
    body: JSON.stringify(params)
   });
+  handleUnauthorized(response, url);
   const results = await response.text();
   return environment == 'production' && (config.debug == undefined || config.debug == false) ? JSON.parse(atob(results)) : JSON.parse(results);
  } catch (err) {
@@ -135,12 +170,15 @@ export const httpPostFormData = async(url, formData) => {
  try {
   const response = await fetch(url, {
    method: 'POST',
+   credentials: 'same-origin',
    headers: {
     'Accept': 'application/json',
-    'Authorization-Key': getAuthKeyHeader()
+    'Authorization-Key': getAuthKeyHeader(),
+    'X-Token': getAuthToken()
    },
    body: formData
   });
+  handleUnauthorized(response, url);
   const results = await response.text();
   return environment == 'production' && (config.debug == undefined || config.debug == false) ? JSON.parse(atob(results)) : JSON.parse(results);
  } catch (err) {
@@ -154,10 +192,13 @@ export const httpGetBlob = async(url, params = {}) => {
  }
  const response = await fetch(url, {
   method: 'GET',
+  credentials: 'same-origin',
   headers: {
-   'Authorization-Key': getAuthKeyHeader()
+   'Authorization-Key': getAuthKeyHeader(),
+   'X-Token': getAuthToken()
   }
  });
+ handleUnauthorized(response, url);
  const blob = await response.blob();
  return {
   ok: response.ok,

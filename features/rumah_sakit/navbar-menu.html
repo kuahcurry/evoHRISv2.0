@@ -47,8 +47,13 @@
 
   const savePassword = async() => {
     let rs = await document.ganti_password.saveData();
-    if(rs.code == 200) {
-      document.main.sendHome();
+    if(rs && rs.code == 200) {
+      if (typeof mainPopup !== 'undefined' && mainPopup && typeof mainPopup.close === 'function') {
+        mainPopup.close();
+      }
+      setTimeout(() => {
+        document.main.sendHome();
+      }, 1000);
     }
   }
 
@@ -71,7 +76,7 @@
               title: '<span class="text-black">Konfirmasi</span>',
               label: '<span class="text-black">Yakin akan ganti password ?</span>',
               buttons: [
-                { label: 'Ya', class: 'btn-primary', onClick: async() => await savePassword() },
+                { label: 'Ya', class: 'btn-primary', onClick: async() => { dialog.close(); await savePassword(); } },
                 { label: 'Tidak', class: 'btn-secondary', onClick: () => dialog.close() }
               ]
             }
@@ -144,9 +149,6 @@
     <div class="dropdown-menu dropdown-caret dropdown-caret dropdown-menu-end py-0" aria-labelledby="navbarDropdownUser">
       <div class="bg-white dark__bg-1000 rounded-2 py-2">
         <a class="dropdown-item" href="#!btn_users" data-target="ganti_password">Ganti Password</a>
-        <div class="dropdown-divider"></div>
-        <a class="dropdown-item" href="#!btn_users" data-target="setting">Setting Unit</a>
-        <a class="dropdown-item" href="#!btn_users" data-target="setting_role">Setting Role</a>
         <div class="dropdown-divider"></div>
         <a class="dropdown-item" href="#!btn_logout">Logout</a>
       </div>

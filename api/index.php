@@ -10,9 +10,10 @@ if (!empty($_SERVER['HTTP_HOST'])) {
 $requestOrigin = $_SERVER['HTTP_ORIGIN'] ?? '';
 if ($requestOrigin !== '' && in_array($requestOrigin, $allowedOrigins, true)) {
     header('Access-Control-Allow-Origin: ' . $requestOrigin);
+    header('Access-Control-Allow-Credentials: true');
     header('Vary: Origin');
 }
-header("Access-Control-Allow-Headers: X-Token, Accept, Authorization-Key, Content-Type");
+header("Access-Control-Allow-Headers: X-Token, Accept, Authorization, Authorization-Key, Content-Type");
 header("Access-Control-Allow-Methods: OPTIONS, POST, GET, DELETE");
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method === 'OPTIONS') {

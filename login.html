@@ -29,57 +29,118 @@
  <script src="assets/js/vendor/theme.min.js"></script>
  <script src="assets/js/core/injector.js"></script>
  <script type="module" defer>
-  import { httpPost } from './assets/js/core/http.js';
-  import { saveSession } from './assets/js/core/helpers.js';
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import { loadSession, saveSession, clearSession } from './assets/js/core/helpers.js';
   import EvoDialog from './components/EvoDialog.js';
-  
+
   const dialog = new EvoDialog('loginDialog');
-  /*
-  const found = await navigator.credentials.get({password: true});
-  if (found) {
-   const isRememberMe = document.querySelector('#remember-me');
-   isRememberMe.checked = true;
+  const loginForm = document.getElementById('login_form');
+  const txtUsername = document.getElementById('txt_username');
+  const txtPassword = document.getElementById('txt_password');
+  const isRememberMe = document.getElementById('remember-me');
+  const btnLogin = document.getElementById('btn_login');
+  const btnTogglePass = document.getElementById('btn_toggle_pass');
+
+  const showWarning = (msg) => {
+   dialog.open({
+    size: 'small',
+    modal: true,
+    autoclose: true,
+    autoCloseAfter: 2500
+   }, {
+    type: 'warning',
+    title: '<span class="text-black">Peringatan</span>',
+    label: `<span class="text-danger">${msg}</span>`
+   });
+  };
+
+  // Prefill remembered username
+  const rememberedUser = localStorage.getItem('evohris_remember_username');
+  if (rememberedUser && txtUsername) {
+   txtUsername.value = rememberedUser;
+   if (isRememberMe) isRememberMe.checked = true;
   }
-  */
-  let btnlogin = document.getElementById('btn_login');
-  btnlogin.addEventListener('click', async (e) => {
-   e.preventDefault();
-   const email = document.querySelector('[type="text"]');
-   const passwd = document.querySelector('[type="password"]');
-   let auth = {
-    username: email.value,
-    password: passwd.value
-   };
-   const isRememberMe = document.querySelector('#remember-me');
-   let rs = await httpPost(`${config.api_url}/login/auth`, auth);
-   if (rs.code == 200) {
-    let data = rs.data[0];
-    let instalasi = data.tag_instalasi;
-    saveSession({id: 'app', data: data});
-    saveSession({id: 'instalasi', data: instalasi});
-    if (window.PasswordCredential && isRememberMe.checked) {
-     const cred = new PasswordCredential({
-      id: auth.username,
-      password: auth.password
-     });
-     navigator.credentials.store(cred);
-    }
-    window.location.replace('main.html');
-   } else {
-    let options = {
-     size: 'small',
-     modal: true,
-     autoclose: true,
-     autoCloseAfter: 2000
-    }
-    let params = {
-     type: 'warning',
-     title: '<span class="text-black">Peringatan</span>',
-     label: '<span class="text-danger">Maaf, user dan password salah!!</span>'
-    };
-    dialog.open(options, params);
+
+  // Auto-redirect if active session already exists
+  (async () => {
+   const current = loadSession({ id: 'app' });
+   if (current && current.token) {
+    try {
+     const chk = await httpGet(`${config.api_url}/login/check`);
+     if (chk && chk.code === 200 && chk.data && chk.data.authenticated) {
+      if (chk.data.user) {
+       saveSession({ id: 'app', data: chk.data.user });
+      }
+      window.location.replace('main.html');
+      return;
+     }
+    } catch (e) {}
+    clearSession();
    }
-  })
+  })();
+
+  if (btnTogglePass && txtPassword) {
+   btnTogglePass.addEventListener('click', () => {
+    const isHidden = txtPassword.type === 'password';
+    txtPassword.type = isHidden ? 'text' : 'password';
+    const icon = btnTogglePass.querySelector('span');
+    if (icon) {
+     icon.className = isHidden ? 'fas fa-eye-slash' : 'fas fa-eye';
+    }
+   });
+  }
+
+  const handleLoginSubmit = async (e) => {
+   e.preventDefault();
+   const username = (txtUsername?.value || '').trim();
+   const password = txtPassword?.value || '';
+
+   if (!username || !password) {
+    showWarning('Username/NIP dan password harus diisi!');
+    return;
+   }
+
+   if (btnLogin) {
+    btnLogin.disabled = true;
+    btnLogin.dataset.origText = btnLogin.textContent;
+    btnLogin.textContent = 'Memproses...';
+   }
+
+   try {
+    const rs = await httpPost(`${config.api_url}/login/auth`, { username, password });
+    if (rs && rs.code === 200 && rs.data) {
+     const userData = Array.isArray(rs.data) ? rs.data[0] : rs.data;
+     const instalasi = userData?.kd_instalasi || userData?.tag_instalasi || 'rumah_sakit';
+     saveSession({ id: 'app', data: userData });
+     saveSession({ id: 'instalasi', data: instalasi });
+
+     if (isRememberMe && isRememberMe.checked) {
+      localStorage.setItem('evohris_remember_username', username);
+     } else {
+      localStorage.removeItem('evohris_remember_username');
+     }
+
+     window.location.replace('main.html');
+     return;
+    }
+
+    const msg = rs?.data?.msg || rs?.message || 'Maaf, username atau password salah!';
+    showWarning(msg);
+   } catch (err) {
+    showWarning('Gagal terhubung ke server autentikasi.');
+   } finally {
+    if (btnLogin) {
+     btnLogin.disabled = false;
+     btnLogin.textContent = btnLogin.dataset.origText || 'Log in';
+    }
+   }
+  };
+
+  if (loginForm) {
+   loginForm.addEventListener('submit', handleLoginSubmit);
+  } else if (btnLogin) {
+   btnLogin.addEventListener('click', handleLoginSubmit);
+  }
  </script>
 </head>
 <body>
@@ -88,43 +149,41 @@
    <div class="row flex-center py-4">
     <div class="col-sm-10 col-md-8 col-lg-6 col-xl-5 col-xxl-4">
      <div class="position-relative text-center">
-      <img class="me-2 mb-3" src="assets/img/pic_logo.png" alt="Re-Medis v2.1" />
-      <div class="position-absolute version"><span class="font-sans-serif fs--1">v2.1</span> <a href="#" title="Re-Medis v2.1"><span class="fa-solid fa-circle-info"></span></a></div>
+      <img class="me-2 mb-3" src="assets/img/pic_logo.png" alt="evoHRIS v2.1" />
+      <div class="position-absolute version"><span class="font-sans-serif fs--1">v2.1</span> <a href="#" title="evoHRIS v2.1"><span class="fa-solid fa-circle-info"></span></a></div>
      </div>
      <div class="card">
       <div class="card-body p-4 p-sm-5">
-       <div class="row flex-between-center mb-2">
+       <div class="row flex-between-center mb-3">
         <div class="col-auto">
-         <h5>Log in</h5>
+         <h5 class="mb-0">Log in</h5>
         </div>
-        <div class="col-auto fs--1 text-600"><span class="mb-0">or</span> <span><a href="pages/register.html">Create an account</a></span></div>
+        <div class="col-auto fs--1 text-600">evoHRIS v2.1</div>
        </div>
-       <form>
+       <form id="login_form" novalidate>
         <div class="mb-3">
-         <input class="form-control form-control-sm prefix-icon" type="text" placeholder="Email/Username" />
+         <input class="form-control form-control-sm" id="txt_username" type="text" autocomplete="username" placeholder="Username / NIP" required />
         </div>
-        <div class="mb-3">
-         <input class="form-control form-control-sm prefix-icon" type="password" placeholder="Password" />
+        <div class="mb-3 input-group input-group-sm">
+         <input class="form-control form-control-sm" id="txt_password" type="password" autocomplete="current-password" placeholder="Password" required />
+         <button class="btn btn-outline-secondary" type="button" id="btn_toggle_pass" title="Tampilkan/Sembunyikan Password">
+          <span class="fas fa-eye"></span>
+         </button>
         </div>
         <div class="row flex-between-center">
          <div class="col-auto">
           <div class="form-check mb-0">
            <input class="form-check-input" type="checkbox" id="remember-me" />
-           <label class="form-check-label mb-0" for="remember-me">Remember me</label>
+           <label class="form-check-label mb-0" for="remember-me">Ingat Username</label>
           </div>
          </div>
-         <div class="col-auto"><a class="fs--1" href="pages/forgot-password.html">Forgot Password?</a></div>
         </div>
-        <div class="mb-3">
-         <button class="btn btn-primary d-block w-100 mt-3" id="btn_login" name="submit" onsubmit="return false">Log in</button>
+        <div class="mb-2">
+         <button class="btn btn-primary d-block w-100 mt-3" id="btn_login" type="submit">Log in</button>
         </div>
        </form>
-       <div class="position-relative mt-4">
-        <hr />
-        <div class="divider-content-center">or log in with</div>
-       </div>
-       <div class="row g-2 mt-2">
-        <div class="col-sm-12"><a class="btn btn-outline-google-plus btn-sm d-block w-100" href="#"><span class="fab fa-google-plus-g me-2" data-fa-transform="grow-8"></span> google</a></div>
+       <div class="text-center mt-3 fs--1 text-600">
+        Hubungi Admin SDM jika lupa password atau akun belum aktif.
        </div>
       </div>
      </div>

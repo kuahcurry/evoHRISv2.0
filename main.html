@@ -354,15 +354,28 @@
         }
       }
 
-      const sendHome = () => {
-        // notifierDeinit();
-        // clearSession();
-        // window.location.replace('login.html');
+      const sendHome = async () => {
+        try {
+          // notifierDeinit();
+        } catch (e) {}
+        try {
+          if (getCurrentUser('token')) {
+            await httpPost(`${config.api_url}/login/logout`, {});
+          }
+        } catch (e) {
+          // ignore network errors during logout
+        }
+        clearSession();
+        window.location.replace('login.html');
       }
 
       let app = loadSession({id: 'app'});
       let getUser = getCurrentUser();
-      if (app == false) sendHome();
+      if (app == false || !app?.token) {
+        clearSession();
+        window.location.replace('login.html');
+        throw new Error('Sesi login tidak ditemukan');
+      }
       const initModules = async (reload = false) => {
         let instalasi = "rumah_sakit";
         saveSession({ id: 'instalasi', data: instalasi });
@@ -373,8 +386,8 @@
           await loadModule(`features/${instalasi}/sidebar-menu`, '#navbarVerticalNav');
           const currentUser = document.getElementById('current-user');
           const currentJabatan = document.getElementById('current-jabatan');
-          currentUser.innerHTML = getUser?.nama_user || 'Administrator';
-          currentJabatan.innerHTML = getUser?.jabatan || 'Staff SDM';
+          if (currentUser) currentUser.textContent = getUser?.nama_user || getUser?.nama_lengkap || 'Administrator';
+          if (currentJabatan) currentJabatan.textContent = getUser?.jabatan || getUser?.nama_level || 'Staff SDM';
           document.getElementById('infopx').classList.add('d-none');
           document.getElementById('content').classList.remove('col-lg-8');
           document.getElementById('content').classList.remove('col-xl-10');
@@ -430,8 +443,8 @@
           if (instalasi == 'rekam_medis') await loadModule('modules/rekam_medis/verifikasi');
           const currentUser = document.getElementById('current-user');
           const currentJabatan = document.getElementById('current-jabatan');
-          currentUser.innerHTML = getUser?.nama_user || 'Administrator';
-          currentJabatan.innerHTML = getUser?.jabatan || 'Staff SDM';
+          if (currentUser) currentUser.textContent = getUser?.nama_user || getUser?.nama_lengkap || 'Administrator';
+          if (currentJabatan) currentJabatan.textContent = getUser?.jabatan || getUser?.nama_level || 'Staff SDM';
         }
         if (instalasi == 'rawat_darurat') {
           let bodyHeight = getBodyHeight();
@@ -476,9 +489,48 @@
         if (listpasien) document.listpasien.resetFilter();
       })
 
-      // const activeRole = await checkPilihHakAkses();
-      // if (!activeRole) { sendHome(); throw new Error('Tidak ada role aktif yang dipilih'); }
-      
+      const IDLE_LIMIT_MS = 21 * 60 * 1000;
+      let idleTimer = null;
+      const resetIdleTimeout = () => {
+        if (idleTimer) clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => {
+          sendHome();
+        }, IDLE_LIMIT_MS);
+      };
+
+      let lastAuthCheckAt = 0;
+      const checkLogin = async (force = false) => {
+        const current = loadSession({ id: 'app' });
+        if (!current || !current.token) {
+          await sendHome();
+          return false;
+        }
+        const now = Date.now();
+        if (!force && (now - lastAuthCheckAt) < 15000) {
+          return true;
+        }
+        try {
+          const rs = await httpGet(`${config.api_url}/login/check`);
+          if (rs && rs.code === 200 && rs.data && rs.data.authenticated) {
+            lastAuthCheckAt = now;
+            if (rs.data.user) {
+              saveSession({ id: 'app', data: rs.data.user });
+              getUser = rs.data.user;
+            }
+            return true;
+          }
+        } catch (err) {
+          // Fall through to logout on invalid/expired session
+        }
+        await sendHome();
+        return false;
+      };
+
+      const isAuthed = await checkLogin(true);
+      if (!isAuthed) {
+        throw new Error('Sesi tidak valid');
+      }
+
       app = loadSession({id: 'app'});
       getUser = getCurrentUser();
       // notifierInit();
@@ -490,26 +542,14 @@
         if (typeof document[aliasName[fn]]?.[fnName[fn]] == 'function') await document[aliasName[fn]][fnName[fn]]();
       }
       
-      let idleTimeout;
-      const idleDurationMs = 21 * 60 * 1000; //diganti depan nya saja (default: 21 menit seperti evoMedis)
-      const resetIdleTimeout = () => {
-       if (idleTimeout) clearTimeout(idleTimeout);
-       idleTimeout = setTimeout(() => {
-         sendHome(); 
-       }, idleDurationMs);
-      }
-      // resetIdleTimeout();
-      // ['click', 'mousemove', 'keydown', 'touchstart'].forEach(eventType => {
-      //  document.addEventListener(eventType, resetIdleTimeout, false);
-      // });
-
-      const checkLogin = async () => {
-        return true;
-      };
-
-      // checkLogin();
+      resetIdleTimeout();
+      ['click', 'mousemove', 'keydown', 'touchstart'].forEach(eventType => {
+       document.addEventListener(eventType, resetIdleTimeout, { passive: true });
+      });
 
       window.checkLogin = checkLogin;
+      window.getCurrentUser = getCurrentUser;
+      window.loadSession = loadSession;
       window.showWindow = showWindow;
       window.showDialog = showDialog;
       window.showPopup = showPopup;

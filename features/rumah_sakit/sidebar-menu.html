@@ -32,7 +32,14 @@
 
   const doMenuItems = async (e, item) => {
     e.preventDefault();
-    if (typeof window.checkLogin === 'function') await window.checkLogin();
+    if (typeof window.checkLogin === 'function') {
+      const ok = await window.checkLogin();
+      if (!ok) return;
+    }
+    const route = item?.dataset?.target || item?.dataset?.tag || '';
+    if (route && !isRouteAllowed(route)) {
+      return;
+    }
 
     if (item.classList.contains('dropdown-indicator')) {
       return true;
@@ -63,7 +70,14 @@
 
   const doSubmenuItems = async (e, item) => {
     e.preventDefault();
-    // if (typeof checkLogin === 'function') await checkLogin();
+    if (typeof window.checkLogin === 'function') {
+      const ok = await window.checkLogin();
+      if (!ok) return;
+    }
+    const route = item?.dataset?.target || item?.dataset?.tag || '';
+    if (route && !isRouteAllowed(route)) {
+      return;
+    }
 
     updateActiveState(item);
 
@@ -204,7 +218,161 @@
     }
   }
 
+  const getPrivilegeState = () => {
+    try {
+      const user = typeof window.getCurrentUser === 'function'
+        ? window.getCurrentUser()
+        : JSON.parse(sessionStorage.getItem('app') || 'null');
+      return user?.privileges || null;
+    } catch (e) {
+      return null;
+    }
+  };
+
+  const normalizePrivToken = (val) => String(val || '')
+    .toLowerCase()
+    .trim()
+    .replace(/^\/+/, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ');
+
+  const MENU_ALIAS_MAP = {
+    'ijin': ['izin', 'ijin'],
+    'izin': ['izin', 'ijin'],
+    'ekinerja': ['ekinerja', 'kinerja', 'skp', 'aktifitas'],
+    'kinerja': ['ekinerja', 'kinerja', 'skp', 'aktifitas'],
+    'payroll': ['payroll', 'gaji', 'remunerasi'],
+    'gaji': ['gaji', 'payroll', 'remunerasi'],
+    'hak akses': ['hak akses', 'hak_akses', 'konfigurasi'],
+    'absensi': ['absensi', 'eabsensi', 'e-absensi'],
+    'eabsensi': ['eabsensi', 'absensi'],
+  };
+
+  const buildAllowedSet = () => {
+    const priv = getPrivilegeState();
+    if (!priv || priv.is_full_access === true) {
+      return { fullAccess: true, tokens: new Set() };
+    }
+    const tokens = new Set();
+    const rawList = [
+      ...(Array.isArray(priv.paths) ? priv.paths : []),
+      ...((Array.isArray(priv.items) ? priv.items : []).flatMap((it) => [it?.menu, it?.link])),
+    ];
+    rawList.forEach((entry) => {
+      const norm = normalizePrivToken(entry);
+      if (!norm) return;
+      tokens.add(norm);
+      const parts = norm.split('/').filter(Boolean);
+      parts.forEach((p) => tokens.add(p));
+      if (MENU_ALIAS_MAP[norm]) {
+        MENU_ALIAS_MAP[norm].forEach((a) => tokens.add(a));
+      }
+    });
+    return { fullAccess: false, tokens };
+  };
+
+  const doesElementMatchAllowed = (el, allowedTokens) => {
+    const candidates = [
+      el?.dataset?.tag,
+      el?.dataset?.target,
+      el?.dataset?.title,
+      el?.dataset?.group,
+      el?.textContent,
+    ];
+    for (const raw of candidates) {
+      const norm = normalizePrivToken(raw);
+      if (!norm) continue;
+      if (allowedTokens.has(norm)) return true;
+      const parts = norm.split('/').filter(Boolean);
+      for (const p of parts) {
+        if (allowedTokens.has(p)) return true;
+      }
+      for (const tok of allowedTokens) {
+        if (tok.length >= 4 && (norm.includes(tok) || tok.includes(norm))) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  const applyMenuPrivileges = () => {
+    const container = document.getElementById('navbarVerticalNav');
+    if (!container) return;
+
+    const links = Array.from(container.querySelectorAll('a.menu-item, a.submenu-item'));
+    if (links.length === 0) return;
+
+    // Reset previous state first
+    links.forEach((el) => {
+      const li = el.closest('li.nav-item');
+      if (li) {
+        li.classList.remove('d-none');
+        delete li.dataset.privHidden;
+      }
+    });
+    container.querySelectorAll('li.nav-item[data-priv-group-hidden="1"]').forEach((li) => {
+      li.classList.remove('d-none');
+      delete li.dataset.privGroupHidden;
+    });
+
+    const { fullAccess, tokens } = buildAllowedSet();
+    if (fullAccess || tokens.size === 0) {
+      return;
+    }
+
+    const matchedLinks = new Set();
+    links.forEach((el) => {
+      if (doesElementMatchAllowed(el, tokens)) {
+        matchedLinks.add(el);
+      }
+    });
+
+    // Safety guard: never hide everything if menu labels don't align with DB names
+    if (matchedLinks.size === 0) {
+      return;
+    }
+
+    links.forEach((el) => {
+      if (el?.dataset?.tag === 'dashboard') return;
+      if (!matchedLinks.has(el)) {
+        const li = el.closest('li.nav-item');
+        if (li) {
+          li.classList.add('d-none');
+          li.dataset.privHidden = '1';
+        }
+      }
+    });
+
+    // Hide parent groups bottom-up when they end up with zero visible submenu items
+    Array.from(container.querySelectorAll('ul.nav.collapse')).reverse().forEach((subList) => {
+      const visibleChildren = subList.querySelectorAll('li.nav-item:not([data-priv-hidden="1"]):not([data-priv-group-hidden="1"])');
+      if (visibleChildren.length === 0) {
+        const parentLi = subList.closest('li.nav-item');
+        if (parentLi) {
+          parentLi.classList.add('d-none');
+          parentLi.dataset.privGroupHidden = '1';
+        }
+      }
+    });
+  };
+
+  const isRouteAllowed = (routeTarget) => {
+    const { fullAccess, tokens } = buildAllowedSet();
+    if (fullAccess || tokens.size === 0) return true;
+    const container = document.getElementById('navbarVerticalNav');
+    if (container && container.querySelectorAll('li.nav-item[data-priv-hidden="1"]').length === 0) {
+      return true;
+    }
+    const norm = normalizePrivToken(routeTarget);
+    if (!norm) return true;
+    if (tokens.has(norm)) return true;
+    const parts = norm.split('/').filter(Boolean);
+    return parts.some((p) => tokens.has(p));
+  };
+
   // await renderMenu(true);
+  applyMenuPrivileges();
 
   const restoreActiveMenu = (targetModule) => {
     if (!targetModule) return null;
@@ -228,7 +396,7 @@
     };
   };
 
-  document.sidebar = { renderMenu, restoreActiveMenu };
+  document.sidebar = { renderMenu, restoreActiveMenu, applyMenuPrivileges, isRouteAllowed };
 </script>
 <template>
   <nav class="sidebar-menu flex-grow-1 mb-4 px-4" id="sidebar-menu">

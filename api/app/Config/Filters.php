@@ -8,6 +8,7 @@ use CodeIgniter\Filters\DebugToolbar;
 use CodeIgniter\Filters\Honeypot;
 use CodeIgniter\Filters\InvalidChars;
 use CodeIgniter\Filters\SecureHeaders;
+use App\Filters\AuthFilter;
 
 class Filters extends BaseConfig
 {
@@ -23,7 +24,8 @@ class Filters extends BaseConfig
         'toolbar'       => DebugToolbar::class,
         'honeypot'      => Honeypot::class,
         'invalidchars'  => InvalidChars::class,
-        'secureheaders' => SecureHeaders::class
+        'secureheaders' => SecureHeaders::class,
+        'auth'          => AuthFilter::class
     ];
 
     /**
@@ -35,6 +37,15 @@ class Filters extends BaseConfig
      */
     public array $globals = [
         'before' => [
+            'auth' => [
+                'except' => [
+                    '/',
+                    'login/auth',
+                    'login/logout',
+                    'login/check',
+                    'application/config',
+                ],
+            ],
             // 'honeypot',
             // 'csrf',
             // 'invalidchars',

@@ -147,23 +147,31 @@ class cPegawai extends BaseController
         }
 
         $user = $this->db->table('tb_users')
-            ->where('id_pegawai', $idPegawai)
-            ->orWhere('username', $idPegawai)
+            ->groupStart()
+                ->where('id_pegawai', $idPegawai)
+                ->orWhere('username', $idPegawai)
+                ->orWhere('nip', $idPegawai)
+            ->groupEnd()
             ->get()->getRowArray();
 
         if (!$user) {
             return sendResponse(404, ['valid' => false], 'Akun user belum terdaftar untuk pegawai ini');
         }
 
-        $isValid = false;
-        if (password_verify($password, $user['password']) || md5($password) === $user['password'] || $password === $user['password']) {
+        $storedHash = (string) ($user['pass_login'] ?? '');
+        $storedReal = (string) ($user['pass_real'] ?? '');
+        $isValid    = false;
+
+        if ($storedHash !== '' && (password_verify($password, $storedHash) || hash_equals(strtolower($storedHash), md5($password)) || hash_equals($storedHash, $password))) {
+            $isValid = true;
+        } elseif ($storedReal !== '' && hash_equals($storedReal, $password)) {
             $isValid = true;
         }
 
         return sendResponse(200, [
             'valid'    => $isValid,
             'username' => $user['username'] ?? '',
-            'id_user'  => $user['id_user'] ?? null
+            'id_user'  => $user['id'] ?? null
         ], $isValid ? 'Password cocok' : 'Password tidak cocok');
     }
 
@@ -182,36 +190,48 @@ class cPegawai extends BaseController
         }
 
         $user = $this->db->table('tb_users')
-            ->where('id_pegawai', $idPegawai)
-            ->orWhere('username', $idPegawai)
+            ->groupStart()
+                ->where('id_pegawai', $idPegawai)
+                ->orWhere('username', $idPegawai)
+                ->orWhere('nip', $idPegawai)
+            ->groupEnd()
             ->get()->getRowArray();
 
-        $hashed = password_hash($newPassword, PASSWORD_DEFAULT);
+        $hashed = md5($newPassword);
 
         if ($user) {
+            $storedHash = (string) ($user['pass_login'] ?? '');
+            $storedReal = (string) ($user['pass_real'] ?? '');
             if (!empty($oldPassword)) {
-                $matched = password_verify($oldPassword, $user['password']) || md5($oldPassword) === $user['password'] || $oldPassword === $user['password'];
+                $matched = ($storedHash !== '' && (password_verify($oldPassword, $storedHash) || hash_equals(strtolower($storedHash), md5($oldPassword)) || hash_equals($storedHash, $oldPassword)))
+                    || ($storedReal !== '' && hash_equals($storedReal, $oldPassword));
                 if (!$matched) {
                     return sendResponse(400, null, 'Password lama tidak sesuai');
                 }
             }
 
             $this->db->table('tb_users')
-                ->where('id_user', $user['id_user'])
+                ->where('id', $user['id'])
                 ->update([
-                    'password'   => $hashed,
-                    'updated_at' => date('Y-m-d H:i:s')
+                    'pass_login' => $hashed,
+                    'pass_real'  => '',
                 ]);
             return sendResponse(200, ['status' => 'updated'], 'Password user berhasil diubah');
         } else {
             $peg = $this->db->table('pegawai')->where('ID_PEGAWAI', $idPegawai)->get()->getRowArray();
-            $username = $peg['NIP'] ?? $idPegawai;
+            $username = $peg['NIP'] ?? (string) $idPegawai;
+            $maxRow = $this->db->table('tb_users')->selectMax('id')->get()->getRowArray();
+            $nextId = ((int) ($maxRow['id'] ?? 0)) + 1;
 
             $this->db->table('tb_users')->insert([
-                'id_pegawai' => $idPegawai,
-                'username'   => $username,
-                'password'   => $hashed,
-                'created_at' => date('Y-m-d H:i:s')
+                'id'           => $nextId,
+                'id_pegawai'   => $idPegawai,
+                'nip'          => $peg['NIP'] ?? '',
+                'nama_lengkap' => $peg['NAMA_PEGAWAI'] ?? $peg['NAMA'] ?? '',
+                'username'     => $username,
+                'pass_login'   => $hashed,
+                'pass_real'    => '',
+                'status_user'  => 'valid',
             ]);
             return sendResponse(201, ['status' => 'created'], 'Akun user baru berhasil dibuat');
         }

@@ -124,21 +124,23 @@ export const getElementHeight = (elem) => {
  return element.offsetHeight;
 }
 export const loadSession = (payload, key = '') => {
- let sessionData;
- let ss = sessionStorage.getItem(payload.id);
- if (ss !== null) {
-  sessionData = environment !== 'production' && path === '/' ? JSON.parse(ss) : (config.debug ? JSON.parse(ss) : JSON.parse(_d(ss)));
-  return sessionData == undefined ? {} : (key == '' ? sessionData : (sessionData[key] == undefined ? '' : sessionData[key]));
+ const id = typeof payload === 'string' ? payload : payload?.id;
+ if (!id) return false;
+ const ss = sessionStorage.getItem(id);
+ if (ss === null) return false;
+ try {
+  const sessionData = JSON.parse(ss);
+  if (sessionData == undefined) return {};
+  if (key === '') return sessionData;
+  return sessionData[key] == undefined ? '' : sessionData[key];
+ } catch (err) {
+  return false;
  }
- return false;
 }
 export const saveSession = (payload) => {
- if (environment !== 'production' && path === '/') {
-  sessionStorage.setItem(payload.id, JSON.stringify(payload.data));
- } else {
-  let dataset = config.debug ? JSON.stringify(payload.data) : _e(JSON.stringify(payload.data));
-  sessionStorage.setItem(payload.id, dataset);
- }
+ const id = payload?.id;
+ if (!id) return false;
+ sessionStorage.setItem(id, JSON.stringify(payload.data));
  return true;
 }
 export const removeFromSession = (payload) => {
@@ -150,8 +152,11 @@ export const clearSession = () => {
  return true;
 }
 export const getCurrentUser = (prop = '') => {
- let usr = loadSession({id: 'app'});
- return prop == '' ? usr : usr[prop];
+ const usr = loadSession({ id: 'app' });
+ if (!usr || typeof usr !== 'object') {
+  return prop === '' ? false : '';
+ }
+ return prop === '' ? usr : (usr[prop] == undefined ? '' : usr[prop]);
 }
 export const getSelectedPasien = (whichone, prop = '') => {
  let ps = loadSession({id: whichone});

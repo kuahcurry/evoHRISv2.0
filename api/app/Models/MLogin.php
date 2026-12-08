@@ -6,159 +6,602 @@ use CodeIgniter\Model;
 
 class MLogin extends Model
 {
-  public function authv2($credential)
-  {
-    $params = array($credential['username'], MD5($credential['password']));
-    $strquery = "SELECT
-                  u.kd_user,
-                  u.kd_paramedis,
-                  u.nama_user,
-                  jp.kd_jabatanparamedis kd_jabatan,
-                  jp.tag jabatan,
-                  un.kd_unit,
-                  un.nama_unit,
-                  un.nama_unit tag_unit,
-                  un.kd_instalasi,
-                  i.nama_instalasi,
-                  ki.tag tag_instalasi,
-                  FALSE all_dpjp,M
-                  u.PASSWORD pwd_user,
-                  du.status status_dokter_umum 
-                FROM
-                  users u
-                  INNER JOIN unit un ON un.kd_unit = u.unit
-                  INNER JOIN instalasi i ON i.kd_instalasi = un.kd_instalasi
-                  INNER JOIN kelompok_instalasi ki ON ki.kd_kelompok_instalasi = i.kd_kelompok_instalasi
-                  INNER JOIN master.user_role ur ON ur.kd_user = u.kd_user
-                  INNER JOIN jabatan_paramedis jp ON jp.kd_jabatanparamedis = ur.kd_jabatan
-                  LEFT JOIN master.user_dokter_umum du ON du.kd_user = u.kd_user 
-                WHERE
-                  u.username = ?
-                  AND u.PASSWORD = ?
-                  AND ur.aktif = 1
-                ORDER BY
-                  u.kd_user DESC 
-                  LIMIT 1";
-                // var_dump(logger($strquery,$params));die();
-    $res = $this->db->query($strquery, $params);
-    return $res->getResultArray();
-  }
-  
-  public function isValidUser($kd_user, $token)
-  {
-    if (empty($kd_user) || empty($token)) {
-      return false;
+    protected $table         = 'tb_users';
+    protected $primaryKey    = 'id';
+    protected $returnType    = 'array';
+    protected $allowedFields = [
+        'id_pegawai',
+        'nip',
+        'nama_lengkap',
+        'username',
+        'pass_login',
+        'pass_real',
+        'level_akses',
+        'kd_userlevel',
+        'status_user',
+        'status',
+        'login_terakhir',
+        'foto',
+    ];
+
+    public const TOKEN_TTL = 43200; // 12 hours
+
+    private function getSigningSecret(): string
+    {
+        $envSecret = getenv('AUTH_SECRET') ?: ($_ENV['AUTH_SECRET'] ?? '');
+        if (!empty($envSecret)) {
+            return (string) $envSecret;
+        }
+
+        $enc = config('Encryption');
+        if ($enc && !empty($enc->key)) {
+            return (string) $enc->key;
+        }
+
+        return 'evoHRIS_v2.1_auth_hmac_secret_2026';
     }
-    try {
-      $row = $this->db->table('tb_users')
-        ->select('id as kd_user, username as nama_user, pass_login as password, token')
-        ->where('id', $kd_user)
-        ->orWhere('username', $kd_user)
-        ->get()->getRowArray();
-      if (!$row) {
-        $row = $this->db->table('tbl_user_login')
-          ->select('id_user_login as kd_user, username as nama_user, password')
-          ->where('id_user_login', $kd_user)
-          ->orWhere('username', $kd_user)
-          ->get()->getRowArray();
-      }
-      if (!$row) {
+
+    private function base64UrlEncode(string $data): string
+    {
+        return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+    }
+
+    private function base64UrlDecode(string $data): ?string
+    {
+        $remainder = strlen($data) % 4;
+        if ($remainder > 0) {
+            $data .= str_repeat('=', 4 - $remainder);
+        }
+        $decoded = base64_decode(strtr($data, '-_', '+/'), true);
+        return $decoded === false ? null : $decoded;
+    }
+
+    private function passwordFingerprint(string $passLogin): string
+    {
+        return substr(hash('sha256', $passLogin), 0, 12);
+    }
+
+    public function generateToken(array $userRow): string
+    {
+        $now     = time();
+        $payload = [
+            'uid' => (int) ($userRow['id'] ?? 0),
+            'usr' => (string) (($userRow['username'] ?? '') !== '' ? $userRow['username'] : ($userRow['nip'] ?? $userRow['id'] ?? '')),
+            'pwd' => $this->passwordFingerprint((string) ($userRow['pass_login'] ?? '')),
+            'iat' => $now,
+            'exp' => $now + self::TOKEN_TTL,
+        ];
+
+        $encodedPayload = $this->base64UrlEncode((string) json_encode($payload, JSON_UNESCAPED_SLASHES));
+        $signature      = hash_hmac('sha256', $encodedPayload, $this->getSigningSecret(), true);
+
+        return $encodedPayload . '.' . $this->base64UrlEncode($signature);
+    }
+
+    public function verifyToken(?string $token): ?array
+    {
+        if (empty($token) || !is_string($token)) {
+            return null;
+        }
+
+        $parts = explode('.', trim($token));
+        if (count($parts) !== 2) {
+            return null;
+        }
+
+        [$encodedPayload, $encodedSignature] = $parts;
+        if ($encodedPayload === '' || $encodedSignature === '') {
+            return null;
+        }
+
+        $expectedSig = $this->base64UrlEncode(
+            hash_hmac('sha256', $encodedPayload, $this->getSigningSecret(), true)
+        );
+        if (!hash_equals($expectedSig, $encodedSignature)) {
+            return null;
+        }
+
+        $jsonPayload = $this->base64UrlDecode($encodedPayload);
+        if ($jsonPayload === null) {
+            return null;
+        }
+
+        $payload = json_decode($jsonPayload, true);
+        if (!is_array($payload) || empty($payload['uid']) || empty($payload['exp'])) {
+            return null;
+        }
+
+        if ((int) $payload['exp'] < time()) {
+            return null;
+        }
+
+        $userRow = $this->db->table('tb_users')
+            ->where('id', (int) $payload['uid'])
+            ->get()
+            ->getRowArray();
+
+        if (!$userRow) {
+            return null;
+        }
+
+        $statusUser = strtolower(trim((string) ($userRow['status_user'] ?? '')));
+        if ($statusUser !== 'valid') {
+            return null;
+        }
+
+        $currentFp = $this->passwordFingerprint((string) ($userRow['pass_login'] ?? ''));
+        if (!isset($payload['pwd']) || !hash_equals($currentFp, (string) $payload['pwd'])) {
+            return null;
+        }
+
+        return $userRow;
+    }
+
+    public function isValidUser($kdUser, ?string $token)
+    {
+        $userRow = $this->verifyToken($token);
+        if (!$userRow) {
+            return false;
+        }
+
+        if ($kdUser !== null && $kdUser !== '' && (int) $kdUser !== (int) $userRow['id']) {
+            return false;
+        }
+
+        return $userRow;
+    }
+
+    public function verifyPassword(string $plainPassword, array $userRow): bool
+    {
+        if ($plainPassword === '') {
+            return false;
+        }
+
+        $passLogin = trim((string) ($userRow['pass_login'] ?? ''));
+        $passReal  = trim((string) ($userRow['pass_real'] ?? ''));
+
+        if ($passLogin !== '') {
+            if (password_verify($plainPassword, $passLogin)) {
+                return true;
+            }
+            if (hash_equals(strtolower($passLogin), md5($plainPassword))) {
+                return true;
+            }
+            if (hash_equals($passLogin, $plainPassword)) {
+                return true;
+            }
+        }
+
+        if ($passReal !== '' && hash_equals($passReal, $plainPassword)) {
+            return true;
+        }
+
         return false;
-      }
-      $fromtoken = base64_encode((string)$kd_user) . $token;
-      $generated = base64_encode((string)$row['kd_user']) . tokenHash($row['nama_user'], $row['password']);
-      return ($fromtoken === $generated || (isset($row['token']) && $row['token'] === $token));
-    } catch (\Throwable $t) {
-      return false;
     }
-  }
 
-  public function getLandingPage($kd_unit)
-  {
-    $params = array($kd_unit);
-    $strquery = "select setting from setting where lower(komponen) = 'unit_triage' and setting::int4 = ?";
-    $rs1 = $this->db->query($strquery, $params);
-    $strquery = "select setting from setting where lower(komponen) = 'unit_rekam_medis' and setting::int4 = ?";
-    $rs2 = $this->db->query($strquery, $params);
-    $landing_page = count($rs1->getResultArray()) > 0 ? 'skrining' : (count($rs2->getResultArray()) > 0 ? 'rekam_medis' : 'dashboard');
-    return $landing_page;
-  }
+    public function authenticate(string $username, string $password): array
+    {
+        $cleanUsername = trim($username);
+        if ($cleanUsername === '' || $password === '') {
+            return [
+                'ok'      => false,
+                'code'    => 400,
+                'message' => 'Username dan password harus diisi',
+                'user'    => null,
+                'token'   => null,
+            ];
+        }
 
-  public function getParentUnit($kd_unit)
-  {
-    $params = array($kd_unit);
-    $strquery = "select setting from setting where lower(komponen) = 'unit_triage' and setting::int4 = ?";
-    $rs = $this->db->query($strquery, $params);
-    $parent_unit = $kd_unit;
-    if (count($rs->getResultArray()) > 0) {
-      $strquery = "select setting from setting where lower(komponen) = 'unit_igd' limit 1";
-      $rss = $this->db->query($strquery, $params);
-      $parent_unit = $rss->getResultArray()[0]['setting'];
+        $rows = $this->db->table('tb_users')
+            ->groupStart()
+                ->where('username', $cleanUsername)
+                ->orWhere('nip', $cleanUsername)
+            ->groupEnd()
+            ->orderBy('id', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        if (empty($rows)) {
+            return [
+                'ok'      => false,
+                'code'    => 401,
+                'message' => 'Username atau password salah',
+                'user'    => null,
+                'token'   => null,
+            ];
+        }
+
+        $userRow          = null;
+        $hasInactiveMatch = false;
+
+        foreach ($rows as $candidate) {
+            if ($this->verifyPassword($password, $candidate)) {
+                $statusUser = strtolower(trim((string) ($candidate['status_user'] ?? '')));
+                if ($statusUser === 'valid') {
+                    $userRow = $candidate;
+                    break;
+                }
+                $hasInactiveMatch = true;
+            }
+        }
+
+        if (!$userRow) {
+            if ($hasInactiveMatch) {
+                return [
+                    'ok'      => false,
+                    'code'    => 403,
+                    'message' => 'Akun pengguna belum aktif / tidak valid',
+                    'user'    => null,
+                    'token'   => null,
+                ];
+            }
+
+            return [
+                'ok'      => false,
+                'code'    => 401,
+                'message' => 'Username atau password salah',
+                'user'    => null,
+                'token'   => null,
+            ];
+        }
+
+        $now = date('Y-m-d H:i:s');
+        try {
+            $this->db->table('tb_users')
+                ->where('id', (int) $userRow['id'])
+                ->update([
+                    'status'         => 'online',
+                    'login_terakhir' => $now,
+                ]);
+            $userRow['status']         = 'online';
+            $userRow['login_terakhir'] = $now;
+        } catch (\Throwable $e) {
+            // Non-fatal if login_terakhir or status column differs
+        }
+
+        $token   = $this->generateToken($userRow);
+        $payload = $this->buildUserSessionPayload($userRow, $token);
+
+        return [
+            'ok'      => true,
+            'code'    => 200,
+            'message' => 'Login berhasil',
+            'user'    => $payload,
+            'token'   => $token,
+        ];
     }
-    return $parent_unit;
-  }
-  
-  public function getModuleGroup()
-  {
-    $strquery = "select * from master.modules_group where aktif = '1' order by urutan asc";
-    $res = $this->db->query($strquery);
-    return $res->getResultArray();
-  }
-  
-  public function getModules($kd_instalasi, $kd_unit, $kd_jabatan, $kd_user, $group, $autoshow = false)
-  {
-    $filter = $autoshow ? " and m.autoshow = true " : " and m.module_group = ? ";
-    if ($autoshow) {
-      $params = array("%$kd_instalasi,%", "%,$kd_instalasi%", $kd_instalasi, "%$kd_unit,%", "%,$kd_unit%", $kd_unit, $kd_jabatan, "%$kd_user,%", "%,$kd_user%", $kd_user);
-    } else {
-      $params = array("%$kd_instalasi,%", "%,$kd_instalasi%", $kd_instalasi, "%$kd_unit,%", "%,$kd_unit%", $kd_unit, $kd_jabatan, "%$kd_user,%", "%,$kd_user%", $kd_user, $group);
+
+    public function resolveHakAksesUserLevelId($kdUserLevel, string $levelAkses = ''): ?int
+    {
+        if (!$this->db->tableExists('user_level')) {
+            return null;
+        }
+
+        $levelRow = null;
+        if ($kdUserLevel !== null && $kdUserLevel !== '') {
+            $levelRow = $this->db->table('user_level')
+                ->groupStart()
+                    ->where('KD_LEVEL', $kdUserLevel)
+                    ->orWhere('ID', $kdUserLevel)
+                ->groupEnd()
+                ->get()
+                ->getRowArray();
+        }
+
+        if (!$levelRow && $levelAkses !== '') {
+            $labelCol = $this->db->fieldExists('LEVEL', 'user_level') ? 'LEVEL' : 'LEVEL_USER';
+            $levelRow = $this->db->table('user_level')
+                ->where("LOWER({$labelCol})", strtolower(trim($levelAkses)))
+                ->get()
+                ->getRowArray();
+        }
+
+        if (!$levelRow) {
+            return is_numeric($kdUserLevel) ? (int) $kdUserLevel : null;
+        }
+
+        $levelId   = isset($levelRow['ID']) ? (int) $levelRow['ID'] : null;
+        $levelName = strtolower(trim((string) ($levelRow['LEVEL'] ?? $levelRow['LEVEL_USER'] ?? '')));
+
+        if ($this->db->tableExists('user_hak_akses')) {
+            if ($levelId !== null) {
+                $directCount = $this->db->table('user_hak_akses')
+                    ->where('id_user_level', $levelId)
+                    ->countAllResults();
+                if ($directCount > 0) {
+                    return $levelId;
+                }
+            }
+
+            // Legacy Staf (10) / Manajer (12) fallback matching MKonfigurasi
+            $legacyMap = [
+                'staf'    => 10,
+                'staff'   => 10,
+                'manajer' => 12,
+                'manager' => 12,
+            ];
+            if (isset($legacyMap[$levelName])) {
+                $legacyId    = $legacyMap[$levelName];
+                $legacyCount = $this->db->table('user_hak_akses')
+                    ->where('id_user_level', $legacyId)
+                    ->countAllResults();
+                if ($legacyCount > 0) {
+                    return $legacyId;
+                }
+            }
+        }
+
+        return $levelId;
     }
-    $strquery = "SELECT 
-                  m.title,
-                  m.module_group,
-                  m.tag,
-                  m.module_filename,
-                  m.readwrite,
-                  m.icon,
-                  CASE 
-                    WHEN virtual = 'f' AND m.instalasi != '*' THEN (
-                        SELECT
-                          ki.tag
-                        FROM
-                          instalasi i
-                          INNER JOIN kelompok_instalasi ki ON ki.kd_kelompok_instalasi = i.kd_kelompok_instalasi
-                        WHERE
-                          i.kd_instalasi = m.instalasi::INT
-                    )
-                    WHEN virtual = 't' THEN
-                      CASE
-                        WHEN m.instalasi_asal != '*' THEN (
-                          SELECT
-                            ki.tag
-                          FROM
-                            instalasi i
-                            INNER JOIN kelompok_instalasi ki ON ki.kd_kelompok_instalasi = i.kd_kelompok_instalasi
-                          WHERE
-                            TRIM(i.kd_instalasi::TEXT) = TRIM(m.instalasi_asal)
-                        )
-                        ELSE NULL
-                      END
-                    ELSE m.instalasi
-                  END instalasi
-                FROM
-                  master.modules m
-                WHERE
-                  m.aktif = '1'
-                  AND ( ( m.instalasi ILIKE ? OR m.instalasi ILIKE ? OR m.instalasi = ? ) OR m.instalasi = '*' ) 
-                  AND ( ( m.units ILIKE ? OR m.units ILIKE ? OR m.units = ? ) OR (m.units = '*')) 
-                  AND ( ( ? = ANY(string_to_array(m.user_role, ',')) ) OR M.user_role = '*' ) 
-                  AND ( ( m.users ILIKE ? OR m.users ILIKE ? OR m.users = ? ) OR m.users = '*' ) 
-                  {$filter}
-                ORDER BY
-                  m.module_group ASC,
-                  m.urutan ASC";
-                  // var_dump(logger($strquery, $params));die();
-    $res = $this->db->query($strquery, $params);
-    return $res->getResultArray();
-  }
+
+    public function getUserPrivileges(array $userRow): array
+    {
+        $levelAkses  = strtolower(trim((string) ($userRow['level_akses'] ?? '')));
+        $kdUserLevel = $userRow['kd_userlevel'] ?? null;
+        $isSuper     = ($levelAkses === 'super_admin' || $levelAkses === 'administrator' || (string) $kdUserLevel === '1');
+
+        $hakLevelId = $this->resolveHakAksesUserLevelId($kdUserLevel, $levelAkses);
+        $items      = [];
+        $paths      = [];
+
+        if ($this->db->tableExists('user_hak_akses') && $this->db->tableExists('tb_menu') && $hakLevelId !== null) {
+            try {
+                $rows = $this->db->table('user_hak_akses uha')
+                    ->select('m.*, uha.id_user_level')
+                    ->join('tb_menu m', 'm.id = uha.id_menu', 'inner')
+                    ->where('uha.id_user_level', $hakLevelId)
+                    ->get()
+                    ->getResultArray();
+
+                foreach ($rows as $rawRow) {
+                    $row    = array_change_key_case($rawRow, CASE_LOWER);
+                    $idMenu = (int) ($row['id'] ?? $row['id_menu'] ?? 0);
+                    $nama   = (string) ($row['menu'] ?? $row['nama_menu'] ?? $row['title'] ?? '');
+                    $link   = (string) ($row['link'] ?? $row['url'] ?? $row['path'] ?? $row['controller'] ?? '');
+                    $parent = $row['parent'] ?? $row['id_parent'] ?? $row['parent_id'] ?? null;
+
+                    $items[] = [
+                        'id_menu' => $idMenu,
+                        'menu'    => $nama,
+                        'link'    => $link,
+                        'parent'  => $parent,
+                    ];
+
+                    if ($link !== '') {
+                        $paths[] = ltrim(strtolower(trim($link)), '/');
+                    }
+                    if ($nama !== '') {
+                        $paths[] = strtolower(trim($nama));
+                    }
+                }
+            } catch (\Throwable $e) {
+                $items = [];
+            }
+        }
+
+        $isFullAccess = $isSuper || empty($items);
+
+        return [
+            'is_full_access' => $isFullAccess,
+            'hak_level_id'   => $hakLevelId,
+            'level_akses'    => $levelAkses,
+            'items'          => $items,
+            'paths'          => array_values(array_unique($paths)),
+        ];
+    }
+
+    public function buildUserSessionPayload(array $userRow, string $token = ''): array
+    {
+        $idPegawai = $userRow['id_pegawai'] ?? null;
+        $nip       = (string) ($userRow['nip'] ?? '');
+        $pegawai   = null;
+
+        if ($this->db->tableExists('pegawai') && (!empty($idPegawai) || $nip !== '')) {
+            try {
+                $builder = $this->db->table('pegawai');
+                if (!empty($idPegawai)) {
+                    $builder->where('ID_PEGAWAI', $idPegawai);
+                } else {
+                    $builder->where('NIP', $nip);
+                }
+                $pegRaw = $builder->get()->getRowArray();
+                if ($pegRaw) {
+                    $pegawai = array_change_key_case($pegRaw, CASE_LOWER);
+                }
+            } catch (\Throwable $e) {
+                $pegawai = null;
+            }
+        }
+
+        // 3-tier unit/bagian resolution: detail_penempatan_pegawai -> t_perencanaan_harikerja -> detail_gaji
+        $kdUnit = null;
+        $unit   = '';
+        $pid    = $idPegawai ?: ($pegawai['id_pegawai'] ?? null);
+
+        if (!empty($pid)) {
+            $kdUnit = $pegawai['kd_bagian'] ?? $pegawai['id_bagian'] ?? null;
+            $unit   = (string) ($pegawai['nama_bagian'] ?? $pegawai['bagian'] ?? '');
+
+            if (empty($kdUnit) && $this->db->tableExists('detail_penempatan_pegawai')) {
+                try {
+                    $pen = $this->db->table('detail_penempatan_pegawai')
+                        ->where('ID_PEGAWAI', $pid)
+                        ->orderBy('ID', 'DESC')
+                        ->get()
+                        ->getRowArray();
+                    if ($pen) {
+                        $penL   = array_change_key_case($pen, CASE_LOWER);
+                        $kdUnit = $penL['id_bagian'] ?? $penL['kd_bagian'] ?? $penL['id_sub_bagian'] ?? $kdUnit;
+                        $unit   = (string) ($penL['nama_bagian'] ?? $penL['bagian'] ?? $unit);
+                    }
+                } catch (\Throwable $e) {
+                    // ignore optional table differences
+                }
+            }
+
+            if (empty($kdUnit) && $this->db->tableExists('t_perencanaan_harikerja')) {
+                try {
+                    $plan = $this->db->table('t_perencanaan_harikerja')
+                        ->where('ID_PEGAWAI', $pid)
+                        ->orderBy('ID', 'DESC')
+                        ->get()
+                        ->getRowArray();
+                    if ($plan) {
+                        $planL  = array_change_key_case($plan, CASE_LOWER);
+                        $kdUnit = $planL['id_bagian'] ?? $planL['kd_bagian'] ?? $kdUnit;
+                    }
+                } catch (\Throwable $e) {
+                    // ignore optional table differences
+                }
+            }
+
+            if (empty($kdUnit) && $this->db->tableExists('detail_gaji')) {
+                try {
+                    $dg = $this->db->table('detail_gaji')
+                        ->where('ID_PEGAWAI', $pid)
+                        ->orderBy('ID', 'DESC')
+                        ->get()
+                        ->getRowArray();
+                    if ($dg) {
+                        $dgL    = array_change_key_case($dg, CASE_LOWER);
+                        $kdUnit = $dgL['id_bagian'] ?? $dgL['kd_bagian'] ?? $kdUnit;
+                    }
+                } catch (\Throwable $e) {
+                    // ignore optional table differences
+                }
+            }
+
+            if (!empty($kdUnit) && $unit === '' && $this->db->tableExists('bagian')) {
+                try {
+                    $bag = $this->db->table('bagian')
+                        ->groupStart()
+                            ->where('ID', $kdUnit)
+                            ->orWhere('KD_BAGIAN', $kdUnit)
+                        ->groupEnd()
+                        ->get()
+                        ->getRowArray();
+                    if ($bag) {
+                        $bagL = array_change_key_case($bag, CASE_LOWER);
+                        $unit = (string) ($bagL['nama_bagian'] ?? $bagL['bagian'] ?? '');
+                    }
+                } catch (\Throwable $e) {
+                    // ignore
+                }
+            }
+        }
+
+        // Resolve level name from user_level
+        $namaLevel = (string) ($userRow['level_akses'] ?? 'User');
+        if ($this->db->tableExists('user_level') && !empty($userRow['kd_userlevel'])) {
+            try {
+                $lvl = $this->db->table('user_level')
+                    ->groupStart()
+                        ->where('KD_LEVEL', $userRow['kd_userlevel'])
+                        ->orWhere('ID', $userRow['kd_userlevel'])
+                    ->groupEnd()
+                    ->get()
+                    ->getRowArray();
+                if ($lvl && (!empty($lvl['LEVEL']) || !empty($lvl['LEVEL_USER']))) {
+                    $namaLevel = (string) ($lvl['LEVEL'] ?? $lvl['LEVEL_USER']);
+                }
+            } catch (\Throwable $e) {
+                // ignore
+            }
+        }
+
+        $namaLengkap = trim((string) ($userRow['nama_lengkap'] ?? ''));
+        if ($namaLengkap === '' && $pegawai) {
+            $namaLengkap = trim((string) ($pegawai['nama_pegawai'] ?? $pegawai['nama'] ?? ''));
+        }
+        if ($namaLengkap === '') {
+            $namaLengkap = (string) (($userRow['username'] ?? '') !== '' ? $userRow['username'] : 'Pengguna');
+        }
+
+        $jabatan = trim((string) ($pegawai['nama_jabatan'] ?? $pegawai['jabatan'] ?? ''));
+        if ($jabatan === '') {
+            $jabatan = $namaLevel !== '' ? $namaLevel : 'Staff SDM';
+        }
+
+        $privileges = $this->getUserPrivileges($userRow);
+        $username   = (string) (($userRow['username'] ?? '') !== '' ? $userRow['username'] : $nip);
+
+        return [
+            'id'             => (int) $userRow['id'],
+            'id_user'        => (int) $userRow['id'],
+            'kd_user'        => (int) $userRow['id'],
+            'id_pegawai'     => $pid,
+            'nip'            => $nip !== '' ? $nip : (string) ($pegawai['nip'] ?? ''),
+            'username'       => $username,
+            'nama_user'      => $namaLengkap,
+            'nama_lengkap'   => $namaLengkap,
+            'level_akses'    => (string) ($userRow['level_akses'] ?? ''),
+            'kd_userlevel'   => $userRow['kd_userlevel'] ?? null,
+            'nama_level'     => $namaLevel,
+            'jabatan'        => $jabatan,
+            'kd_unit'        => $kdUnit,
+            'unit'           => $unit,
+            'kd_instalasi'   => 'rumah_sakit',
+            'foto'           => (string) ($userRow['foto'] ?? ($pegawai['foto'] ?? '')),
+            'status_user'    => (string) ($userRow['status_user'] ?? 'valid'),
+            'login_terakhir' => $userRow['login_terakhir'] ?? null,
+            'token'          => $token,
+            'privileges'     => $privileges,
+            'menus'          => $privileges['items'] ?? [],
+        ];
+    }
+
+    public function markOffline(int $userId): void
+    {
+        if ($userId <= 0) {
+            return;
+        }
+        try {
+            $this->db->table('tb_users')
+                ->where('id', $userId)
+                ->update(['status' => 'offline']);
+        } catch (\Throwable $e) {
+            // ignore
+        }
+    }
+
+    public function changePassword(int $userId, string $oldPassword, string $newPassword): array
+    {
+        if ($userId <= 0) {
+            return ['ok' => false, 'code' => 401, 'message' => 'Sesi user tidak valid'];
+        }
+
+        if ($oldPassword === '' || $newPassword === '') {
+            return ['ok' => false, 'code' => 400, 'message' => 'Password lama dan password baru harus diisi'];
+        }
+
+        if (strlen($newPassword) < 6) {
+            return ['ok' => false, 'code' => 400, 'message' => 'Password baru minimal 6 karakter'];
+        }
+
+        $userRow = $this->db->table('tb_users')
+            ->where('id', $userId)
+            ->get()
+            ->getRowArray();
+
+        if (!$userRow) {
+            return ['ok' => false, 'code' => 404, 'message' => 'Akun pengguna tidak ditemukan'];
+        }
+
+        if (!$this->verifyPassword($oldPassword, $userRow)) {
+            return ['ok' => false, 'code' => 400, 'message' => 'Password lama tidak sesuai'];
+        }
+
+        $this->db->table('tb_users')
+            ->where('id', $userId)
+            ->update([
+                'pass_login' => md5($newPassword),
+                'pass_real'  => '',
+            ]);
+
+        return [
+            'ok'      => true,
+            'code'    => 200,
+            'message' => 'Password berhasil diubah. Silakan login kembali.',
+        ];
+    }
 }

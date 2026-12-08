@@ -16,6 +16,8 @@ $routes->get('/application/config', 'Common::getConfig');
 
 //login
 $routes->post('/login/auth', 'Login::auth');
+$routes->post('/login/logout', 'Login::logout');
+$routes->get('/login/check', 'Login::check');
 $routes->get('/login/privileges', 'Login::privileges');
 $routes->get('/user/defaultModules', 'Login::defaultModules');
 $routes->get('/user/units', 'User::getUserUnit');
@@ -1714,7 +1716,7 @@ $routes->post('/rj_perencanaan_konsul/cetakKonsulRjRiwayat', 'CetakLembarKonsult
 $routes->get('/ri_serah_terima/loadAwal', 'RawatInap\SerahTerima::loadAwal');
 
 //ganti password user
-$routes->post('/user/changePassword', 'User::changePassword');
+$routes->post('/user/changePassword', 'Login::changePassword');
 
 //cek ct scan
 $routes->get('/radiologi/cekCtScan', 'Radiologi::cekCtScan');
