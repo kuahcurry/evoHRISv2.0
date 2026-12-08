@@ -42,6 +42,25 @@ export const evoHideLoader = () => {
   }
 };
 
+const normalizePopupArgs = (title, isHtml) => {
+  if (typeof title === 'boolean') {
+    return { resolvedTitle: null, resolvedIsHtml: title };
+  }
+  if (title && typeof title === 'object') {
+    return {
+      resolvedTitle: title.title ?? null,
+      resolvedIsHtml: Boolean(title.isHtml ?? isHtml)
+    };
+  }
+  return { resolvedTitle: title, resolvedIsHtml: Boolean(isHtml) };
+};
+
+const formatDialogBody = (message, isHtml, isWarning = false) => {
+  const colorClass = isWarning ? 'text-danger' : 'text-black';
+  const content = isHtml ? String(message ?? '') : evoEscHtml(message);
+  return `<span class="${colorClass}">${content}</span>`;
+};
+
 /**
  * Displays an interactive EvoDialog alert and resolves when closed.
  */
@@ -55,7 +74,8 @@ export const evoAlert = (message, type = 'info', title = null, isHtml = false) =
     question: '<span class="text-black">Konfirmasi</span>'
   };
   const normType = type === 'error' || type === 'danger' ? 'warning' : (typeTitles[type] ? type : 'info');
-  const bodyHtml = isHtml ? String(message ?? '') : `<span class="${normType === 'warning' ? 'text-danger' : 'text-black'}">${evoEscHtml(message)}</span>`;
+  const { resolvedTitle, resolvedIsHtml } = normalizePopupArgs(title, isHtml);
+  const bodyHtml = formatDialogBody(message, resolvedIsHtml, normType === 'warning');
   let settled = false;
 
   d.on('onClosed', () => {
@@ -68,7 +88,7 @@ export const evoAlert = (message, type = 'info', title = null, isHtml = false) =
 
   d.open({ size: 'small', theme: 'onleftborder' }, {
     type: normType,
-    title: title ?? typeTitles[normType],
+    title: resolvedTitle ?? typeTitles[normType],
     label: bodyHtml,
     buttons: [{
       label: 'OK',
@@ -83,13 +103,15 @@ export const evoAlert = (message, type = 'info', title = null, isHtml = false) =
  */
 export const evoToast = (message, type = 'success', title = null, isHtml = false) => {
   const normType = type === 'error' || type === 'danger' ? 'warning' : (['info', 'success', 'warning', 'question'].includes(type) ? type : 'success');
-  const bodyHtml = isHtml ? String(message ?? '') : `<span class="text-black">${evoEscHtml(message)}</span>`;
+  const { resolvedTitle, resolvedIsHtml } = normalizePopupArgs(title, isHtml);
+  const bodyHtml = formatDialogBody(message, resolvedIsHtml, normType === 'warning');
+  const defaultTitle = normType === 'warning' ? '<span class="text-danger">Peringatan</span>' : '<span class="text-black">Informasi</span>';
 
   if (typeof window.showDialog === 'function') {
     window.showDialog({
       ui: 'non-interactive',
       type: normType,
-      title: title ?? (normType === 'warning' ? '<span class="text-danger">Peringatan</span>' : '<span class="text-black">Informasi</span>'),
+      title: resolvedTitle ?? defaultTitle,
       label: bodyHtml,
       size: 'small',
       theme: 'onleftborder'
@@ -102,7 +124,7 @@ export const evoToast = (message, type = 'success', title = null, isHtml = false
   d.on('onClosed', () => document.getElementById(id)?.remove());
   d.open({ size: 'small', theme: 'onleftborder', autoclose: true, autoCloseAfter: 2000 }, {
     type: normType,
-    title: title ?? 'Informasi',
+    title: resolvedTitle ?? defaultTitle,
     label: bodyHtml,
     buttons: []
   });
@@ -112,6 +134,7 @@ export const evoToast = (message, type = 'success', title = null, isHtml = false
  * Displays a confirmation EvoDialog and resolves true if confirmed, false otherwise.
  */
 export const evoConfirm = (message, opts = {}) => new Promise((resolve) => {
+  const normalizedOpts = typeof opts === 'boolean' ? { isHtml: opts } : (opts || {});
   const {
     title = '<span class="text-black">Konfirmasi</span>',
     confirmLabel = 'Ya, Lanjutkan',
@@ -119,11 +142,11 @@ export const evoConfirm = (message, opts = {}) => new Promise((resolve) => {
     cancelLabel = 'Batal',
     type = 'question',
     isHtml = false
-  } = opts;
+  } = normalizedOpts;
 
   const id = `evoUiConfirm_${++dialogCounter}`;
   const d = new EvoDialog(id);
-  const bodyHtml = isHtml ? String(message ?? '') : `<span class="text-black">${evoEscHtml(message)}</span>`;
+  const bodyHtml = formatDialogBody(message, isHtml, false);
   let confirmed = false;
   let settled = false;
 

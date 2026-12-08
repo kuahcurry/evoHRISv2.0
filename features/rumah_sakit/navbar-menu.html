@@ -34,11 +34,6 @@
   const showDashboard = async () => {
     // document.sidebar.toggleListPasien(false);
     await loadModule('modules/dashboard', '#container-isi');
-    let html = document.querySelector('html').classList;
-    if (!html.value.includes('navbar-vertical-collapsed')) {
-      const event = new Event('click');
-      navbarVerticalToggle.dispatchEvent(event);
-    }
     // let infopasien = document.getElementById('infopasien-container');
     // infopasien.classList.add('d-none');
     let contenttitle = document.getElementById('content-title');

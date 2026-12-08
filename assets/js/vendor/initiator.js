@@ -49,12 +49,50 @@ var handleNavbarVerticalCollapsed = function handleNavbarVerticalCollapsed() {
   var html = document.documentElement;
   var navbarVerticalCollapse = document.getElementById('navbarVerticalCollapse');
 
+  var getToggleTooltipTitle = function (isCollapsed) {
+    return isCollapsed ? 'Buka Sidebar' : 'Tutup Sidebar';
+  };
+
+  var disposeTooltipSafe = function (el) {
+    if (!el || !window.bootstrap || !bootstrap.Tooltip) return;
+    var existing = bootstrap.Tooltip.getInstance(el);
+    if (existing) {
+      try { existing.hide(); } catch (e) {}
+      existing.dispose();
+    }
+    el.removeAttribute('data-bs-original-title');
+    el.removeAttribute('title');
+  };
+
   var syncSidebarTooltips = function (isCollapsed) {
     if (!window.bootstrap || !bootstrap.Tooltip) return;
-    var links = document.querySelectorAll('#navbarVerticalNav .nav-link, #sidebar-menu .nav-link');
+
+    // Update toggle button tooltip direction & label
+    var toggleBtn = document.getElementById('navbarVerticalToggle');
+    if (toggleBtn) {
+      var prevToggleTip = bootstrap.Tooltip.getInstance(toggleBtn);
+      if (prevToggleTip) {
+        try { prevToggleTip.hide(); } catch (e) {}
+        prevToggleTip.dispose();
+      }
+      var toggleLabel = getToggleTooltipTitle(isCollapsed);
+      toggleBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+      toggleBtn.setAttribute('data-bs-placement', 'right');
+      toggleBtn.removeAttribute('title');
+      new bootstrap.Tooltip(toggleBtn, {
+        title: toggleLabel,
+        placement: 'right',
+        trigger: 'hover',
+        container: 'body',
+        delay: { show: 140, hide: 50 }
+      });
+    }
+
+    // Target only top-level visible sidebar items
+    var links = document.querySelectorAll('#sidebar-menu > li.nav-item > .nav-link, #navbarVerticalNav > li.nav-item > .nav-link');
     links.forEach(function (link) {
-      var existing = bootstrap.Tooltip.getInstance(link);
       if (isCollapsed) {
+        var existing = bootstrap.Tooltip.getInstance(link);
         if (!existing) {
           var titleText = link.getAttribute('data-title');
           if (!titleText) {
@@ -66,33 +104,26 @@ var handleNavbarVerticalCollapsed = function handleNavbarVerticalCollapsed() {
               title: titleText,
               placement: 'right',
               trigger: 'hover',
-              container: 'body'
+              container: 'body',
+              delay: { show: 140, hide: 50 }
             });
           }
         }
       } else {
-        if (existing) {
-          existing.dispose();
-          link.removeAttribute('data-bs-original-title');
-          link.removeAttribute('title');
-        }
+        disposeTooltipSafe(link);
       }
+    });
+
+    // Clean up any stale tooltips on nested submenu items
+    document.querySelectorAll('#sidebar-menu .collapse .nav-link').forEach(function (subLink) {
+      disposeTooltipSafe(subLink);
     });
   };
 
-  var toggleSidebar = function () {
-    var isCurrentlyCollapsed = html.classList.contains('navbar-vertical-collapsed');
-    if (isCurrentlyCollapsed) {
-      html.classList.remove('navbar-vertical-collapsed');
-      localStorage.setItem('isNavbarVerticalCollapsed', false);
-      syncSidebarTooltips(false);
-    } else {
-      html.classList.add('navbar-vertical-collapsed');
-      localStorage.setItem('isNavbarVerticalCollapsed', true);
-
-      // Close open submenus to prevent stuck state when reopened
-      var openCollapses = document.querySelectorAll('#navbarVerticalNav .collapse.show, #sidebar-menu .collapse.show');
-      openCollapses.forEach(function (el) {
+  var resetSubmenuStates = function () {
+    var collapses = document.querySelectorAll('#sidebar-menu .collapse, #navbarVerticalNav .collapse');
+    collapses.forEach(function (el) {
+      if (el.classList.contains('show')) {
         if (window.bootstrap && bootstrap.Collapse) {
           var inst = bootstrap.Collapse.getInstance(el);
           if (inst) inst.hide();
@@ -100,24 +131,72 @@ var handleNavbarVerticalCollapsed = function handleNavbarVerticalCollapsed() {
         } else {
           el.classList.remove('show');
         }
-      });
+      }
+      var id = el.id;
+      if (id) {
+        var trig = document.querySelector('[href="#' + id + '"], [data-bs-target="#' + id + '"]');
+        if (trig) trig.setAttribute('aria-expanded', 'false');
+      }
+    });
+  };
 
+  var restoreActiveBranches = function () {
+    var activeLink = document.querySelector('#sidebar-menu .nav-link.active');
+    if (!activeLink) return;
+    var parentCollapse = activeLink.closest('.collapse');
+    while (parentCollapse) {
+      if (!parentCollapse.classList.contains('show')) {
+        if (window.bootstrap && bootstrap.Collapse) {
+          bootstrap.Collapse.getOrCreateInstance(parentCollapse, { toggle: false }).show();
+        } else {
+          parentCollapse.classList.add('show');
+        }
+      }
+      if (parentCollapse.id) {
+        var trig = document.querySelector('[href="#' + parentCollapse.id + '"], [data-bs-target="#' + parentCollapse.id + '"]');
+        if (trig) trig.setAttribute('aria-expanded', 'true');
+      }
+      parentCollapse = parentCollapse.parentElement ? parentCollapse.parentElement.closest('.collapse') : null;
+    }
+  };
+
+  var toggleSidebar = function (forceCollapse, opts) {
+    var options = opts || {};
+    var isCurrentlyCollapsed = html.classList.contains('navbar-vertical-collapsed');
+    var shouldCollapse = typeof forceCollapse === 'boolean' ? forceCollapse : !isCurrentlyCollapsed;
+
+    if (shouldCollapse === isCurrentlyCollapsed) {
+      return;
+    }
+
+    if (!shouldCollapse) {
+      html.classList.remove('navbar-vertical-collapsed');
+      localStorage.setItem('isNavbarVerticalCollapsed', false);
+      syncSidebarTooltips(false);
+      if (!options.skipRestoreActive) {
+        restoreActiveBranches();
+      }
+    } else {
+      html.classList.add('navbar-vertical-collapsed');
+      localStorage.setItem('isNavbarVerticalCollapsed', true);
+      resetSubmenuStates();
       syncSidebarTooltips(true);
     }
+
     html.classList.remove('navbar-vertical-collapsed-hover');
     sessionStorage.setItem('sidebar_manually_toggled', 'true');
 
-    // Stagger resize events during the 200ms CSS transition for chart containers
     var triggerResize = function () {
       window.dispatchEvent(new Event('resize'));
       window.dispatchEvent(new CustomEvent('navbar.vertical.toggle'));
     };
     triggerResize();
-    [60, 120, 200, 260].forEach(function (delay) {
+    [60, 140, 230].forEach(function (delay) {
       setTimeout(triggerResize, delay);
     });
   };
 
+  window.toggleSidebar = toggleSidebar;
   window.syncSidebarTooltips = syncSidebarTooltips;
 
   var toggleButtons = document.querySelectorAll('.navbar-vertical-toggle, .navbar-top .navbar-toggler');
@@ -138,11 +217,10 @@ var handleNavbarVerticalCollapsed = function handleNavbarVerticalCollapsed() {
   }
 
   // Initialize tooltips if page loads in collapsed state
-  if (html.classList.contains('navbar-vertical-collapsed')) {
-    setTimeout(function () {
-      syncSidebarTooltips(true);
-    }, 400);
-  }
+  var isInitiallyCollapsed = html.classList.contains('navbar-vertical-collapsed');
+  setTimeout(function () {
+    syncSidebarTooltips(isInitiallyCollapsed);
+  }, 150);
 };
 var togglePaginationButtonDisable = function togglePaginationButtonDisable(button, disabled) {
  button.disabled = disabled;

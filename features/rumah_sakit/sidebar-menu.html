@@ -24,10 +24,29 @@
     return dialog;
   }
 
+  const syncActiveParents = () => {
+    const sidebarRoot = document.getElementById('sidebar-menu');
+    if (!sidebarRoot) return;
+    sidebarRoot.querySelectorAll('.dropdown-indicator.active-parent').forEach(el => {
+      el.classList.remove('active-parent');
+    });
+    const activeLink = sidebarRoot.querySelector('.nav-link.active');
+    if (!activeLink) return;
+    let parentCollapse = activeLink.closest('.collapse');
+    while (parentCollapse) {
+      if (parentCollapse.id) {
+        const trigger = sidebarRoot.querySelector(`[href="#${parentCollapse.id}"], [data-bs-target="#${parentCollapse.id}"]`);
+        if (trigger) trigger.classList.add('active-parent');
+      }
+      parentCollapse = parentCollapse.parentElement?.closest('.collapse');
+    }
+  };
+
   const updateActiveState = (clickedElement) => {
     const allLinks = document.querySelectorAll('#sidebar-menu .nav-link');
     allLinks.forEach(link => link.classList.remove('active'));
     clickedElement.classList.add('active');
+    syncActiveParents();
   };
 
   const doMenuItems = async (e, item) => {
@@ -185,20 +204,43 @@
       item.addEventListener('click', (e) => doSubmenuItems(e, item));
     });
 
+    // Keep aria-expanded synced whenever Bootstrap collapse opens/closes
+    sidebarEl.querySelectorAll('.collapse').forEach((collapseEl) => {
+      const id = collapseEl.id;
+      if (!id) return;
+      const trigger = sidebarEl.querySelector(`[href="#${id}"], [data-bs-target="#${id}"]`);
+      if (!trigger) return;
+      collapseEl.addEventListener('shown.bs.collapse', () => trigger.setAttribute('aria-expanded', 'true'));
+      collapseEl.addEventListener('hidden.bs.collapse', () => trigger.setAttribute('aria-expanded', 'false'));
+    });
+
     sidebarEl.querySelectorAll('.dropdown-indicator').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
 
+        if (window.bootstrap && bootstrap.Tooltip) {
+          const tip = bootstrap.Tooltip.getInstance(btn);
+          if (tip) {
+            try { tip.hide(); } catch (err) {}
+          }
+        }
+
         const html = document.documentElement;
-        if (html.classList.contains('navbar-vertical-collapsed')) {
-          html.classList.remove('navbar-vertical-collapsed');
-          localStorage.setItem('isNavbarVerticalCollapsed', false);
-          sessionStorage.setItem('sidebar_manually_toggled', 'true');
-          window.dispatchEvent(new Event('resize'));
-          window.dispatchEvent(new CustomEvent('navbar.vertical.toggle'));
-          if (typeof window.syncSidebarTooltips === 'function') {
-            window.syncSidebarTooltips(false);
+        const wasCollapsed = html.classList.contains('navbar-vertical-collapsed');
+
+        if (wasCollapsed) {
+          if (typeof window.toggleSidebar === 'function') {
+            window.toggleSidebar(false, { skipRestoreActive: true });
+          } else {
+            html.classList.remove('navbar-vertical-collapsed');
+            localStorage.setItem('isNavbarVerticalCollapsed', false);
+            sessionStorage.setItem('sidebar_manually_toggled', 'true');
+            window.dispatchEvent(new Event('resize'));
+            window.dispatchEvent(new CustomEvent('navbar.vertical.toggle'));
+            if (typeof window.syncSidebarTooltips === 'function') {
+              window.syncSidebarTooltips(false);
+            }
           }
         }
 
@@ -206,15 +248,29 @@
         if (targetId && targetId.startsWith('#')) {
           const targetEl = document.querySelector(targetId);
           if (targetEl && window.bootstrap) {
-            const collapseInstance = bootstrap.Collapse.getOrCreateInstance(targetEl);
-            collapseInstance.toggle();
+            const collapseInstance = bootstrap.Collapse.getOrCreateInstance(targetEl, { toggle: false });
+            if (wasCollapsed) {
+              collapseInstance.show();
+              btn.setAttribute('aria-expanded', 'true');
+            } else {
+              collapseInstance.toggle();
+            }
           }
         }
       });
     });
 
-    if (typeof window.syncSidebarTooltips === 'function' && document.documentElement.classList.contains('navbar-vertical-collapsed')) {
-      setTimeout(() => window.syncSidebarTooltips(true), 150);
+    if (document.documentElement.classList.contains('navbar-vertical-collapsed')) {
+      sidebarEl.querySelectorAll('.collapse.show').forEach((el) => {
+        el.classList.remove('show');
+        if (el.id) {
+          const trig = sidebarEl.querySelector(`[href="#${el.id}"], [data-bs-target="#${el.id}"]`);
+          if (trig) trig.setAttribute('aria-expanded', 'false');
+        }
+      });
+      if (typeof window.syncSidebarTooltips === 'function') {
+        setTimeout(() => window.syncSidebarTooltips(true), 150);
+      }
     }
   }
 
@@ -382,13 +438,17 @@
     const matched = sidebarEl.querySelector(selector);
     if (!matched) return null;
     updateActiveState(matched);
+    const isCollapsed = document.documentElement.classList.contains('navbar-vertical-collapsed');
     let parentCollapse = matched.closest('.collapse');
     while (parentCollapse) {
-      parentCollapse.classList.add('show');
-      const trigger = sidebarEl.querySelector(`[href="#${parentCollapse.id}"], [data-bs-target="#${parentCollapse.id}"]`);
-      if (trigger) trigger.setAttribute('aria-expanded', 'true');
+      if (!isCollapsed) {
+        parentCollapse.classList.add('show');
+        const trigger = sidebarEl.querySelector(`[href="#${parentCollapse.id}"], [data-bs-target="#${parentCollapse.id}"]`);
+        if (trigger) trigger.setAttribute('aria-expanded', 'true');
+      }
       parentCollapse = parentCollapse.parentElement?.closest('.collapse');
     }
+    syncActiveParents();
     return {
       name: matched.getAttribute('data-target') || targetModule,
       tag: matched.getAttribute('data-tag') || '',
@@ -399,7 +459,7 @@
   document.sidebar = { renderMenu, restoreActiveMenu, applyMenuPrivileges, isRouteAllowed };
 </script>
 <template>
-  <nav class="sidebar-menu flex-grow-1 mb-4 px-4" id="sidebar-menu">
+  <nav class="sidebar-menu flex-grow-1 mb-4" id="sidebar-menu">
     <li class="nav-item">
       <a class="nav-link submenu-item active" href="#menu" data-tag="dashboard" data-target="/dashboard" data-title="Dashboard" data-icon="fas fa-chart-pie" data-group="Dashboard">
         <div class="d-flex align-items-center">
