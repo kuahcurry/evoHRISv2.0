@@ -119,7 +119,7 @@
 
 <script type="module">
   import { httpGet } from './assets/js/core/http.js';
-  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml, evoExportExcel } from './assets/js/core/ui.js';
+  import { evoAlert, showLoader, hideLoader, evoEscHtml, evoExportExcel } from './assets/js/core/ui.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -138,9 +138,9 @@
   async function loadData() {
     const search = (document.getElementById('filter-unit-distribusi')?.value || '').trim();
     try {
-      evoShowLoader();
+      showLoader();
       const res = await httpGet(`${apiUrl}/pegawai/laporan/distribusi`, { search });
-      evoHideLoader();
+      hideLoader();
 
       if (res && res.code === 200 && res.data) {
         const s = res.data.summary || {};
@@ -158,7 +158,7 @@
         evoAlert(res?.message || 'Gagal memuat laporan distribusi ketenagaan.', 'warning');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       resetMetrics();
       currentRows = [];
       renderTable();

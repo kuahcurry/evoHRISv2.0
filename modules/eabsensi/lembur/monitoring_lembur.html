@@ -246,7 +246,7 @@
 
 <script type="module">
   import { httpGet } from './assets/js/core/http.js';
-  import { evoShowLoader, evoHideLoader, evoAlert, evoEscHtml } from './assets/js/core/ui.js';
+  import { showLoader, hideLoader, evoAlert, evoEscHtml } from './assets/js/core/ui.js';
   import EvoPopup from './components/EvoPopup.js';
 
   const apiBase = (typeof config !== 'undefined' && config.api_url)
@@ -325,7 +325,7 @@
       }
     }
 
-    evoShowLoader();
+    showLoader();
     try {
       const res = await httpGet(url);
       if (res && res.code === 200 && res.data) {
@@ -340,7 +340,7 @@
         tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle me-2"></i>Gagal memuat data: ${escapeXml(err.message)}</td></tr>`;
       }
     } finally {
-      evoHideLoader();
+      hideLoader();
     }
   }
 

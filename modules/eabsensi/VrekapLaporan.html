@@ -220,12 +220,12 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoEscHtml, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoEscHtml, showLoader, hideLoader } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoDialog from './components/EvoDialog.js';
 
-  const startLoader = (label = 'Memuat data...') => evoShowLoader(label);
-  const stopLoader = () => evoHideLoader();
+  const startLoader = (label = 'Memuat data...') => showLoader(label);
+  const stopLoader = () => hideLoader();
 
   let dialogSeq = 0;
   const openDialog = (params) => new Promise((resolve) => {

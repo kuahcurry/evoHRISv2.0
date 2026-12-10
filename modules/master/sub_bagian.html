@@ -66,7 +66,7 @@
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import EvoPopup from './components/EvoPopup.js';
   import EvoSelector from './components/EvoSelector.js';
-  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoToast, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -112,7 +112,7 @@
     const tableBody = document.getElementById('table-sub-bagian');
     if (!tableBody) return;
     tableBody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data Sub Bagian...</td></tr>';
-    if (useLoader) evoShowLoader('Memuat data Sub Bagian...');
+    if (useLoader) showLoader('Memuat data Sub Bagian...');
 
     try {
       const res = await httpGet(`${apiUrl}/master/sub_bagian`);
@@ -129,7 +129,7 @@
       console.error(err);
       tableBody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-danger">Gagal memuat data dari server.</td></tr>';
     } finally {
-      if (useLoader) evoHideLoader();
+      if (useLoader) hideLoader();
     }
   }
 
@@ -283,14 +283,14 @@
       return;
     }
 
-    evoShowLoader('Menyimpan data Sub Bagian...');
+    showLoader('Menyimpan data Sub Bagian...');
     try {
       const res = await httpPost(`${apiUrl}/master/sub_bagian/save`, {
         kd_sub_bagian: pkVal,
         kd_bagian: kdBagianVal,
         sub_bagian: displayVal
       });
-      evoHideLoader();
+      hideLoader();
 
       if (res && res.code === 200) {
         formPopup.close();
@@ -300,7 +300,7 @@
         await evoAlert(res?.data?.message || res?.message || 'Gagal menyimpan data.', 'warning');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       console.error(err);
       await evoAlert('Terjadi kesalahan saat menghubungi server.', 'warning');
     }
@@ -313,10 +313,10 @@
     });
     if (!ok) return;
 
-    evoShowLoader('Menghapus data Sub Bagian...');
+    showLoader('Menghapus data Sub Bagian...');
     try {
       const res = await httpPost(`${apiUrl}/master/sub_bagian/delete`, { id });
-      evoHideLoader();
+      hideLoader();
       if (res && res.code === 200) {
         evoToast('Data Sub Bagian berhasil dihapus.', 'success');
         await loadData(false);
@@ -324,7 +324,7 @@
         await evoAlert(res?.data?.message || res?.message || 'Gagal menghapus data.', 'warning');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       console.error(err);
       await evoAlert('Terjadi kesalahan saat menghapus data.', 'warning');
     }

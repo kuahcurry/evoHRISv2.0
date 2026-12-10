@@ -343,7 +343,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initPenilaianRealisasiModule() {
@@ -641,7 +641,7 @@
       state.isSubmitting = true;
       elBtnBatal.disabled = true;
       elBtnKonfirmasi.disabled = true;
-      evoShowLoader(isApprove ? 'Mengonfirmasi realisasi SKP...' : 'Membatalkan realisasi SKP...');
+      showLoader(isApprove ? 'Mengonfirmasi realisasi SKP...' : 'Membatalkan realisasi SKP...');
       let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/kinerja/realisasi-skp/approve`, { ids, status });
@@ -662,7 +662,7 @@
         elBtnBatal.disabled = false;
         elBtnKonfirmasi.disabled = false;
         updateActionButtons();
-        evoHideLoader();
+        hideLoader();
       }
 
       if (notice) {
@@ -719,14 +719,14 @@
     elBtnBatal.addEventListener('click', () => submitApproval('2'));
 
     (async () => {
-      evoShowLoader('Memuat data penilaian realisasi...');
+      showLoader('Memuat data penilaian realisasi...');
       let errMsg = '';
       try {
         await loadData(true, true);
       } catch (err) {
         errMsg = 'Gagal memuat data penilaian realisasi: ' + (err?.message || err);
       } finally {
-        evoHideLoader();
+        hideLoader();
       }
       if (errMsg) {
         await evoAlert(errMsg, 'warning');

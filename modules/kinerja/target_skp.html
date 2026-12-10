@@ -310,7 +310,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initTargetSkpModule() {
@@ -682,7 +682,7 @@
 
       state.isSaving = true;
       elBtnSave.disabled = true;
-      evoShowLoader(state.editId ? 'Menyimpan perubahan target...' : 'Menyimpan target SKP...');
+      showLoader(state.editId ? 'Menyimpan perubahan target...' : 'Menyimpan target SKP...');
       let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/kinerja/target-skp/save`, payload);
@@ -699,7 +699,7 @@
       } finally {
         state.isSaving = false;
         elBtnSave.disabled = false;
-        evoHideLoader();
+        hideLoader();
       }
 
       if (notice) {
@@ -727,7 +727,7 @@
       if (!confirmed) return;
 
       state.isDeleting = true;
-      evoShowLoader('Menghapus target SKP...');
+      showLoader('Menghapus target SKP...');
       let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/kinerja/target-skp/delete`, { id_targetskp: id });
@@ -742,7 +742,7 @@
         notice = { msg: 'Gagal menghapus: ' + (err?.message || err), type: 'warning' };
       } finally {
         state.isDeleting = false;
-        evoHideLoader();
+        hideLoader();
       }
 
       if (notice) {
@@ -760,7 +760,7 @@
     });
 
     (async () => {
-      evoShowLoader('Memuat master target SKP...');
+      showLoader('Memuat master target SKP...');
       let errMsg = '';
       try {
         await loadMaster();
@@ -768,7 +768,7 @@
       } catch (err) {
         errMsg = 'Gagal memuat master target SKP: ' + (err?.message || err);
       } finally {
-        evoHideLoader();
+        hideLoader();
       }
       if (errMsg) {
         await evoAlert(errMsg, 'warning');

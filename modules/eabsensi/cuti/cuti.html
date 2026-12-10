@@ -239,7 +239,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoEscHtml, evoShowLoader, evoHideLoader, evoAlert } from './assets/js/core/ui.js';
+  import { evoEscHtml, showLoader, hideLoader, evoAlert } from './assets/js/core/ui.js';
   import { loadSession, getCurrentUser } from './assets/js/core/helpers.js';
   import EvoSelector from './components/EvoSelector.js';
 
@@ -407,7 +407,7 @@
     const tbody = document.getElementById('tbody-cuti');
     tbody.innerHTML = `<tr><td colspan="12" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat riwayat pengajuan cuti...</td></tr>`;
 
-    evoShowLoader();
+    showLoader();
     try {
       let queryParam = keyword ? `?keyword=${encodeURIComponent(keyword)}` : '';
       const res = await httpGet(`${apiUrl}/pegawai/cuti${queryParam}`);
@@ -473,7 +473,7 @@
         </tr>
       `;
     } finally {
-      evoHideLoader();
+      hideLoader();
     }
   }
 
@@ -549,7 +549,7 @@
     submitBtn.disabled = true;
     submitBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Mengirim...`;
 
-    evoShowLoader();
+    showLoader();
     try {
       const res = await httpPost(`${apiUrl}/pegawai/cuti`, payload);
       if (res && (Number(res.code) === 200 || res.status === 'ok')) {
@@ -572,7 +572,7 @@
       console.error('Error saat mengirim pengajuan cuti:', err);
       await showMsgDialog('Peringatan', 'Terjadi kesalahan saat menyimpan pengajuan cuti.', 'warning');
     } finally {
-      evoHideLoader();
+      hideLoader();
       submitBtn.disabled = false;
       submitBtn.innerHTML = `<i class="fas fa-paper-plane me-1"></i> Ajukan Cuti`;
     }

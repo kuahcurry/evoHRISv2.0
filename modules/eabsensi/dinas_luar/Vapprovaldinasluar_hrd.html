@@ -307,7 +307,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoShowLoader, evoHideLoader, evoAlert, evoConfirm, evoEscHtml } from './assets/js/core/ui.js';
+  import { showLoader, hideLoader, evoAlert, evoConfirm, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
 
@@ -569,7 +569,7 @@
       `;
     }
 
-    evoShowLoader();
+    showLoader();
     try {
       const res = await httpGet(`${apiUrl}/pegawai/dinas-luar`);
       if (!res || Number(res.code) !== 200) {
@@ -592,7 +592,7 @@
         `;
       }
     } finally {
-      evoHideLoader();
+      hideLoader();
     }
   }
 
@@ -627,7 +627,7 @@
       btnApprove.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...';
     }
 
-    evoShowLoader();
+    showLoader();
     try {
       const payload = {
         id_dinasluar: selectedItem.id_dinasluar,
@@ -650,7 +650,7 @@
       console.error('Error approve dinas luar:', err);
       await showMsgDialog('Peringatan', 'Terjadi kesalahan saat memproses approval HRD: ' + (err.message || 'Error'), 'warning');
     } finally {
-      evoHideLoader();
+      hideLoader();
       if (btnApprove) {
         btnApprove.disabled = false;
         btnApprove.innerHTML = '<i class="fas fa-check-double me-1"></i>Setujui HRD';
@@ -665,7 +665,7 @@
       btnReject.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menolak...';
     }
 
-    evoShowLoader();
+    showLoader();
     try {
       const payload = {
         id_dinasluar: selectedItem.id_dinasluar,
@@ -684,7 +684,7 @@
       console.error('Error reject dinas luar:', err);
       await showMsgDialog('Peringatan', 'Terjadi kesalahan saat menolak dinas luar: ' + (err.message || 'Error'), 'warning');
     } finally {
-      evoHideLoader();
+      hideLoader();
       if (btnReject) {
         btnReject.disabled = false;
         btnReject.innerHTML = '<i class="fas fa-times me-1"></i>Tolak HRD';

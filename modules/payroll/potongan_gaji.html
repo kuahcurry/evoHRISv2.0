@@ -417,7 +417,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initPotonganGajiModule() {
@@ -812,7 +812,7 @@
 
       state.isSaving = true;
       elBtnSubmit.disabled = true;
-      evoShowLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan potongan gaji...');
+      showLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan potongan gaji...');
 
       let notice = null;
       try {
@@ -833,7 +833,7 @@
       } finally {
         state.isSaving = false;
         elBtnSubmit.disabled = false;
-        evoHideLoader();
+        hideLoader();
       }
 
       if (notice) {
@@ -860,7 +860,7 @@
       if (!confirmed) return;
 
       state.isDeleting = true;
-      evoShowLoader('Menghapus data potongan gaji...');
+      showLoader('Menghapus data potongan gaji...');
       let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/payroll/potongan-gaji/delete/${id}`, { id });
@@ -877,7 +877,7 @@
         notice = { msg: 'Gagal menghapus: ' + (err?.message || err), type: 'warning' };
       } finally {
         state.isDeleting = false;
-        evoHideLoader();
+        hideLoader();
       }
 
       if (notice) {
@@ -927,7 +927,7 @@
     });
 
     (async () => {
-      evoShowLoader('Memuat potongan gaji...');
+      showLoader('Memuat potongan gaji...');
       let errMsg = '';
       try {
         await loadMaster();
@@ -935,7 +935,7 @@
       } catch (err) {
         errMsg = 'Gagal memuat potongan gaji: ' + (err?.message || err);
       } finally {
-        evoHideLoader();
+        hideLoader();
       }
       if (errMsg) {
         await evoAlert(errMsg, 'warning');

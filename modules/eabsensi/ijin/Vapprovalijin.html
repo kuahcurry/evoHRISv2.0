@@ -164,7 +164,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoShowLoader, evoHideLoader, evoAlert, evoConfirm, evoEscHtml } from './assets/js/core/ui.js';
+  import { showLoader, hideLoader, evoAlert, evoConfirm, evoEscHtml } from './assets/js/core/ui.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -232,7 +232,7 @@
       </tr>
     `;
 
-    evoShowLoader();
+    showLoader();
     try {
       let url = `${apiUrl}/pegawai/ijin`;
       if (searchKeyword && searchKeyword.trim() !== '') {
@@ -357,7 +357,7 @@
         </tr>
       `;
     } finally {
-      evoHideLoader();
+      hideLoader();
     }
   }
 
@@ -370,7 +370,7 @@
     );
     if (!confirmed) return;
 
-    evoShowLoader();
+    showLoader();
     try {
       const res = await httpPost(`${apiUrl}/pegawai/cuti/action-hrd`, {
         kd_cuti: kdCuti,
@@ -388,7 +388,7 @@
       console.error('Error saat update approval ijin:', err);
       await showMsgDialog('Peringatan', 'Terjadi kesalahan saat memproses status approval.', 'warning');
     } finally {
-      evoHideLoader();
+      hideLoader();
     }
   }
 

@@ -366,7 +366,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoToast, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url) 
@@ -912,9 +912,9 @@
     if (!ok) return;
 
     try {
-      evoShowLoader();
+      showLoader();
       const res = await httpPost(`${apiUrl}/pegawai/kontrak/delete/${kdKontrak}`, { id: kdKontrak, KD_KONTRAK: kdKontrak });
-      evoHideLoader();
+      hideLoader();
       if (res && (res.code === 200 || res.status === true || res.status === 'ok')) {
         evoToast(res.message || 'Kontrak kerja berhasil dihapus', 'success');
         loadKontrakTable();
@@ -922,7 +922,7 @@
         evoAlert(res?.message || 'Gagal menghapus data kontrak', 'danger');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       evoAlert(`Terjadi kesalahan saat menghapus data: ${err.message}`, 'danger');
     }
   }
@@ -1000,9 +1000,9 @@
     }
 
     try {
-      evoShowLoader();
+      showLoader();
       const res = await httpPost(`${apiUrl}/pegawai/kontrak/save`, payload);
-      evoHideLoader();
+      hideLoader();
       if (res && (res.code === 200 || res.status === true || res.status === 'ok')) {
         evoToast(res.message || 'Kontrak kerja berhasil disimpan', 'success');
         resetForm();
@@ -1015,7 +1015,7 @@
         }
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       evoAlert(`Terjadi kesalahan: ${err.message}`, 'danger');
       if (statusEl) {
         statusEl.textContent = err.message;

@@ -420,7 +420,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost, httpPostFormData } from './assets/js/core/http.js';
-  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoToast, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url) 
@@ -756,7 +756,7 @@
     if (btnSave) btnSave.disabled = true;
 
     try {
-      evoShowLoader();
+      showLoader();
       const fileInput = document.querySelector('#catatan_file');
       let res;
       if (fileInput && fileInput.files && fileInput.files[0]) {
@@ -768,7 +768,7 @@
       } else {
         res = await httpPost(`${apiUrl}/pegawai/catatan/save`, payload);
       }
-      evoHideLoader();
+      hideLoader();
 
       if (res && (res.code === 200 || res.status === true || res.status === 'ok')) {
         evoToast(res.message || 'Data catatan berhasil disimpan', 'success');
@@ -778,7 +778,7 @@
         evoAlert(res?.message || 'Gagal menyimpan data catatan', 'danger');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       evoAlert(`Terjadi kesalahan: ${err.message}`, 'danger');
     } finally {
       if (btnSave) btnSave.disabled = false;
@@ -795,9 +795,9 @@
     if (!ok) return;
 
     try {
-      evoShowLoader();
+      showLoader();
       const res = await httpPost(`${apiUrl}/pegawai/catatan/delete`, { id: id, KD_CATATAN: id });
-      evoHideLoader();
+      hideLoader();
       if (res && (res.code === 200 || res.status === true || res.status === 'ok')) {
         evoToast(res.message || 'Data catatan berhasil dihapus', 'success');
         loadCatatanTable(true);
@@ -805,7 +805,7 @@
         evoAlert(res?.message || 'Gagal menghapus data catatan', 'danger');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       evoAlert(`Terjadi kesalahan: ${err.message}`, 'danger');
     }
   }

@@ -347,7 +347,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initKonfigHakAksesModule() {
@@ -379,7 +379,7 @@
     let expandedGroups = new Set();
     let searchQuery = '';
     let matrixSeq = 0;
-    const savingMenus = new Set();
+    const savingMenus = new Set();  
     const savingGroups = new Set();
 
     const selLevelUser = new EvoSelector('haLevelUser', { readonly: true });
@@ -456,7 +456,7 @@
         return;
       }
 
-      evoShowLoader('Memuat hak akses...');
+      showLoader('Memuat hak akses...');
       let errMsg = '';
       try {
         const resp = await httpGet(`${config.api_url}/konfigurasi/hak-akses/matrix/${encodeURIComponent(levelId)}`);
@@ -500,7 +500,7 @@
         errMsg = 'Gagal memuat data hak akses: ' + (err?.message || err);
       } finally {
         if (seq === matrixSeq) {
-          evoHideLoader();
+          hideLoader();
         }
       }
       if (errMsg) {

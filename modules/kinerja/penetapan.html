@@ -341,7 +341,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initPenetapanModule() {
@@ -626,7 +626,7 @@
       state.isSubmitting = true;
       elBtnBatal.disabled = true;
       elBtnKonfirmasi.disabled = true;
-      evoShowLoader(isApprove ? 'Mengonfirmasi target SKP...' : 'Membatalkan target SKP...');
+      showLoader(isApprove ? 'Mengonfirmasi target SKP...' : 'Membatalkan target SKP...');
       let notice = null;
       try {
         const payload = { ids, status };
@@ -650,7 +650,7 @@
         elBtnBatal.disabled = false;
         elBtnKonfirmasi.disabled = false;
         updateActionButtons();
-        evoHideLoader();
+        hideLoader();
       }
 
       if (notice) {
@@ -707,14 +707,14 @@
     elBtnBatal.addEventListener('click', () => submitApproval('2'));
 
     (async () => {
-      evoShowLoader('Memuat data penetapan target...');
+      showLoader('Memuat data penetapan target...');
       let errMsg = '';
       try {
         await loadData(true, true);
       } catch (err) {
         errMsg = 'Gagal memuat data penetapan target: ' + (err?.message || err);
       } finally {
-        evoHideLoader();
+        hideLoader();
       }
       if (errMsg) {
         await evoAlert(errMsg, 'warning');

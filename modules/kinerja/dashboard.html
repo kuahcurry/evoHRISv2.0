@@ -201,7 +201,7 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
-  import { evoAlert, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoAlert, showLoader, hideLoader } from './assets/js/core/ui.js';
 
   (function initDashboardModule() {
     delete window.kinerja_dashboard;
@@ -231,7 +231,7 @@
     async function loadDashboard() {
       elRefresh.disabled = true;
       elRefresh.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memuat...';
-      evoShowLoader('Memuat dashboard eKinerja...');
+      showLoader('Memuat dashboard eKinerja...');
       elTarget.innerHTML = '<span class="dsh-stat-loading"></span>';
       elRealisasi.innerHTML = '<span class="dsh-stat-loading"></span>';
       elCapaianTarget.innerHTML = '<span class="dsh-stat-loading"></span>';
@@ -270,7 +270,7 @@
         if (elUpdated) elUpdated.textContent = 'Gagal memuat data dashboard. Silakan coba lagi.';
         errMsg = err?.message || 'Gagal memuat data dashboard eKinerja.';
       } finally {
-        evoHideLoader();
+        hideLoader();
         elRefresh.disabled = false;
         elRefresh.innerHTML = '<i class="fas fa-sync-alt"></i> Muat Ulang';
       }

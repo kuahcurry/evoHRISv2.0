@@ -175,7 +175,7 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
-  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initResumePayrollModule() {
@@ -283,7 +283,7 @@
       state.isLoading = true;
       fillSelect('rpBulan', BULAN_OPTIONS);
       populateYears();
-      evoShowLoader('Memuat resume payroll...');
+      showLoader('Memuat resume payroll...');
       let warnMsg = '';
       try {
         const res = await httpGet(`${config.api_url}/payroll/resume-payroll`, { meta_only: 1 });
@@ -297,7 +297,7 @@
         warnMsg = 'Gagal memuat daftar tahun resume payroll: ' + (err?.message || err);
       } finally {
         state.isLoading = false;
-        evoHideLoader();
+        hideLoader();
       }
       if (warnMsg) {
         await evoAlert(warnMsg, 'warning');

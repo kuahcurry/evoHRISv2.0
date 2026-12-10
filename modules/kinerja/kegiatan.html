@@ -270,7 +270,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initProgramKerjaModule() {
@@ -501,7 +501,7 @@
 
       state.isSaving = true;
       elBtnSimpan.disabled = true;
-      evoShowLoader(state.editId ? 'Menyimpan perubahan...' : 'Menambahkan program kerja...');
+      showLoader(state.editId ? 'Menyimpan perubahan...' : 'Menambahkan program kerja...');
       let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/kinerja/program-kerja/save`, payload);
@@ -518,7 +518,7 @@
       } finally {
         state.isSaving = false;
         elBtnSimpan.disabled = false;
-        evoHideLoader();
+        hideLoader();
       }
 
       if (notice) {
@@ -545,7 +545,7 @@
       if (!confirmed) return;
 
       state.isDeleting = true;
-      evoShowLoader('Menghapus program kerja...');
+      showLoader('Menghapus program kerja...');
       let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/kinerja/program-kerja/delete`, { ID_KGT: id });
@@ -560,7 +560,7 @@
         notice = { msg: 'Gagal menghapus: ' + (err?.message || err), type: 'warning' };
       } finally {
         state.isDeleting = false;
-        evoHideLoader();
+        hideLoader();
       }
 
       if (notice) {
@@ -578,7 +578,7 @@
     });
 
     (async () => {
-      evoShowLoader('Memuat master program kerja...');
+      showLoader('Memuat master program kerja...');
       let errMsg = '';
       try {
         await loadMaster();
@@ -586,7 +586,7 @@
       } catch (err) {
         errMsg = 'Gagal memuat master program kerja: ' + (err?.message || err);
       } finally {
-        evoHideLoader();
+        hideLoader();
       }
       if (errMsg) {
         await evoAlert(errMsg, 'warning');

@@ -290,7 +290,7 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
-  import { evoShowLoader, evoHideLoader, evoAlert, evoEscHtml } from './assets/js/core/ui.js';
+  import { showLoader, hideLoader, evoAlert, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
 
@@ -380,7 +380,7 @@
     const tahun = selTahun.value || '';
     const bulan = selBulan.value || '';
 
-    evoShowLoader();
+    showLoader();
     try {
       const queryParams = new URLSearchParams();
       if (searchUnit) queryParams.append('search', searchUnit);
@@ -401,7 +401,7 @@
       console.error(err);
       tbody.innerHTML = `<tr><td colspan="22" class="text-center py-4 text-danger">Gagal menghubungi server backend.</td></tr>`;
     } finally {
-      evoHideLoader();
+      hideLoader();
     }
   }
 

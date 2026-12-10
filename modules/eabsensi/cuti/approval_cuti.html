@@ -139,7 +139,7 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
-  import { evoEscHtml, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoEscHtml, showLoader, hideLoader } from './assets/js/core/ui.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -153,7 +153,7 @@
     if (!tbody) return;
     tbody.innerHTML = `<tr><td colspan="11" class="text-center py-5 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data cuti dari sistem...</td></tr>`;
 
-    evoShowLoader();
+    showLoader();
     try {
       let queryParam = keyword ? `?keyword=${encodeURIComponent(keyword)}` : '';
       const res = await httpGet(`${apiUrl}/pegawai/cuti${queryParam}`);
@@ -168,7 +168,7 @@
       console.error(err);
       tbody.innerHTML = `<tr><td colspan="11" class="text-center py-4 text-danger">Gagal memuat data cuti dari server.</td></tr>`;
     } finally {
-      evoHideLoader();
+      hideLoader();
     }
   }
 

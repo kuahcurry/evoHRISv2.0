@@ -360,7 +360,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoToast, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url) 
@@ -825,9 +825,9 @@
         if (!konfirmasi) return;
 
         try {
-          evoShowLoader();
+          showLoader();
           const res = await httpPost(`${apiUrl}/pegawai/promosi/delete/${id}`, { id });
-          evoHideLoader();
+          hideLoader();
           if (res && (res.code === 200 || res.status === 'ok')) {
             evoToast('Data promosi berhasil dihapus!', 'success');
             loadData(true);
@@ -835,7 +835,7 @@
             evoAlert(res?.message || 'Gagal menghapus data promosi.', 'danger');
           }
         } catch (e) {
-          evoHideLoader();
+          hideLoader();
           console.error('Error delete promosi:', e);
           evoAlert('Terjadi kesalahan saat menghapus data promosi.', 'danger');
         }
@@ -980,9 +980,9 @@
     if (statusEl) statusEl.textContent = 'Menyimpan data promosi ke server...';
 
     try {
-      evoShowLoader();
+      showLoader();
       const res = await httpPost(`${apiUrl}/pegawai/promosi/save`, payload);
-      evoHideLoader();
+      hideLoader();
       if (res && (res.code === 200 || res.status === 'ok')) {
         evoToast('Data promosi berhasil disimpan!', 'success');
         resetForm();
@@ -991,7 +991,7 @@
         evoAlert(res?.message || 'Gagal menyimpan data promosi.', 'danger');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       console.error('Error saat simpan promosi:', err);
       evoAlert('Terjadi kesalahan koneksi saat menyimpan promosi.', 'danger');
     } finally {

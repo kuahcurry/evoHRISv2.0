@@ -58,7 +58,7 @@
 <script type="module">
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import EvoPopup from './components/EvoPopup.js';
-  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoToast, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -71,7 +71,7 @@
     const tableBody = document.getElementById('table-ekselon');
     if (!tableBody) return;
     tableBody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data Ekselon...</td></tr>';
-    if (useLoader) evoShowLoader('Memuat data Ekselon...');
+    if (useLoader) showLoader('Memuat data Ekselon...');
 
     try {
       const res = await httpGet(`${apiUrl}/master/ekselon`);
@@ -88,7 +88,7 @@
       console.error(err);
       tableBody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-danger">Gagal memuat data dari server.</td></tr>';
     } finally {
-      if (useLoader) evoHideLoader();
+      if (useLoader) hideLoader();
     }
   }
 
@@ -188,13 +188,13 @@
       return;
     }
 
-    evoShowLoader('Menyimpan data Ekselon...');
+    showLoader('Menyimpan data Ekselon...');
     try {
       const res = await httpPost(`${apiUrl}/master/ekselon/save`, {
         KD_EKSELON: pkVal,
         EKSELON: displayVal.toUpperCase()
       });
-      evoHideLoader();
+      hideLoader();
       if (res && res.code === 200) {
         formPopup.close();
         evoToast('Data Ekselon berhasil disimpan.', 'success');
@@ -203,7 +203,7 @@
         await evoAlert(res?.data?.message || res?.message || 'Gagal menyimpan data.', 'warning');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       console.error(err);
       await evoAlert('Terjadi kesalahan saat menghubungi server.', 'warning');
     }
@@ -216,10 +216,10 @@
     });
     if (!ok) return;
 
-    evoShowLoader('Menghapus data Ekselon...');
+    showLoader('Menghapus data Ekselon...');
     try {
       const res = await httpPost(`${apiUrl}/master/ekselon/delete`, { id });
-      evoHideLoader();
+      hideLoader();
       if (res && res.code === 200) {
         evoToast('Data Ekselon berhasil dihapus.', 'success');
         await loadData(false);
@@ -227,7 +227,7 @@
         await evoAlert(res?.data?.message || res?.message || 'Gagal menghapus data.', 'warning');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       console.error(err);
       await evoAlert('Terjadi kesalahan saat menghapus data.', 'warning');
     }

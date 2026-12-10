@@ -113,7 +113,7 @@
 
 <script type="module">
   import { httpGet } from './assets/js/core/http.js';
-  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml, evoExportExcel } from './assets/js/core/ui.js';
+  import { evoAlert, showLoader, hideLoader, evoEscHtml, evoExportExcel } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
@@ -158,9 +158,9 @@
   async function loadData() {
     const tahun = document.getElementById('filter-tahun-tor')?.value || curYear;
     try {
-      evoShowLoader();
+      showLoader();
       const res = await httpGet(`${apiUrl}/pegawai/laporan/turnover`, { tahun });
-      evoHideLoader();
+      hideLoader();
 
       if (res && res.code === 200 && res.data) {
         const d = res.data;
@@ -187,7 +187,7 @@
         evoAlert(res?.message || 'Gagal memuat laporan Turn Over Rate.', 'warning');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       resetMetrics();
       currentRows = [];
       renderTable();

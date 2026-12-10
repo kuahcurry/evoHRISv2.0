@@ -104,7 +104,7 @@
 
 <script type="module">
   import { httpPostFormData } from './assets/js/core/http.js';
-  import { evoAlert, evoToast, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoToast, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -234,9 +234,9 @@
         }
 
         try {
-          evoShowLoader();
+          showLoader();
           const res = await httpPostFormData(`${apiUrl}/cPegawai/import_excel`, formData);
-          evoHideLoader();
+          hideLoader();
 
           if (btnSubmit) {
             btnSubmit.disabled = false;
@@ -321,7 +321,7 @@
             }
           }
         } catch (err) {
-          evoHideLoader();
+          hideLoader();
           console.error('Error saat upload berkas excel:', err);
           if (btnSubmit) {
             btnSubmit.disabled = false;

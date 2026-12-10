@@ -268,7 +268,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initPenilaianPerilakuModule() {
@@ -502,7 +502,7 @@
 
       state.isSaving = true;
       elBtnSimpan.disabled = true;
-      evoShowLoader('Menyimpan nilai perilaku...');
+      showLoader('Menyimpan nilai perilaku...');
       let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/kinerja/penilaian/perilaku/save`, {
@@ -521,7 +521,7 @@
       } finally {
         state.isSaving = false;
         elBtnSimpan.disabled = false;
-        evoHideLoader();
+        hideLoader();
       }
 
       if (notice) {
@@ -559,14 +559,14 @@
     });
 
     (async () => {
-      evoShowLoader('Memuat master penilaian perilaku...');
+      showLoader('Memuat master penilaian perilaku...');
       let errMsg = '';
       try {
         await loadMaster(true);
       } catch (err) {
         errMsg = 'Gagal memuat data penilaian perilaku: ' + (err?.message || err);
       } finally {
-        evoHideLoader();
+        hideLoader();
       }
       if (errMsg) {
         await evoAlert(errMsg, 'warning');

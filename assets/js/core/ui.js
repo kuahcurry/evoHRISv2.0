@@ -19,7 +19,7 @@ export const evoEscHtml = (str) => {
 /**
  * Shows the shared EvoLoader modal, delegating to main.html global helper when present.
  */
-export const evoShowLoader = (label = 'Memuat data...') => {
+export const showLoader = (label = 'Memuat data...') => {
   if (typeof window.showLoader === 'function') {
     window.showLoader(label);
     return;
@@ -33,7 +33,7 @@ export const evoShowLoader = (label = 'Memuat data...') => {
 /**
  * Hides the shared EvoLoader modal.
  */
-export const evoHideLoader = () => {
+export const hideLoader = () => {
   if (typeof window.hideLoader === 'function') {
     window.hideLoader();
   }
@@ -41,6 +41,11 @@ export const evoHideLoader = () => {
     sharedLoader.hide();
   }
 };
+
+export const evoShowLoader = showLoader;
+export const evoHideLoader = hideLoader;
+export const ShowLoader = showLoader;
+export const HideLoader = hideLoader;
 
 const normalizePopupArgs = (title, isHtml) => {
   if (typeof title === 'boolean') {

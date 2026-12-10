@@ -180,7 +180,7 @@
   import { httpGet } from './assets/js/core/http.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
-  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
 
   const apiBase = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -191,8 +191,8 @@
   (async function initMonitoringTukarShiftModule() {
     const localPopup = new EvoPopup('monLocalPopup');
 
-    const startLoader = (label = 'Memuat data monitoring...') => evoShowLoader(label);
-    const stopLoader = () => evoHideLoader();
+    const startLoader = (label = 'Memuat data monitoring...') => showLoader(label);
+    const stopLoader = () => hideLoader();
     const showMsg = (label, type = 'warning') => evoAlert(label, type);
     const esc = evoEscHtml;
 

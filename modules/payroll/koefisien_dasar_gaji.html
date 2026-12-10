@@ -347,7 +347,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
 
   (function initKoefisienDasarGajiModule() {
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
@@ -553,7 +553,7 @@
       state.isSaving = true;
       elBtnSubmit.disabled = true;
       const isEdit = state.editId > 0;
-      evoShowLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan data...');
+      showLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan data...');
 
       let notice = null;
       try {
@@ -579,7 +579,7 @@
       } finally {
         state.isSaving = false;
         elBtnSubmit.disabled = false;
-        evoHideLoader();
+        hideLoader();
       }
 
       if (notice) {
@@ -606,7 +606,7 @@
       if (!confirmed) return;
 
       state.isDeleting = true;
-      evoShowLoader('Menghapus koefisien dasar gaji...');
+      showLoader('Menghapus koefisien dasar gaji...');
       let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/payroll/koefisien-dasar-gaji/delete/${id}`, { id });
@@ -621,7 +621,7 @@
         notice = { msg: 'Gagal menghapus: ' + (err?.message || err), type: 'warning' };
       } finally {
         state.isDeleting = false;
-        evoHideLoader();
+        hideLoader();
       }
 
       if (notice) {
@@ -657,14 +657,14 @@
     });
 
     (async () => {
-      evoShowLoader('Memuat koefisien dasar gaji...');
+      showLoader('Memuat koefisien dasar gaji...');
       let errMsg = '';
       try {
         await loadData(true, true);
       } catch (err) {
         errMsg = 'Gagal memuat koefisien dasar gaji: ' + (err?.message || err);
       } finally {
-        evoHideLoader();
+        hideLoader();
       }
       if (errMsg) {
         await evoAlert(errMsg, 'warning');

@@ -136,7 +136,7 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
-  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml, evoExportExcel } from './assets/js/core/ui.js';
+  import { evoAlert, showLoader, hideLoader, evoEscHtml, evoExportExcel } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
@@ -159,9 +159,9 @@
     const search = (document.getElementById('filter-search')?.value || '').trim();
 
     try {
-      evoShowLoader();
+      showLoader();
       const res = await httpGet(`${apiUrl}/pegawai/laporan/in-out`, { tahun, status, search });
-      evoHideLoader();
+      hideLoader();
 
       if (res && res.code === 200 && res.data) {
         const d = res.data;
@@ -181,7 +181,7 @@
         evoAlert(res?.message || 'Gagal memuat laporan Data In/Out.', 'warning');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       console.error('Error load laporan in-out:', err);
       evoAlert('Terjadi kesalahan saat menghubungi server.', 'danger');
     }

@@ -620,7 +620,7 @@
 
 <script type="module">
   import { httpGet, httpPostFormData } from './assets/js/core/http.js';
-  import { evoAlert, evoToast, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoAlert, evoToast, showLoader, hideLoader } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
@@ -1392,9 +1392,9 @@
     if (fileKel) formData.append('file_keluarga', fileKel);
 
     try {
-      evoShowLoader();
+      showLoader();
       const res = await httpPostFormData(`${apiUrl}/cPegawai/save_data`, formData);
-      evoHideLoader();
+      hideLoader();
 
       if (btnSimpan) {
         btnSimpan.disabled = false;
@@ -1413,7 +1413,7 @@
         evoAlert(String(errMsg), 'danger');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       console.error('Error saat simpan pegawai:', err);
       if (btnSimpan) {
         btnSimpan.disabled = false;

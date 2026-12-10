@@ -287,7 +287,7 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
-  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initLaporanSkpModule() {
@@ -573,14 +573,14 @@
     fillSelect(elPegawai, [], '--Pilih Pegawai--');
 
     (async () => {
-      evoShowLoader('Memuat laporan SKP...');
+      showLoader('Memuat laporan SKP...');
       let errMsg = '';
       try {
         await loadData(true, true);
       } catch (err) {
         errMsg = 'Gagal memuat laporan SKP: ' + (err?.message || err);
       } finally {
-        evoHideLoader();
+        hideLoader();
       }
       if (errMsg) {
         await evoAlert(errMsg, 'warning');

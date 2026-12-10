@@ -272,7 +272,7 @@
   import EvoLoader from './components/EvoLoader.js';
   import EvoDialog from './components/EvoDialog.js';
   import EvoPopup from './components/EvoPopup.js';
-  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoAlert, evoConfirm, showLoader, hideLoader } from './assets/js/core/ui.js';
 
   const apiBase = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -292,8 +292,8 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
-    const startLoader = (label = 'Memuat data...') => evoShowLoader(label);
-    const stopLoader = () => evoHideLoader();
+    const startLoader = (label = 'Memuat data...') => showLoader(label);
+    const stopLoader = () => hideLoader();
     const showMsg = (label, type = 'warning') => evoAlert(label, type);
     const showConfirm = async (label) => {
       const ok = await evoConfirm(label, { confirmLabel: 'Ya, Hapus', confirmClass: 'btn-danger' });

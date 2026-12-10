@@ -316,7 +316,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoPopup from './components/EvoPopup.js';
   import EvoSelector from './components/EvoSelector.js';
 
@@ -504,7 +504,7 @@
     async function loadData(resetPage = false) {
       const seq = ++loadSeq;
       state.isLoading = true;
-      evoShowLoader('Memuat data user...');
+      showLoader('Memuat data user...');
 
       try {
         const res = await httpGet(`${config.api_url}/konfigurasi/users/list`);
@@ -525,7 +525,7 @@
       } finally {
         if (seq === loadSeq) {
           state.isLoading = false;
-          evoHideLoader();
+          hideLoader();
         }
       }
     }
@@ -550,7 +550,7 @@
       if (!confirmed) return;
 
       state.isToggling = true;
-      evoShowLoader('Memperbarui status user...');
+      showLoader('Memperbarui status user...');
       let alertMsg = '';
       let alertType = 'success';
       try {
@@ -571,7 +571,7 @@
         alertType = 'warning';
       } finally {
         state.isToggling = false;
-        evoHideLoader();
+        hideLoader();
       }
       if (alertMsg) {
         await evoAlert(alertMsg, alertType);
@@ -594,7 +594,7 @@
       if (!confirmed) return;
 
       state.isDeleting = true;
-      evoShowLoader('Menghapus user...');
+      showLoader('Menghapus user...');
       let alertMsg = '';
       let alertType = 'success';
       try {
@@ -612,7 +612,7 @@
         alertType = 'warning';
       } finally {
         state.isDeleting = false;
-        evoHideLoader();
+        hideLoader();
       }
       if (alertMsg) {
         await evoAlert(alertMsg, alertType);
@@ -751,7 +751,7 @@
       }
 
       state.isSaving = true;
-      evoShowLoader('Menyimpan perubahan user...');
+      showLoader('Menyimpan perubahan user...');
       let alertMsg = '';
       let alertType = 'success';
       try {
@@ -771,7 +771,7 @@
         alertType = 'warning';
       } finally {
         state.isSaving = false;
-        evoHideLoader();
+        hideLoader();
       }
       if (alertMsg) {
         await evoAlert(alertMsg, alertType);

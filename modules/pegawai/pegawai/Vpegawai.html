@@ -251,7 +251,7 @@
 
 <script type="module">
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoToast, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoPopup from './components/EvoPopup.js';
   import EvoSelector from './components/EvoSelector.js';
 
@@ -630,9 +630,9 @@
   async function bukaCetakRiwayat(id) {
     if (!id) return;
     try {
-      evoShowLoader();
+      showLoader();
       const rs = await httpPost(`${apiUrl}/cTambahPegawai/print/${id}`, { id: id });
-      evoHideLoader();
+      hideLoader();
       if (rs && rs.code === 200 && rs.data && rs.data.length > 0 && rs.data[0].file) {
         let fileUrl = rs.data[0].file;
         try {
@@ -646,7 +646,7 @@
         evoAlert(msg, 'warning');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       console.error('Error saat mencetak riwayat:', err);
       window.open(`${apiUrl}/cTambahPegawai/print/${id}`, '_blank');
     }
@@ -662,12 +662,12 @@
     if (!confirmResult) return;
 
     try {
-      evoShowLoader();
+      showLoader();
       const res = await httpPost(`${apiUrl}/cPegawai/delete_data`, {
         mode: 'pegawai',
         id: id
       });
-      evoHideLoader();
+      hideLoader();
       if (res && res.code === 200) {
         evoToast('Data pegawai berhasil dihapus.', 'success');
         loadData(state.page);
@@ -675,7 +675,7 @@
         evoAlert(res?.data?.message || 'Gagal menghapus data pegawai.', 'danger');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       console.error('Error delete pegawai:', err);
       evoAlert('Terjadi kesalahan saat menghapus data pegawai.', 'danger');
     }
@@ -683,7 +683,7 @@
 
   async function exportExcel() {
     try {
-      evoShowLoader();
+      showLoader();
 
       const params = {
         page: 1,
@@ -695,7 +695,7 @@
       };
 
       const res = await httpGet(`${apiUrl}/cTambahPegawai/index`, params);
-      evoHideLoader();
+      hideLoader();
 
       const rows = res?.data?.data || [];
 
@@ -836,7 +836,7 @@
 
       evoToast(`Berhasil mengunduh ${rows.length} data pegawai ke dalam format Excel.`, 'success');
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       console.error('Error saat ekspor Excel data pegawai:', err);
       evoAlert('Terjadi kesalahan saat mengekspor data ke Excel.', 'danger');
     }

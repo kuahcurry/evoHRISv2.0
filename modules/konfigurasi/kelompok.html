@@ -398,7 +398,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
 
   (function initKonfigKelompokModule() {
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
@@ -551,7 +551,7 @@
     async function loadData(resetPage = false) {
       const seq = ++loadSeq;
       state.isLoading = true;
-      evoShowLoader('Memuat data kelompok...');
+      showLoader('Memuat data kelompok...');
 
       try {
         const res = await httpGet(`${config.api_url}/konfigurasi/kelompok/list`);
@@ -572,7 +572,7 @@
       } finally {
         if (seq === loadSeq) {
           state.isLoading = false;
-          evoHideLoader();
+          hideLoader();
         }
       }
     }
@@ -597,7 +597,7 @@
 
       state.isSaving = true;
       elBtnSubmit.disabled = true;
-      evoShowLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan kelompok...');
+      showLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan kelompok...');
 
       let alertMsg = '';
       let alertType = 'success';
@@ -618,7 +618,7 @@
       } finally {
         state.isSaving = false;
         elBtnSubmit.disabled = false;
-        evoHideLoader();
+        hideLoader();
       }
       if (alertMsg) {
         await evoAlert(alertMsg, alertType);
@@ -642,7 +642,7 @@
       if (!confirmed) return;
 
       state.isDeleting = true;
-      evoShowLoader('Menghapus data kelompok...');
+      showLoader('Menghapus data kelompok...');
       let alertMsg = '';
       let alertType = 'success';
       try {
@@ -661,7 +661,7 @@
         alertType = 'warning';
       } finally {
         state.isDeleting = false;
-        evoHideLoader();
+        hideLoader();
       }
       if (alertMsg) {
         await evoAlert(alertMsg, alertType);

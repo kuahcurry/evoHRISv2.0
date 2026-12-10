@@ -548,7 +548,7 @@
 
 <script type="module">
   import { httpGet } from './assets/js/core/http.js';
-  import { evoAlert, evoEscHtml, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoAlert, evoEscHtml, showLoader, hideLoader } from './assets/js/core/ui.js';
   import { saveSession } from './assets/js/core/helpers.js';
   import EvoPopup from './components/EvoPopup.js';
   import EvoTabs from './components/EvoTabs.js';
@@ -734,7 +734,7 @@
     const btnRefresh = document.getElementById('btn-refresh-dash');
     if (btnRefresh) btnRefresh.disabled = true;
 
-    evoShowLoader('Memuat data dashboard...');
+    showLoader('Memuat data dashboard...');
     let errMsg = '';
     try {
       const res = await httpGet(`${apiUrl}/dashboard/all`);
@@ -764,7 +764,7 @@
     } finally {
       isLoadingDash = false;
       if (btnRefresh) btnRefresh.disabled = false;
-      evoHideLoader();
+      hideLoader();
     }
 
     if (errMsg && seq === dashLoadSeq) {

@@ -324,7 +324,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initRealisasiModule() {
@@ -666,7 +666,7 @@
 
       state.isSaving = true;
       elBtnProses.disabled = true;
-      evoShowLoader('Memproses realisasi SKP...');
+      showLoader('Memproses realisasi SKP...');
       let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/kinerja/realisasi-skp/save`, { rows });
@@ -686,7 +686,7 @@
       } finally {
         state.isSaving = false;
         elBtnProses.disabled = false;
-        evoHideLoader();
+        hideLoader();
       }
 
       if (notice) {
@@ -695,14 +695,14 @@
     });
 
     (async () => {
-      evoShowLoader('Memuat data realisasi SKP...');
+      showLoader('Memuat data realisasi SKP...');
       let errMsg = '';
       try {
         await loadData(true, true);
       } catch (err) {
         errMsg = 'Gagal memuat data realisasi SKP: ' + (err?.message || err);
       } finally {
-        evoHideLoader();
+        hideLoader();
       }
       if (errMsg) {
         await evoAlert(errMsg, 'warning');

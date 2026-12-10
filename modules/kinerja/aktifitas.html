@@ -336,7 +336,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initAktivitasModule() {
@@ -755,7 +755,7 @@
 
       state.isSaving = true;
       elBtnSimpan.disabled = true;
-      evoShowLoader('Menyimpan aktivitas...');
+      showLoader('Menyimpan aktivitas...');
       let notice = null;
       try {
         const res = await httpPost(`${config.api_url}/kinerja/aktifitas/save`, payload);
@@ -772,7 +772,7 @@
       } finally {
         state.isSaving = false;
         elBtnSimpan.disabled = false;
-        evoHideLoader();
+        hideLoader();
       }
 
       if (notice) {
@@ -793,7 +793,7 @@
     });
 
     (async () => {
-      evoShowLoader('Memuat data aktifitas...');
+      showLoader('Memuat data aktifitas...');
       let errMsg = '';
       try {
         await loadMaster();
@@ -801,7 +801,7 @@
       } catch (err) {
         errMsg = 'Gagal memuat data aktifitas: ' + (err?.message || err);
       } finally {
-        evoHideLoader();
+        hideLoader();
       }
       if (errMsg) {
         await evoAlert(errMsg, 'warning');

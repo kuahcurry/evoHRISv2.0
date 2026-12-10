@@ -450,7 +450,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initKonfigStandarisasiModule() {
@@ -687,7 +687,7 @@
     async function loadData(resetPage = false) {
       const seq = ++loadSeq;
       state.isLoading = true;
-      evoShowLoader('Memuat data standarisasi...');
+      showLoader('Memuat data standarisasi...');
 
       try {
         const res = await httpGet(`${config.api_url}/konfigurasi/standarisasi/list`);
@@ -708,7 +708,7 @@
       } finally {
         if (seq === loadSeq) {
           state.isLoading = false;
-          evoHideLoader();
+          hideLoader();
         }
       }
     }
@@ -759,7 +759,7 @@
 
       state.isSaving = true;
       elBtnSubmit.disabled = true;
-      evoShowLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan standarisasi...');
+      showLoader(isEdit ? 'Menyimpan perubahan...' : 'Menambahkan standarisasi...');
 
       let alertMsg = '';
       let alertType = 'success';
@@ -780,7 +780,7 @@
       } finally {
         state.isSaving = false;
         elBtnSubmit.disabled = false;
-        evoHideLoader();
+        hideLoader();
       }
       if (alertMsg) {
         await evoAlert(alertMsg, alertType);
@@ -804,7 +804,7 @@
       if (!confirmed) return;
 
       state.isDeleting = true;
-      evoShowLoader('Menghapus data standarisasi...');
+      showLoader('Menghapus data standarisasi...');
       let alertMsg = '';
       let alertType = 'success';
       try {
@@ -823,7 +823,7 @@
         alertType = 'warning';
       } finally {
         state.isDeleting = false;
-        evoHideLoader();
+        hideLoader();
       }
       if (alertMsg) {
         await evoAlert(alertMsg, alertType);

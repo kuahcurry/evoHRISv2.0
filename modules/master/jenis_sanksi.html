@@ -58,7 +58,7 @@
 <script type="module">
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import EvoPopup from './components/EvoPopup.js';
-  import { evoAlert, evoToast, evoConfirm, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoToast, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -71,7 +71,7 @@
     const tableBody = document.getElementById('table-jenis_sanksi');
     if (!tableBody) return;
     tableBody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data Jenis Sanksi...</td></tr>';
-    if (useLoader) evoShowLoader('Memuat data Jenis Sanksi...');
+    if (useLoader) showLoader('Memuat data Jenis Sanksi...');
 
     try {
       const res = await httpGet(`${apiUrl}/master/jenis_sanksi`);
@@ -88,7 +88,7 @@
       console.error(err);
       tableBody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-danger">Gagal memuat data dari server.</td></tr>';
     } finally {
-      if (useLoader) evoHideLoader();
+      if (useLoader) hideLoader();
     }
   }
 
@@ -179,13 +179,13 @@
       return;
     }
 
-    evoShowLoader('Menyimpan data Jenis Sanksi...');
+    showLoader('Menyimpan data Jenis Sanksi...');
     try {
       const res = await httpPost(`${apiUrl}/master/jenis_sanksi/save`, {
         KD_JENIS_SANKSI: pkVal,
         JENIS_SANKSI: displayVal.toUpperCase()
       });
-      evoHideLoader();
+      hideLoader();
       if (res && res.code === 200) {
         formPopup.close();
         evoToast('Data Jenis Sanksi berhasil disimpan.', 'success');
@@ -194,7 +194,7 @@
         await evoAlert(res?.data?.message || res?.message || 'Gagal menyimpan data.', 'warning');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       console.error(err);
       await evoAlert('Terjadi kesalahan saat menghubungi server.', 'warning');
     }
@@ -207,10 +207,10 @@
     });
     if (!ok) return;
 
-    evoShowLoader('Menghapus data Jenis Sanksi...');
+    showLoader('Menghapus data Jenis Sanksi...');
     try {
       const res = await httpPost(`${apiUrl}/master/jenis_sanksi/delete`, { id });
-      evoHideLoader();
+      hideLoader();
       if (res && res.code === 200) {
         evoToast('Data Jenis Sanksi berhasil dihapus.', 'success');
         await loadData(false);
@@ -218,7 +218,7 @@
         await evoAlert(res?.data?.message || res?.message || 'Gagal menghapus data.', 'warning');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       console.error(err);
       await evoAlert('Terjadi kesalahan saat menghapus data.', 'warning');
     }

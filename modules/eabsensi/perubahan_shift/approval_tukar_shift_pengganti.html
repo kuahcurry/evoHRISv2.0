@@ -169,7 +169,7 @@
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
-  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoAlert, evoConfirm, showLoader, hideLoader } from './assets/js/core/ui.js';
 
   const apiBase = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -180,8 +180,8 @@
   (async function initApprovalPenggantiModule() {
     const localPopup = new EvoPopup('atspLocalPopup');
 
-    const startLoader = (label = 'Memproses konfirmasi...') => evoShowLoader(label);
-    const stopLoader = () => evoHideLoader();
+    const startLoader = (label = 'Memproses konfirmasi...') => showLoader(label);
+    const stopLoader = () => hideLoader();
     const showMsg = (label, type = 'info') => evoAlert(label, type);
     const escHtml = (str) => String(str ?? '')
       .replace(/&/g, '&amp;')

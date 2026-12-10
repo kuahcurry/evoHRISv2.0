@@ -201,7 +201,7 @@
 
 <script type="module" defer>
   import { httpGet, httpGetBlob } from './assets/js/core/http.js';
-  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
 
   (function initProfilModule() {
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.
@@ -381,14 +381,14 @@
     elBtnExcel.addEventListener('click', exportExcel);
 
     (async () => {
-      evoShowLoader('Memuat laporan buku tanah...');
+      showLoader('Memuat laporan buku tanah...');
       let errMsg = '';
       try {
         await loadData();
       } catch (err) {
         errMsg = 'Gagal memuat laporan buku tanah: ' + (err?.message || err);
       } finally {
-        evoHideLoader();
+        hideLoader();
       }
       if (errMsg) {
         await evoAlert(errMsg, 'warning');

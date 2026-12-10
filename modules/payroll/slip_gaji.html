@@ -232,7 +232,7 @@
 
 <script type="module" defer>
   import { httpGet } from './assets/js/core/http.js';
-  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   (function initSlipGajiModule() {
@@ -376,7 +376,7 @@
       state.isLoading = true;
       fillSelect('sgBulan', BULAN_OPTIONS);
       populateYears();
-      evoShowLoader('Memuat data master slip gaji...');
+      showLoader('Memuat data master slip gaji...');
       let warnMsg = '';
       try {
         const [resMaster, resSlipMaster] = await Promise.all([
@@ -410,7 +410,7 @@
         warnMsg = 'Gagal memuat data master: ' + (err?.message || err);
       } finally {
         state.isLoading = false;
-        evoHideLoader();
+        hideLoader();
       }
       if (warnMsg) {
         await evoAlert(warnMsg, 'warning');
@@ -420,7 +420,7 @@
     // Bagian changed -> filter Pegawai
     elBagian.addEventListener('change', async () => {
       const activeSeq = pegawaiSeq + 1;
-      evoShowLoader('Memfilter pegawai...');
+      showLoader('Memfilter pegawai...');
       let errMsg = '';
       try {
         await loadPegawaiOptions(elBagian.value || '');
@@ -430,7 +430,7 @@
         }
       } finally {
         if (pegawaiSeq === activeSeq) {
-          evoHideLoader();
+          hideLoader();
         }
       }
       if (errMsg) {

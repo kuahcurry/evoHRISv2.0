@@ -184,7 +184,7 @@
   import { httpGet, httpPost } from './assets/js/core/http.js';
   import EvoSelector from './components/EvoSelector.js';
   import EvoPopup from './components/EvoPopup.js';
-  import { evoAlert, evoConfirm, evoShowLoader, evoHideLoader } from './assets/js/core/ui.js';
+  import { evoAlert, evoConfirm, showLoader, hideLoader } from './assets/js/core/ui.js';
 
   const apiBase = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url
@@ -202,8 +202,8 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
-    const startLoader = (label = 'Memproses approval...') => evoShowLoader(label);
-    const stopLoader = () => evoHideLoader();
+    const startLoader = (label = 'Memproses approval...') => showLoader(label);
+    const stopLoader = () => hideLoader();
     const showMsg = (label, type = 'info') => evoAlert(label, type);
     const showConfirm = async (label, confirmClass = 'btn-primary') => {
       const ok = await evoConfirm(label, { confirmLabel: 'Ya, Proses', confirmClass });

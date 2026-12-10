@@ -289,7 +289,7 @@
 
 <script type="module" defer>
   import { httpGet, httpPost, httpPostFormData } from './assets/js/core/http.js';
-  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiBase = (typeof config !== 'undefined' && config.api_url)
@@ -546,7 +546,7 @@
 
       isImporting = true;
       if (elBtnImport) elBtnImport.disabled = true;
-      evoShowLoader('Membaca berkas eKinerja...');
+      showLoader('Membaca berkas eKinerja...');
       let notice = null;
       try {
         const fd = new FormData();
@@ -576,7 +576,7 @@
       } finally {
         isImporting = false;
         if (elBtnImport) elBtnImport.disabled = false;
-        evoHideLoader();
+        hideLoader();
       }
 
       if (notice) {
@@ -607,7 +607,7 @@
 
       isSaving = true;
       if (elBtnSimpan) elBtnSimpan.disabled = true;
-      evoShowLoader('Menyimpan data eKinerja...');
+      showLoader('Menyimpan data eKinerja...');
       let notice = null;
       try {
         const json = await httpPost(`${apiBase}/kinerja/ekinerja/simpan`, {
@@ -636,7 +636,7 @@
       } finally {
         isSaving = false;
         if (elBtnSimpan) elBtnSimpan.disabled = false;
-        evoHideLoader();
+        hideLoader();
       }
 
       if (notice) {
@@ -692,7 +692,7 @@
 
       isExporting = true;
       if (elBtnExportDetail) elBtnExportDetail.disabled = true;
-      evoShowLoader('Menyiapkan export...');
+      showLoader('Menyiapkan export...');
       let errMsg = '';
       try {
         const { ok, json } = await fetchJson(`${apiBase}/kinerja/ekinerja/data?tahun=${encodeURIComponent(tahun)}&bulan=${encodeURIComponent(bulan)}&id_pegawai=${encodeURIComponent(id)}`);
@@ -722,7 +722,7 @@
       } finally {
         isExporting = false;
         if (elBtnExportDetail) elBtnExportDetail.disabled = false;
-        evoHideLoader();
+        hideLoader();
       }
 
       if (errMsg) {
@@ -751,7 +751,7 @@
 
       isExporting = true;
       if (elBtnExportRekap) elBtnExportRekap.disabled = true;
-      evoShowLoader('Menyiapkan rekap...');
+      showLoader('Menyiapkan rekap...');
       let errMsg = '';
       try {
         const { ok, json } = await fetchJson(`${apiBase}/kinerja/ekinerja/rekap?tahun=${encodeURIComponent(tahun)}&kd_bagian=${encodeURIComponent(unit)}`);
@@ -780,7 +780,7 @@
       } finally {
         isExporting = false;
         if (elBtnExportRekap) elBtnExportRekap.disabled = false;
-        evoHideLoader();
+        hideLoader();
       }
 
       if (errMsg) {
@@ -813,14 +813,14 @@
     });
 
     (async () => {
-      evoShowLoader('Memuat master eKinerja...');
+      showLoader('Memuat master eKinerja...');
       let errMsg = '';
       try {
         await loadMaster();
       } catch (err) {
         errMsg = 'Gagal memuat master eKinerja: ' + (err?.message || err);
       } finally {
-        evoHideLoader();
+        hideLoader();
       }
       if (errMsg) {
         await evoAlert(errMsg, 'warning');

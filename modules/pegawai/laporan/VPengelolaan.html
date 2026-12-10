@@ -123,7 +123,7 @@
 
 <script type="module">
   import { httpGet } from './assets/js/core/http.js';
-  import { evoAlert, evoShowLoader, evoHideLoader, evoEscHtml, evoExportExcel } from './assets/js/core/ui.js';
+  import { evoAlert, showLoader, hideLoader, evoEscHtml, evoExportExcel } from './assets/js/core/ui.js';
   import EvoSelector from './components/EvoSelector.js';
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
@@ -146,9 +146,9 @@
   async function loadData() {
     const kategori = document.getElementById('filter-kategori-masa-tugas')?.value || '';
     try {
-      evoShowLoader();
+      showLoader();
       const res = await httpGet(`${apiUrl}/pegawai/laporan/pengelolaan`, { kategori });
-      evoHideLoader();
+      hideLoader();
 
       if (res && res.code === 200 && res.data) {
         const s = res.data.summary || {};
@@ -165,7 +165,7 @@
         evoAlert(res?.message || 'Gagal memuat laporan pengelolaan ketenagaan.', 'warning');
       }
     } catch (err) {
-      evoHideLoader();
+      hideLoader();
       resetMetrics();
       allRows = [];
       applyFilter();
