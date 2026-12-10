@@ -104,7 +104,19 @@
 
 <script type="module">
   import { httpPostFormData } from './assets/js/core/http.js';
-  import { evoAlert, evoToast, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoToast, evoEscHtml } from './assets/js/core/ui.js';
+  import EvoLoader from './components/EvoLoader.js';
+
+  const mainLoader = new EvoLoader('mainLoader');
+  const showLoader = (tag = {}) => {
+    const component = mainLoader;
+    const params = !tag || Object.keys(tag).length == 0 ? {} : (typeof tag == 'object' ? tag : {label: tag});
+    component.show(params);
+  };
+  const hideLoader = () => {
+    const component = mainLoader;
+    component.hide();
+  };
 
   const apiUrl = (typeof config !== 'undefined' && config.api_url)
     ? config.api_url

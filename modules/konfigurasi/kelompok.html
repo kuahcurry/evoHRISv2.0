@@ -398,7 +398,19 @@
 
 <script type="module" defer>
   import { httpGet, httpPost } from './assets/js/core/http.js';
-  import { evoAlert, evoConfirm, showLoader, hideLoader, evoEscHtml } from './assets/js/core/ui.js';
+  import { evoAlert, evoConfirm, evoEscHtml } from './assets/js/core/ui.js';
+  import EvoLoader from './components/EvoLoader.js';
+
+  const mainLoader = new EvoLoader('mainLoader');
+  const showLoader = (tag = {}) => {
+    const component = mainLoader;
+    const params = !tag || Object.keys(tag).length == 0 ? {} : (typeof tag == 'object' ? tag : {label: tag});
+    component.show(params);
+  };
+  const hideLoader = () => {
+    const component = mainLoader;
+    component.hide();
+  };
 
   (function initKonfigKelompokModule() {
     // Prevent sidebar-menu.html from triggering a duplicate concurrent load.

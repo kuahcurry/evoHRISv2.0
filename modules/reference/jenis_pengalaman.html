@@ -1,0 +1,257 @@
+<style>
+  .table-jenis_pengalaman-card {
+    border-radius: 0.5rem;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+  }
+  .btn-action-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+</style>
+
+<template>
+  <div class="container-fluid p-0">
+    <div class="card mb-3 table-jenis_pengalaman-card">
+      <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center py-3 gap-2">
+        <div>
+          <h5 class="mb-0 text-primary fw-bold"><i class="fas fa-history me-2"></i>Master Data Jenis Pengalaman</h5>
+          <small class="text-muted">Kelola kategori riwayat pengalaman terdahulu</small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <div class="input-group input-group-sm" style="width: 240px;">
+            <input type="text" class="form-control" id="search-jenis_pengalaman" placeholder="Cari ID / Jenis Pengalaman...">
+            <span class="input-group-text"><i class="fas fa-search"></i></span>
+          </div>
+          <button class="btn btn-sm btn-primary" id="btn-tambah-jenis_pengalaman" type="button">
+            <i class="fas fa-plus me-1"></i> Tambah Jenis Pengalaman
+          </button>
+        </div>
+      </div>
+
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover table-striped align-middle mb-0">
+            <thead class="table-light border-bottom">
+              <tr class="fs--1 text-dark">
+                <th class="text-center" style="width: 60px;">No</th>
+                <th class="text-center" style="width: 120px;">ID</th>
+                <th>Jenis Pengalaman</th>
+                <th class="text-center" style="width: 200px;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="table-jenis_pengalaman">
+              <tr>
+                <td colspan="4" class="text-center py-4 text-muted">Memuat data Jenis Pengalaman...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card-footer bg-white d-flex justify-content-between align-items-center py-2 border-top">
+        <small class="text-muted" id="total-rows-info-jenis_pengalaman">Total: 0 data</small>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module">
+  import { httpGet, httpPost } from './assets/js/core/http.js';
+  import EvoPopup from './components/EvoPopup.js';
+  import { evoAlert, evoToast, evoConfirm, evoEscHtml } from './assets/js/core/ui.js';
+  import EvoLoader from './components/EvoLoader.js';
+
+  const mainLoader = new EvoLoader('mainLoader');
+  const showLoader = (tag = {}) => {
+    const component = mainLoader;
+    const params = Object.keys(tag).length == 0 ? {} : (typeof tag == 'object' ? tag : {label: tag});
+    component.show(params);
+  }
+  const hideLoader = () => {
+    const component = mainLoader;
+    component.hide();  
+  }
+
+  const apiUrl = (typeof config !== 'undefined' && config.api_url)
+    ? config.api_url
+    : `${window.location.origin}/evoHRIS_v2.1/api`;
+
+  let allData = [];
+  const formPopup = new EvoPopup('evoPopupMaster_jenis_pengalaman');
+
+  async function loadData(useLoader = true) {
+    const tableBody = document.getElementById('table-jenis_pengalaman');
+    if (!tableBody) return;
+    tableBody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat data Jenis Pengalaman...</td></tr>';
+    if (useLoader) showLoader('Memuat data Jenis Pengalaman...');
+
+    try {
+      const res = await httpGet(`${apiUrl}/master/jenis_pengalaman`);
+      if (res && res.code === 200 && Array.isArray(res.data)) {
+        allData = res.data;
+        renderTable(allData);
+      } else {
+        allData = [];
+        tableBody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted">Tidak ada data Jenis Pengalaman tersedia.</td></tr>';
+        const totalInfo = document.getElementById('total-rows-info-jenis_pengalaman');
+        if (totalInfo) totalInfo.innerText = 'Total: 0 data';
+      }
+    } catch (err) {
+      console.error(err);
+      tableBody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-danger">Gagal memuat data dari server.</td></tr>';
+    } finally {
+      if (useLoader) hideLoader();
+    }
+  }
+
+  function renderTable(items) {
+    const tableBody = document.getElementById('table-jenis_pengalaman');
+    if (!tableBody) return;
+
+    const totalInfo = document.getElementById('total-rows-info-jenis_pengalaman');
+    if (totalInfo) totalInfo.innerText = `Total: ${items.length} data`;
+
+    if (!items.length) {
+      tableBody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted">Tidak ada data ditemukan.</td></tr>';
+      return;
+    }
+
+    tableBody.innerHTML = items.map((item, idx) => `
+      <tr>
+        <td class="text-center">${idx + 1}</td>
+        <td class="text-center font-monospace fw-bold text-dark">${evoEscHtml(item.KD_JENIS_PENGALAMAN)}</td>
+        <td class="fw-semi-bold">${evoEscHtml(item.JENIS_PENGALAMAN || '-')}</td>
+        <td class="text-center">
+          <div class="d-inline-flex gap-1">
+            <button type="button" class="btn btn-sm btn-outline-warning btn-edit-jenis_pengalaman py-1 px-2 btn-action-icon" data-id="${evoEscHtml(item.KD_JENIS_PENGALAMAN)}" title="Edit Data">
+              <i class="fas fa-edit"></i> Edit
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger btn-delete-jenis_pengalaman py-1 px-2 btn-action-icon" data-id="${evoEscHtml(item.KD_JENIS_PENGALAMAN)}" data-nama="${evoEscHtml(item.JENIS_PENGALAMAN || '')}" title="Soft Delete Data">
+              <i class="fas fa-trash-alt"></i> Soft Delete
+            </button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+
+    tableBody.querySelectorAll('.btn-edit-jenis_pengalaman').forEach(btn => {
+      btn.addEventListener('click', (e) => { e.preventDefault(); openEditModal(btn.getAttribute('data-id')); });
+    });
+
+    tableBody.querySelectorAll('.btn-delete-jenis_pengalaman').forEach(btn => {
+      btn.addEventListener('click', (e) => { e.preventDefault(); deleteData(btn.getAttribute('data-id'), btn.getAttribute('data-nama')); });
+    });
+  }
+
+  function openFormPopup(item = null) {
+    const isEdit = !!item;
+    const pkVal = isEdit ? String(item.KD_JENIS_PENGALAMAN ?? '') : '';
+    const displayVal = isEdit ? String(item.JENIS_PENGALAMAN ?? '') : '';
+    const titleHtml = `<span class="fw-bold text-dark"><i class="fas fa-history text-primary me-2"></i>${isEdit ? 'Ubah Data Jenis Pengalaman' : 'Tambah Data Jenis Pengalaman'}</span>`;
+    const subtitle = isEdit ? `Perbarui data untuk ID: ${evoEscHtml(pkVal)}` : 'Masukkan informasi data Jenis Pengalaman baru';
+
+    const contentHtml = `
+      <form id="form-jenis_pengalaman" class="p-2">
+        <p class="text-muted small mb-3">${subtitle}</p>
+        <input type="hidden" id="input-pk-jenis_pengalaman" name="KD_JENIS_PENGALAMAN" value="${evoEscHtml(pkVal)}">
+        <div class="mb-2">
+          <label for="input-display-jenis_pengalaman" class="form-label fw-semi-bold">Jenis Pengalaman <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="input-display-jenis_pengalaman" name="JENIS_PENGALAMAN" value="${evoEscHtml(displayVal)}" placeholder="Contoh: ORGANISASI, PEKERJAAN, KEPANITIAAN" required>
+        </div>
+      </form>
+    `;
+
+    formPopup.open({ size: 'medium' }, {
+      title: titleHtml,
+      content: contentHtml,
+      buttons: [
+        { label: 'Batal', class: 'btn-secondary', onClick: () => formPopup.close() },
+        { label: 'Simpan', class: 'btn-primary', onClick: () => saveData() }
+      ]
+    });
+
+    document.getElementById('form-jenis_pengalaman')?.addEventListener('submit', (e) => { e.preventDefault(); saveData(); });
+    setTimeout(() => document.getElementById('input-display-jenis_pengalaman')?.focus(), 200);
+  }
+
+  function openAddModal() { openFormPopup(null); }
+  function openEditModal(id) {
+    const item = allData.find(a => String(a.KD_JENIS_PENGALAMAN) === String(id));
+    if (item) openFormPopup(item);
+  }
+
+  async function saveData() {
+    const pkVal = (document.getElementById('input-pk-jenis_pengalaman')?.value || '').trim();
+    const displayEl = document.getElementById('input-display-jenis_pengalaman');
+    const displayVal = (displayEl?.value || '').trim();
+
+    if (!displayVal) {
+      await evoAlert('Jenis Pengalaman wajib diisi!', 'warning');
+      displayEl?.focus();
+      return;
+    }
+
+    showLoader('Menyimpan data Jenis Pengalaman...');
+    try {
+      const res = await httpPost(`${apiUrl}/master/jenis_pengalaman/save`, {
+        KD_JENIS_PENGALAMAN: pkVal,
+        JENIS_PENGALAMAN: displayVal.toUpperCase()
+      });
+      hideLoader();
+      if (res && res.code === 200) {
+        formPopup.close();
+        evoToast('Data Jenis Pengalaman berhasil disimpan.', 'success');
+        await loadData(false);
+      } else {
+        await evoAlert(res?.data?.message || res?.message || 'Gagal menyimpan data.', 'warning');
+      }
+    } catch (err) {
+      hideLoader();
+      console.error(err);
+      await evoAlert('Terjadi kesalahan saat menghubungi server.', 'warning');
+    }
+  }
+
+  async function deleteData(id, nama) {
+    const ok = await evoConfirm(`Apakah Anda yakin ingin menghapus data Jenis Pengalaman "${nama}" (ID: ${id})?`, {
+      confirmLabel: 'Ya, Hapus',
+      confirmClass: 'btn-danger'
+    });
+    if (!ok) return;
+
+    showLoader('Menghapus data Jenis Pengalaman...');
+    try {
+      const res = await httpPost(`${apiUrl}/master/jenis_pengalaman/delete`, { id });
+      hideLoader();
+      if (res && res.code === 200) {
+        evoToast('Data Jenis Pengalaman berhasil dihapus.', 'success');
+        await loadData(false);
+      } else {
+        await evoAlert(res?.data?.message || res?.message || 'Gagal menghapus data.', 'warning');
+      }
+    } catch (err) {
+      hideLoader();
+      console.error(err);
+      await evoAlert('Terjadi kesalahan saat menghapus data.', 'warning');
+    }
+  }
+
+  document.getElementById('search-jenis_pengalaman')?.addEventListener('input', (e) => {
+    const q = e.target.value.toLowerCase().trim();
+    if (!q) { renderTable(allData); return; }
+    renderTable(allData.filter(item =>
+      String(item.KD_JENIS_PENGALAMAN).toLowerCase().includes(q) ||
+      (item.JENIS_PENGALAMAN && item.JENIS_PENGALAMAN.toLowerCase().includes(q))
+    ));
+  });
+
+  document.getElementById('btn-tambah-jenis_pengalaman')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    openAddModal();
+  });
+
+  window.jenis_pengalaman = { loadData, openAddModal, openEditModal, deleteData, saveData };
+  document.jenis_pengalaman = window.jenis_pengalaman;
+
+  loadData(false);
+</script>
